@@ -608,10 +608,10 @@ async function boot() {
             const rigRoot=entity.children[0];
             const rigRootLocal=rigRoot?.getLocalPosition();
             const rigRootWorld=rigRoot?.getPosition();
-            const actualHead=entity.findByName("mixamorig:Head");
+            const actualHead=entity.findByName("mixamorig:Head")??entity.findByName("Head");
             const headWorld=actualHead?.getPosition().clone()??null;
             const headScreen=headWorld?cam.camera?.worldToScreen(headWorld):null;
-            return {name,world:p.toArray(),
+            return {name,visible:entity.enabled,world:p.toArray(),
               projected:image?.toArray()??null,
               actualHead:headWorld?.toArray()??null,
               actualHeadScreen:headScreen?.toArray()??null,
@@ -626,6 +626,7 @@ async function boot() {
             leadCoach:subject("REAL Rocketbox human coach 1"),
             secondCoach:subject("REAL Rocketbox human coach 2"),
             referee:subject("REAL Rocketbox human referee 0"),
+            physio:subject("REAL Rocketbox human physio 0"),
             nextRacer:subject("Waiting athlete number 41 original 25-joint skinned human"),
           };
         },

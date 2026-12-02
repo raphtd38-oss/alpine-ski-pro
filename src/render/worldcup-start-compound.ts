@@ -12,6 +12,7 @@ import {waitingAthletePose,startStaffPose} from "./worldcup-start-motion";
 import {staffTVClip,type HumanTVClip,type StaffTVRole} from "./start-human-actors";
 import {addRealSkiWinterUniform} from "./winter-rig-outfit";
 import {applyWorldCupRacewear} from "./worldcup-racewear";
+import {createPhysioPass} from "./start-physio";
 
 export const START_HOUSE_DIMENSIONS=Object.freeze({
   halfWidth:4.05,backZ:-1.12,frontZ:3.33,eaveHeight:3.18,ridgeHeight:3.26,
@@ -36,6 +37,7 @@ export class WorldCupStartCompound {
   readonly boards:Board[]=[];
   readonly realStaff:RiggedTVStaff[]=[];
   readonly staticSkierModels:pc.Entity[]=[];
+  private updatePhysio?: (startPhase:number|undefined)=>void;
   private anim=0;
   private lastClock="";
   readonly stats={widthM:8.1,depthM:4.45,waitingRacers:0,
@@ -314,7 +316,7 @@ export class WorldCupStartCompound {
     // Athlete with true skinning continues to warm up in the compact booth.
     // AssetSmith owner's STATIC skiing pose adds authentic ski equipment,
     // but cannot be bent or retargeted (no nodes, skin or animation in source).
-    this.racer(.48,-.17,41,12,0);
+    this.racer(.38,.47,41,12,0);
     // Owner AssetSmith file contains a single unrigged statue with no joints.
     // It looks worse than our existing 25-bone racer, therefore hide it from
     // the actual broadcast. Keep an opt-in forensic preview, never default.
@@ -335,6 +337,7 @@ export class WorldCupStartCompound {
       if(!this.humanStaff(job.x,job.z,job.role,job.p))
         this.crew(job.x,job.z,job.role,job.p);
     }
+    this.humanStaff(0,0,"physio",0);
   }
 
   /** The actual owner-supplied AssetSmith statue is a phototextured,
@@ -360,12 +363,14 @@ export class WorldCupStartCompound {
    * wardrobe nodes avoids rendering the 4 overlapping outfits packaged in
    * Ethan's GLB. Face, hair and skin are the actual model, never primitives. */
   private humanStaff(
-    x:number,z:number,role:StaffTVRole,phase:number,
+    x:number,z:number,role:StaffTVRole|"physio",phase:number,
   ):boolean{
     if(!this.coachHumanAsset)return false;
     const resource=this.coachHumanAsset.resource as pc.ContainerResource;
     const tracks=resource.animations;
     if(!tracks?.length)return false;
+    const walk=tracks.find(t=>t.resource?.name==="Walk")?.resource as pc.AnimTrack|undefined;
+    if(role==="physio" && !walk)return false;
     const parent=new pc.Entity("REAL Rocketbox human "+role+" "+phase);
     // Attach imported glTF at IDENTITY before moving the parent.
     // The earlier code moved the parent first. PlayCanvas preserved the
@@ -414,7 +419,8 @@ export class WorldCupStartCompound {
             role+" "+phase;
           winterMaterial.diffuseMap=null;
           winterMaterial.emissiveMap=null;
-          winterMaterial.diffuse.set(
+          if(role==="physio") winterMaterial.diffuse.set(.19,.38,.34);
+          else winterMaterial.diffuse.set(
             role==="referee"?.45:phase===1?.23:.29,
             role==="referee"?.23:phase===1?.34:.39,
             role==="referee"?.27:phase===1?.40:.45);
@@ -432,6 +438,14 @@ export class WorldCupStartCompound {
       this.app,rig,role,phase);
     this.materials.push(...winter.materials);
     if(winter.parts>0)this.stats.winterOutfits++;
+    if(role==="physio"){
+      const hips=rig.findByName("mixamorig:Hips");
+      if(!hips || !walk){parent.destroy();return false;}
+      this.updatePhysio=createPhysioPass(parent,rig,hips,walk,(x,z)=>this.h(x,z));
+      for(const renderer of rig.findComponents("render"))
+        (renderer as pc.RenderComponent).castShadows=this.quality==="ultra";
+      return true;
+    }
     const idle=tracks.find(t=>t.resource?.name==="Idle");
     const cheer=tracks.find(t=>t.resource?.name==="Cheer");
     if(!idle?.resource||!cheer?.resource){
@@ -708,6 +722,7 @@ export class WorldCupStartCompound {
     return hinge;
   }
   update(startPhase:number|undefined,elapsed:number,dt:number){
+    this.updatePhysio?.(startPhase);
     const phase=startPhase??-4;
     const clock=phase< -10?"READY":phase<0?
       "T - "+Math.max(0,Math.ceil(-phase)):
@@ -737,10 +752,7 @@ export class WorldCupStartCompound {
     for(const extra of this.extras){
       const j=extra.joints;
       if(extra.role==="racer" && j){
-        // Full 7s authentic warm-up before 3-2-1, then final bracing.
-        // Do not freeze the character at -10 or stretch a 3s pose.
-        const p=waitingAthletePose(this.anim,extra.phase,
-          startPhase!==undefined&&startPhase>=-3?startPhase:undefined);
+        const p=waitingAthletePose(this.anim,extra.phase,startPhase);
         const set=(bone:string,x:number,y=0,z=0)=>
           j[bone]?.setLocalEulerAngles(x,y,z);
         const pelvis=j.Hips??j.Pelvis;

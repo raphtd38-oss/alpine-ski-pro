@@ -20,7 +20,23 @@ test("mobile-sized start TV retains next skier, staff and responsive lower-third
   expect(state.worldCupStart.liveClocks).toBe(2);
   await expect(page.locator("#worldcup-tv-start-lowerthird")).toHaveClass(/active/);
   await page.screenshot({path:"test-results/worldcup-start-tv-mobile-390px.png"});
-  await page.waitForTimeout(600);
+  await page.evaluate(()=>{
+    const api=(window as any).__ski;
+    api.start();api.freezeSimulation(true);
+    api.step(435,{steer:0,tuck:false,brake:false,jump:false});
+  });
+  await expect(page.locator("#worldcup-tv-start-lowerthird")).toContainText("Dossard 41");
+  const stage=await page.evaluate(()=>(window as any).__ski.getStartStageDiagnostics());
+  for(const person of [stage.nextRacer,stage.physio]){
+    const [x,y,depth]=person.actualHeadScreen;
+    expect(person.visible).toBe(true);
+    expect(depth).toBeGreaterThan(0);
+    expect(x).toBeGreaterThan(8);
+    expect(x).toBeLessThan(stage.canvas[0]-8);
+    expect(y).toBeGreaterThan(12);
+    expect(y).toBeLessThan(stage.canvas[1]-12);
+  }
+  await page.screenshot({path:"test-results/worldcup-start-tv-mobile-physio.png"});
   expect((await page.evaluate(()=>(window as any).__ski.getState()))
     .worldCupStart.animatedRacers).toBeGreaterThanOrEqual(1);
   expect(errors).toEqual([]);

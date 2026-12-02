@@ -1,3 +1,7 @@
+## Soigneur dans la cabine de Cortina
+
+Le soigneur réutilise le modèle Ethan et sa marche `Walk`, déjà distribués avec le jeu sous licence MIT. Le sac orange, sa bande réfléchissante et ses bretelles sont des maillages originaux fixés au haut du dos dans `winter-rig-outfit.ts`. [Licence du modèle](licenses/Rocketbox-MIT.txt)
+
 ## Athlète équipé de Super-G et atlas anatomique
 
 | Ressource | Origine, licence et adaptations |

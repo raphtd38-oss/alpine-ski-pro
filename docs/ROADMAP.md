@@ -1,5 +1,6 @@
 ## Revue de l’athlète de Super-G
 
+- [x] Mettre en scène le passage du soigneur derrière le dossard 41 pendant sa flexion. Synchroniser les deux mouvements avec le temps de course pour permettre la pause et la reprise.
 - [x] Livrer l’atlas anatomique, le fichier Blender éditable, les deux GLB équipés et les 12 actions échantillonnées sur le tracé.
 - [x] Tester longueurs de segments, rotations des colliers, appuis et prises de bâton dans PlayCanvas. Effectuer un tour avec les 42 portes et les cellules de chronométrage.
 - [ ] Faire valider les vues rapprochées et de profil par le propriétaire sur iPhone. Mesurer Safari et un GPU matériel avant de fixer un budget 60 FPS.

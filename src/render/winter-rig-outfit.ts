@@ -17,7 +17,7 @@ export interface WinterUniform {
 const TAU=Math.PI*2;
 export function addRealSkiWinterUniform(
   app:pc.Application,rig:pc.Entity,
-  role:"coach"|"referee"|"camera",phase:number,
+  role:"coach"|"referee"|"camera"|"physio",phase:number,
 ):WinterUniform {
   const materials:pc.StandardMaterial[]=[];
   const make=(label:string,hex:string)=>{
@@ -37,14 +37,14 @@ export function addRealSkiWinterUniform(
   rig.syncHierarchy();
   const modelToWorld=rig.getWorldTransform().clone();
   const addRings=(joint:pc.Entity,label:string,
-    levels:readonly [number,number,number][],mat:pc.Material)=>{
+    levels:readonly [number,number,number][],mat:pc.Material,centerZ=0,centerX=0)=>{
     const toBone=joint.getWorldTransform().clone().invert();
     const vertices:number[]=[],faces:number[]=[],n=24;
     for(const [y,rx,rz] of levels)
       for(let k=0;k<n;k++){
         const a=k*TAU/n;
         const p=toBone.transformPoint(modelToWorld.transformPoint(
-          new pc.Vec3(Math.cos(a)*rx,y,Math.sin(a)*rz)));
+          new pc.Vec3(centerX+Math.cos(a)*rx,y,centerZ+Math.sin(a)*rz)));
         vertices.push(p.x,p.y,p.z);
       }
     for(let i=0;i<levels.length-1;i++)
@@ -76,6 +76,23 @@ export function addRealSkiWinterUniform(
       [1.465,.148,.151],[1.494,.157,.159],
       [1.552,.141,.145],[1.582,.128,.133],
     ],fleece);
+    if(role==="physio"){
+      const pack=make("burnt orange medical pack","#d46b30");
+      const trim=make("reflective pack piping","#e9d8b8");
+      addRings(neck,"Team physio medical pack",[
+        [1.01,.01,.01],[1.04,.137,.073],[1.10,.176,.091],
+        [1.36,.174,.095],[1.42,.141,.072],[1.445,.012,.012],
+      ],pack,-.177);
+      addRings(neck,"Reflective band on medical pack",[
+        [1.19,.177,.095],[1.215,.177,.095],
+      ],trim,-.178);
+      for(const side of [-1,1]){
+        addRings(neck,"Medical pack shoulder strap",[
+          [1.20,.017,.127],[1.35,.02,.145],[1.45,.021,.129],
+          [1.50,.017,.081],[1.515,.008,.024],
+        ],hem,-.018,side*.124);
+      }
+    }
   }
   return {materials,parts};
 }

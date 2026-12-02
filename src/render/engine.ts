@@ -314,8 +314,7 @@ export class Renderer {
         ? "T − " + Math.max(0, Math.ceil(-f.startPhase!))
         : "+" + Math.max(0, f.t).toFixed(2);
       this.startTVOverlay.textContent =
-        "● DIRECT   SUPER-G  |  CORTINA    DOSSARD 27    " + timerText +
-        "   •   " + tvStart.name.toUpperCase().replace(/-/g, " ");
+        "● DIRECT   SUPER-G  |  CORTINA    " + timerText + "    •    " + tvStart.caption;
     } else {
       this.lastTVStartShotId = -1;
       if (previousStartShot >= 0) broadcastCut = true;
