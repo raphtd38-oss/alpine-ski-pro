@@ -30,6 +30,7 @@ import { raceLineControls } from "./game/race-line-driver";
 import { AthleteInspection } from "./render/athlete-inspection";
 import { createRenderer } from "./render/engine";
 import { PRO_POLE } from "./render/equipment-specs";
+import { minimumSoleClearance } from "./render/ski-contact-frame";
 import { LAYERID_SKYBOX, Quat, Vec3, type Entity } from "playcanvas";
 import { UI, type Settings } from "./ui/ui";
 import type { Frame, Controls } from "./game/types";
@@ -600,6 +601,15 @@ async function boot() {
         getStartStageDiagnostics: () => {
           const cast=renderer.world.worldCupStart?.root;
           const cam=renderer.camera;
+          const reserveName="Waiting athlete number 41 original 25-joint skinned human";
+          const reserve=cast?.findByName(reserveName);
+          const waitingSkis=["LeftFoot","RightFoot"].flatMap(name=>{
+            const foot=reserve?.findByName(name);
+            if(!foot)return [];
+            const position=foot.getPosition();
+            return [{position:position.toArray(),screen:cam.camera!.worldToScreen(position).toArray(),
+              clearance:minimumSoleClearance(position,foot.getRotation(),race.course)}];
+          });
           const subject=(name:string)=>{
             const entity=cast?.findByName(name);
             if(!entity)return null;
@@ -627,7 +637,8 @@ async function boot() {
             secondCoach:subject("REAL Rocketbox human coach 2"),
             referee:subject("REAL Rocketbox human referee 0"),
             physio:subject("REAL Rocketbox human physio 0"),
-            nextRacer:subject("Waiting athlete number 41 original 25-joint skinned human"),
+            nextRacer:subject(reserveName),waitingSkis,
+            waitingPelvisY:reserve?.findByName("Hips")?.getPosition().y,
           };
         },
         getAthletePose: () => {

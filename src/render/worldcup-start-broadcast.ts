@@ -22,9 +22,9 @@ const shots: ReadonlyArray<StartBroadcastShot> = [
     heightAboveSnowM:2.03,focusX:.05,focusZ:2.85,
     focusAboveSnowM:1.53,fovDeg:58},
   // 2. The NEXT competitor and independent 25-bone warm-up behind the racer.
-  {id:1,name:"athlete-queue",caption:"Dossard 41 · Échauffement",cameraX:-.68,cameraZ:2.60,
-    heightAboveSnowM:1.73,focusX:.68,focusZ:.12,
-    focusAboveSnowM:1.20,fovDeg:48},
+  {id:1,name:"athlete-queue",caption:"Dossard 41 · Échauffement",cameraX:-.91,cameraZ:3.12,
+    heightAboveSnowM:1.96,focusX:.75,focusZ:.07,
+    focusAboveSnowM:.96,fovDeg:50},
   // 3. A genuine DISTINCT close-up on the lead coach's face and
   // ski jacket. Previous version repeated the queue angle identically.
   {id:2,name:"coaches",caption:"Les entraîneurs",cameraX:-1.04,cameraZ:1.35,

@@ -13,6 +13,7 @@ import {staffTVClip,type HumanTVClip,type StaffTVRole} from "./start-human-actor
 import {addRealSkiWinterUniform} from "./winter-rig-outfit";
 import {applyWorldCupRacewear} from "./worldcup-racewear";
 import {createPhysioPass} from "./start-physio";
+import {createWaitingSkiStance} from "./waiting-ski-stance";
 
 export const START_HOUSE_DIMENSIONS=Object.freeze({
   halfWidth:4.05,backZ:-1.12,frontZ:3.33,eaveHeight:3.18,ridgeHeight:3.26,
@@ -22,6 +23,7 @@ interface Staff {
   rightArm:pc.GraphNode|null; phase:number; role:"racer"|"coach"|"referee"|"camera";
   joints?:Record<string,pc.GraphNode|null>;
   pelvisRest?:pc.Vec3;
+  plantedStance?:ReturnType<typeof createWaitingSkiStance>;
 }
 interface Board {canvas:HTMLCanvasElement;texture:pc.Texture}
 interface RiggedTVStaff {
@@ -509,7 +511,8 @@ export class WorldCupStartCompound {
     this.extras.push({head:joints.Head??null,
       leftArm:joints.LeftUpperArm??joints.LeftShoulder??null,
       rightArm:joints.RightUpperArm??joints.RightShoulder??null,
-      pelvisRest:pelvis?.getLocalPosition().clone(),joints,phase,role:"racer"});
+      pelvisRest:pelvis?.getLocalPosition().clone(),joints,phase,role:"racer",
+      plantedStance:pelvis?createWaitingSkiStance(rig,pelvis,this.course,yaw):undefined});
     this.stats.waitingRacers++;
   }
   /**
@@ -756,22 +759,25 @@ export class WorldCupStartCompound {
         const set=(bone:string,x:number,y=0,z=0)=>
           j[bone]?.setLocalEulerAngles(x,y,z);
         const pelvis=j.Hips??j.Pelvis;
-        if(pelvis && extra.pelvisRest)
+        if(extra.plantedStance){
+          extra.plantedStance(p.pelvisY,p.pelvisRoll);
+        }else if(pelvis && extra.pelvisRest){
           pelvis.setLocalPosition(extra.pelvisRest.x,
             extra.pelvisRest.y+p.pelvisY,extra.pelvisRest.z);
-        set("Hips",0,0,p.pelvisRoll);set("Pelvis",0,0,p.pelvisRoll);
+          pelvis.setLocalEulerAngles(0,0,p.pelvisRoll);
+        }
         set("Spine",p.spinePitch,0,p.spineRoll);
         set("Chest",0,p.chestYaw,0);
         set("Neck",0,p.neckYaw,0);
         set("Head",p.headPitch,p.headYaw,0);
         for(const side of ["Left","Right"] as const){
           const left=side==="Left";
-          set(side+"UpLeg",p.hipPitch+
-            (left?p.leftHipOffset:p.rightHipOffset),0,
-            (left?1:-1)*p.pelvisRoll*.23);
-          set(side+"Leg",p.kneePitch+
-            (left?p.leftKneeOffset:p.rightKneeOffset));
-          set(side+"Ankle",p.anklePitch);
+          if(!extra.plantedStance){
+            set(side+"UpLeg",p.hipPitch+(left?p.leftHipOffset:p.rightHipOffset),
+              0,(left?1:-1)*p.pelvisRoll*.23);
+            set(side+"Leg",p.kneePitch+(left?p.leftKneeOffset:p.rightKneeOffset));
+            set(side+"Ankle",p.anklePitch);
+          }
           set(side+"Shoulder",
             left?p.leftShoulderPitch*.34:p.rightShoulderPitch*.34);
           set(side+"UpperArm",

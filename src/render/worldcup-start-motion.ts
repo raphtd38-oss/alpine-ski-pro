@@ -92,7 +92,7 @@ export function waitingAthletePose(
   const hipPitch = 8 + bend * 17;
   const kneePitch = -12 - bend * 23;
   return {
-    pelvisY: -.013 * bend,
+    pelvisY: -.10 * bend,
     pelvisRoll: weight * 4.0,
     hipPitch, kneePitch, anklePitch: -(hipPitch + kneePitch) * .6,
     spinePitch: -6 - bend * 7 + breathing * .7,

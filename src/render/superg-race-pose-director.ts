@@ -46,7 +46,7 @@ export interface SGActor {
   visualTuck: number;
 }
 
-interface LegBones {
+export interface LegBones {
   hip: pc.GraphNode;
   knee: pc.GraphNode;
   ankle: pc.GraphNode;
@@ -193,7 +193,7 @@ function rotateTo(a: pc.Vec3, b: pc.Vec3): pc.Quat {
  * Finally cancel bone twist at the ankle so the SKI has its own physically
  * sensible heading and edge angle, unlike the old coupled torso/boot roll.
  */
-function positionLeg(
+export function positionSkiLeg(
   pelvis: pc.GraphNode,
   bones: LegBones,
   ankleWorld: pc.Vec3,
@@ -230,6 +230,14 @@ function positionLeg(
   bones.foot.setLocalEulerAngles(0, 0, 0);
 
   return solution;
+}
+
+export function alignBootCuff(leg: LegBones, cuff: pc.GraphNode | null): number {
+  const shin = leg.knee.getPosition().clone().sub(leg.ankle.getPosition());
+  const local = leg.foot.getRotation().clone().invert().transformVector(shin);
+  const flex = bounded(Math.atan2(-local.z, local.y) * RAD - 21, -5, 9);
+  cuff?.setLocalEulerAngles(-flex, 0, 0);
+  return flex;
 }
 
 export class SuperGRacePoseDirector {
@@ -506,7 +514,7 @@ export class SuperGRacePoseDirector {
 
   private setFoot(side: SkiSide, pose: SGPose, course: Course): void {
     const bones = this.bones[side], target = this.targets[side];
-    const solution = positionLeg(this.pelvis, bones, target.ankle, target.rotation, side);
+    const solution = positionSkiLeg(this.pelvis, bones, target.ankle, target.rotation, side);
     const ix = side === "L" ? 0 : 1;
     this.lastLegError[ix] = this.humanMode ?
       bones.ankle.getPosition().distance(target.ankle) :
@@ -662,12 +670,7 @@ export class SuperGRacePoseDirector {
           bounded(.12 + .44 * pose.engagement + .18 * s.posterior[i], 0, 1));
         this.garment.setWeight("Deltoid " + side,
           bounded(.08 + .52 * pose.startPoleImpulse + .3 * pose.tuck + .18 * pose.landing, 0, 1));
-        const leg = this.bones[side];
-        const shin = leg.knee.getPosition().clone().sub(leg.ankle.getPosition());
-        const local = leg.foot.getRotation().clone().invert().transformVector(shin);
-        // Hinge travel is measured from the original 21° bind-pose shin lean.
-        this.cuffFlex[i] = bounded(Math.atan2(-local.z, local.y) * RAD - 21, -5, 9);
-        this.cuffs[i]?.setLocalEulerAngles(-this.cuffFlex[i], 0, 0);
+        this.cuffFlex[i] = alignBootCuff(this.bones[side], this.cuffs[i]);
       }
       this.garment.setWeight("Respiration", s.breath);
       this.garment.setWeight("Core brace", bounded(.16 + .42 * pose.engagement + .38 * pose.landing, 0, 1));
