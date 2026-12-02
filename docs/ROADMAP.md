@@ -1,3 +1,10 @@
+## Revue de l’athlète de Super-G
+
+- [x] Livrer l’atlas anatomique, le fichier Blender éditable, les deux GLB équipés et les 12 actions échantillonnées sur le tracé.
+- [x] Tester longueurs de segments, rotations des colliers, appuis et prises de bâton dans PlayCanvas. Effectuer un tour avec les 42 portes et les cellules de chronométrage.
+- [ ] Faire valider les vues rapprochées et de profil par le propriétaire sur iPhone. Mesurer Safari et un GPU matériel avant de fixer un budget 60 FPS.
+- [ ] Compléter les contrôles faciaux et digitaux, les chutes articulées, la bibliothèque de gestes et les niveaux de détail supplémentaires. Calibrer les mouvements contre une vidéo multicaméra synchronisée. [État du skieur](ATHLETE_SUPERG.md)
+
 ## 26 novembre 2026 — Plan de finition du départ World Cup
 
 - [x] Conserver la cabine compacte, les 42 portes, la physique de ski à 120 Hz et les chronomètres authentiques.

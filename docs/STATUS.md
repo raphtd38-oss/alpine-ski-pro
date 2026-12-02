@@ -1,3 +1,7 @@
+## Athlète de Super-G sur la branche de validation
+
+Le nouveau skieur est intégré à la course de Cortina, à ses collisions, à ses caméras et à sa lecture des replays. La course automatique d’essai a franchi les 42 portes en 179,86 s. Les essais des articulations couvrent sept vitesses entre 0 et 140 km/h. Les fichiers sources Blender et les deux GLB équipés figurent dans la branche. La publication officielle reste soumise à la revue visuelle du propriétaire. [Documentation, mesures et limites](ATHLETE_SUPERG.md)
+
 ## 26 novembre 2026 — Nouveau départ Super-G TV de 10 secondes (PR #60)
 
 - La séquence de départ dure **dix secondes réelles avant le GO** : 2 s d'établissement, 2,6 s de réserviste, 2,4 s d'entraîneurs, 1,2 s de chronométrage, 1,8 s de concentration. Le portillon et le chronométrage de course restent physiques, **indépendants de cette réalisation TV**.
