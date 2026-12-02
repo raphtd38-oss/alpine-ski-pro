@@ -14,3 +14,11 @@ Sur le virage montré, les genoux du modèle affichent environ 62,5° et 25,2° 
 Le jeu compilé a également été ouvert avec les commandes tactiles de Chromium aux formats 390 × 844 et 844 × 390. Le bouton de départ, le pilote d’essai, le squelette, le ralenti et l’avance d’un pas ont été activés dans l’interface. Le test physique sur iPhone et Safari reste ouvert. [Portrait](telephone-portrait.jpg) · [Paysage](telephone-paysage.jpg) · [Lectures de l’interface](telephone.json)
 
 Les rapports Khronos relèvent zéro erreur dans les deux GLB et neuf avertissements de tangentes générées au chargement pour les surfaces avec normal map. [Mesures des poses et inventaire GLB](mesures.json) · [12 mesures sur vidéo de Super-G](reperes-video.json) · [Documentation et sources Blender](../../ATHLETE_SUPERG.md)
+
+## Revoir la descente complète
+
+Le pilote a activé le portillon à 0,604 s, franchi les 42 portes et déclenché la cellule d’arrivée à 179,860 s. Le jeu a fourni 5 396 échantillons pour le replay. La lecture à demi-vitesse a été vérifiée dans le navigateur, puis arrêtée au même instant, à 82,725 s, pour comparer les caméras en conservant la position du coureur.
+
+![Télévision, poursuite, rapprochée, subjective, frontale, latérale et arrière au même instant du replay](revue-cameras.jpg)
+
+[Télévision](camera-television.jpg) · [Poursuite](camera-poursuite.jpg) · [Rapprochée](camera-rapprochee.jpg) · [Subjective](camera-subjective.jpg) · [Frontale](camera-frontale.jpg) · [Latérale](camera-laterale.jpg) · [Arrière](camera-arriere.jpg) · [Télémétrie de course et positions des sept caméras](tour-cameras.json)

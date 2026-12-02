@@ -1,6 +1,6 @@
 ## Athlète de Super-G sur la branche de validation
 
-Le nouveau skieur est intégré à la course de Cortina, à ses collisions, à ses caméras et à sa lecture des replays. La course automatique d’essai a franchi les 42 portes en 179,86 s. Les essais des articulations couvrent sept vitesses entre 0 et 140 km/h. Les fichiers sources Blender et les deux GLB équipés figurent dans la branche. La publication officielle reste soumise à la revue visuelle du propriétaire. [Documentation, mesures et limites](ATHLETE_SUPERG.md)
+Le nouveau skieur est intégré à la course de Cortina, à ses collisions, à ses caméras et à sa lecture des replays. La course automatique d’essai a franchi les 42 portes en 179,86 s. Les essais des articulations couvrent sept vitesses entre 0 et 140 km/h. Les fichiers sources Blender et les deux GLB équipés figurent dans la branche. GitHub Actions a terminé la compilation, l’audit des assets, les tests unitaires et les tests navigateur. [Vérification du code du skieur](https://github.com/raphtd38-oss/alpine-ski-pro/actions/runs/46823007700). La publication officielle reste soumise à la revue visuelle du propriétaire. [Documentation, mesures et limites](ATHLETE_SUPERG.md)
 
 ## 26 novembre 2026 — Nouveau départ Super-G TV de 10 secondes (PR #60)
 
