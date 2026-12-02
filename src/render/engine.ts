@@ -136,7 +136,8 @@ export class Renderer {
     if (requested !== "classic") {
       const variant = mobile ? "mobile" : "full";
       const racer = new pc.Asset("Original seamless Super-G racer " + variant, "container", {
-        url: import.meta.env.BASE_URL + "assets/racer/seamless-" + variant + ".glb",
+        url: import.meta.env.BASE_URL + "assets/racer/" +
+          (requested === "seamless" ? "seamless-" : "athlete-") + variant + ".glb",
       });
       try {
         await new Promise<void>((resolve, reject) => {

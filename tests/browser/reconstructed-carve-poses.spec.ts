@@ -1,3 +1,4 @@
+import { waitForGameFrame } from "./render-frame";
 import {test,expect} from "@playwright/test";
 import {writeFileSync} from "node:fs";
 
@@ -28,7 +29,7 @@ test("full-speed left and right ski carve silhouette A/B",async({page})=>{
         skiYawLeft:edge*.16,skiYawRight:edge*.16,
       };
       await page.evaluate(f=>(window as any).__ski.inspectPose(f),f);
-      await page.waitForTimeout(750);
+      await waitForGameFrame(page);
       const p=await page.evaluate(()=>(window as any).__ski.getAthletePose().competitionPose);
       expect(p.humanMode).toBe(true);
       expect(p.leftSkiBaseClearanceM).toBeCloseTo(.008,2);

@@ -1405,3 +1405,18 @@ body.tv-start-active #countdown {
     max-width: 85vw;
   }
 }
+
+#athlete-inspection {
+  position: fixed; z-index: 20; right: max(10px, env(safe-area-inset-right));
+  top: max(62px, env(safe-area-inset-top)); width: min(245px, 58vw);
+  max-height: 78dvh; overflow: auto; padding: 8px 12px;
+  background: #0b1a26ed; color: #f0f5f6; font: 13px Barlow, sans-serif;
+  border: 1px solid #8cb4bc; border-radius: 5px; pointer-events: auto;
+}
+#athlete-inspection summary { cursor: pointer; font-weight: 700; }
+.analysis-tools { display: grid; gap: 6px; padding-top: 8px; }
+.analysis-tools label { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+.analysis-tools input[type=range] { width: 55%; }
+.analysis-tools button, .analysis-tools select { color: #eaf5f6; border: 1px solid #63858c; padding: 4px 6px; background: #203845; }
+.analysis-tools output { white-space: pre-line; line-height: 1.45; }
+body.athlete-review .timing, body.athlete-review .race-bottom { visibility: hidden; }

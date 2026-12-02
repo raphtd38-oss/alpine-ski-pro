@@ -26,9 +26,11 @@ import { Input } from "./game/input";
 import { readSettings, writeSettings } from "./game/settings";
 import { Progress } from "./game/storage";
 import { SkiAudio } from "./game/audio";
+import { raceLineControls } from "./game/race-line-driver";
+import { AthleteInspection } from "./render/athlete-inspection";
 import { createRenderer } from "./render/engine";
 import { PRO_POLE } from "./render/equipment-specs";
-import { LAYERID_SKYBOX, Vec3 } from "playcanvas";
+import { LAYERID_SKYBOX, Quat, Vec3, type Entity } from "playcanvas";
 import { UI, type Settings } from "./ui/ui";
 import type { Frame, Controls } from "./game/types";
 
@@ -282,6 +284,7 @@ async function boot() {
       return;
     }
     if (race.phase !== "racing") return;
+    if (anatomy?.automatic) control = raceLineControls(state, race.course, race.nextGate);
     previous = { ...state };
     const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     stepPhysics(
@@ -404,9 +407,11 @@ async function boot() {
     (document.querySelector("#speed-bar") as HTMLElement).style.width =
       `${Math.min(100, Math.hypot(state.vx, state.vz) * 3.6)}%`;
   };
+  const anatomy = new URLSearchParams(location.search).has("anatomie") ? new AthleteInspection() : null;
   renderer.app.on("update", (realDt: number) => {
     if (import.meta.env.DEV && inspecting) return;
-    const dt = Math.min(realDt, 0.1),
+    const raceDt = anatomy && playing && !paused ? anatomy.seconds(realDt) : realDt;
+    const dt = Math.min(raceDt, 0.1),
       control = input.sample();
     let alpha = 1;
     let frame = snapshot(race.time);
@@ -452,7 +457,7 @@ async function boot() {
           ui.results(race.result!, best, race.training);
         }
       } else {
-        alpha = clock.advance(realDt, (d) => fixed(d, control));
+        alpha = clock.advance(raceDt, (d) => fixed(d, control));
         frame = snapshot(race.time);
         if (race.phase === "racing") {
           frame.x = previous.x + (state.x - previous.x) * alpha;
@@ -464,7 +469,7 @@ async function boot() {
       resultShown = true;
       lastFrames = [...race.frames];
       lastResult = race.result;
-      best = !race.training && progress.record(race.result!, race.frames);
+      best = !anatomy && !race.training && progress.record(race.result!, race.frames);
       audio.tone(1100, 0.5);
       if (race.course.id === "SG") {
         // Hold the photofinish reach and low hand briefly after crossing.
@@ -495,6 +500,7 @@ async function boot() {
       ghost,
     );
     renderer.world.updateGates(race.gateStatus, poles.poles, realDt, state.z);
+    if (playing) anatomy?.update(renderer, frame);
     audio.update(
       Math.hypot(state.vx, state.vz),
       state.edge,
@@ -545,12 +551,32 @@ async function boot() {
       }
       renderer.camera.camera!.fov = sceneryInspection ? 58 : 35;
       renderer.athlete.root.enabled = true;
+      anatomy?.update(renderer, inspection);
     });
     Object.assign(window, {
       __ski: {
         /** DEV ONLY: world-space contact diagnostics for animation regression.
          * Production builds never expose these graph/bone references.
          */
+        getRaceFrames: () => race.frames,
+        sampleRigForExport: (frame: Frame, names: string[], reset = false) => {
+          const athlete = renderer.athlete;
+          if (reset) athlete.resetCompetitionPose();
+          athlete.update(frame, race.course, 1 / 30);
+          const inverse = new Quat().setFromEulerAngles(0, frame.heading * 180 / Math.PI + 180, 0).invert();
+          const hip = athlete.joints.Pelvis;
+          const translation = inverse.transformVector(hip.getPosition().clone().sub(athlete.root.getPosition()));
+          const rotations = names.map(name => {
+            const node = athlete.rig.findByName(name)!;
+            const q = node === hip ? inverse.clone().mul(node.getRotation()) : node.getLocalRotation();
+            return [q.x, q.y, q.z, q.w];
+          });
+          const weights = ["ONE seamless fused skinned athlete body", "Visage de course"].map(name => {
+            const mi = (athlete.rig.findByName(name) as Entity).render!.meshInstances[0].morphInstance!;
+            return mi.morph.targets.map((_, i) => mi.getWeight(i));
+          });
+          return { translation: [translation.x, translation.y, translation.z], rotations, weights };
+        },
         inspectPose: (frame: Frame | null) => { inspection = frame; inspecting = !!frame; sceneryInspection = false; paused = true; },
         inspectScenery: (frame: Frame) => { inspection = frame; inspecting = sceneryInspection = true; paused = true; },
         getSceneryMaterials: () => ({
