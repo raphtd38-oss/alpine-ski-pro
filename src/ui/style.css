@@ -1221,6 +1221,18 @@ meter {
     font-size: 9px;
   }
 }
+@media (any-pointer: coarse) and (orientation: landscape) {
+  #touch-controls {
+    left: max(20px, env(safe-area-inset-left));
+    right: max(20px, env(safe-area-inset-right));
+    justify-content: flex-start;
+    gap: clamp(12px, 2vw, 20px);
+  }
+  #touch-controls [data-touch="brake"] {
+    order: 1;
+    margin-left: auto;
+  }
+}
 @media (max-height: 650px) and (min-width: 761px) {
   header {
     height: 78px;

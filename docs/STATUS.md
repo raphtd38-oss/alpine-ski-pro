@@ -406,6 +406,6 @@ Ajout d'un nouveau contrôleur de mouvement biomécanique multi-phases pour le s
 
 ## 3 décembre 2026 — Pilotage tactile de Cortina
 
-Lors d’un essai en 390 × 844, relâcher le frein annulait aussi le virage maintenu par l’autre pouce. Sur le même téléphone simulé, les trois boutons disparaissaient en passant à 844 × 390. La branche `test/commandes-tactiles-cortina` conserve chaque contact jusqu’à son relâchement et affiche les commandes dans les deux orientations. Deux directions opposées donnent une direction neutre. Une fois un doigt relevé, la direction encore tenue reprend.
+Lors d’un essai en 390 × 844, relâcher le frein annulait aussi le virage maintenu par l’autre pouce. Sur le même téléphone simulé, les trois boutons disparaissaient en passant à 844 × 390. La branche `test/commandes-tactiles-cortina` conserve chaque contact jusqu’à son relâchement et affiche les commandes dans les deux orientations. En paysage, les deux flèches sont sous le pouce gauche et le frein sous le pouce droit, ce qui dégage le skieur au centre. Deux directions opposées donnent une direction neutre. Une fois un doigt relevé, la direction encore tenue reprend.
 
 Le test en navigateur exerce les deux ordres de relâchement, deux doigts sur un bouton, les directions opposées et l’annulation tactile. La compilation, les 214 tests unitaires et l’audit des assets ont réussi. [Test sur le jeu de Cortina](../tests/browser/touch-controls.spec.ts)

@@ -23,6 +23,11 @@ test("touch steering and braking survive independent releases and rotation", asy
   for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
     const left = await contact("left", 1), brake = await contact("brake", 2);
+    if (viewport.width > viewport.height) {
+      const right = await contact("right", 3);
+      expect(right.x).toBeLessThan(viewport.width / 2);
+      expect(brake.x).toBeGreaterThan(viewport.width / 2);
+    }
     await touch("touchStart", left);
     await touch("touchStart", left, brake);
     expect(await controls()).toMatchObject({ steer: 1, brake: true });
