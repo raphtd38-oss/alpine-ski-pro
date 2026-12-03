@@ -14,7 +14,10 @@ export function steeringFromAnalog(axis: number): number {
 export class Input {
   keys = new Set<string>();
   private readonly touches = {
-    left: new Set<number>(), right: new Set<number>(), brake: new Set<number>(),
+    left: new Set<number>(),
+    right: new Set<number>(),
+    tuck: new Set<number>(),
+    brake: new Set<number>(),
   };
   onAction: (key: string) => void = () => {};
   constructor() {
@@ -31,7 +34,7 @@ export class Input {
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => this.clear());
-    for (const action of ["left", "right", "brake"] as const) {
+    for (const action of ["left", "right", "tuck", "brake"] as const) {
       const button = document.querySelector<HTMLElement>(`#touch-controls [data-touch="${action}"]`);
       if (!button) continue;
       const pointers = this.touches[action];
@@ -54,7 +57,7 @@ export class Input {
       this.keys.has("KeyA") || this.keys.has("ArrowLeft"),
       this.keys.has("KeyD") || this.keys.has("ArrowRight"),
     );
-    let tuck = this.keys.has("KeyW") || this.keys.has("ArrowUp"),
+    let tuck = this.touches.tuck.size > 0 || this.keys.has("KeyW") || this.keys.has("ArrowUp"),
       brake =
         this.touches.brake.size > 0 || this.keys.has("KeyS") || this.keys.has("ArrowDown"),
       jump = this.keys.has("Space");
