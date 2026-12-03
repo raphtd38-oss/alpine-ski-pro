@@ -34,7 +34,8 @@ Alpine Ski Pro est désormais consacré **uniquement au Super-G olympique de Cor
 | C | Changement de caméra |
 | R | Recommencer |
 | Échap | Pause |
-| Tactile / manette | Commandes de base (à valider sur chaque appareil) |
+| Écran tactile | Flèches pour tourner. Maintenir **SCHUSS** pour prendre la position de recherche de vitesse ou **FREIN** pour ralentir. |
+| Manette standard | Stick gauche pour tourner, gâchette droite pour le schuss et gâchette gauche pour freiner. |
 
 Choisir **Prendre le départ** ou **S'entraîner**. Les options graphiques, la météo et la couleur de combinaison sont conservées. Les préférences issues des anciennes versions passent automatiquement en Super-G ; les anciens chronos SL/GS/DH ne sont plus affichés. Les records du tracé à 42 portes utilisent une clé distincte ; les anciens enregistrements sont conservés sans mélanger les temps.
 

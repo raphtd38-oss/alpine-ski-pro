@@ -283,4 +283,5 @@ Le but est un simulateur de ski de grande qualité, amélioré sur le même dép
 ## 3 décembre 2026 — Commandes tactiles
 
 - [x] Permettre de freiner et tourner simultanément en portrait et en paysage, avec relâchement indépendant des deux pouces.
-- [ ] Lors d’un prochain essai sur iPhone physique, vérifier le confort d’accès au frein en paysage. Les vérifications automatisées utilisent Chromium tactile.
+- [x] Rendre la position de recherche de vitesse accessible au pouce droit pendant un virage.
+- [ ] Vérifier sur iPhone physique le passage du bouton Schuss au frein en paysage. Les vérifications automatisées utilisent Chromium tactile.

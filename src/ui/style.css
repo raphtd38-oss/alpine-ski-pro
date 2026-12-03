@@ -1202,35 +1202,35 @@ meter {
     display: flex;
     position: absolute;
     bottom: 140px;
-    left: 20px;
-    right: 20px;
-    justify-content: space-between;
+    left: max(20px, env(safe-area-inset-left));
+    right: max(20px, env(safe-area-inset-right));
+    gap: clamp(8px, 2vw, 18px);
     pointer-events: none;
   }
   #touch-controls button {
-    width: 60px;
-    height: 60px;
+    width: clamp(48px, 15vw, 60px);
+    height: clamp(48px, 15vw, 60px);
     background: #12304488;
     border: 1px solid #c3e2f38c;
     border-radius: 50%;
     font-size: 18px;
     touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
     user-select: none;
   }
-  #touch-controls [data-touch="brake"] {
-    font-size: 9px;
-  }
-}
-@media (any-pointer: coarse) and (orientation: landscape) {
-  #touch-controls {
-    left: max(20px, env(safe-area-inset-left));
-    right: max(20px, env(safe-area-inset-right));
-    justify-content: flex-start;
-    gap: clamp(12px, 2vw, 20px);
-  }
-  #touch-controls [data-touch="brake"] {
-    order: 1;
+  #touch-controls [data-touch="tuck"] {
     margin-left: auto;
+  }
+  #touch-controls [data-touch="tuck"],
+  #touch-controls [data-touch="brake"] {
+    font-size: clamp(11px, 2vw, 13px);
+    font-weight: 700;
+    background: #183448bb;
+  }
+  #touch-controls button:active {
+    background: #173c53ed;
+    border-color: white;
   }
 }
 @media (max-height: 650px) and (min-width: 761px) {

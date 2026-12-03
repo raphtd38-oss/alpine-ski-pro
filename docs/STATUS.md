@@ -409,3 +409,9 @@ Ajout d'un nouveau contrôleur de mouvement biomécanique multi-phases pour le s
 Lors d’un essai en 390 × 844, relâcher le frein annulait aussi le virage maintenu par l’autre pouce. Sur le même téléphone simulé, les trois boutons disparaissaient en passant à 844 × 390. La branche `test/commandes-tactiles-cortina` conserve chaque contact jusqu’à son relâchement et affiche les commandes dans les deux orientations. En paysage, les deux flèches sont sous le pouce gauche et le frein sous le pouce droit, ce qui dégage le skieur au centre. Deux directions opposées donnent une direction neutre. Une fois un doigt relevé, la direction encore tenue reprend.
 
 Le test en navigateur exerce les deux ordres de relâchement, deux doigts sur un bouton, les directions opposées et l’annulation tactile. La compilation, les 214 tests unitaires et l’audit des assets ont réussi. [Test sur le jeu de Cortina](../tests/browser/touch-controls.spec.ts)
+
+### Position de recherche de vitesse sur écran tactile
+
+La version publiée le matin du 3 décembre donnait accès à la recherche de vitesse au clavier et à la manette. Sur téléphone, le nouveau bouton **Schuss** commande cette même position tant que le pouce reste posé. Il se trouve à droite, à côté du frein. Les deux flèches à gauche permettent de prendre une carre pendant le schuss.
+
+Deux descentes du même jeu compilé ont suivi la ligne du départ, sans toucher aux flèches, dans Chromium tactile en paysage (844 × 390). À 15,22 s au chronomètre, le compteur affichait 94 km/h sans commande de vitesse et 114 km/h avec Schuss maintenu. Dans le test à pas de temps fixe, le bouton tactile et la flèche haut du clavier donnent également la même vitesse et la même position. [Disposition des commandes en début de course](references/schuss-tactile-paysage.jpg) · [Test en course](../tests/browser/touch-controls.spec.ts)

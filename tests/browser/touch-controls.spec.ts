@@ -1,14 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
-test("touch steering and braking survive independent releases and rotation", async ({ page, context }) => {
+test.beforeEach(async ({ page }) => {
   await page.goto("/?quality=low&renderer=webgl2");
   await expect(page.locator("#loading")).toHaveCount(0, { timeout: 75000 });
   await page.locator("#play").tap();
-  await page.evaluate(() => (window as any).__ski.step(1450,
-    { steer: 0, tuck: false, brake: false, jump: false }));
-  const session = await context.newCDPSession(page);
+});
+
+async function touchDriver(page: Page) {
+  const session = await page.context().newCDPSession(page);
   type Contact = { id: number; x: number; y: number };
   async function contact(action: string, id: number, offset = 0): Promise<Contact> {
     const button = page.locator(`[data-touch="${action}"]`);
@@ -18,16 +19,22 @@ test("touch steering and braking survive independent releases and rotation", asy
   }
   const touch = (type: "touchStart" | "touchEnd" | "touchCancel", ...touchPoints: Contact[]) =>
     session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  return { contact, touch };
+}
+
+test("touch steering and braking survive independent releases and rotation", async ({ page }) => {
+  await page.evaluate(() => (window as any).__ski.step(1450,
+    { steer: 0, tuck: false, brake: false, jump: false }));
+  const { contact, touch } = await touchDriver(page);
   const controls = () => page.evaluate(() => (window as any).__ski.getControls());
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
     const left = await contact("left", 1), brake = await contact("brake", 2);
-    if (viewport.width > viewport.height) {
-      const right = await contact("right", 3);
-      expect(right.x).toBeLessThan(viewport.width / 2);
-      expect(brake.x).toBeGreaterThan(viewport.width / 2);
-    }
+    const right = await contact("right", 3), tuck = await contact("tuck", 4);
+    expect(right.x).toBeLessThan(viewport.width / 2);
+    expect(tuck.x).toBeGreaterThan(viewport.width / 2);
+    expect(brake.x).toBeGreaterThan(tuck.x);
     await touch("touchStart", left);
     await touch("touchStart", left, brake);
     expect(await controls()).toMatchObject({ steer: 1, brake: true });
@@ -51,4 +58,46 @@ test("touch steering and braking survive independent releases and rotation", asy
   expect(await controls()).toMatchObject({ steer: -1 });
   await touch("touchCancel");
   expect(await controls()).toMatchObject({ steer: 0, brake: false });
+});
+
+test("holding Schuss tucks the racer and matches keyboard speed on the same descent", async ({ page }) => {
+  const { contact, touch } = await touchDriver(page);
+  const tuck = await contact("tuck", 1), left = await contact("left", 2);
+  const reset = () => page.evaluate(() => {
+    const game = (window as any).__ski;
+    game.start();
+    game.freezeSimulation(true);
+  });
+  const descend = () => page.evaluate(() => {
+    const game = (window as any).__ski;
+    // Ten seconds in the start house and fifteen seconds of skiing at 120 Hz.
+    game.step(25 * 120, game.getControls());
+    const { vx, vz, z } = game.getState();
+    return { speedKmh: Math.hypot(vx, vz) * 3.6, distanceZ: z };
+  });
+  const visualTuck = () => page.evaluate(() => (window as any).__ski.getAthletePose().tuck);
+
+  await reset();
+  const coasting = await descend();
+  await reset();
+  await touch("touchStart", tuck);
+  const tucked = await descend();
+  expect(tucked.speedKmh).toBeGreaterThan(coasting.speedKmh);
+  expect(tucked.distanceZ).toBeGreaterThan(coasting.distanceZ);
+  await expect.poll(visualTuck, { timeout: 15000 }).toBeGreaterThan(0.80);
+  const heldPose = await visualTuck();
+  await touch("touchStart", tuck, left);
+  expect(await page.evaluate(() => (window as any).__ski.getControls())).toMatchObject({ steer: 1, tuck: true });
+  await touch("touchEnd", tuck);
+  expect(await page.evaluate(() => (window as any).__ski.getControls())).toMatchObject({ steer: 1, tuck: false });
+  await touch("touchEnd");
+  // A coasting racer still crouches at this speed. Compare at the same frozen position.
+  await expect.poll(visualTuck, { timeout: 15000 }).toBeLessThan(heldPose - 0.1);
+
+  await reset();
+  await page.keyboard.down("ArrowUp");
+  const keyboard = await descend();
+  await page.keyboard.up("ArrowUp");
+  expect(tucked.speedKmh).toBeCloseTo(keyboard.speedKmh, 5);
+  expect(tucked.distanceZ).toBeCloseTo(keyboard.distanceZ, 5);
 });
