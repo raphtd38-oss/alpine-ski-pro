@@ -255,19 +255,6 @@ async function boot() {
   window.addEventListener("blur", () => {
     if (playing && race.phase !== "finished") ui.pause();
   });
-  document.querySelectorAll<HTMLElement>("[data-touch]").forEach((b) => {
-    const clear = () => {
-      input.touchSteer = 0;
-      input.touchBrake = false;
-    };
-    b.addEventListener("pointerdown", (e) => {
-      b.setPointerCapture(e.pointerId);
-      if (b.dataset.touch === "brake") input.touchBrake = true;
-      else input.touchSteer = b.dataset.touch === "left" ? 1 : -1;
-    });
-    b.addEventListener("pointerup", clear);
-    b.addEventListener("pointercancel", clear);
-  });
   function fixed(dt: number, control: Controls) {
     if (race.phase === "countdown") {
       race.tickCountdown(dt);
@@ -548,6 +535,7 @@ async function boot() {
     });
     Object.assign(window, {
       __ski: {
+        getControls: () => input.sample(),
         /** DEV ONLY: world-space contact diagnostics for animation regression.
          * Production builds never expose these graph/bone references.
          */

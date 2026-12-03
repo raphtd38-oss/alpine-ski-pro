@@ -1192,6 +1192,12 @@ meter {
   .splits {
     gap: 18px;
   }
+  #toast {
+    bottom: 220px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 760px), (any-pointer: coarse) {
   #touch-controls {
     display: flex;
     position: absolute;
@@ -1213,10 +1219,6 @@ meter {
   }
   #touch-controls [data-touch="brake"] {
     font-size: 9px;
-  }
-  #toast {
-    bottom: 220px;
-    font-size: 10px;
   }
 }
 @media (max-height: 650px) and (min-width: 761px) {
