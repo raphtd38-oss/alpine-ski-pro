@@ -29,6 +29,12 @@ for (const variant of [
     max: variant.bytes,
   });
 }
+for (const [variant, max] of [["mobile", 7_500_000], ["full", 20_500_000]]) {
+  manifest.set("public/assets/racer/athlete-" + variant + ".glb", {
+    source: "scripts/athlete/build_racer.py, original game rig and MakeHuman HM08",
+    license: "Owner-provided race equipment and CC0 1.0 face; see docs/ASSETS.md", max,
+  });
+}
 // Owner-approved real-human World Cup start cast.
 manifest.set("public/assets/start/coach-ethan.glb", {
   source: "https://github.com/memoriesrohit/avatar-studio/models/ethan_casual.glb (derived from Microsoft Rocketbox)",

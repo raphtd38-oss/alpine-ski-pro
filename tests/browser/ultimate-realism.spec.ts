@@ -1,3 +1,4 @@
+import { waitForGameFrame } from "./render-frame";
 import { expect, test } from "@playwright/test";
 
 test("ultimate Super-G: actual spotlights and independently pressured carved skis", async ({page}) => {
@@ -38,7 +39,7 @@ test("ultimate Super-G: actual spotlights and independently pressured carved ski
     api.step(1123,{steer:0,tuck:false,brake:false,jump:false});
     api.step(270,{steer:.85,tuck:true,brake:false,jump:false});
   });
-  await page.waitForTimeout(280);
+  await waitForGameFrame(page);
   const athlete=await page.evaluate(()=>(window as any).__ski.getAthletePose());
   expect(athlete.seamless).toBe(true);
   const pose=athlete.competitionPose;

@@ -1,3 +1,17 @@
+## Soigneur dans la cabine de Cortina
+
+Le soigneur réutilise le modèle Ethan et sa marche `Walk`, déjà distribués avec le jeu sous licence MIT. Le sac orange, sa bande réfléchissante et ses bretelles sont des maillages originaux fixés au haut du dos dans `winter-rig-outfit.ts`. [Licence du modèle](licenses/Rocketbox-MIT.txt)
+
+## Athlète équipé de Super-G et atlas anatomique
+
+| Ressource | Origine, licence et adaptations |
+|---|---|
+| `artwork/athlete/Anatomie-de-reference.blend` | **BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International**. Géométrie officielle `isa_BP3D_4.0_obj_99.zip` et identifiants `isa_element_parts.txt`. Conversion des millimètres en mètres, dédoublonnage des identités de surface, organisation en cinq collections Blender, attribution conservée dans la scène. [Source et droit de réutilisation](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/README_e.html) · [Licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Tête et visage des deux `public/assets/racer/athlete-*.glb` et de `artwork/athlete/Skieur-Super-G.blend` | Maillage HM08 MakeHuman, CC0 1.0. Crédit de la base HM08 d’après l’en-tête OBJ : Data Collection AB, Joel Palmius et Jonas Hauquier. Extraction de la région tête et cou, adaptation anatomique au casque, matériau, clignement et mâchoire créés pour le jeu. SHA-256 de `base.obj` `8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c`. [Révision exacte](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj) · [Licence des assets](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md) |
+| Corps, matériel et textiles équipés | Adaptations des deux `seamless-*.glb` du projet, sous les droits précédemment consignés pour le rig fourni. Dossard ajusté et lettrage, casque, masque, col, montage des colliers et corrections musculaires créés dans ce dépôt. Les droits d’origine du reste de l’équipement sont conservés. |
+| `artwork/athlete/mouvements.json.gz` et douze actions supplémentaires intégrées aux GLB | Poses et poids de déformation échantillonnés dans la simulation Alpine Ski Pro. Les neuf actions héritées ont la provenance du modèle fourni. |
+| Étude visuelle et mesures | Les douze mesures de projection du genou proviennent d’un calcul sur les annotations Ski2DPose de l’EPFL. Les captures du jeu sont originales. Les liens des références vidéo et photographiques figurent dans la [documentation du skieur](ATHLETE_SUPERG.md). |
+
 ## 26 novembre 2026 — Tenues et décors originaux du départ
 
 Les nouveaux matériaux de combinaison rouge, les dossards avec numéros, la toile graphique intérieure « ALPINE SKI PRO », la teinte des tenues d'entraîneurs, le bonnet et le col ajustés aux os sont générés **localement par le code original du projet**, sans logos olympiques ni textures externes. Ils réutilisent les **GLB existants et licenciés documentés ci-dessous** ; aucun nouveau modèle commercial n'est introduit. Le dossard textile est rendu sur une surface skinnée, pas un panneau rectangulaire rigide. Les matériaux sont détruits avec la scène et l'asset AssetSmith non articulé reste optionnel pour debug.

@@ -51,7 +51,7 @@ export class SuperGHumanReconstruction {
     return {...this.diagnostics};
   }
 
-  sample(raw: SGPose, frame: SGSourceFrame, dt: number): SGPose {
+  sample(raw: SGPose, frame: SGSourceFrame, dt: number, equipped = false): SGPose {
     const speed = Math.max(0, raw.speed);
     const starting = raw.startPhase < 2.1;
     const prestart = raw.startPhase < 0;
@@ -76,13 +76,18 @@ export class SuperGHumanReconstruction {
     const sideSign = Math.sign(raw.edge);
     // The rigid two skis establish a stable stance. We never fake the
     // deep two-leg crouch by translating both feet into the same hip.
+    // A loaded carve moves the hips inside the ski supports. The force ratio
+    // sets the desired inclination, and the two-leg IK enforces reach.
+    const equilibriumRad = Math.atan2(raw.lateralG, Math.max(.45, frame.pressure ?? 1));
+    const supportedBank = starting || !equipped ? 0 : sideSign * equilibriumRad * 180 / Math.PI * commitment;
+    const inwardShift = equipped ? Math.sin(equilibriumRad) * commitment * outsideBias : 0;
     const target: Channels = {
-      bank: clamp(raw.bankDeg * (.53 + .11 * force), -34, 34),
+      bank: clamp(raw.bankDeg * (.53 + .11 * force) + .32 * supportedBank, -53, 53),
       height: clamp(
         .984 - .085 * tuck - .055 * commitment - .055 * landing
           - .042 * brace - .045 * push + .066 * extension
           + .035 * flight - .025 * raw.finishReach, .805, 1.045),
-      side: clamp(raw.pelvisShiftM * (.64 + .14 * outsideBias), -.24, .24),
+      side: clamp(raw.pelvisShiftM * (.64 + .14 * outsideBias) - sideSign * inwardShift * .20, -.38, .38),
       fore: clamp(-.023 - .042 * tuck - .019 * commitment
         - .028 * raw.finishReach, -.115, .01),
       pelvisRoll: clamp(-sideSign * commitment * (2 + 5 * force), -8, 8),

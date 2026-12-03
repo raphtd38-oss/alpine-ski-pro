@@ -47,7 +47,7 @@ export class Athlete {
       const candidates = [-.046,.046].map(x => foot.getWorldTransform()
         .transformPoint(new pc.Vec3(x,-.125,0)));
       const p = candidates[0].y < candidates[1].y ? candidates[0] : candidates[1];
-      return {x:p.x,z:p.z};
+      return {x:p.x,y:p.y,z:p.z};
     };
     return {left:contact("RightFoot"),right:contact("LeftFoot")};
   }
@@ -82,7 +82,7 @@ export class Athlete {
       }
     }
     const seamlessBones: Record<string, string> = {
-      Pelvis: "Hips", LHip: "LeftUpLeg", LKnee: "LeftLeg",
+      Pelvis: "Hips", LFoot: "LeftFoot", RFoot: "RightFoot", LHip: "LeftUpLeg", LKnee: "LeftLeg",
       LAnkle: "LeftAnkle", LShoulder: "LeftShoulder",
       LUpperArm: "LeftUpperArm",
       LElbow: "LeftForeArm", LWrist: "LeftHand",
@@ -100,9 +100,11 @@ export class Athlete {
       "LHip",
       "LKnee",
       "LAnkle",
+      "LFoot",
       "RHip",
       "RKnee",
       "RAnkle",
+      "RFoot",
       "LShoulder",
       "LUpperArm",
       "LElbow",
@@ -330,6 +332,7 @@ export class Athlete {
       this.competitionDirector = new SuperGRacePoseDirector(this, equipment);
     }
   }
+  resetCompetitionPose() { this.competitionDirector?.reset(); }
   getCompetitionDiagnostics(): SGDirectorDiagnostics | null {
     return this.competitionDirector?.getDiagnostics() ?? null;
   }

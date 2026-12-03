@@ -1,3 +1,13 @@
+## 2 décembre 2026 — Passage du soigneur au départ
+
+Pendant le plan du dossard 41, le soigneur traverse le fond de la cabine avec son sac. La position et la foulée viennent du même clip de marche. Les flexions du réserviste suivent le temps du compte à rebours. Le bandeau français indique le dossard filmé. La vérification locale couvre les 221 tests unitaires, la compilation et l’audit des ressources. Les contrôles de cadrage sur ordinateur et en portrait se trouvent dans `tests/browser/worldcup-start-{tv,mobile}.spec.ts`.
+
+Le plan montre les deux chaussures en entier. Entre la pose debout et la flexion mesurée, le bassin descend de 7,5 cm et les fixations se déplacent de moins d’un millimètre. Les skis suivent la pente de la cabine. En portrait, le chronomètre de course et les commandes laissent le cadre libre pendant l’échauffement. Les commandes reviennent trois secondes avant le départ. Ces vérifications ont été effectuées sous Chromium, dont un essai à 390 × 844 pixels. L’essai sur Safari iPhone reste à réaliser. [Capture en portrait](references/athlete-superg/depart-soigneur-portrait.jpg)
+
+## Athlète de Super-G sur la branche de validation
+
+Le nouveau skieur est intégré à la course de Cortina, à ses collisions, à ses caméras et à sa lecture des replays. La course automatique d’essai a franchi les 42 portes en 179,86 s. Les essais des articulations couvrent sept vitesses entre 0 et 140 km/h. Les fichiers sources Blender et les deux GLB équipés figurent dans la branche. GitHub Actions a terminé la compilation, l’audit des assets, les tests unitaires et les tests navigateur. [Vérification du code du skieur](https://github.com/raphtd38-oss/alpine-ski-pro/actions/runs/46823007700). La publication officielle reste soumise à la revue visuelle du propriétaire. [Documentation, mesures et limites](ATHLETE_SUPERG.md)
+
 ## 26 novembre 2026 — Nouveau départ Super-G TV de 10 secondes (PR #60)
 
 - La séquence de départ dure **dix secondes réelles avant le GO** : 2 s d'établissement, 2,6 s de réserviste, 2,4 s d'entraîneurs, 1,2 s de chronométrage, 1,8 s de concentration. Le portillon et le chronométrage de course restent physiques, **indépendants de cette réalisation TV**.

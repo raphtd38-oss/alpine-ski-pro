@@ -45,6 +45,8 @@ export class Renderer {
   private lastBroadcastShotId = -1;
   private lastTVStartShotId = -1;
   private readonly startTVOverlay: HTMLDivElement;
+  private readonly startTVSubject = document.createElement("strong");
+  private readonly startTVClock = document.createElement("span");
   smoothedLook: pc.Vec3 | null = null;
   /** Camera world position before local chatter offset, to avoid shake drift. */
   cleanCameraPos: pc.Vec3 | null = null;
@@ -97,6 +99,11 @@ export class Renderer {
     this.startTVOverlay = document.createElement("div");
     this.startTVOverlay.id = "worldcup-tv-start-lowerthird";
     this.startTVOverlay.setAttribute("aria-hidden", "true");
+    const eventLabel = document.createElement("span");
+    eventLabel.className = "tv-event";
+    eventLabel.textContent = "Direct · Cortina Super-G";
+    this.startTVClock.className = "tv-clock";
+    this.startTVOverlay.append(eventLabel, this.startTVSubject, this.startTVClock);
     document.body.appendChild(this.startTVOverlay);
     this.sun.addComponent("light", {
       type: "directional",
@@ -136,7 +143,8 @@ export class Renderer {
     if (requested !== "classic") {
       const variant = mobile ? "mobile" : "full";
       const racer = new pc.Asset("Original seamless Super-G racer " + variant, "container", {
-        url: import.meta.env.BASE_URL + "assets/racer/seamless-" + variant + ".glb",
+        url: import.meta.env.BASE_URL + "assets/racer/" +
+          (requested === "seamless" ? "seamless-" : "athlete-") + variant + ".glb",
       });
       try {
         await new Promise<void>((resolve, reject) => {
@@ -304,6 +312,8 @@ export class Renderer {
       ? planStartBroadcast(f.startPhase, f.z) : null;
     const previousStartShot = this.lastTVStartShotId;
     document.body.classList.toggle("tv-start-active", Boolean(tvStart));
+    document.body.classList.toggle("tv-prestart", Boolean(tvStart && tvStart.name !== "launch"));
+    document.body.classList.toggle("tv-presenting", Boolean(tvStart && (f.startPhase ?? 0) < -3));
     if (tvStart) {
       this.lastTVStartShotId = tvStart.id;
       broadcastCut = previousStartShot !== tvStart.id;
@@ -311,10 +321,9 @@ export class Renderer {
       const countdown = f.startPhase !== undefined && f.startPhase < 0;
       const timerText = countdown
         ? "T − " + Math.max(0, Math.ceil(-f.startPhase!))
-        : "+" + Math.max(0, f.t).toFixed(2);
-      this.startTVOverlay.textContent =
-        "● DIRECT   SUPER-G  |  CORTINA    DOSSARD 27    " + timerText +
-        "   •   " + tvStart.name.toUpperCase().replace(/-/g, " ");
+        : f.t > 0 ? "+" + f.t.toFixed(2).replace(".", ",") : "TOP";
+      if (broadcastCut) this.startTVSubject.textContent = tvStart.caption;
+      if (this.startTVClock.textContent !== timerText) this.startTVClock.textContent = timerText;
     } else {
       this.lastTVStartShotId = -1;
       if (previousStartShot >= 0) broadcastCut = true;
@@ -494,8 +503,9 @@ export class Renderer {
       ? (crashCam ? 56 : 76) :
       crashCam ? 54 : (tvStart || this.cameraMode === 3)
         ? broadcastFov : speedFov(this.cameraMode === 0 ? 51 : 55, speed);
-    this.camera.camera!.fov += (targetFov - this.camera.camera!.fov) *
-      (1 - Math.exp(-dt * 5));
+    const lens = this.camera.camera!;
+    lens.fov = tvStart && broadcastCut ? targetFov :
+      lens.fov + (targetFov - lens.fov) * (1 - Math.exp(-dt * 5));
     this.athlete.root.enabled = this.menu || this.cameraMode !== 2 || crashCam;
     // Optional CC0 scenery has camera-range LOD with hysteresis; the
     // original cheap batched alpine background remains continuously visible.

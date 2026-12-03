@@ -38,21 +38,49 @@ test("real World Cup start paddock stages television cameras, people and live ti
   expect(state.startGateOpened).toBe(false);
   const tv=page.locator("#worldcup-tv-start-lowerthird");
   await expect(tv).toHaveClass(/active/);
-  await expect(tv).toContainText("ESTABLISHING");
+  await expect(tv).toContainText("Cabine de départ");
   await page.screenshot({path:"test-results/worldcup-start-tv-establishing.png"});
-  console.info("[TV_STAGE_QA:establishing]",JSON.stringify(
-    await page.evaluate(()=>(window as any).__ski.getStartStageDiagnostics())));
+  const opening=await page.evaluate(()=>(window as any).__ski.getStartStageDiagnostics());
+  console.info("[TV_STAGE_QA:establishing]",JSON.stringify(opening));
   await page.evaluate(()=>(window as any).__ski.step(300,
     {steer:0,tuck:false,brake:false,jump:false}));
   await page.waitForTimeout(400);
-  await expect(tv).toContainText("ATHLETE QUEUE");
+  await expect(tv).toContainText("Dossard 41 · Échauffement");
   await page.screenshot({path:"test-results/worldcup-start-tv-athletes-queue.png"});
-  console.info("[TV_STAGE_QA:athletes-queue]",JSON.stringify(
-    await page.evaluate(()=>(window as any).__ski.getStartStageDiagnostics())));
-  await page.evaluate(()=>(window as any).__ski.step(400,
+  const queue=await page.evaluate(()=>(window as any).__ski.getStartStageDiagnostics());
+  expect(queue.physio.visible).toBe(true);
+  expect(queue.physio.actualHead[2]).toBeLessThan(queue.nextRacer.actualHead[2]-.65);
+  // Cross a loop boundary of the actual walk clip. The head and feet must
+  // advance along the rear aisle instead of jumping back to the first step.
+  await page.evaluate(()=>(window as any).__ski.step(120,
+    {steer:0,tuck:false,brake:false,jump:false}));
+  await page.waitForFunction(x=>(window as any).__ski.getStartStageDiagnostics()
+    .physio.actualHead[0]>x+.5,queue.physio.actualHead[0]);
+  const passage=await page.evaluate(()=>(window as any).__ski.getStartStageDiagnostics());
+  console.info("[TV_STAGE_QA:athletes-queue]",JSON.stringify(passage));
+  expect(opening.waitingPelvisY-passage.waitingPelvisY).toBeGreaterThan(.05);
+  expect(opening.waitingSkis).toHaveLength(2);
+  for(const [index,ski] of opening.waitingSkis.entries()){
+    for(const frame of [queue,passage]){
+      const observed=frame.waitingSkis[index];
+      expect(observed.clearance).toBeCloseTo(.008,3);
+      for(const axis of [0,1,2])
+        expect(Math.abs(observed.position[axis]-ski.position[axis])).toBeLessThan(.001);
+      expect(observed.screen[1]).toBeLessThan(frame.canvas[1]-38);
+    }
+  }
+  expect(passage.physio.actualHead[0]-queue.physio.actualHead[0]).toBeLessThan(1.25);
+  const [px,py,depth]=passage.physio.actualHeadScreen;
+  expect(depth).toBeGreaterThan(0);
+  expect(px).toBeGreaterThan(10);
+  expect(px).toBeLessThan(passage.canvas[0]-10);
+  expect(py).toBeGreaterThan(10);
+  expect(py).toBeLessThan(passage.canvas[1]-10);
+  await page.screenshot({path:"test-results/worldcup-start-tv-physio.png"});
+  await page.evaluate(()=>(window as any).__ski.step(280,
     {steer:0,tuck:false,brake:false,jump:false}));
   await page.waitForTimeout(400);
-  await expect(tv).toContainText("COACHES");
+  await expect(tv).toContainText("Les entraîneurs");
   await page.screenshot({path:"test-results/worldcup-start-tv-coach-encouragement.png"});
   const cast=await page.evaluate(
     ()=>(window as any).__ski.getStartStageDiagnostics());
@@ -76,14 +104,14 @@ test("real World Cup start paddock stages television cameras, people and live ti
   await page.evaluate(()=>(window as any).__ski.step(190,
     {steer:0,tuck:false,brake:false,jump:false}));
   await page.waitForTimeout(400);
-  await expect(tv).toContainText("TECHNICAL TIMING");
+  await expect(tv).toContainText("Chronométrage");
   await page.screenshot({path:"test-results/worldcup-start-tv-technical-timing.png"});
   console.info("[TV_STAGE_QA:technical-timing]",JSON.stringify(
     await page.evaluate(()=>(window as any).__ski.getStartStageDiagnostics())));
   await page.evaluate(()=>(window as any).__ski.step(120,
     {steer:0,tuck:false,brake:false,jump:false}));
   await page.waitForTimeout(400);
-  await expect(tv).toContainText("STARTER CLOSEUP");
+  await expect(tv).toContainText("Dossard 27 · Au portillon");
   await page.screenshot({path:"test-results/worldcup-start-tv-starter-closeup.png"});
   console.info("[TV_STAGE_QA:starter-closeup]",JSON.stringify(
     await page.evaluate(()=>(window as any).__ski.getStartStageDiagnostics())));
@@ -92,16 +120,20 @@ test("real World Cup start paddock stages television cameras, people and live ti
   await page.evaluate(()=>(window as any).__ski.step(290,
     {steer:0,tuck:false,brake:false,jump:false}));
   await page.waitForTimeout(400);
-  await expect(tv).toContainText("LAUNCH");
+  await expect(tv).toContainText("Dossard 27 · En piste");
   await page.screenshot({path:"test-results/worldcup-start-tv-launch.png"});
   const launched=await page.evaluate(()=>(window as any).__ski.getState());
+  await expect(page.locator(".race-bottom")).toBeVisible();
   expect(launched.phase).toBe("racing");
   expect(launched.startGateOpened).toBe(true); // actual 20° wand triggered by this point
   expect(launched.startGateImpulseTime).not.toBeNull();
+  expect((await page.evaluate(()=>(window as any).__ski.getStartStageDiagnostics())).physio.visible)
+    .toBe(false);
   await page.evaluate(()=>(window as any).__ski.step(500,
     {steer:0,tuck:true,brake:false,jump:false}));
   await page.waitForTimeout(300);
   await expect(tv).not.toHaveClass(/active/);
+  await expect(page.locator(".timing")).toBeVisible();
   const after=await page.evaluate(()=>(window as any).__ski.getState());
   expect(after.z).toBeGreaterThan(14);
   expect(errors).toEqual([]);

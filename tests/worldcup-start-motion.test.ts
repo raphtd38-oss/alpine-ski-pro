@@ -24,10 +24,10 @@ describe("articulated World Cup start-area actors",()=>{
     expect(Math.abs(phases[3].pelvisRoll)).toBeGreaterThan(1);
     expect(phases[4].leftElbow).toBeLessThan(phases[5].leftElbow-10);
   });
-  it("choreographs the waiting competitor within the real 3-second countdown",()=>{
-    const scan=waitingAthletePose(.4,0,-2.6);
-    const arms=waitingAthletePose(.9,0,-2.0);
-    const flex=waitingAthletePose(1.6,0,-1.40);
+  it("times the reserve's knee bend to the queue shot on every restart",()=>{
+    const scan=waitingAthletePose(.4,0,-10);
+    const arms=waitingAthletePose(.9,0,-8.8);
+    const flex=waitingAthletePose(1.6,0,-6.8);
     const finish=waitingAthletePose(2.8,0,-.20);
     expect(scan.beat).toBe("scan");
     expect(arms.beat).toBe("shoulders");
@@ -36,7 +36,10 @@ describe("articulated World Cup start-area actors",()=>{
     expect(Math.abs(arms.leftShoulderPitch-scan.leftShoulderPitch))
       .toBeGreaterThan(5);
     expect(flex.kneePitch).toBeLessThan(scan.kneePitch-3);
-    expect(flex.leftKneeOffset).not.toBeCloseTo(flex.rightKneeOffset,2);
+    expect(waitingAthletePose(83,0,-6.8)).toEqual(flex);
+    const before=waitingAthletePose(10,0,-3.001);
+    const after=waitingAthletePose(10,0,-2.999);
+    expect(Math.abs(after.leftElbow-before.leftElbow)).toBeLessThan(1);
     for(const p of [scan,arms,flex,finish]){
       for(const [key,value] of Object.entries(p)){
         if(key==="beat")continue;
