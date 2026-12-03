@@ -279,3 +279,8 @@ Le but est un simulateur de ski de grande qualité, amélioré sur le même dép
 **Conditions avant publication** : CI vert comprenant tests de squelette, `npm run build`, Chromium desktop et mobile ; captures TV revues à des moments clés, skis en appui et absence d'interpénétrations ; comparaison visuelle sérieuse avec la vidéo du propriétaire. En cas d'échec, corriger avant fusion. La vidéo ne fournit pas de relevé dimensionnel extérieur, donc la toiture n'est pas une copie géométrique certifiée.
 
 **À poursuivre après** : vraies captures mocap de skieurs autorisées commercialement, retarget et IK deux pieds/deux mains plus robustes, patrouille d'officiels avec props synchronisés, transition caméra plus longue si une phase de présentation dédiée est ajoutée au moteur de départ. Ne pas revendiquer « photoréaliste AAA » sans preuve visuelle et benchmark matériel.
+
+## 3 décembre 2026 — Commandes tactiles
+
+- [x] Permettre de freiner et tourner simultanément en portrait et en paysage, avec relâchement indépendant des deux pouces.
+- [ ] Lors d’un prochain essai sur iPhone physique, vérifier le confort d’accès au frein en paysage. Les vérifications automatisées utilisent Chromium tactile.

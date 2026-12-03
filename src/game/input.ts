@@ -13,8 +13,9 @@ export function steeringFromAnalog(axis: number): number {
 }
 export class Input {
   keys = new Set<string>();
-  touchSteer = 0;
-  touchBrake = false;
+  private readonly touches = {
+    left: new Set<number>(), right: new Set<number>(), brake: new Set<number>(),
+  };
   onAction: (key: string) => void = () => {};
   constructor() {
     window.addEventListener("keydown", (e) => {
@@ -30,11 +31,23 @@ export class Input {
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => this.clear());
+    for (const action of ["left", "right", "brake"] as const) {
+      const button = document.querySelector<HTMLElement>(`#touch-controls [data-touch="${action}"]`);
+      if (!button) continue;
+      const pointers = this.touches[action];
+      button.addEventListener("pointerdown", event => {
+        button.setPointerCapture(event.pointerId);
+        pointers.add(event.pointerId);
+      });
+      const release = (event: PointerEvent) => pointers.delete(event.pointerId);
+      button.addEventListener("pointerup", release);
+      button.addEventListener("pointercancel", release);
+      button.addEventListener("lostpointercapture", release);
+    }
   }
   clear() {
     this.keys.clear();
-    this.touchSteer = 0;
-    this.touchBrake = false;
+    for (const pointers of Object.values(this.touches)) pointers.clear();
   }
   sample(): Controls {
     let steer = steeringFromDirections(
@@ -43,7 +56,7 @@ export class Input {
     );
     let tuck = this.keys.has("KeyW") || this.keys.has("ArrowUp"),
       brake =
-        this.touchBrake || this.keys.has("KeyS") || this.keys.has("ArrowDown"),
+        this.touches.brake.size > 0 || this.keys.has("KeyS") || this.keys.has("ArrowDown"),
       jump = this.keys.has("Space");
     const pad = navigator.getGamepads?.()[0];
     if (pad) {
@@ -52,6 +65,7 @@ export class Input {
       brake ||= !!pad.buttons[6]?.pressed;
       jump ||= !!pad.buttons[0]?.pressed;
     }
-    return { steer: steer || this.touchSteer, tuck, brake, jump };
+    const touchSteer = steeringFromDirections(this.touches.left.size > 0, this.touches.right.size > 0);
+    return { steer: steer || touchSteer, tuck, brake, jump };
   }
 }
