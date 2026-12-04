@@ -1435,9 +1435,11 @@ body.tv-start-active:not(.tv-prestart) #worldcup-tv-start-lowerthird {
   bottom: auto;
 }
 body.tv-start-active .race-brand, body.tv-start-active .timing,
-body.tv-prestart .race-bottom, body.tv-presenting #touch-controls {
+body.tv-prestart .race-bottom {
   visibility: hidden;
 }
+body.tv-presenting #touch-controls { opacity: .68; }
+body.tv-presenting #touch-controls:has(button:active) { opacity: 1; }
 body.tv-start-active #countdown { opacity: 0; }
 
 @media (orientation: landscape) and (max-height: 540px) {

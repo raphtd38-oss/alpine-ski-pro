@@ -59,6 +59,7 @@ test("the live chase keeps the racer and gate in sight at 15 and 60 rendered fra
 test("seeking backwards restores the gate on approach and clears touch steering in replay", async ({ page }) => {
   await page.goto("/?quality=low&racer=mobile&renderer=webgl2&anatomie=1");
   await expect(page.locator("#loading")).toHaveCount(0, { timeout: 100000 });
+  await page.locator("#athlete-inspection:not([open]) summary").click();
   await page.locator('[name="driver"]').check();
   await page.locator('[name="orbit"]').uncheck();
   await page.locator("#athlete-inspection summary").click();

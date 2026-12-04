@@ -80,7 +80,10 @@ test("holding Schuss tucks the racer and matches keyboard speed on the same desc
   await reset();
   const coasting = await descend();
   await reset();
+  await expect(page.locator("body")).toHaveClass(/tv-presenting/);
+  await expect(page.locator('[data-touch="tuck"]')).toBeVisible();
   await touch("touchStart", tuck);
+  expect(await page.evaluate(() => (window as any).__ski.getControls().tuck)).toBe(true);
   const tucked = await descend();
   expect(tucked.speedKmh).toBeGreaterThan(coasting.speedKmh);
   expect(tucked.distanceZ).toBeGreaterThan(coasting.distanceZ);
