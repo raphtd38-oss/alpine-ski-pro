@@ -1,10 +1,10 @@
 # Observer le skieur de Super-G à Cortina
 
-La branche `test/athlete-superg` intègre l’athlète dans la course de Cortina. Elle part de la version du départ TV `f680bdf`. Le joueur pilote les mêmes skis sur les 42 portes. Les deux fichiers Blender restent dans le dépôt et seuls les assets de jeu entrent dans la compilation web.
+Le dossard 27 dispute le Super-G de Cortina sur le tracé de 42 portes, depuis le départ télévisé jusqu’à la cellule d’arrivée. Les deux fichiers Blender restent dans le dépôt et seuls les assets de jeu entrent dans la compilation web.
 
 ## Jouer et inspecter
 
-[Ouvrir la version privée jouable avec l’inspection](https://alpine-ski-pro-athlete.rtd67ck.chatgpt.site/?anatomie=1) · [Comparer les captures avant et après](references/athlete-superg/README.md)
+[Ouvrir l’inspection dans le jeu](https://raphtd38-oss.github.io/alpine-ski-pro/?anatomie=1) · [Comparer les poses](references/athlete-superg/README.md) · [Voir le cadrage en course](references/course-cortina/README.md)
 
 Lancer `npm ci`, puis `npm run dev`. Ouvrir `/?anatomie=1` et toucher **Prendre le départ**. Ouvrir **Analyse du skieur** pour tourner autour du coureur, régler la hauteur et la distance, ou superposer le squelette. Le trait orange représente la réaction normale de la neige et la croix rose situe le centre de masse corporel estimé. L’option **Pilote d’essai** fait parcourir le tracé avec les mêmes commandes que le joueur. Les essais en mode anatomie sont exclus des records.
 

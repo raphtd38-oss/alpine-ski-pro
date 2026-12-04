@@ -18,6 +18,7 @@ import { createCortinaEnvironment } from "./cortina-environment-light";
 import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
 import { AdaptiveQuality } from "../game/performance";
 import { cameraShake, speedFov } from "../game/camera-rig";
+import { trainingLineX } from "../game/guide";
 import { planSuperGBroadcastShot, broadcastFlightFraming } from "./superg-broadcast-shot";
 import { planStartBroadcast } from "./worldcup-start-broadcast";
 import { HUMAN_START_ASSETS } from "./start-human-actors";
@@ -50,6 +51,7 @@ export class Renderer {
   smoothedLook: pc.Vec3 | null = null;
   /** Camera world position before local chatter offset, to avoid shake drift. */
   cleanCameraPos: pc.Vec3 | null = null;
+  private chaseAnchor: pc.Vec3 | null = null;
   quality: Quality = "high";
   weather: Weather = "clear";
   menu = true;
@@ -187,7 +189,7 @@ export class Renderer {
     // The static AssetSmith statue has no joints and is intentionally hidden
     // in gameplay; do not waste 4 MB and GLB parse time on every iPhone start.
     // Keep an explicit opt-in for asset inspection / future rigging.
-    const inspectAssetSmith=new URLSearchParams(
+    const inspectAssetSmith = import.meta.env.DEV && new URLSearchParams(
       window.location.search).has("debug-assetsmith");
     [this.realCoachAsset,this.assetSmithWaitingSkierAsset] = await Promise.all([
       loadStartActor("Ethan 80-bone Rocketbox coach",HUMAN_START_ASSETS.coach),
@@ -257,6 +259,7 @@ export class Renderer {
     this.startTVOverlay.classList.remove("active");
     this.smoothedLook = null;
     this.cleanCameraPos = null;
+    this.chaseAnchor = null;
   }
   update(
     s: SkierState,
@@ -410,14 +413,12 @@ export class Renderer {
       );
     } else {
       const inStartHouse = this.course.id === "SG" && f.z < 12;
-      // The published browser captures showed the athlete filling only ~10%
-      // of screen height; subtle knee and glove motion was invisible.
-      // Camera points primarily at the rider, not 4 metres past him.
-      // Speed-sensitive look-ahead remains for the next Super-G gate.
       const speedChase = this.course.id === "SG" && this.cameraMode === 0;
       const distance = inStartHouse ? 3.95 :
+        speedChase ? 3.45 + Math.min(speed, 45) * 0.012 :
+        this.course.id === "SG" ? 2.85 :
         this.cameraMode === 1 ? 3.65 :
-        speedChase ? 4.65 + speed * 0.026 : 8.6 + speed * 0.065;
+        8.6 + speed * 0.065;
       eye = target.clone().sub(forward.clone().mulScalar(distance));
       if (speedChase && !inStartHouse) {
         // Slight outward tracking shot exposes both steel edges and the spray
@@ -427,14 +428,23 @@ export class Renderer {
         eye.z -= Math.sin(f.heading) * bank * 0.43;
       }
       eye.y = y + (inStartHouse ? 2.35 :
-        speedChase ? 2.45 : this.cameraMode === 1 ? 2.2 : 5);
+        speedChase ? 2.15 : this.cameraMode === 1 ? 2.2 : 5);
       const lookAhead = inStartHouse ? 1.05 :
-        speedChase ? 2.05 : this.cameraMode === 1 ? 1.35 : 6.5;
+        speedChase ? 1.25 : this.cameraMode === 1 ? 1.35 : 6.5;
       look = target.clone().add(new pc.Vec3(
         s.vx * (speedChase ? 0.07 : 0.12),
         speedChase ? -0.12 : -0.3,
         lookAhead,
       ));
+      if (speedChase && !inStartHouse) {
+        // Lead the eyes toward the line visible beyond the tips of the skis.
+        // The player can ski away from it without rotating the camera sideways.
+        const horizon = Math.max(14, Math.min(35, speed * 1.1));
+        const aheadZ = f.z + forward.z * horizon;
+        const lineOffset = trainingLineX(this.course, aheadZ) - (f.x + forward.x * horizon);
+        look.x = f.x + forward.x * lookAhead + Math.max(-0.55, Math.min(0.55, lineOffset * 0.06));
+        look.z = f.z + forward.z * lookAhead;
+      }
     }
     // Dedicated side-on crash cinematography, automatically restored after
     // the racer gets back to their skis. Works even if first-person was active.
@@ -460,8 +470,13 @@ export class Renderer {
     // deterministic physics ticks at once, the camera must cut to the racer
     // rather than smoothing across hundreds of metres for several seconds.
     // In normal 60Hz gameplay the position delta is only a few centimetres.
+    const tracking = this.course.id === "SG" && !this.menu && !tvStart && !crashCam && this.cameraMode < 2;
+    const travel = tracking && this.chaseAnchor ? target.clone().sub(this.chaseAnchor) : null;
+    const cutTracking = tracking && (!travel || travel.lengthSq() > 12 * 12);
+    this.chaseAnchor = tracking ? target : null;
     const current = this.cleanCameraPos ?? this.camera.getPosition();
     const snap = !this.cameraReady ||
+      cutTracking ||
       (broadcastCut && !crashCam) ||
       (crashCam && crashElapsed < 0.05) ||
       (this.cameraMode === 2 && !crashCam) ||
@@ -473,7 +488,13 @@ export class Renderer {
     } else {
       const chaseBlend = 1 - Math.exp(-dt * (this.menu ? 2 : 7));
       const focusBlend = 1 - Math.exp(-dt * (this.menu ? 2 : 9));
-      const from = this.cleanCameraPos ?? this.camera.getPosition();
+      // Damp changes of viewing angle in the athlete's moving frame. Filtering
+      // world coordinates also delayed the camera by several metres at race speed.
+      const from = current.clone();
+      if (travel) {
+        from.add(travel);
+        this.smoothedLook?.add(travel);
+      }
       this.camera.setPosition(from.clone().lerp(from, eye, chaseBlend));
       if (!this.smoothedLook) this.smoothedLook = look.clone();
       else this.smoothedLook.lerp(this.smoothedLook, look, focusBlend);
@@ -514,6 +535,7 @@ export class Renderer {
   changeCamera() {
     this.cameraMode = (this.cameraMode + 1) % CAMERAS.length;
     this.cameraReady = false;
+    this.chaseAnchor = null;
     this.lastBroadcastShotId = -1;
     return CAMERAS[this.cameraMode];
   }

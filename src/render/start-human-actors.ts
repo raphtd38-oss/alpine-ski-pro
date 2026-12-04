@@ -27,7 +27,7 @@ export function staffTVClip(
 
 export const HUMAN_START_ASSETS = Object.freeze({
   coach: "assets/start/coach-ethan.glb",
-  skier: "assets/start/waiting-skier-assetsmith.glb",
+  skier: "artwork/references/waiting-skier-assetsmith.glb",
   coachSha256: "88b282a080bc1d35d17f9b428afdd14404abda84e0f651424db4fa7e1dbb6ce5",
   skierSha256: "4bede6e0266f5343fd375868c1c8a0e5a4840ddff19290e136a620951300dd66",
 });

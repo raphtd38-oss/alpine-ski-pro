@@ -155,7 +155,7 @@ async function boot() {
       training
         ? "Entraînement · sans classement"
         : race.course.id === "SG"
-          ? "Super-G · 4 piquets et 2 fanions par porte"
+          ? "Cortina · Super-G"
           : "Passez entre les portes du Super-G",
     );
     void audio
@@ -339,13 +339,23 @@ async function boot() {
     const surface = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     ui.text("surface-label", snowLabel(surface));
     ui.text("fps-meter", `${Math.round(renderer.fps)} FPS · RENDU ${Math.round(renderer.renderScale * 100)}%`);
-    const upcoming = race.course.gates[race.nextGate];
+    let nextGate = race.nextGate;
+    let passedGates = nextGate - race.missed;
+    if (replaying) {
+      nextGate = 0;
+      passedGates = 0;
+      while (nextGate < race.course.gates.length && race.course.gates[nextGate].z <= state.z) {
+        if (race.gateStatus[nextGate] === "passed") passedGates++;
+        nextGate++;
+      }
+    }
+    const upcoming = race.course.gates[nextGate];
     ui.text("next-gate", upcoming
-      ? `PORTE ${String(race.nextGate + 1).padStart(2, "0")} · ${Math.max(0, Math.round(upcoming.z - state.z))} m`
+      ? `PORTE ${String(nextGate + 1).padStart(2, "0")} · ${Math.max(0, Math.round(upcoming.z - state.z))} m`
       : "ARRIVÉE · DERNIÈRE LIGNE DROITE");
     ui.text(
       "gates",
-      `${race.nextGate - race.missed} / ${race.course.gates.length}`,
+      `${passedGates} / ${race.course.gates.length}`,
     );
     ui.text(
       "race-status",
@@ -377,8 +387,9 @@ async function boot() {
           ? "GO"
           : "",
     );
-    if (race.splits.length) {
-      const index = race.splits.length - 1,
+    const splitCount = replaying ? race.splits.filter(t => t <= replayTime).length : race.splits.length;
+    if (splitCount) {
+      const index = splitCount - 1,
         current = race.splits[index],
         reference = progress.data.records[settings.course]?.[0]?.splits[index];
       const difference =
@@ -389,7 +400,7 @@ async function boot() {
         "split",
         `INTER ${index + 1}  ${formatTime(current)}${difference}`,
       );
-    }
+    } else if (replaying) ui.text("split", "REPLAY");
     (document.querySelector("#progress") as HTMLElement).style.width =
       `${Math.min(100, (state.z / race.course.length) * 100)}%`;
     (document.querySelector("#speed-bar") as HTMLElement).style.width =

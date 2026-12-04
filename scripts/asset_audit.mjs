@@ -43,7 +43,7 @@ manifest.set("public/assets/start/coach-ethan.glb", {
   max: 13_101_540,
   sha256: "88b282a080bc1d35d17f9b428afdd14404abda84e0f651424db4fa7e1dbb6ce5",
 });
-manifest.set("public/assets/start/waiting-skier-assetsmith.glb", {
+manifest.set("artwork/references/waiting-skier-assetsmith.glb", {
   source: "User-provided AssetSmith static skier 22/11/2026; floor trimmed & texture reduced, no skeleton",
   license: "Owner-provided; verify AssetSmith distribution terms before commercial sale",
   exact: 3_919_020,
@@ -118,6 +118,7 @@ function inspectGLB(bytes) {
   };
 }
 scan("public/assets");
+scan("artwork/references");
 for (const name of files) {
   const registered = manifest.get(name);
   if (!registered) {

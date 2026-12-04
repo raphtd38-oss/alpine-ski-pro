@@ -1,22 +1,19 @@
 import type { Course } from "./types";
 import { courseCenterX } from "./course";
 
-/** Advisory skiing line for training only, not an autopilot.
- * Piecewise cubic Hermite interpolation follows the center of each gate while
+/** Piecewise cubic Hermite interpolation follows the center of each gate while
  * maintaining a smooth tangent on either side of gate crossings.
  */
 export function trainingLineX(course: Course, z: number): number {
-  const points = [
-    { x: 0, z: 3 },
-    ...course.gates.map((g) => ({ x: g.x, z: g.z })),
-    { x: courseCenterX(course.length, course), z: course.length },
-  ];
   const target = Math.max(3, Math.min(course.length, Number.isFinite(z) ? z : 3));
+  const { gates } = course;
+  const start = { x: 0, z: 3 };
+  const finish = { x: courseCenterX(course.length, course), z: course.length };
   let i = 0;
-  while (i < points.length - 2 && target > points[i + 1].z) i++;
-  const a = points[i], b = points[i + 1];
-  const prev = points[Math.max(0, i - 1)];
-  const next = points[Math.min(points.length - 1, i + 2)];
+  while (i < gates.length && target > gates[i].z) i++;
+  const a = gates[i - 1] ?? start, b = gates[i] ?? finish;
+  const prev = gates[i - 2] ?? start;
+  const next = gates[i + 1] ?? finish;
   const length = Math.max(0.001, b.z - a.z);
   const u = Math.max(0, Math.min(1, (target - a.z) / length));
   const m0 = (b.x - prev.x) / Math.max(0.001, b.z - prev.z);

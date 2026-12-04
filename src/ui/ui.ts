@@ -2,6 +2,10 @@ import { COURSES, EQUIPMENT } from "../game/course";
 import { formatTime } from "../game/race";
 import type { Progress } from "../game/storage";
 import type { Discipline, Quality, Weather, Result } from "../game/types";
+import rocketboxNotice from "../../docs/licenses/Rocketbox-MIT.txt?url&no-inline";
+import playcanvasNotice from "../../docs/licenses/PlayCanvas-MIT.txt?url&no-inline";
+import barlowNotice from "../../docs/licenses/Barlow-OFL.txt?url&no-inline";
+import condensedNotice from "../../docs/licenses/BarlowCondensed-OFL.txt?url&no-inline";
 const launchIcon =
   '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 19 19 5M5 5h14v14"/></svg>';
 const checkIcon =
@@ -85,6 +89,8 @@ export class UI {
   }
   setReplayUI(on: boolean) {
     this.el.querySelector<HTMLElement>("#replay-controls")!.hidden = !on;
+    this.el.querySelector<HTMLElement>("#touch-controls")!.hidden = on;
+    this.hud.classList.toggle("in-replay", on);
     if (on) {
       this.el.querySelectorAll("[data-replay-speed]").forEach((b) =>
         b.classList.toggle("active", (b as HTMLElement).dataset.replaySpeed === "1"),
@@ -156,7 +162,7 @@ export class UI {
           )
           .join(
             "",
-          )}</div><p class="footnote">Musique, impacts et public créés avec <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>. La fluidité automatique ajuste légèrement la résolution et les ombres uniquement si nécessaire, sans limiter les FPS ; les décors et les animations restent visibles. Le choix Élevé ou Ultra détermine le niveau graphique maximal. La brume réduit la visibilité et l’adhérence. Une course en cours recommence si le rendu est reconstruit.</p><button id="apply" class="primary">APPLIQUER <span>${checkIcon}</span></button>`,
+          )}</div><p class="footnote">Musique, impacts et public créés avec <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>. La fluidité automatique ajuste légèrement la résolution et les ombres uniquement si nécessaire, sans limiter les FPS ; les décors et les animations restent visibles. Le choix Élevé ou Ultra détermine le niveau graphique maximal. La brume réduit la visibilité et l’adhérence. Une course en cours recommence si le rendu est reconstruit.</p><p class="footnote">Licences du jeu · <a href="${rocketboxNotice}" target="_blank" rel="noopener">Personnel de piste</a> · <a href="${playcanvasNotice}" target="_blank" rel="noopener">PlayCanvas</a> · <a href="${barlowNotice}" target="_blank" rel="noopener">Barlow</a> · <a href="${condensedNotice}" target="_blank" rel="noopener">Barlow Condensed</a></p><button id="apply" class="primary">APPLIQUER <span>${checkIcon}</span></button>`,
       );
       this.modal.querySelector("#apply")!.addEventListener("click", () => {
         this.settings.quality = (

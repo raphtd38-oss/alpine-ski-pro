@@ -322,7 +322,7 @@ export class WorldCupStartCompound {
     // Owner AssetSmith file contains a single unrigged statue with no joints.
     // It looks worse than our existing 25-bone racer, therefore hide it from
     // the actual broadcast. Keep an opt-in forensic preview, never default.
-    if(new URLSearchParams(window.location.search).has("debug-assetsmith"))
+    if (import.meta.env.DEV && this.userSkierAsset)
       this.userSuppliedSkier(-1.25,-.56);
     const jobs=[
       // Lead coach takes the clearly visible left-side position formerly
