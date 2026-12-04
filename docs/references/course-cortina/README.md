@@ -1,5 +1,9 @@
 # Le dossard 27 en course à Cortina
 
+[Regarder le passage des portes 6 et 7 (MP4, 5 s)](cortina-en-course.mp4)
+
+Le film suit le dossard 27 de 19,55 à 24,50 s de course, entre 71 et 80 km/h, avec le pilote d’essai. Les 120 images proviennent du canevas de PlayCanvas en qualité Faible et sont encodées à 24 images par seconde. L’interface HTML reste en dehors du canevas. L’extrait est muet.
+
 Sur les deux captures, le skieur descend sans intervention de direction, passe au même endroit à 93,2 km/h et manque la même porte. Le message de disqualification permet de vérifier si le jeu masque le corps. La définition est de 844 × 390 pixels CSS, la qualité graphique est réglée sur Faible et la physique avance à 120 Hz.
 
 | À 14,39 s de course | Version publique du 3 décembre | Candidat avec le dossard 27 |
