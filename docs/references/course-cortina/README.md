@@ -8,6 +8,8 @@ Sur les deux captures, le skieur descend sans intervention de direction, passe a
 | Distance verticale tête–chevilles, projetée dans l’image | 54 px | 112 px |
 | Hauteur relative à l’écran | 14 % | 29 % |
 
+Sur écran tactile, le bouton caméra près de Pause fait défiler les vues Poursuite, Rapprochée, Subjective et Télévision, en course comme en replay.
+
 Le test `tests/browser/race-framing.spec.ts` relance le jeu, fait rouler le même skieur à deux cadences de présentation, puis projette les articulations du maillage et la porte suivante avec la caméra active. Il vérifie aussi le retour en début de replay, le compteur de portes et les commandes tactiles. Les cadences imposées pour cet essai mesurent le cadrage et ne constituent pas un benchmark de téléphone.
 
 Le pilote d’essai du jeu a parcouru les **42 portes** avec zéro faute en **2 min 59,86 s**. Le portillon a déclenché le chronométrage et la cellule d’arrivée a enregistré le passage. Le replay de 5 396 poses a été ouvert à demi-vitesse. Les vues de poursuite, rapprochée, subjective et télévision, ainsi que les trois angles d’inspection, ont été rendus dans PlayCanvas.

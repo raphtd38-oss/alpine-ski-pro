@@ -384,6 +384,12 @@ footer button span {
   justify-content: space-between;
   text-shadow: 0 1px 9px #15384e99;
 }
+.race-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+#change-camera { display: none; }
+@media (max-width: 760px), (any-pointer: coarse) {
+  #change-camera { display: grid; }
+  .race-actions .icon-button { width: 44px; height: 44px; }
+}
 .race-brand {
   font-size: 16px;
   letter-spacing: 1px;
@@ -1461,7 +1467,7 @@ body.tv-start-active #countdown { opacity: 0; }
   .timing small { font-size: 8px; letter-spacing: 1.2px; }
   .timing strong { font-size: 25px; line-height: 1.06; }
   .timing span { font-size: 9px; }
-  .race-top #pause { margin-left: auto; }
+  #hud.in-replay ~ #toast { top: 58px; }
   #toast { top: max(12px, env(safe-area-inset-top)); bottom: auto; padding: 6px 10px; }
   .race-bottom {
     align-items: center;
@@ -1480,7 +1486,7 @@ body.tv-start-active #countdown { opacity: 0; }
     left: max(12px, env(safe-area-inset-left));
     top: max(8px, env(safe-area-inset-top));
     bottom: auto;
-    width: min(560px, calc(100% - 94px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    width: min(560px, calc(100% - 134px - env(safe-area-inset-left) - env(safe-area-inset-right)));
     transform: none;
     padding: 5px 10px;
   }

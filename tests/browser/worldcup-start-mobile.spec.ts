@@ -28,7 +28,12 @@ test("mobile-sized start TV retains next skier, staff and responsive lower-third
   await expect(page.locator("#worldcup-tv-start-lowerthird")).toContainText("Dossard 41");
   await expect(page.locator(".timing")).toBeHidden();
   await expect(page.locator(".race-bottom")).toBeHidden();
-  await expect(page.locator("[data-touch=left]")).toBeHidden();
+  const steering = page.getByRole("button", {name: "Tourner à gauche"});
+  await expect(steering).toBeVisible();
+  await expect(page.locator("[data-touch=tuck]")).toBeVisible();
+  const leftBox = (await steering.boundingBox())!;
+  const captionBox = (await page.locator("#worldcup-tv-start-lowerthird").boundingBox())!;
+  expect(leftBox.y + leftBox.height).toBeLessThan(captionBox.y);
   await expect(page.locator("#pause")).toBeVisible();
   const stage=await page.evaluate(()=>(window as any).__ski.getStartStageDiagnostics());
   for(const person of [stage.nextRacer,stage.physio]){

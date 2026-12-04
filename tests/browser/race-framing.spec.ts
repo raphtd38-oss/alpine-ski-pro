@@ -78,6 +78,11 @@ test("seeking backwards restores the gate on approach and clears touch steering 
   await expect(page.locator("#touch-controls")).toBeHidden();
   await page.locator("#replay-seek").fill("550");
   await expect(page.locator("#gates")).not.toHaveText("0 / 42");
+  const cameraButton = page.getByRole("button", {name: "Changer de caméra"});
+  for (const angle of ["Poursuite", "Rapprochée", "Subjective", "Télévision"]) {
+    await cameraButton.tap();
+    await expect(page.locator("#toast")).toHaveText(angle);
+  }
   await page.locator("#replay-seek").fill("0");
   await expect(page.locator("#gates")).toHaveText("0 / 42");
   await expect(page.locator("#next-gate")).toContainText("PORTE 01");

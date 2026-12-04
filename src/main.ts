@@ -163,6 +163,9 @@ async function boot() {
       .catch(() => ui.toast("Le son est indisponible dans ce navigateur."));
   }
   ui.start = start;
+  ui.changeCamera = () => {
+    if (playing) ui.toast(renderer.changeCamera());
+  };
   ui.restart = () => start(race.training);
   ui.pause = () => {
     if (!playing || paused) return;
@@ -223,7 +226,7 @@ async function boot() {
   };
   input.onAction = (key) => {
     if (key === "KeyR" && playing) ui.restart();
-    if (key === "KeyC" && playing) ui.toast(renderer.changeCamera());
+    if (key === "KeyC") ui.changeCamera();
     if (key === "KeyG" && playing && renderer.world.trainingGuide) {
       renderer.world.trainingGuide.enabled = !renderer.world.trainingGuide.enabled;
       ui.toast(renderer.world.trainingGuide.enabled
