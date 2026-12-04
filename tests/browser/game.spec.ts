@@ -32,6 +32,14 @@ test("renders the Super-G, responds to keys, pauses, restarts and changes suit",
   await page.screenshot({ path: "test-results/menu.png" });
   await page.locator("#play").click();
   await expect(page.locator("#hud")).toBeVisible();
+  // The dedicated TV scenarios exercise the ten-second countdown. Advance its
+  // real fixed steps here so the keyboard test has the same run-up on a software GPU.
+  await page.evaluate(() => {
+    const game = (window as any).__ski;
+    if (game.getState().phase === "countdown") {
+      game.step(1200, { steer: 0, tuck: false, brake: false, jump: false });
+    }
+  });
   // A 200 HTML fallback from Vite must not hide missing production audio.
   await expect.poll(() => audioResponses.length).toBeGreaterThanOrEqual(6);
   await page.waitForFunction(

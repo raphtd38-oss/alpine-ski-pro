@@ -2,6 +2,10 @@ import { COURSES, EQUIPMENT } from "../game/course";
 import { formatTime } from "../game/race";
 import type { Progress } from "../game/storage";
 import type { Discipline, Quality, Weather, Result } from "../game/types";
+import rocketboxNotice from "../../docs/licenses/Rocketbox-MIT.txt?url&no-inline";
+import playcanvasNotice from "../../docs/licenses/PlayCanvas-MIT.txt?url&no-inline";
+import barlowNotice from "../../docs/licenses/Barlow-OFL.txt?url&no-inline";
+import condensedNotice from "../../docs/licenses/BarlowCondensed-OFL.txt?url&no-inline";
 const launchIcon =
   '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 19 19 5M5 5h14v14"/></svg>';
 const checkIcon =
@@ -20,6 +24,7 @@ export interface Settings {
 export class UI {
   start: (training: boolean) => void = () => {};
   pause: () => void = () => {};
+  changeCamera: () => void = () => {};
   resume: () => void = () => {};
   restart: () => void = () => {};
   home: () => void = () => {};
@@ -40,7 +45,7 @@ export class UI {
   <main id="menu"><section class="hero"><div class="eyebrow"><i></i> SAISON 01 · LES ALPES</div><h1>LA MONTAGNE.<br>VOTRE <em>LIGNE.</em></h1><p>Le silence au départ. La morsure des carres.<br>Trouvez votre rythme, laissez votre trace. En entraînement, une ligne de conduite aide à passer les portes.</p><div class="hero-actions"><button class="primary" id="play">PRENDRE LE DÉPART <span>${launchIcon}</span></button><button class="secondary" id="train">S’entraîner</button></div><div class="hint"><span class="key">A</span><span class="key">D</span> pour carver <span class="separator">/</span> <span class="key">W</span> pour la vitesse</div></section>
   <aside class="course-preview"><div class="preview-top"><span>VOTRE PROCHAINE DESCENTE</span><span class="live-dot">●</span></div><div class="course-title"><div><small id="discipline-label">SUPER-G / SG</small><h2 id="course-name">Cortina · Olympia delle Tofane</h2></div><svg class="route-art" viewBox="0 0 70 105"><path d="M45 5C-5 22 75 30 27 47S70 70 22 90" stroke="#f96c48" fill="none" stroke-width="2" stroke-dasharray="4 3"/><circle cx="45" cy="5" r="4" fill="white"/><circle cx="22" cy="90" r="4" fill="#f96c48"/></svg></div><div class="course-stats"><div><strong id="course-gates">42</strong><small>PORTES</small></div><div><strong id="course-length">2 105 <small>m</small></strong><small>DISTANCE</small></div><div><strong id="course-drop">635 <small>m</small></strong><small>DÉNIVELÉ</small></div></div><div class="course-link">UN SEUL OBJECTIF : LE SUPER-G</div></aside>
   <footer><span><i class="status-dot"></i> ALPINE SKI PRO · SUPER-G ONLY <b>·</b> 100 % NAVIGATEUR</span><button data-nav="leaderboard">VOS RECORDS <span>${launchIcon}</span></button><span id="renderer-info">PLAYCANVAS ENGINE</span></footer></main>
-  <section id="hud" hidden><div class="race-top"><div class="race-brand">ALPINE <b>SKI PRO</b><small id="hud-course">CORTINA · OLYMPIA DELLE TOFANE · SG</small></div><div class="timing"><small>TEMPS DE COURSE</small><strong id="time">00:00.00</strong><span id="split">À vous de tracer la ligne</span></div><button id="pause" class="icon-button" aria-label="Pause"><span class="pause-bars"></span></button></div><div id="countdown" aria-live="polite"></div><div id="race-message"></div><div class="race-bottom"><div class="speed"><strong id="speed">0</strong><span>KM/H</span><div class="speed-bar"><i id="speed-bar"></i></div></div><div class="race-instruments"><div class="gate-info"><span>PORTES <strong id="gates">0 / 42</strong></span><span id="race-status">EN PISTE</span></div><div class="course-progress"><i id="progress"></i></div><div class="edge-info"><span id="equipment-label">VELOCITY 205</span><span id="edge-label">CARRES 0°</span><span id="surface-label">NEIGE DAMÉE</span><span id="next-gate">PORTE 01 · 55 m</span></div><div class="race-keys"><span id="fps-meter" aria-label="Images par seconde">FPS —</span><span> A / D &nbsp; DIRECTION <b>·</b> W &nbsp; VITESSE <b>·</b> S &nbsp; FREIN <b>·</b> ESPACE &nbsp; IMPULSION <b>·</b> C &nbsp; CAMÉRA <b>·</b> R &nbsp; RECOMMENCER</span></div></div><div class="altitude"><small>RESTANT</small><strong id="remaining">2105</strong><span>MÈTRES</span></div></div><div id="touch-controls" role="group" aria-label="Commandes tactiles">
+  <section id="hud" hidden><div class="race-top"><div class="race-brand">ALPINE <b>SKI PRO</b><small id="hud-course">CORTINA · OLYMPIA DELLE TOFANE · SG</small></div><div class="timing"><small>TEMPS DE COURSE</small><strong id="time">00:00.00</strong><span id="split">À vous de tracer la ligne</span></div><div class="race-actions"><button id="change-camera" class="icon-button" aria-label="Changer de caméra" title="Changer de caméra"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2.5" y="6" width="12" height="12" rx="2"/><path d="m14.5 10 6-3v10l-6-3z"/></svg></button><button id="pause" class="icon-button" aria-label="Pause"><span class="pause-bars"></span></button></div></div><div id="countdown" aria-live="polite"></div><div id="race-message"></div><div class="race-bottom"><div class="speed"><strong id="speed">0</strong><span>KM/H</span><div class="speed-bar"><i id="speed-bar"></i></div></div><div class="race-instruments"><div class="gate-info"><span>PORTES <strong id="gates">0 / 42</strong></span><span id="race-status">EN PISTE</span></div><div class="course-progress"><i id="progress"></i></div><div class="edge-info"><span id="equipment-label">VELOCITY 205</span><span id="edge-label">CARRES 0°</span><span id="surface-label">NEIGE DAMÉE</span><span id="next-gate">PORTE 01 · 55 m</span></div><div class="race-keys"><span id="fps-meter" aria-label="Images par seconde">FPS —</span><span> A / D &nbsp; DIRECTION <b>·</b> W &nbsp; VITESSE <b>·</b> S &nbsp; FREIN <b>·</b> ESPACE &nbsp; IMPULSION <b>·</b> C &nbsp; CAMÉRA <b>·</b> R &nbsp; RECOMMENCER</span></div></div><div class="altitude"><small>RESTANT</small><strong id="remaining">2105</strong><span>MÈTRES</span></div></div><div id="touch-controls" role="group" aria-label="Commandes tactiles">
     <button data-touch="left" aria-label="Tourner à gauche"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="m6 12 12-8v16Z"/></svg></button>
     <button data-touch="right" aria-label="Tourner à droite"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="m18 12-12-8v16Z"/></svg></button>
     <button data-touch="tuck" aria-label="Schuss, maintenir la position de recherche de vitesse">SCHUSS</button>
@@ -57,6 +62,7 @@ export class UI {
     el.querySelector("#train")!.addEventListener("click", () =>
       this.start(true),
     );
+    el.querySelector("#change-camera")!.addEventListener("click", () => this.changeCamera());
     el.querySelector("#pause")!.addEventListener("click", () => this.pause());
     el.querySelector(".brand")!.addEventListener("click", (e) => {
       e.preventDefault();
@@ -85,6 +91,8 @@ export class UI {
   }
   setReplayUI(on: boolean) {
     this.el.querySelector<HTMLElement>("#replay-controls")!.hidden = !on;
+    this.el.querySelector<HTMLElement>("#touch-controls")!.hidden = on;
+    this.hud.classList.toggle("in-replay", on);
     if (on) {
       this.el.querySelectorAll("[data-replay-speed]").forEach((b) =>
         b.classList.toggle("active", (b as HTMLElement).dataset.replaySpeed === "1"),
@@ -156,7 +164,7 @@ export class UI {
           )
           .join(
             "",
-          )}</div><p class="footnote">Musique, impacts et public créés avec <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>. La fluidité automatique ajuste légèrement la résolution et les ombres uniquement si nécessaire, sans limiter les FPS ; les décors et les animations restent visibles. Le choix Élevé ou Ultra détermine le niveau graphique maximal. La brume réduit la visibilité et l’adhérence. Une course en cours recommence si le rendu est reconstruit.</p><button id="apply" class="primary">APPLIQUER <span>${checkIcon}</span></button>`,
+          )}</div><p class="footnote">Musique, impacts et public créés avec <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>. La fluidité automatique ajuste légèrement la résolution et les ombres uniquement si nécessaire, sans limiter les FPS ; les décors et les animations restent visibles. Le choix Élevé ou Ultra détermine le niveau graphique maximal. La brume réduit la visibilité et l’adhérence. Une course en cours recommence si le rendu est reconstruit.</p><p class="footnote">Licences du jeu · <a href="${rocketboxNotice}" target="_blank" rel="noopener">Personnel de piste</a> · <a href="${playcanvasNotice}" target="_blank" rel="noopener">PlayCanvas</a> · <a href="${barlowNotice}" target="_blank" rel="noopener">Barlow</a> · <a href="${condensedNotice}" target="_blank" rel="noopener">Barlow Condensed</a></p><button id="apply" class="primary">APPLIQUER <span>${checkIcon}</span></button>`,
       );
       this.modal.querySelector("#apply")!.addEventListener("click", () => {
         this.settings.quality = (

@@ -18,6 +18,7 @@ import * as pc from "playcanvas";
 import type { Course, Equipment, Frame } from "../game/types";
 import { gradient, terrainHeight } from "../game/course";
 import { skiSurfaceRotation, minimumSoleClearance } from "./ski-contact-frame";
+import { RacerPhysiology } from "./racer-physiology";
 import { PRO_POLE } from "./equipment-specs";
 import { gateCrashPose } from "./gate-crash-pose";
 import { humanRacerPose } from "./human-racer-pose";
@@ -45,7 +46,7 @@ export interface SGActor {
   visualTuck: number;
 }
 
-interface LegBones {
+export interface LegBones {
   hip: pc.GraphNode;
   knee: pc.GraphNode;
   ankle: pc.GraphNode;
@@ -60,6 +61,10 @@ interface KneeSolution {
 }
 
 export interface SGDirectorDiagnostics {
+  physiology?: ReturnType<RacerPhysiology["sample"]>;
+  segmentErrorM: number;
+  boneScaleError: number;
+  cuffFlexDeg: number[];
   phase: SGPose["phase"];
   pelvisHeightM: number;
   pelvisOffsetM: number;
@@ -161,7 +166,10 @@ export function solve25BoneLegKnee(
   const sideX = side === "L" ? -0.08 : 0.08;
   const pole = new pc.Vec3(sideX, -0.22, -1.0);
   pole.sub(line.clone().mulScalar(pole.dot(line)));
-  if (pole.length() < 0.003) pole.set(0, 0, -1);
+  if (pole.length() < 0.003) {
+    pole.set(1, 0, 0);
+    pole.sub(line.clone().mulScalar(line.x));
+  }
   const bendDirection = normalized(pole, new pc.Vec3(0, 0, -1));
   const kneePelvis = hipPelvis.clone().add(
     line.clone().mulScalar(projected)).add(
@@ -185,7 +193,7 @@ function rotateTo(a: pc.Vec3, b: pc.Vec3): pc.Quat {
  * Finally cancel bone twist at the ankle so the SKI has its own physically
  * sensible heading and edge angle, unlike the old coupled torso/boot roll.
  */
-function positionLeg(
+export function positionSkiLeg(
   pelvis: pc.GraphNode,
   bones: LegBones,
   ankleWorld: pc.Vec3,
@@ -224,11 +232,26 @@ function positionLeg(
   return solution;
 }
 
+export function alignBootCuff(leg: LegBones, cuff: pc.GraphNode | null): number {
+  const shin = leg.knee.getPosition().clone().sub(leg.ankle.getPosition());
+  const local = leg.foot.getRotation().clone().invert().transformVector(shin);
+  const flex = bounded(Math.atan2(-local.z, local.y) * RAD - 21, -5, 9);
+  cuff?.setLocalEulerAngles(-flex, 0, 0);
+  return flex;
+}
+
 export class SuperGRacePoseDirector {
   readonly model = new SuperGCompetitionPose();
   /** Unified biomechanics is default; ?pose=human-v3 and ?pose=legacy are rollbacks. */
   readonly humanMode: boolean;
   readonly reconstructionMode: boolean;
+  private readonly physiology = new RacerPhysiology();
+  private signals?: ReturnType<RacerPhysiology["sample"]>;
+  private readonly cuffFlex = [0, 0];
+  private readonly measuredSegments: { joint: pc.GraphNode; length: number; scale: pc.Vec3 }[];
+  private readonly cuffs: (pc.GraphNode | null)[];
+  private readonly garment?: pc.MorphInstance | null;
+  private readonly face?: pc.MorphInstance | null;
   private readonly humanMotion = new SuperGHumanReconstruction();
   private readonly bones: Record<SkiSide, LegBones>;
   private readonly pelvis: pc.GraphNode;
@@ -267,6 +290,15 @@ export class SuperGRacePoseDirector {
       if (!node) throw new Error("Missing GLB racer joint: " + name);
       return node;
     };
+    const morph = (name: string) => (actor.rig.findByName(name) as pc.Entity | null)
+      ?.render?.meshInstances[0]?.morphInstance;
+    this.garment = morph("ONE seamless fused skinned athlete body");
+    this.face = morph("Visage de course");
+    this.cuffs = ["Left cuff hinge", "Right cuff hinge"].map(name => actor.rig.findByName(name));
+    this.measuredSegments = ["LKnee", "RKnee", "LAnkle", "RAnkle", "LElbow", "RElbow", "LWrist", "RWrist"]
+      .map(name => actor.joints[name]).filter(Boolean).map(joint => ({
+        joint, length: joint.getLocalPosition().length(), scale: joint.getLocalScale().clone(),
+      }));
     this.pelvis = required("Pelvis");
     this.spine = required("Spine");
     this.chest = required("Chest");
@@ -292,6 +324,8 @@ export class SuperGRacePoseDirector {
   reset(): void {
     this.model.reset();
     this.humanMotion.reset();
+    this.physiology.reset();
+    this.signals = undefined;
     this.poleWeights[0] = this.poleWeights[1] = 0;
     this.visualFall = 0;
     this.lastPose = null;
@@ -384,11 +418,11 @@ export class SuperGRacePoseDirector {
       // Racing dynamics below are unchanged once startPhase >= 0.
       const prestart=pose.startPhase<0;
       const lateral = outward * (prestart ? .175 : (
-        .255 + .025 * load + .025 * landing - .055 * tuck
+        .255 + .025 * load + .025 * landing - (this.garment ? .18 : .055) * tuck
         + .015 * outside
       ));
       const height = (prestart ? .205 : (
-        .095 + .064 * tuck - .025 * outside * load
+        .095 + (this.garment ? .155 : .064) * tuck - .025 * outside * load
         + .025 * inside * release + .08 * stroke
         + .095 * flight - .26 * finishHand
       )) + warmup.armOffsetY[i];
@@ -480,7 +514,7 @@ export class SuperGRacePoseDirector {
 
   private setFoot(side: SkiSide, pose: SGPose, course: Course): void {
     const bones = this.bones[side], target = this.targets[side];
-    const solution = positionLeg(this.pelvis, bones, target.ankle, target.rotation, side);
+    const solution = positionSkiLeg(this.pelvis, bones, target.ankle, target.rotation, side);
     const ix = side === "L" ? 0 : 1;
     this.lastLegError[ix] = this.humanMode ?
       bones.ankle.getPosition().distance(target.ankle) :
@@ -563,7 +597,7 @@ export class SuperGRacePoseDirector {
     const frame = f as SGSourceFrame;
     const inputPose = this.model.sample(frame, dt);
     const pose = this.reconstructionMode
-      ? this.humanMotion.sample(inputPose, frame, dt)
+      ? this.humanMotion.sample(inputPose, frame, dt, !!this.garment)
       : this.humanMode ? humanRacerPose(inputPose, frame) : inputPose;
     const warmup = prestartWarmup(this.reconstructionMode ? frame.startPhase : undefined);
     this.lastWarmup = warmup;
@@ -614,13 +648,38 @@ export class SuperGRacePoseDirector {
     this.pelvis.setPosition(root.getPosition().clone().add(pelvisOffset));
     this.pelvis.setLocalEulerAngles(
       0, pose.pelvisYawDeg, pose.pelvisRollDeg);
-    this.setTorso(pose);
-    this.setArms(pose);
     this.prepareFoot("L", pose.leftFoot, pose, c, ground, flight);
     this.prepareFoot("R", pose.rightFoot, pose, c, ground, flight);
     this.constrainPelvis();
     this.setFoot("L", pose, c);
     this.setFoot("R", pose, c);
+    if (this.garment && this.reconstructionMode) {
+      const knees = (["L", "R"] as const).map(side => {
+        const leg = this.bones[side];
+        return angleDegrees(leg.knee.getPosition().clone().sub(leg.hip.getPosition()),
+          leg.ankle.getPosition().clone().sub(leg.knee.getPosition()));
+      });
+      this.signals = this.physiology.sample(f, c, knees);
+      const s = this.signals;
+      pose.headYawDeg += s.gazeDeg;
+      pose.spinePitchDeg += 2.5 * s.prepareCompression;
+      for (const [i, side] of (["L", "R"] as const).entries()) {
+        this.garment.setWeight("Quadriceps " + side, s.quadriceps[i]);
+        this.garment.setWeight("Posterior " + side, s.posterior[i]);
+        this.garment.setWeight("Adductors " + side,
+          bounded(.12 + .44 * pose.engagement + .18 * s.posterior[i], 0, 1));
+        this.garment.setWeight("Deltoid " + side,
+          bounded(.08 + .52 * pose.startPoleImpulse + .3 * pose.tuck + .18 * pose.landing, 0, 1));
+        this.cuffFlex[i] = alignBootCuff(this.bones[side], this.cuffs[i]);
+      }
+      this.garment.setWeight("Respiration", s.breath);
+      this.garment.setWeight("Core brace", bounded(.16 + .42 * pose.engagement + .38 * pose.landing, 0, 1));
+      this.garment.setWeight("Lumbar support", bounded(.12 + .43 * pose.tuck + .2 * s.fatigue, 0, 1));
+      this.face?.setWeight("Jaw effort", s.jaw);
+      this.face?.setWeight("Blink", s.blink);
+    }
+    this.setTorso(pose);
+    this.setArms(pose);
     // The pelvis must be projected into both ski reach spheres BEFORE
     // solving arms; otherwise wrists/poles drift when leg IK adjusts COM.
     this.setHumanArms(pose, warmup);
@@ -680,8 +739,14 @@ export class SuperGRacePoseDirector {
       return { flex: angleDegrees(upper, lower), length: upper.length() + lower.length() };
     };
     const left = leg("L"), right = leg("R");
+    let segmentErrorM = 0, boneScaleError = 0;
+    for (const {joint, length, scale} of this.measuredSegments) {
+      segmentErrorM = Math.max(segmentErrorM, Math.abs(length - joint.getPosition().distance(joint.parent!.getPosition())));
+      boneScaleError = Math.max(boneScaleError, scale.distance(joint.getLocalScale()));
+    }
     const xyz = (node: pc.GraphNode) => { const v = node.getPosition(); return [v.x, v.y, v.z]; };
     return {
+      physiology: this.signals, segmentErrorM, boneScaleError, cuffFlexDeg: [...this.cuffFlex],
       leftKneeFlexionDeg: left.flex, rightKneeFlexionDeg: right.flex,
       leftLegLengthM: left.length, rightLegLengthM: right.length,
       pelvisWorld: xyz(this.pelvis), leftFootWorld: xyz(this.bones.L.foot),

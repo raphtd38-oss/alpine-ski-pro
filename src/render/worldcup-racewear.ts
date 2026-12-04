@@ -22,6 +22,7 @@ export function applyWorldCupRacewear(
   textures: pc.Texture[],
 ): {bib:boolean;suit:boolean;helmet:boolean} {
   const result={bib:false,suit:false,helmet:false};
+  const fitted = !!rig.findByName("Visage de course");
   const fabric=document.createElement("canvas");
   fabric.width=512;fabric.height=512;
   const ctx=fabric.getContext("2d")!;
@@ -66,6 +67,7 @@ export function applyWorldCupRacewear(
         const mat=source.clone();
         mat.name="Official-sized skinned ASP race-bib "+options.bibNumber;
         mat.diffuseMap=bibTexture;
+        mat.cull=pc.CULLFACE_NONE;
         mat.diffuse.set(1,1,1);
         mat.emissiveMap=null;
         mat.gloss=.12;
@@ -88,6 +90,12 @@ export function applyWorldCupRacewear(
         const mat=source.clone();
         mat.name="Original competition red race helmet";
         mat.diffuse.fromString(options.helmetColor);
+        if(fitted){
+          // Pigmented lacquer on the helmet shell; carbon weave stays in the normal map.
+          mat.diffuseMap=null;
+          mat.bumpiness=.14;
+          mat.metalness=.13;
+        }
         mat.gloss=.52;mat.update();
         mi.material=mat;materials.push(mat);result.helmet=true;
       }

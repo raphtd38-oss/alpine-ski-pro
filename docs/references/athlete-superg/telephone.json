@@ -1,0 +1,16 @@
+[
+  {
+    "width": 390,
+    "height": 844,
+    "measurements": "0 km/h · 0.00 s\nGenoux G/D 56 / 56° · Colliers 9 / 9°\nAppuis 432 / 432 N · Écart des os 0.00 mm",
+    "productionDevAPI": false,
+    "errors": []
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "measurements": "0 km/h · 0.00 s\nGenoux G/D 56 / 56° · Colliers 9 / 9°\nAppuis 432 / 432 N · Écart des os 0.00 mm",
+    "productionDevAPI": false,
+    "errors": []
+  }
+]

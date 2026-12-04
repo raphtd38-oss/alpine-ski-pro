@@ -1,10 +1,20 @@
+## 2 décembre 2026 — Passage du soigneur au départ
+
+Pendant le plan du dossard 41, le soigneur traverse le fond de la cabine avec son sac. La position et la foulée viennent du même clip de marche. Les flexions du réserviste suivent le temps du compte à rebours. Le bandeau français indique le dossard filmé. La vérification locale couvre les 221 tests unitaires, la compilation et l’audit des ressources. Les contrôles de cadrage sur ordinateur et en portrait se trouvent dans `tests/browser/worldcup-start-{tv,mobile}.spec.ts`.
+
+Le plan montre les deux chaussures en entier. Entre la pose debout et la flexion mesurée, le bassin descend de 7,5 cm et les fixations se déplacent de moins d’un millimètre. Les skis suivent la pente de la cabine. En portrait, le chronomètre de course et les commandes laissent le cadre libre pendant l’échauffement. Les commandes reviennent trois secondes avant le départ. Ces vérifications ont été effectuées sous Chromium, dont un essai à 390 × 844 pixels. L’essai sur Safari iPhone reste à réaliser. [Capture en portrait](references/athlete-superg/depart-soigneur-portrait.jpg)
+
+## Athlète de Super-G sur la branche de validation
+
+Le nouveau skieur est intégré à la course de Cortina, à ses collisions, à ses caméras et à sa lecture des replays. La course automatique d’essai a franchi les 42 portes en 179,86 s. Les essais des articulations couvrent sept vitesses entre 0 et 140 km/h. Les fichiers sources Blender et les deux GLB équipés figurent dans la branche. GitHub Actions a terminé la compilation, l’audit des assets, les tests unitaires et les tests navigateur. [Vérification du code du skieur](https://github.com/raphtd38-oss/alpine-ski-pro/actions/runs/46823007700). La publication officielle reste soumise à la revue visuelle du propriétaire. [Documentation, mesures et limites](ATHLETE_SUPERG.md)
+
 ## 26 novembre 2026 — Nouveau départ Super-G TV de 10 secondes (PR #60)
 
 - La séquence de départ dure **dix secondes réelles avant le GO** : 2 s d'établissement, 2,6 s de réserviste, 2,4 s d'entraîneurs, 1,2 s de chronométrage, 1,8 s de concentration. Le portillon et le chronométrage de course restent physiques, **indépendants de cette réalisation TV**.
 - Échauffement du skieur principal : cinq mouvements corporels distincts répartis sur les dix secondes, à vitesse naturelle ; correction des coudes trop écartés en préparation. Le skieur principal et le réserviste conservent le GLB articulé 25 os ; dossards textiles originaux et combinaison rouge, sans modifier la géométrie physique.
 - Les deux entraîneurs et l'officiel réutilisent les 13 clips de mocap du modèle Rocketbox Ethan du propriétaire. **Bug majeur résolu** : leurs squelettes étaient tous rendus à l'origine (0,0,0) malgré des parents placés ailleurs. Les personnages réels sont désormais répartis dans la cabine, avec vérification Playwright des positions de tête projetées à l'écran.
 - Suppression des faux cylindres de veste, contrôle de la silhouette, vêtements d'hiver mats sur le modèle skinné et accessoires ajustés aux véritables os, arrière-plan de compétition original, écran chronomètre filmé, plans TV améliorés et cadrage mobile rapproché.
-- Le GLB AssetSmith fourni n'ayant ni squelette ni animation, sa statue est désactivée dans la scène normale et n'est pas téléchargée inutilement sur mobile ; vérification via `?debug-assetsmith`.
+- Le GLB AssetSmith fourni n'ayant ni squelette ni animation, sa statue est désactivée dans la scène normale et n'est pas téléchargée inutilement sur mobile ; référence de développement hors compilation, visible avec `?debug-assetsmith` en local.
 - Captures réelles bureau/mobile produites par `.github/workflows/preview.yml`, compilation et tests de scène de départ validés. **Le rendu reste un jeu 3D stylisé, pas une reproduction photoréaliste exacte de la retransmission réelle.** Les marques olympiques protégées ne sont pas reprises.
 - Prépublication : les tests complets de la branche doivent encore passer après correction de la métrique de textures séparant skis et dossard. Ne pas considérer cette note comme la preuve d'une publication sur `main`.
 

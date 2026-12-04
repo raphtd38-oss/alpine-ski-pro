@@ -1,0 +1,333 @@
+{
+  "capture": "PlayCanvas Engine / Chromium WebGL 2 / caméra orbitale / 930 × 550",
+  "frames": [
+    {
+      "id": "face",
+      "frame": {
+        "t": 14,
+        "x": 0,
+        "z": 330,
+        "heading": 0.0,
+        "edge": 0,
+        "height": 0,
+        "tuck": 0,
+        "fallen": 0,
+        "vx": 0,
+        "vz": 0.0,
+        "speed": 0.0,
+        "pressure": 1,
+        "lateralAcceleration": 0,
+        "load": 0.5,
+        "skid": 0.02,
+        "flex": 0.7,
+        "startPhase": 14,
+        "edgeLeft": 0,
+        "edgeRight": 0,
+        "skiYawLeft": 0.0,
+        "skiYawRight": 0.0,
+        "normalForceLeft": 430,
+        "normalForceRight": 430
+      },
+      "knee_deg": [
+        54.742,
+        52.814
+      ],
+      "cuff_deg": [
+        9,
+        9
+      ],
+      "load_N": [
+        430,
+        430
+      ],
+      "ankle_error_mm": [
+        0.0086,
+        0.0132
+      ],
+      "grip_error_mm": [
+        0.0158,
+        0.0166
+      ],
+      "max_segment_error_mm": 0.0077,
+      "scale_error": 0
+    },
+    {
+      "id": "tuck",
+      "frame": {
+        "t": 15,
+        "x": 0,
+        "z": 330,
+        "heading": 0.0,
+        "edge": 0,
+        "height": 0,
+        "tuck": 1,
+        "fallen": 0,
+        "vx": 0,
+        "vz": 27.77777777777778,
+        "speed": 27.77777777777778,
+        "pressure": 1,
+        "lateralAcceleration": 0,
+        "load": 0.5,
+        "skid": 0.02,
+        "flex": 0.7,
+        "startPhase": 14,
+        "edgeLeft": 0,
+        "edgeRight": 0,
+        "skiYawLeft": 0.0,
+        "skiYawRight": 0.0,
+        "normalForceLeft": 430,
+        "normalForceRight": 430
+      },
+      "knee_deg": [
+        75.661,
+        74.318
+      ],
+      "cuff_deg": [
+        9,
+        9
+      ],
+      "load_N": [
+        430,
+        430
+      ],
+      "ankle_error_mm": [
+        0.0134,
+        0.0174
+      ],
+      "grip_error_mm": [
+        0.0115,
+        0.0123
+      ],
+      "max_segment_error_mm": 0.0131,
+      "scale_error": 0
+    },
+    {
+      "id": "virage",
+      "frame": {
+        "t": 16,
+        "x": 0,
+        "z": 330,
+        "heading": 0.11279999999999998,
+        "edge": 0.94,
+        "height": 0,
+        "tuck": 1,
+        "fallen": 0,
+        "vx": 0,
+        "vz": 29.166666666666664,
+        "speed": 29.166666666666664,
+        "pressure": 1.4,
+        "lateralAcceleration": 15.979999999999999,
+        "load": 0.88,
+        "skid": 0.02,
+        "flex": 0.7,
+        "startPhase": 14,
+        "edgeLeft": 0.94,
+        "edgeRight": 0.94,
+        "skiYawLeft": 0.11279999999999998,
+        "skiYawRight": 0.11279999999999998,
+        "normalForceLeft": 1150,
+        "normalForceRight": 200
+      },
+      "knee_deg": [
+        62.508,
+        25.167
+      ],
+      "cuff_deg": [
+        9,
+        3.6828915293337907
+      ],
+      "load_N": [
+        200,
+        1150
+      ],
+      "ankle_error_mm": [
+        0.033,
+        0.0206
+      ],
+      "grip_error_mm": [
+        0.015,
+        0.0348
+      ],
+      "max_segment_error_mm": 0.0126,
+      "scale_error": 0
+    },
+    {
+      "id": "profil",
+      "frame": {
+        "t": 17,
+        "x": 0,
+        "z": 330,
+        "heading": 0.11279999999999998,
+        "edge": 0.94,
+        "height": 0,
+        "tuck": 1,
+        "fallen": 0,
+        "vx": 0,
+        "vz": 29.166666666666664,
+        "speed": 29.166666666666664,
+        "pressure": 1.4,
+        "lateralAcceleration": 15.979999999999999,
+        "load": 0.88,
+        "skid": 0.02,
+        "flex": 0.7,
+        "startPhase": 14,
+        "edgeLeft": 0.94,
+        "edgeRight": 0.94,
+        "skiYawLeft": 0.11279999999999998,
+        "skiYawRight": 0.11279999999999998,
+        "normalForceLeft": 1150,
+        "normalForceRight": 200
+      },
+      "knee_deg": [
+        62.51,
+        25.175
+      ],
+      "cuff_deg": [
+        9,
+        3.6867683504730273
+      ],
+      "load_N": [
+        200,
+        1150
+      ],
+      "ankle_error_mm": [
+        0.0304,
+        0.0207
+      ],
+      "grip_error_mm": [
+        0.0116,
+        0.0278
+      ],
+      "max_segment_error_mm": 0.0143,
+      "scale_error": 0
+    },
+    {
+      "id": "envol",
+      "frame": {
+        "t": 18,
+        "x": 0,
+        "z": 330,
+        "heading": 0.0,
+        "edge": 0,
+        "height": 0.6,
+        "tuck": 1,
+        "fallen": 0,
+        "vx": 0,
+        "vz": 23.61111111111111,
+        "speed": 23.61111111111111,
+        "pressure": 1,
+        "lateralAcceleration": 0,
+        "load": 0.5,
+        "skid": 0.02,
+        "flex": 0.7,
+        "startPhase": 14,
+        "edgeLeft": 0,
+        "edgeRight": 0,
+        "skiYawLeft": 0.0,
+        "skiYawRight": 0.0,
+        "normalForceLeft": 0,
+        "normalForceRight": 0
+      },
+      "knee_deg": [
+        59.251,
+        57.52
+      ],
+      "cuff_deg": [
+        9,
+        9
+      ],
+      "load_N": [
+        0,
+        0
+      ],
+      "ankle_error_mm": [
+        0.0114,
+        0.02
+      ],
+      "grip_error_mm": [
+        0.0131,
+        0.0131
+      ],
+      "max_segment_error_mm": 0.0143,
+      "scale_error": 0
+    },
+    {
+      "id": "appuis",
+      "frame": {
+        "t": 19,
+        "x": 0,
+        "z": 330,
+        "heading": -0.11279999999999998,
+        "edge": -0.94,
+        "height": 0,
+        "tuck": 1,
+        "fallen": 0,
+        "vx": 0,
+        "vz": 29.166666666666664,
+        "speed": 29.166666666666664,
+        "pressure": 1.4,
+        "lateralAcceleration": -15.979999999999999,
+        "load": 0.12,
+        "skid": 0.02,
+        "flex": 0.7,
+        "startPhase": 14,
+        "edgeLeft": -0.94,
+        "edgeRight": -0.94,
+        "skiYawLeft": -0.11279999999999998,
+        "skiYawRight": -0.11279999999999998,
+        "normalForceLeft": 200,
+        "normalForceRight": 1150
+      },
+      "knee_deg": [
+        27.218,
+        60.35
+      ],
+      "cuff_deg": [
+        5.448286087225664,
+        9
+      ],
+      "load_N": [
+        1150,
+        200
+      ],
+      "ankle_error_mm": [
+        0.0055,
+        0.0139
+      ],
+      "grip_error_mm": [
+        0.0259,
+        0.0289
+      ],
+      "max_segment_error_mm": 0.0116,
+      "scale_error": 0
+    }
+  ],
+  "gltf": {
+    "mobile": {
+      "bytes": 7044200,
+      "triangles": 52564,
+      "meshes": 119,
+      "joints": 25,
+      "clips": 21,
+      "materials": 25,
+      "errors": 0,
+      "warnings": 9,
+      "codes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE"
+      ]
+    },
+    "full": {
+      "bytes": 19355720,
+      "triangles": 83914,
+      "meshes": 119,
+      "joints": 25,
+      "clips": 21,
+      "materials": 25,
+      "errors": 0,
+      "warnings": 9,
+      "codes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE"
+      ]
+    }
+  }
+}

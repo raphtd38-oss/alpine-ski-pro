@@ -1,0 +1,117 @@
+{
+  "source": "https://www.epfl.ch/labs/cvlab/data/ski-2dpose-dataset/",
+  "sequence": "zW1bF2PsB0M / 14",
+  "event": "Super-G masculin, Universiade d’Almaty 2017",
+  "fps": 25,
+  "method": "180° moins l’angle hanche–genou–cheville dans les pixels du recadrage publié. Une valeur null indique un repère occulté. Angles projetés dans le plan de la caméra.",
+  "frames": [
+    {
+      "image": "zW1bF2PsB0M_14_00000",
+      "frame": 12,
+      "t_s": 0.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": 21.0,
+      "left_knee_deg_2d": 16.7
+    },
+    {
+      "image": "zW1bF2PsB0M_14_00001",
+      "frame": 37,
+      "t_s": 1.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": 3.4,
+      "left_knee_deg_2d": 137.4
+    },
+    {
+      "image": "zW1bF2PsB0M_14_00002",
+      "frame": 62,
+      "t_s": 2.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": 32.9,
+      "left_knee_deg_2d": 16.1
+    },
+    {
+      "image": "zW1bF2PsB0M_14_00003",
+      "frame": 87,
+      "t_s": 3.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": null,
+      "left_knee_deg_2d": 33.3
+    },
+    {
+      "image": "zW1bF2PsB0M_14_00004",
+      "frame": 112,
+      "t_s": 4.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": 2.9,
+      "left_knee_deg_2d": 68.1
+    },
+    {
+      "image": "zW1bF2PsB0M_14_00005",
+      "frame": 137,
+      "t_s": 5.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": 14.7,
+      "left_knee_deg_2d": 162.8
+    },
+    {
+      "image": "zW1bF2PsB0M_14_00006",
+      "frame": 162,
+      "t_s": 6.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": null,
+      "left_knee_deg_2d": null
+    },
+    {
+      "image": "zW1bF2PsB0M_14_00007",
+      "frame": 187,
+      "t_s": 7.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": null,
+      "left_knee_deg_2d": null
+    },
+    {
+      "image": "zW1bF2PsB0M_14_00008",
+      "frame": 212,
+      "t_s": 8.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": 17.6,
+      "left_knee_deg_2d": 62.1
+    },
+    {
+      "image": "zW1bF2PsB0M_14_00009",
+      "frame": 237,
+      "t_s": 9.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": 8.6,
+      "left_knee_deg_2d": 93.3
+    },
+    {
+      "image": "zW1bF2PsB0M_14_00010",
+      "frame": 262,
+      "t_s": 10.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": 137.4,
+      "left_knee_deg_2d": 20.7
+    },
+    {
+      "image": "zW1bF2PsB0M_14_00011",
+      "frame": 287,
+      "t_s": 11.48,
+      "width": 1920,
+      "height": 1080,
+      "right_knee_deg_2d": 46.1,
+      "left_knee_deg_2d": 85.5
+    }
+  ]
+}

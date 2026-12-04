@@ -21,7 +21,7 @@ describe("real Rocketbox staff performance and owner AssetSmith provenance",()=>
   });
   it("serves named, locally mirrored, SHA-pinned GLBs, not remote runtime assets",()=>{
     expect(HUMAN_START_ASSETS.coach).toBe("assets/start/coach-ethan.glb");
-    expect(HUMAN_START_ASSETS.skier).toBe("assets/start/waiting-skier-assetsmith.glb");
+    expect(HUMAN_START_ASSETS.skier).toBe("artwork/references/waiting-skier-assetsmith.glb");
     expect(HUMAN_START_ASSETS.coachSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(HUMAN_START_ASSETS.skierSha256).toMatch(/^[a-f0-9]{64}$/);
   });

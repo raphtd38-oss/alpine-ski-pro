@@ -67,15 +67,17 @@ const envelope = (t: number, a: number, b: number, fade = .36) =>
 const cycle = (seconds: number, shift: number, length: number) =>
   ((Math.max(0, Number.isFinite(seconds) ? seconds : 0) + shift) % length + length) % length;
 
-/** Independently drives a real 25-joint athlete: distinct head, shoulder
- * rotation, crossed weight shift and knee/ankle flex. With countdownPhase
- * specified the SIX background actions are timed to the 3-second LIVE TV
- * start; otherwise the autonomous 10.7-second loop runs at natural speed. */
+/** The reserve starts a knee bend as the camera cuts to the queue. The
+ * entire televised sequence uses simulation time, including on a restart. */
 export function waitingAthletePose(
-  seconds: number, performer: number, countdownPhase?: number,
+  seconds: number, performer: number, startPhase?: number,
 ): WaitingAthletePose {
-  const safeSeconds = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
-  const t = cycle(safeSeconds, performer * 2.17, 10.7);
+  const onAir = startPhase !== undefined && Number.isFinite(startPhase) &&
+    startPhase >= -10 && startPhase < 3;
+  const safeSeconds = onAir ? clamp(10 + startPhase, 0, 10) :
+    Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  const t = onAir ? Math.min(10.5, 1.72 + safeSeconds + performer * .22) :
+    cycle(safeSeconds, performer * 2.17, 10.7);
   const scan = envelope(t, .15, 2.24);
   const shoulders = envelope(t, 2.03, 4.12);
   const flex = envelope(t, 3.75, 5.87);
@@ -89,8 +91,8 @@ export function waitingAthletePose(
   const handUp = adjust * (.5 - .5 * Math.cos((t - 7.06) * 3.2));
   const hipPitch = 8 + bend * 17;
   const kneePitch = -12 - bend * 23;
-  const ambient:WaitingAthletePose = {
-    pelvisY: -.013 * bend,
+  return {
+    pelvisY: -.10 * bend,
     pelvisRoll: weight * 4.0,
     hipPitch, kneePitch, anklePitch: -(hipPitch + kneePitch) * .6,
     spinePitch: -6 - bend * 7 + breathing * .7,
@@ -112,48 +114,6 @@ export function waitingAthletePose(
     beat: t < 2.24 ? "scan" : t < 3.86 ? "shoulders" :
       t < 5.72 ? "knee-flex" : t < 7.13 ? "weight-shift" :
       t < 9.07 ? "adjust-gear" : "wait",
-  };
-  if(countdownPhase === undefined || !Number.isFinite(countdownPhase))
-    return ambient;
-  // Avoid accelerating the 10-second idle cycle by 3x (an inhuman look).
-  // A separate choreographed 3-second sequence matches the start broadcast.
-  const u = clamp(3 + countdownPhase, 0, 3);
-  const look = envelope(u,.05,.82,.14);
-  const loosen = envelope(u,.40,1.32,.18);
-  const squat = envelope(u,1.13,2.36,.20);
-  const settle = envelope(u,2.18,2.80,.16);
-  const cross = Math.sin(u * 3.1 + performer *.35);
-  const bounce = squat*(.5 - .5*Math.cos((u-1.13)*TAU*.62));
-  const hip = 9 + bounce*15;
-  const knee = -13 - bounce*23;
-  const counter = loosen*Math.sin((u-.42)*TAU*.78);
-  const tilt = look*Math.sin(u*2.65)*18;
-  const asymmetric = settle*Math.sin(u*4+performer)*4.2;
-  return {
-    ...ambient,
-    pelvisY:-.017*bounce,
-    pelvisRoll:asymmetric,
-    hipPitch:hip,kneePitch:knee,anklePitch:-(hip+knee)*.64,
-    spinePitch:-6-bounce*7+Math.sin(u*4)*.6,
-    spineRoll:counter*3.1 + asymmetric,
-    chestYaw:tilt*.22,
-    neckYaw:tilt*.34,
-    headYaw:tilt*.67,
-    headPitch:-3+look*Math.sin(u*4)*5-settle*3,
-    leftShoulderPitch:-17+counter*29-settle*30,
-    rightShoulderPitch:-17-counter*23+settle*8,
-    leftShoulderRoll:-8-counter*7,
-    rightShoulderRoll:8+counter*7,
-    leftElbow:-25-counter*14-settle*35,
-    rightElbow:-25+counter*10,
-    leftWrist:10+settle*24,
-    rightWrist:-7-counter*7,
-    leftHipOffset:asymmetric*1.35,
-    rightHipOffset:-asymmetric*1.35,
-    leftKneeOffset:bounce*cross*7,
-    rightKneeOffset:-bounce*cross*7,
-    beat: u<.52?"scan":u<1.22?"shoulders":
-      u<2.27?"knee-flex":u<2.72?"adjust-gear":"wait",
   };
 }
 /** Coach, marshal and TV operator have separate, role-correct performances.
