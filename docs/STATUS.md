@@ -4,7 +4,9 @@ Les 42 portes suivent désormais les grandes courbes de l’Olympia delle Tofane
 
 Sur l’ancienne implantation, cinq essais à boutons retardés validaient respectivement 32, 26, 26, 24 et 28 portes. Les cinq mêmes profils valident chacun les 42 portes du nouveau tracé. Une descente en ligne droite reste disqualifiée. Le test emploie la physique, la neige, les collisions et les cellules du jeu. Une commande reste tenue de 200 à 350 ms entre deux décisions et entre en vigueur avec 100 à 167 ms de délai. Ces mesures portent sur des commandes simulées. [Comparaison des tracés](references/cortina-trace/comparaison.png)
 
-Le profil et l’expérience sont repris. Le classement affiche le meilleur temps du tracé précédent à part. Ses données et son fantôme restent archivés sous leur clé initiale.
+Dans la version compilée, Chromium en format tactile 844 × 390 a rejoué les pressions sur les quatre boutons à travers les 42 portes. Le jeu a classé la course en 2 min 00 s 19 et enregistré 3 608 images de fantôme. Le test pilote les horodatages du navigateur et les contacts tactiles depuis le départ. [Passage du Schuss](references/cortina-trace/schuss.jpg) · [Chrono à l’arrivée](references/cortina-trace/arrivee.jpg)
+
+Le profil et l’expérience sont repris. Le classement affiche le meilleur temps du tracé précédent à part. Ses données et son fantôme restent archivés sous leur clé initiale. Quand deux longs fantômes dépassent le quota de Web Storage, le nouveau chrono tient dans le profil et son fantôme est enregistré dans IndexedDB.
 
 ## 2 décembre 2026 — Passage du soigneur au départ
 
