@@ -13,7 +13,13 @@ Les stations du jeu restent **nominales** : 2 105 m affichés n'est pas une affi
 - Profil distinct par secteur partagé par le rendu et la physique : pente soutenue du Schuss, rupture au pied de la pente, contraste de Scarpadon et replat inférieur, décélération sur un dégagement qui s'aplatit après la cellule. Dénivelé préservé.
 - Le premier passage reste accessible. Les portes suivantes demandent une correction du ski à gauche puis à droite. Les tests à boutons retardés restent des essais simulés, pas des mesures humaines.
 - Formes resserrées du Duca et du Dentino : le ski quitte le sol par la physique à vitesse suffisante, sans déclencheur artificiel. Les zones de réception et la validation de la cellule sont conservées.
-- Fondations de chalets, pieds du talus et des falaises, supports des gradins et clôtures de l'arrivée plaqués sur la surface. Les tentes sont sorties de l'axe du freinage. Portique « Cortina / Arrivée » et ligne de chronométrage élargis.
+- Fondations de chalets, pieds du talus et des falaises, supports des gradins et clôtures de l'arrivée plaqués sur la surface. Les tentes sont sorties de l'axe du freinage. Portique « Cortina / Arrivée » et ligne de chronométrage élargis. Le skieur continue de glisser et freine après la cellule, sans changer le chrono.
 - Profil, expérience et compte de courses repris ; ancienne version, temps et fantômes conservés sous leur clé propre.
 
 Reste à géoréférencer le corridor et les repères sur des données de terrain dont la couverture et la licence sont confirmées, à mesurer les pentes et dévers dans ce repère et à distinguer les portes vérifiables des portes reconstituées. Aucun résultat de performance sur Safari iPhone n'est revendiqué.
+
+## Vérification de la branche
+
+La compilation TypeScript/Vite, les 232 tests unitaires et deux essais Chromium ciblés ont réussi localement. Le scénario de jeu valide 42/42, un décollage sans bouton de saut et un chrono identique avant et après le freinage. Un autre scénario vérifie la séparation des anciens records et la sauvegarde du nouveau fantôme.
+
+Le catalogue WFS de la Région Vénétie indique la dalle 5 m `12_2K_0196` au droit du refuge Duca d'Aosta ; les dalles adjacentes doivent encore être croisées avec l'axe du tracé. Ce contrôle valide l'index, pas l'intégration des fichiers d'altitude.

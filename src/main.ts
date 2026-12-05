@@ -282,6 +282,18 @@ async function boot() {
       }
       return;
     }
+    // The cell ends timing, not the skier's motion. Use the same fixed-step
+    // surface solver to brake in the clear runout while the finish pose eases.
+    // No race/timer/record updates happen here.
+    if (race.phase === "finished" && celebrationPending) {
+      previous = { ...state };
+      const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
+      const target = Math.atan2(-state.x, 23);
+      const steer = Math.max(-1, Math.min(1, (target - state.heading) * 2.8));
+      stepPhysics(state, { steer, tuck: false, brake: true, jump: false },
+        EQUIPMENT[settings.equipment], race.course, dt, snow.grip, snow.ice, snow.depth);
+      return;
+    }
     if (race.phase !== "racing") return;
     if (anatomy?.automatic) control = raceLineControls(state, race.course, race.nextGate);
     previous = { ...state };
@@ -469,7 +481,7 @@ async function boot() {
       } else {
         alpha = clock.advance(raceDt, (d) => fixed(d, control));
         frame = snapshot(race.time);
-        if (race.phase === "racing") {
+        if (race.phase === "racing" || celebrationPending) {
           frame.x = previous.x + (state.x - previous.x) * alpha;
           frame.z = previous.z + (state.z - previous.z) * alpha;
         }
@@ -506,7 +518,7 @@ async function boot() {
       state,
       frame,
       realDt,
-      playing && !paused && !replaying && race.phase === "racing",
+      playing && !paused && !replaying && (race.phase === "racing" || celebrationPending),
       ghost,
     );
     renderer.world.updateGates(race.gateStatus, poles.poles, realDt, state.z);
@@ -515,7 +527,7 @@ async function boot() {
       Math.hypot(state.vx, state.vz),
       state.edge,
       state.slip,
-      playing && !paused && (replaying || race.phase === "racing"),
+      playing && !paused && (replaying || race.phase === "racing" || celebrationPending),
       sampleSnowSurface(state.x, state.z, race.course, settings.weather).grip,
       {
         chatter: state.chatter, skid: state.skid,

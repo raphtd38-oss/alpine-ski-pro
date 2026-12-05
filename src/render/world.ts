@@ -1098,12 +1098,7 @@ export class World {
           }
         }
       }
-      const banner = this.sign(
-        "ALPINE SKI PRO   /   RACE SERIES",
-        20,
-        1,
-        "#ce2a2e",
-      );
+      const banner = this.mat("Deep red finish fencing fabric", "#b72739", 0, .28);
       // Bend the finish fencing away from the beam so there is genuine
       // runout space. Each panel follows its own piece of sloped terrain.
       const railP: number[] = [], railI: number[] = [];
@@ -1119,10 +1114,10 @@ export class World {
         shape(this.root, "cylinder", "Finish fence support",
           [x0, y0 + .57, zz], [.085, 1.32, .085], steel);
       }
-      banner.m.cull = pc.CULLFACE_NONE;
-      banner.m.update();
+      banner.cull = pc.CULLFACE_NONE;
+      banner.update();
       meshEntity(this.app.graphicsDevice, this.root,
-        "Ground-following Rumerlo finish fencing", railP, railI, banner.m);
+        "Ground-following Rumerlo finish fencing", railP, railI, banner);
       for (const zz of [z - 25, z + 25]) {
         const xx = side * (c.width / 2 + 4),
           h = terrainHeight(xx, zz, c);

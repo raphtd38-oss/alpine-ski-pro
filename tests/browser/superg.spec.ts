@@ -134,6 +134,10 @@ test("World-Cup-style Super-G start house, four-pole flags and terrain crest", a
     () => (window as any).__ski.getState().celebrationTime > 0.45,
     {}, { timeout: 15000 },
   );
+  const runout = await page.evaluate(() => (window as any).__ski.getState());
+  expect(runout.z).toBeGreaterThan(finish.z + 1);
+  expect(runout.finishBeamTime).toBe(finish.finishBeamTime);
+  expect(runout.vz).toBeLessThan(finish.vz);
   await page.screenshot({ path: "test-results/superg-finish-reach.png" });
   await expect(page.locator("#modal")).toBeVisible({ timeout: 15000 });
   // Preserve the SG records and replay workflow after removing other courses.
