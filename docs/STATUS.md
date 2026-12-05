@@ -1,3 +1,7 @@
+## Cortina · refonte du profil en test
+
+Schuss, Duca, Dentino, ancrages du décor et zone de freinage repris sur une branche de test. [Sources, changements et limites](CORTINA_PROFIL_OLYMPIQUE.md).
+
 ## Cortina · tracé du 5 décembre 2026
 
 Les 42 portes suivent désormais les grandes courbes de l’Olympia delle Tofane. Les cinq premières partagent un couloir avec la descente naturelle du Schuss et la dernière ramène vers l’arche, 27 m avant la cellule. L’ouverture tient compte de l’angle d’approche dans les traversées. Le pointillé s’active depuis la pause sur téléphone et au clavier avec G.

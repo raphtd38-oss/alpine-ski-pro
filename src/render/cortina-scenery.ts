@@ -38,12 +38,17 @@ function chalet(
   facade: pc.Material, timber: pc.Material, roof: pc.Material, stone: pc.Material,
   name: string, scale = 1,
 ) {
-  const base = terrainHeight(x, z, c) + 0.65;
+  const w = 9.5 * scale, d = 7 * scale, h = 5.2 * scale;
+  const footprint = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b =>
+    terrainHeight(x + a * w * .53, z + b * d * .53, c)));
+  const base = Math.max(...footprint);
+  const foundationBottom = Math.min(...footprint) - 0.45;
+  const foundationTop = base + h * 0.49;
   const building = new pc.Entity(name);
   root.addChild(building);
-  const w = 9.5 * scale, d = 7 * scale, h = 5.2 * scale;
   shape(building, "box", name + " — stone foundation",
-    [x, base + h * 0.24, z], [w * 1.05, h * 0.5, d * 1.05], stone);
+    [x, (foundationBottom + foundationTop) / 2, z],
+    [w * 1.05, foundationTop - foundationBottom, d * 1.05], stone);
   shape(building, "box", name + " — larch facade",
     [x, base + h * 0.74, z], [w, h * 0.55, d], facade);
   for (const side of [-1, 1]) {
@@ -130,11 +135,14 @@ export function addCortinaScenery(
     const z = 180 + rand() * 1400;
     const x = courseCenterX(z, course) + (rand() < 0.5 ? -1 : 1) *
       (42 + rand() * 75);
-    const y = terrainHeight(x, z, course) + 0.5;
     const size = 0.9 + rand() * 4.5;
+    const floor = (xx: number, zz: number) => terrainHeight(xx, zz, course) - 0.22;
+    const y = terrainHeight(x, z, course);
     const n = gravelP.length / 3;
-    gravelP.push(x-size, y, z-size, x+size, y+0.2*size, z-size,
-      x, y+size*0.9, z, x+size, y, z+size, x-size, y+0.1*size, z+size);
+    gravelP.push(x-size, floor(x-size,z-size), z-size,
+      x+size, floor(x+size,z-size), z-size,
+      x, y+size*0.9, z, x+size, floor(x+size,z+size), z+size,
+      x-size, floor(x-size,z+size), z+size);
     gravelI.push(n,n+2,n+1, n+1,n+2,n+3, n+3,n+2,n+4, n+4,n+2,n);
   }
   const talus = meshEntity(app.graphicsDevice, root,
