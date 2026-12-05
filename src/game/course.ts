@@ -1,7 +1,7 @@
 import type { Course, Discipline, Equipment } from "./types";
 import {
   CORTINA_2026, SUPER_G_GATE_COUNT, superGRelief, superGCenterX,
-  superGGateZ, superGGateRacingOffset, cortinaReferenceElevation,
+  superGGateZ, superGGateCenterX, superGGateWidth, cortinaReferenceElevation,
 } from "./superg";
 
 /** Cortina 2026 inspired course; waypoints are a schematic reconstruction,
@@ -30,9 +30,9 @@ export const COURSES: Record<Discipline, Course> = {
       const z = superGGateZ(i);
       return {
         id: i,
-        x: superGCenterX(z) + superGGateRacingOffset(i, z),
+        x: superGGateCenterX(z),
         z,
-        width: i % 9 === 7 ? 10 : 7.6,
+        width: superGGateWidth(z),
       };
     }),
   },

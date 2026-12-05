@@ -87,6 +87,24 @@ it("keeps the game usable when browser storage is blocked", () => {
   expect(readSettings().course).toBe("SG");
 });
 
+it("keeps the previous 42-gate best visible and starts a fresh set of ghosts", () => {
+  const key = "alpine-ski-pro:cortina-2026:42g-v2";
+  const archive = JSON.stringify({ version: 1, name: "Raph", xp: 650, completed: 5,
+    records: { SG: [result(140), result(133)] }, ghosts: { SG: { time: 133, frames: [] } } });
+  map.set(key, archive);
+  const current = new Progress();
+  expect(current.data).toMatchObject({ name: "Raph", xp: 650, completed: 5 });
+  expect(current.data.records.SG).toEqual([]);
+  expect(current.data.ghosts.SG).toBeUndefined();
+  expect(current.previousLayoutBest("SG")).toBe(133);
+  current.record(result(115), []);
+  const reload = new Progress();
+  expect(reload.data.records.SG?.map(r => r.time)).toEqual([115]);
+  expect(reload.data.ghosts.SG?.time).toBe(115);
+  expect(reload.previousLayoutBest("SG")).toBe(133);
+  expect(map.get(key)).toBe(archive);
+});
+
 it('archives the old 34-gate Cortina times while carrying the career into 42 gates', () => {
   const key='alpine-ski-pro:cortina-2026:v1';
   const old=JSON.stringify({version:1,name:'Cortina racer',xp:500,completed:3,

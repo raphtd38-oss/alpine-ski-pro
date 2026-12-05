@@ -1,16 +1,17 @@
 import type { Discipline, Frame, Result } from "./types";
-// Cortina is a different course: old Glacier Express ghosts must not race here.
-// Keep the old key untouched so previous performances remain recoverable.
-const KEY = "alpine-ski-pro:cortina-2026:42g-v2";
+// Every layout has its own times and ghost. Career totals follow the skier.
+const KEY = "alpine-ski-pro:cortina-2026:42g-v3";
+const PREVIOUS_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v2";
 const PREVIOUS_CORTINA_KEY = "alpine-ski-pro:cortina-2026:v1";
 const LEGACY_KEY = "alpine-ski-pro:v1";
+type Ghost = { time: number; frames: Frame[] };
 export interface Save {
   version: 1;
   name: string;
   xp: number;
   completed: number;
   records: Partial<Record<Discipline, Result[]>>;
-  ghosts: Partial<Record<Discipline, { time: number; frames: Frame[] }>>;
+  ghosts: Partial<Record<Discipline, Ghost>>;
 }
 const defaults = (): Save => ({
   version: 1,
@@ -30,14 +31,51 @@ const validResult = (r: Result) =>
   disciplines.includes(r.equipment) &&
   typeof r.date === "string" &&
   Array.isArray(r.splits);
+function validGhost(g: Ghost | undefined): g is Ghost {
+  return !!g && Number.isFinite(g.time) && Array.isArray(g.frames) &&
+    g.frames.length <= 30000 && g.frames.every(f => f &&
+      (f.flex === undefined || Number.isFinite(f.flex)) &&
+      [f.t, f.x, f.z, f.heading, f.edge, f.height, f.tuck, f.fallen].every(Number.isFinite));
+}
+
+// Long replays can fill Web Storage while the previous layout is archived.
+// IndexedDB holds at most one overflow ghost per course layout.
+async function overflowGhost(course: Discipline, candidate?: Ghost): Promise<Ghost | undefined> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const open = indexedDB.open("alpine-ski-pro:race-replays", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("best");
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+  try {
+    return await new Promise<Ghost | undefined>((resolve, reject) => {
+      const tx = db.transaction("best", candidate ? "readwrite" : "readonly");
+      const store = tx.objectStore("best");
+      const key = [KEY, course];
+      const read = store.get(key);
+      read.onsuccess = () => {
+        // A slower pending write from another tab cannot replace a better one.
+        if (candidate && (!read.result || candidate.time <= read.result.time))
+          store.put(candidate, key);
+      };
+      tx.oncomplete = () => resolve(read.result);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
 export class Progress {
   data: Save = defaults();
   available = true;
+  replayReady: Promise<void> = Promise.resolve();
+  private externalGhost?: Ghost;
   constructor() {
     try {
       const raw = localStorage.getItem(KEY);
       const fromOldCourse = !raw;
-      const source = raw ?? localStorage.getItem(PREVIOUS_CORTINA_KEY) ?? localStorage.getItem(LEGACY_KEY);
+      const source = raw ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ??
+        localStorage.getItem(PREVIOUS_CORTINA_KEY) ?? localStorage.getItem(LEGACY_KEY);
       if (source) {
         const d = JSON.parse(source);
         if (d.version === 1) {
@@ -52,29 +90,18 @@ export class Progress {
             this.data.records[id] = !fromOldCourse && Array.isArray(d.records?.[id])
               ? d.records[id].filter(validResult).slice(0, 10)
               : [];
+            if (fromOldCourse) continue;
             const g = d.ghosts?.[id];
-            if (
-              !fromOldCourse && g &&
-              Number.isFinite(g.time) &&
-              Array.isArray(g.frames) &&
-              g.frames.length <= 30000 &&
-              g.frames.every(
-                (f: Frame) =>
-                  f &&
-                  (f.flex === undefined || Number.isFinite(f.flex)) &&
-                  [
-                    "t",
-                    "x",
-                    "z",
-                    "heading",
-                    "edge",
-                    "height",
-                    "tuck",
-                    "fallen",
-                  ].every((k) => Number.isFinite(f[k as keyof Frame])),
-              )
-            )
-              this.data.ghosts[id] = g;
+            if (validGhost(g)) this.data.ghosts[id] = g;
+            else if (g?.external === true && Number.isFinite(g.time)) {
+              // Retain the pointer if a profile edit happens before the read finishes.
+              const placeholder: Ghost = { time: g.time, frames: [] };
+              this.externalGhost = this.data.ghosts[id] = placeholder;
+              this.replayReady = overflowGhost(id).then(stored => {
+                if (this.data.ghosts[id] === placeholder && validGhost(stored) && stored.time === placeholder.time)
+                  this.externalGhost = this.data.ghosts[id] = stored;
+              }).catch(() => { /* Profile and times remain available offline. */ });
+            }
           }
         }
       }
@@ -83,11 +110,28 @@ export class Progress {
     }
   }
   save() {
+    const ghost = this.data.ghosts.SG;
+    if (!ghost || ghost !== this.externalGhost) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(this.data));
+        this.available = true;
+        return;
+      } catch { /* Persist the result separately when the replay does not fit. */ }
+    }
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.data));
+      const ghosts = ghost ? { SG: { time: ghost.time, external: true } } : {};
+      localStorage.setItem(KEY, JSON.stringify({ ...this.data, ghosts }));
       this.available = true;
     } catch {
       this.available = false;
+      return;
+    }
+    if (ghost && ghost !== this.externalGhost) {
+      this.externalGhost = ghost;
+      this.replayReady = overflowGhost("SG", ghost).then(() => {}).catch(() => {
+        // Keep the in-memory ghost and allow another write on a later save.
+        if (this.externalGhost === ghost) this.externalGhost = undefined;
+      });
     }
   }
   record(r: Result, frames: Frame[]): boolean {
@@ -106,6 +150,17 @@ export class Progress {
       };
     this.save();
     return best;
+  }
+  previousLayoutBest(course: Discipline): number | undefined {
+    try {
+      const raw = localStorage.getItem(PREVIOUS_LAYOUT_KEY);
+      const rows = raw && JSON.parse(raw).records?.[course];
+      if (Array.isArray(rows)) {
+        const times = rows.filter(validResult).map(r => r.time);
+        if (times.length) return Math.min(...times);
+      }
+    } catch { /* The previous archive is optional. */ }
+    return undefined;
   }
   get level() {
     return Math.floor(this.data.xp / 500) + 1;

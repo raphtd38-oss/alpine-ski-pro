@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COURSES, EQUIPMENT, terrainHeight } from "../src/game/course";
 import { FIXED_DT, initialState, stepPhysics } from "../src/game/physics";
-import { SUPER_G_ROLLERS, SUPER_G_LANDING_CLEARANCE, SUPER_G_TAKEOFF_CLEARANCE, SUPER_G_MIN_GATE_SPACING, superGRelief, shouldLaunchAtCrest, startPushAcceleration } from "../src/game/superg";
+import { CORTINA_DENTINO, SUPER_G_ROLLERS, SUPER_G_LANDING_CLEARANCE, SUPER_G_TAKEOFF_CLEARANCE, SUPER_G_MIN_GATE_SPACING, superGRelief, shouldLaunchAtCrest, startPushAcceleration } from "../src/game/superg";
 import { Race, replayAt } from "../src/game/race";
 import type { Controls } from "../src/game/types";
 
@@ -18,7 +18,12 @@ describe("World-Cup-inspired Super-G course", () => {
     expect(sg.gates.length).toBeGreaterThanOrEqual(30);
     for (let i = 1; i < sg.gates.length; i++)
       expect(sg.gates[i].z - sg.gates[i - 1].z).toBeGreaterThanOrEqual(25);
-    expect(sg.gates.every(g => g.width >= 6 && g.width <= 12)).toBe(true);
+    // Usable width normal to the approach, including diagonal traverses.
+    for (let i = 1; i < sg.gates.length - 1; i++) {
+      const prev = sg.gates[i - 1], next = sg.gates[i + 1];
+      const slope = (next.x - prev.x) / (next.z - prev.z);
+      expect(sg.gates[i].width / Math.hypot(1, slope)).toBeGreaterThan(18);
+    }
     expect(Math.max(...sg.gates.map(g => g.x))).toBeGreaterThan(10);
     expect(Math.min(...sg.gates.map(g => g.x))).toBeLessThan(-10);
   });
@@ -28,7 +33,7 @@ describe("World-Cup-inspired Super-G course", () => {
     // 80m landing buffer is an additional playable course-design choice.
     expect(SUPER_G_LANDING_CLEARANCE).toBeGreaterThanOrEqual(75);
     expect(SUPER_G_MIN_GATE_SPACING).toBeGreaterThanOrEqual(25);
-    for (const jump of SUPER_G_ROLLERS) {
+    for (const jump of [...SUPER_G_ROLLERS, CORTINA_DENTINO]) {
       const firstAfter = sg.gates.find(g => g.z > jump.z);
       expect(firstAfter, jump.name).toBeDefined();
       expect(firstAfter!.z - jump.z, jump.name)
@@ -42,8 +47,7 @@ describe("World-Cup-inspired Super-G course", () => {
     }
     const gap = sg.gates.slice(1).map((g,i)=>g.z-sg.gates[i].z);
     expect(Math.min(...gap)).toBeGreaterThanOrEqual(SUPER_G_MIN_GATE_SPACING-0.01);
-    expect(sg.gates[sg.gates.length-1].z)
-      .toBeLessThan(sg.length-100);
+
   });
 
   it("creates multiple distinct compressions and crests, not a flat ramp", () => {

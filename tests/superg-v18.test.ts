@@ -3,7 +3,7 @@ import { COURSES, courseCenterX, terrainHeight } from "../src/game/course";
 import { initialState, stepPhysics, FIXED_DT } from "../src/game/physics";
 import { Race, replayAt } from "../src/game/race";
 import {
-  SUPER_G_CENTRE_KNOTS, superGCenterX, superGGateZ, superGSector,
+  CORTINA_DENTINO, SUPER_G_CENTRE_KNOTS, SUPER_G_LANDING_CLEARANCE, superGCenterX, superGGateZ, superGSector,
 } from "../src/game/superg";
 import { sampleSnowSurface } from "../src/game/surface";
 import {
@@ -36,8 +36,12 @@ describe("V1.8 Super-G winding route, markers and FIS-inspired finish", () => {
     expect(Math.max(...distances) - Math.min(...distances))
       .toBeGreaterThan(20);
     expect(g.every((gate, i) => gate.z === superGGateZ(i))).toBe(true);
-    expect(g.every(gate => gate.width >= 6 && gate.width <= 12)).toBe(true);
-    expect(g[g.length - 1].z).toBeLessThan(COURSES.SG.length - 100);
+    expect(g.every(gate => gate.width >= 19 && gate.width <= 28)).toBe(true);
+    const exit = g[g.length - 1];
+    expect(exit.z - CORTINA_DENTINO.z).toBeGreaterThanOrEqual(SUPER_G_LANDING_CLEARANCE);
+    expect(COURSES.SG.length - exit.z).toBeGreaterThan(20);
+    expect(COURSES.SG.length - exit.z).toBeLessThan(45);
+    expect(Math.abs(exit.x)).toBeLessThan(exit.width / 2);
   });
 
   it("shifts snow and terrain shoulder with the winding corridor", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { COURSES } from "../src/game/course";
 import {
   CORTINA_2026, CORTINA_TURN_WAYPOINTS,
-  superGCenterX, superGGateRacingOffset,
+  superGCenterX,
 } from "../src/game/superg";
 
 describe("Cortina race environment layout", () => {
@@ -13,23 +13,22 @@ describe("Cortina race environment layout", () => {
     expect(superGCenterX(970)).toBeGreaterThan(100);
   });
 
-  it("positions every race gate on alternating playable Super-G turns", () => {
+  it("sets large, sustained arcs from the start wand to the actual finish arch", () => {
     const course = COURSES.SG;
-    expect(course.gates).toHaveLength(42);
-    for (const gate of course.gates) {
-      const offset = gate.x - superGCenterX(gate.z);
-      expect(Number.isFinite(offset)).toBe(true);
-      expect(Math.abs(offset)).toBeGreaterThan(5);
-      expect(Math.abs(offset)).toBeLessThan(14);
-      expect(Math.abs(offset) + gate.width / 2).toBeLessThan(course.width / 2 - 5);
-      expect(offset).toBeCloseTo(superGGateRacingOffset(gate.id, gate.z), 6);
+    const points = [{ x: 0, z: 3 }, ...course.gates, { x: 0, z: course.length }];
+    const headings = points.slice(1).map((next, i) =>
+      Math.atan2(next.x - points[i].x, next.z - points[i].z));
+    const turns = headings.slice(1).map((heading, i) =>
+      Math.abs(heading - headings[i]) * 180 / Math.PI);
+    expect(Math.max(...turns)).toBeLessThan(26);
+    expect(Math.min(...headings)).toBeLessThan(-0.55);
+    expect(Math.max(...headings)).toBeGreaterThan(0.55);
+    for (const gate of course.gates.slice(0, 3)) {
+      expect(gate.width / 2 - Math.abs(gate.x)).toBeGreaterThan(9);
     }
-    for (let i = 1; i < course.gates.length; i++) {
-      const previous = course.gates[i - 1], current = course.gates[i];
-      expect(current.z).toBeGreaterThan(previous.z);
-      const sideA = Math.sign(previous.x - superGCenterX(previous.z));
-      const sideB = Math.sign(current.x - superGCenterX(current.z));
-      expect(sideA).not.toBe(sideB);
+    for (const gate of course.gates) {
+      const offset = Math.abs(gate.x - superGCenterX(gate.z));
+      expect(offset + gate.width / 2 + 5).toBeLessThan(course.width / 2);
     }
   });
 });

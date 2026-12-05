@@ -53,7 +53,7 @@ describe("Cortina Olympia delle Tofane Super-G original schematic reconstruction
       const g = course.gates[i];
       expect(g.z).toBeCloseTo(superGGateZ(i), 6);
       expect(g.z).toBeGreaterThan(20);
-      expect(g.z).toBeLessThan(2005);
+      expect(g.z).toBeLessThan(course.length);
       if (i) expect(g.z - course.gates[i-1].z).toBeGreaterThanOrEqual(35.99);
     }
   });

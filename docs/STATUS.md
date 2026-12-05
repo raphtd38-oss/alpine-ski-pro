@@ -1,3 +1,13 @@
+## Cortina · tracé du 5 décembre 2026
+
+Les 42 portes suivent désormais les grandes courbes de l’Olympia delle Tofane. Les cinq premières partagent un couloir avec la descente naturelle du Schuss et la dernière ramène vers l’arche, 27 m avant la cellule. L’ouverture tient compte de l’angle d’approche dans les traversées. Le pointillé s’active depuis la pause sur téléphone et au clavier avec G.
+
+Sur l’ancienne implantation, cinq essais à boutons retardés validaient respectivement 32, 26, 26, 24 et 28 portes. Les cinq mêmes profils valident chacun les 42 portes du nouveau tracé. Une descente en ligne droite reste disqualifiée. Le test emploie la physique, la neige, les collisions et les cellules du jeu. Une commande reste tenue de 200 à 350 ms entre deux décisions et entre en vigueur avec 100 à 167 ms de délai. Ces mesures portent sur des commandes simulées. [Comparaison des tracés](references/cortina-trace/comparaison.png)
+
+Dans le premier essai de la version compilée, Chromium en format tactile 844 × 390 a rejoué les pressions sur les quatre boutons à travers les 42 portes. Le jeu a classé la course en 2 min 00 s 19 et enregistré 3 608 images de fantôme. Le test pilote les horodatages du navigateur et les contacts tactiles depuis le départ. Un contrôle de caméra a ensuite révélé que la cinquième porte sortait du champ à son approche en roue libre. Son recentrage suit le dévers du Schuss et laisse de la place pour prendre le Duca. La même séquence de boutons franchit également l’implantation corrigée avec le même chrono. [Passage du Schuss](references/cortina-trace/schuss.jpg) · [Chrono à l’arrivée](references/cortina-trace/arrivee.jpg)
+
+Le profil et l’expérience sont repris. Le classement affiche le meilleur temps du tracé précédent à part. Ses données et son fantôme restent archivés sous leur clé initiale. Quand deux longs fantômes dépassent le quota de Web Storage, le nouveau chrono tient dans le profil et son fantôme est enregistré dans IndexedDB.
+
 ## 2 décembre 2026 — Passage du soigneur au départ
 
 Pendant le plan du dossard 41, le soigneur traverse le fond de la cabine avec son sac. La position et la foulée viennent du même clip de marche. Les flexions du réserviste suivent le temps du compte à rebours. Le bandeau français indique le dossard filmé. La vérification locale couvre les 221 tests unitaires, la compilation et l’audit des ressources. Les contrôles de cadrage sur ordinateur et en portrait se trouvent dans `tests/browser/worldcup-start-{tv,mobile}.spec.ts`.

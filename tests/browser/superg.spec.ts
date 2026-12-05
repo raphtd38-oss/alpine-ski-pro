@@ -138,7 +138,7 @@ test("World-Cup-style Super-G start house, four-pole flags and terrain crest", a
   // Preserve the SG records and replay workflow after removing other courses.
   if (finish.missed === 0) {
     const records = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("alpine-ski-pro:cortina-2026:42g-v2") ?? "null")?.records?.SG ?? []);
+      JSON.parse(localStorage.getItem("alpine-ski-pro:cortina-2026:42g-v3") ?? "null")?.records?.SG ?? []);
     expect(records.length).toBeGreaterThan(0);
   }
   await page.locator("#replay").click();
