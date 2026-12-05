@@ -156,7 +156,7 @@ export const SUPER_G_GATE_STATIONS: readonly number[] = [...turnStations, 2078];
  * The first three gates share a clear corridor with the start wand.
  */
 const RACE_LINE: readonly (readonly [number, number])[] = [
-  [0, 0], [100, 0], [165, 1], [215, 8], [260, 15], [295, 15],
+  [0, 0], [100, -0.7], [165, -1.7], [205, -1.8], [250, 5.5], [292, 11.2], [315, 10.3],
   [375, -9], [490, -45], [575, -61], [625, -55], [680, -30],
   [780, 42], [870, 98], [940, 111], [990, 104], [1065, 65],
   [1180, -15], [1270, -65], [1340, -80], [1390, -74], [1470, -38],

@@ -84,7 +84,7 @@ it("keeps the gates reachable on snowy terrain with delayed buttons", () => {
 
 it("allows a clear run-in and still disqualifies a skier who does not turn", () => {
   const race = skiCourse(() => neutral);
-  expect(race.gateStatus.slice(0, 3)).toEqual(["passed", "passed", "passed"]);
+  expect(race.gateStatus.slice(0, 5)).toEqual(Array(5).fill("passed"));
   expect(race.missed).toBeGreaterThan(0);
   expect(race.result?.valid).toBe(false);
 });
