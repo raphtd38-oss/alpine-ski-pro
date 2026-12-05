@@ -1,3 +1,7 @@
+## Implantation jouable du 5 décembre 2026
+
+Les portes dessinent des arcs continus de plusieurs paires. Le départ s’ouvre sur le Schuss et la ligne de sortie du Dentino conduit à l’arche. La largeur utile est de 19 à 22 m dans l’axe du déplacement, avec une projection sur la ligne de porte en traversée. Les zones de réception restent dégagées sur au moins 80 m. Les anciens chronos et fantômes restent dans leur archive locale. [Vue du tracé et du Schuss](references/cortina-trace/comparaison.png)
+
 > **Mise à jour 18/11/2026 :** le parcours jouable comporte maintenant **42 portes**, à la demande du propriétaire, avec exclusion des zones de vol/réception. Les 34 portes mentionnées dans l'historique ci-dessous sont remplacées. La fiche FIS codex 5183 confirme **43 portes officielles** : le jeu ne prétend pas reproduire leurs coordonnées. Sunset par défaut ; détails et recherches dans [REALISM_2026_11_18.md](REALISM_2026_11_18.md).
 
 # Cortina d'Ampezzo — Olympia delle Tofane (Super-G 2026)

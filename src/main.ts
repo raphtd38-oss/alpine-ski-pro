@@ -144,9 +144,8 @@ async function boot() {
     renderer.menu = false;
     renderer.cameraReady = false;
     renderer.effects.reset();
-    // Normal races remain clean; the route is advisory in training only.
-    // During a race the player can opt in/out using the existing G toggle.
-    if (renderer.world.trainingGuide) renderer.world.trainingGuide.enabled = training;
+    if (renderer.world.trainingGuide)
+      renderer.world.trainingGuide.enabled = training || settings.raceLine;
     ui.setReplayUI(false);
     ui.setRace(true);
     ui.text("race-message", "");
@@ -167,12 +166,21 @@ async function boot() {
     if (playing) ui.toast(renderer.changeCamera());
   };
   ui.restart = () => start(race.training);
+  const setRaceLine = (enabled: boolean) => {
+    if (!renderer.world.trainingGuide) return;
+    renderer.world.trainingGuide.enabled = enabled;
+    if (!race.training) {
+      settings.raceLine = enabled;
+      writeSettings(settings);
+    }
+  };
   ui.pause = () => {
     if (!playing || paused) return;
     paused = true;
     input.clear();
     audio.update(0, 0, 0, false);
-    ui.paused();
+    const guide = renderer.world.trainingGuide;
+    ui.paused(guide && !replaying ? { enabled: guide.enabled, change: setRaceLine } : undefined);
   };
   ui.resume = () => {
     paused = false;
@@ -227,8 +235,8 @@ async function boot() {
   input.onAction = (key) => {
     if (key === "KeyR" && playing) ui.restart();
     if (key === "KeyC") ui.changeCamera();
-    if (key === "KeyG" && playing && renderer.world.trainingGuide) {
-      renderer.world.trainingGuide.enabled = !renderer.world.trainingGuide.enabled;
+    if (key === "KeyG" && playing && !paused && !replaying && renderer.world.trainingGuide) {
+      setRaceLine(!renderer.world.trainingGuide.enabled);
       ui.toast(renderer.world.trainingGuide.enabled
         ? "Trajectoire affichée · passe entre les deux fanions"
         : "Trajectoire masquée");

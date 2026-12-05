@@ -1,3 +1,11 @@
+## Cortina · tracé du 5 décembre 2026
+
+Les 42 portes suivent désormais les grandes courbes de l’Olympia delle Tofane. Les trois premières laissent le temps de prendre de la vitesse et la dernière ramène vers l’arche, 27 m avant la cellule. L’ouverture tient compte de l’angle d’approche dans les traversées. Le pointillé s’active depuis la pause sur téléphone et au clavier avec G.
+
+Sur l’ancienne implantation, cinq essais à boutons retardés validaient respectivement 32, 26, 26, 24 et 28 portes. Les cinq mêmes profils valident chacun les 42 portes du nouveau tracé. Une descente en ligne droite reste disqualifiée. Le test emploie la physique, la neige, les collisions et les cellules du jeu. Une commande reste tenue de 200 à 350 ms entre deux décisions et entre en vigueur avec 100 à 167 ms de délai. Ces mesures portent sur des commandes simulées. [Comparaison des tracés](references/cortina-trace/comparaison.png)
+
+Le profil et l’expérience sont repris. Le classement affiche le meilleur temps du tracé précédent à part. Ses données et son fantôme restent archivés sous leur clé initiale.
+
 ## 2 décembre 2026 — Passage du soigneur au départ
 
 Pendant le plan du dossard 41, le soigneur traverse le fond de la cabine avec son sac. La position et la foulée viennent du même clip de marche. Les flexions du réserviste suivent le temps du compte à rebours. Le bandeau français indique le dossard filmé. La vérification locale couvre les 221 tests unitaires, la compilation et l’audit des ressources. Les contrôles de cadrage sur ordinateur et en portrait se trouvent dans `tests/browser/worldcup-start-{tv,mobile}.spec.ts`.

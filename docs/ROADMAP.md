@@ -1,3 +1,9 @@
+## Jouabilité du tracé de Cortina
+
+- [x] Relier plusieurs portes par virage, dégager les réceptions et ramener le dernier passage devant l’arche.
+- [x] Vérifier la descente avec les mêmes commandes binaires retardées sur les deux implantations. [Résultats et tracé](STATUS.md)
+- [ ] Recueillir un essai sur iPhone physique pour situer les portes qui posent encore problème à un joueur.
+
 ## Revue de l’athlète de Super-G
 
 - [x] Mettre en scène le passage du soigneur derrière le dossard 41 pendant sa flexion. Synchroniser les deux mouvements avec le temps de course pour permettre la pause et la reprise.

@@ -98,6 +98,8 @@ export const SUPER_G_ROLLERS = [
   { z: 1685, width: 20, height: 4.2, name: "Rumerlo — replat" },
 ] as const;
 
+export const CORTINA_DENTINO = { z: 1995, width: 11, height: 1.8, name: "Dentino" } as const;
+
 const COMPRESSION_ZONES = [
   { z: 245, width: 31, depth: 1.5 },
   { z: 550, width: 41, depth: 2.5 },
@@ -114,7 +116,7 @@ export function superGRelief(z: number): number {
   h += taper * (0.28 * Math.sin(z * 0.019) + 0.18 * Math.sin(z * 0.043 + 0.6));
   for (const r of SUPER_G_ROLLERS) h += r.height * gaussian(z, r.z, r.width);
   for (const c of COMPRESSION_ZONES) h -= c.depth * gaussian(z, c.z, c.width);
-  h += 1.8 * gaussian(z, 1995, 11);
+  h += CORTINA_DENTINO.height * gaussian(z, CORTINA_DENTINO.z, CORTINA_DENTINO.width);
   return h;
 }
 export function shouldLaunchAtCrest(
@@ -134,9 +136,9 @@ export const SUPER_G_MIN_GATE_SPACING = 36;
 export const SUPER_G_GATE_COUNT = 42;
 const GATE_SECTIONS = [
   [55, 296, 7], [397, 656, 8], [756, 1066, 9],
-  [1166, 1396, 7], [1496, 1666, 5], [1766, 1968, 6],
+  [1166, 1396, 7], [1496, 1666, 5], [1766, 1968, 5],
 ] as const;
-export const SUPER_G_GATE_STATIONS: readonly number[] = GATE_SECTIONS.flatMap(([start,end,count]) => {
+const turnStations = GATE_SECTIONS.flatMap(([start,end,count]) => {
   const weights = Array.from({length: count - 1}, (_, i) =>
     0.15 + Math.pow(0.5 + 0.5 * Math.sin(start * .01 + i * 1.7), 2));
   const sum = weights.reduce((a,b) => a+b, 0);
@@ -144,20 +146,39 @@ export const SUPER_G_GATE_STATIONS: readonly number[] = GATE_SECTIONS.flatMap(([
   let z = start;
   return [z, ...weights.map(w => (z += SUPER_G_MIN_GATE_SPACING + extra * w / sum))];
 });
-/** Authored Super-G race line: alternating wide turns, with a restrained
- * lead into the slope's natural bends. Official gate GPS is unavailable. */
-export function superGGateRacingOffset(index: number, z: number): number {
-  const step = 24;
-  const before = superGCenterX(z - step);
-  const center = superGCenterX(z);
-  const after = superGCenterX(z + step);
-  const slope = (after - before) / (2 * step);
-  const bend = after - 2 * center + before;
-  const direction = index % 2 === 0 ? -1 : 1;
-  const magnitude = 8.7 + 1.7 * Math.sin(index * 0.46 + 0.5);
-  const courseLead = Math.max(-3.0, Math.min(3.0, slope * 2.2 + bend * 0.5));
-  // Never collapse the corridor to a near-straight 'fake' gate in a bend.
-  return direction * Math.max(6.25, Math.min(13.5, magnitude + direction * courseLead));
+// The final pair catches the skier after the Dentino landing and points at
+// the timing arch. Previously 137 m of turning piste followed the last flags.
+export const SUPER_G_GATE_STATIONS: readonly number[] = [...turnStations, 2078];
+
+/**
+ * Horizontal racing line, in metres in the same frame as the terrain. Several
+ * flag pairs describe one arc. Entries to crests already point at the landing.
+ * The first three gates share a clear corridor with the start wand.
+ */
+const RACE_LINE: readonly (readonly [number, number])[] = [
+  [0, 0], [100, 0], [165, 1], [215, 8], [260, 15], [295, 15],
+  [375, -9], [490, -45], [575, -61], [625, -55], [680, -30],
+  [780, 42], [870, 98], [940, 111], [990, 104], [1065, 65],
+  [1180, -15], [1270, -65], [1340, -80], [1390, -74], [1470, -38],
+  [1575, 15], [1640, 26], [1680, 21], [1750, -12], [1850, -68],
+  [1905, -77], [1945, -69], [2010, -38], [2070, -9], [2105, 0],
+];
+
+export function superGGateCenterX(z: number): number {
+  return interpolateSmooth(RACE_LINE, z);
+}
+
+/** Clear opening between the two inner poles, measured across the piste.
+ * Give the run-in and both ends of a jump room for a line off centre. */
+export function superGGateWidth(z: number): number {
+  if (z <= 180) return 22;
+  const nearCrest = SUPER_G_ROLLERS.some(crest =>
+    z >= crest.z - 65 && z <= crest.z + SUPER_G_LANDING_CLEARANCE + 50);
+  const opening = nearCrest || z >= 1900 ? 22 : 19;
+  // Gates are rendered and judged on z planes. On a diagonal traverse the
+  // skier sees a narrower gap unless its width is projected onto that plane.
+  const slope = (superGGateCenterX(z + 5) - superGGateCenterX(z - 5)) / 10;
+  return opening * Math.hypot(1, slope);
 }
 
 export function superGGateZ(index: number): number {
