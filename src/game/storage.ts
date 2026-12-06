@@ -1,7 +1,8 @@
 import type { Discipline, Frame, Result } from "./types";
 // Every layout has its own times and ghost. Career totals follow the skier.
-const KEY = "alpine-ski-pro:cortina-2026:42g-v3";
-const PREVIOUS_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v2";
+const KEY = "alpine-ski-pro:cortina-2026:profil-v1";
+const PREVIOUS_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v3";
+const OLDER_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v2";
 const PREVIOUS_CORTINA_KEY = "alpine-ski-pro:cortina-2026:v1";
 const LEGACY_KEY = "alpine-ski-pro:v1";
 type Ghost = { time: number; frames: Frame[] };
@@ -75,7 +76,7 @@ export class Progress {
       const raw = localStorage.getItem(KEY);
       const fromOldCourse = !raw;
       const source = raw ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ??
-        localStorage.getItem(PREVIOUS_CORTINA_KEY) ?? localStorage.getItem(LEGACY_KEY);
+        localStorage.getItem(OLDER_LAYOUT_KEY) ?? localStorage.getItem(PREVIOUS_CORTINA_KEY) ?? localStorage.getItem(LEGACY_KEY);
       if (source) {
         const d = JSON.parse(source);
         if (d.version === 1) {
@@ -153,7 +154,7 @@ export class Progress {
   }
   previousLayoutBest(course: Discipline): number | undefined {
     try {
-      const raw = localStorage.getItem(PREVIOUS_LAYOUT_KEY);
+      const raw = localStorage.getItem(PREVIOUS_LAYOUT_KEY) ?? localStorage.getItem(OLDER_LAYOUT_KEY);
       const rows = raw && JSON.parse(raw).records?.[course];
       if (Array.isArray(rows)) {
         const times = rows.filter(validResult).map(r => r.time);

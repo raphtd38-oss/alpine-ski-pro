@@ -6,8 +6,8 @@ test("a returning racer can save and reload the new ghost beside a full previous
   const report = await page.evaluate(async () => {
     const storageModule = "/src/game/storage.ts";
     const { Progress } = await import(/* @vite-ignore */ storageModule);
-    const oldKey = "alpine-ski-pro:cortina-2026:42g-v2";
-    const newKey = "alpine-ski-pro:cortina-2026:42g-v3";
+    const oldKey = "alpine-ski-pro:cortina-2026:42g-v3";
+    const newKey = "alpine-ski-pro:cortina-2026:profil-v1";
     const frame: Frame = { t: 0, x: 1, z: 3, heading: 0, edge: 0, height: 0, tuck: 0, fallen: 0 };
     const sample = { ...frame, flex: 0.537, pressure: 0.481, heading: -0.376, vx: -0.87, vz: 24.53,
       edgeLeft: 0.701, edgeRight: 0.661, normalForceLeft: 546.17, normalForceRight: 289.65,

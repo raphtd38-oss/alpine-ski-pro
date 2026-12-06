@@ -47,12 +47,19 @@ export const CORTINA_TURN_WAYPOINTS = [
   { z: 2105, x: 0, name: "Arrivée Rumerlo" },
 ] as const;
 
+/**
+ * First reference-profile pass. The event organizer's section chart is for
+ * the older 2160 m start; Olympic timing fixes the true endpoints. Stations
+ * here are adapted to the game's coordinate system, not a surveyed DEM.
+ * Keep the Schuss steep, the Duca bench distinct, the Scarpadon staircase
+ * legible, and the final wall separate from the finish outrun.
+ */
 export const CORTINA_ELEVATION_WAYPOINTS = [
-  [0, 2195], [90, 2175], [190, 2111], [280, 2073],
-  [380, 2033], [490, 1992], [610, 1955], [760, 1918],
-  [870, 1890], [1020, 1850], [1140, 1815], [1280, 1760],
-  [1440, 1717], [1600, 1676], [1750, 1648],
-  [1900, 1618], [2000, 1583], [2105, 1560],
+  [0, 2195], [28, 2190], [66, 2176], [102, 2155], [158, 2116],
+  [192, 2095], [250, 2085], [315, 2073], [390, 2050], [450, 2046],
+  [625, 1981], [707, 1948], [880, 1869], [1030, 1818], [1108, 1783],
+  [1322, 1723], [1380, 1720], [1650, 1640], [1850, 1594],
+  [1987, 1575], [2037, 1568], [2105, 1560],
 ] as const;
 
 function interpolateSmooth(points: readonly (readonly [number, number])[], z: number): number {
@@ -87,18 +94,27 @@ export function superGCenterX(z: number): number {
   return interpolateSmooth(CENTER_KNOTS, z);
 }
 export function cortinaReferenceElevation(z: number): number {
-  return interpolateSmooth(CORTINA_ELEVATION_WAYPOINTS, z);
+  if (z <= CORTINA_2026.officialCourseLengthM)
+    return interpolateSmooth(CORTINA_ELEVATION_WAYPOINTS, z);
+  // Blend the line's tangent into a flat, unobstructed braking runout.
+  const [a, b] = CORTINA_ELEVATION_WAYPOINTS.slice(-2);
+  const initialGrade = (b[1] - a[1]) / (b[0] - a[0]);
+  const distance = z - b[0];
+  const blendM = 30;
+  const finalGrade = -0.024;
+  return b[1] + finalGrade * distance +
+    (initialGrade - finalGrade) * blendM * (1 - Math.exp(-distance / blendM));
 }
 
 export const SUPER_G_ROLLERS = [
-  { z: 316, width: 17, height: 5.1, name: "Salto Duca d'Aosta" },
+  { z: 316, width: 13, height: 4.7, name: "Salto Duca d'Aosta" },
   { z: 675, width: 19, height: 4.6, name: "Delta — cassure" },
   { z: 1085, width: 17, height: 4.9, name: "Scarpadon" },
   { z: 1415, width: 20, height: 4.5, name: "Pale di Rumerlo" },
   { z: 1685, width: 20, height: 4.2, name: "Rumerlo — replat" },
 ] as const;
 
-export const CORTINA_DENTINO = { z: 1995, width: 11, height: 1.8, name: "Dentino" } as const;
+export const CORTINA_DENTINO = { z: 1995, width: 8.5, height: 3.2, name: "Dentino" } as const;
 
 const COMPRESSION_ZONES = [
   { z: 245, width: 31, depth: 1.5 },
@@ -153,10 +169,11 @@ export const SUPER_G_GATE_STATIONS: readonly number[] = [...turnStations, 2078];
 /**
  * Horizontal racing line, in metres in the same frame as the terrain. Several
  * flag pairs describe one arc. Entries to crests already point at the landing.
- * The first three gates share a clear corridor with the start wand.
+ * The start leads onto a deliberate left-right line, not a straight corridor.
  */
 const RACE_LINE: readonly (readonly [number, number])[] = [
-  [0, 0], [100, -0.7], [165, -1.7], [205, -1.8], [250, 5.5], [292, 11.2], [315, 10.3],
+  [0, 0], [55, -3.2], [102, -12], [145, -8], [191, 6], [231, 12],
+  [256, 8.5], [292, 11.2], [315, 10.3],
   [375, -9], [490, -45], [575, -61], [625, -55], [680, -30],
   [780, 42], [870, 98], [940, 111], [990, 104], [1065, 65],
   [1180, -15], [1270, -65], [1340, -80], [1390, -74], [1470, -38],
@@ -171,7 +188,8 @@ export function superGGateCenterX(z: number): number {
 /** Clear opening between the two inner poles, measured across the piste.
  * Give the run-in and both ends of a jump room for a line off centre. */
 export function superGGateWidth(z: number): number {
-  if (z <= 180) return 22;
+  if (z <= 62) return 22;
+  if (z <= 245) return 19.5;
   const nearCrest = SUPER_G_ROLLERS.some(crest =>
     z >= crest.z - 65 && z <= crest.z + SUPER_G_LANDING_CLEARANCE + 50);
   const opening = nearCrest || z >= 1900 ? 22 : 19;
