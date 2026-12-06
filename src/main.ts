@@ -36,7 +36,8 @@ import { UI, type Settings } from "./ui/ui";
 import type { Frame, Controls } from "./game/types";
 
 async function boot() {
-  if(new URLSearchParams(location.search).get("terrain")==="veneto") {
+  const terrainMode=new URLSearchParams(location.search).get("terrain");
+  if(terrainMode==="veneto" || (import.meta.env.PROD && terrainMode!=="profile")) {
     await configureVenetoCourse(new URL("terrain/",new URL(import.meta.env.BASE_URL,document.baseURI)));
     useVenetoProgressNamespace();
   }
