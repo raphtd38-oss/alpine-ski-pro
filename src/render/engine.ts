@@ -5,6 +5,7 @@ import { World, configureWeather } from "./world";
 import { AlpineAssets } from "./alpine-assets";
 import { SnowEffects } from "./effects";
 import { terrainHeight } from "../game/course";
+import { activeVenetoTerrain } from "../game/veneto-terrain";
 import type {
   Course,
   Equipment,
@@ -414,7 +415,10 @@ export class Renderer {
     } else {
       const inStartHouse = this.course.id === "SG" && f.z < 12;
       const speedChase = this.course.id === "SG" && this.cameraMode === 0;
+      const measuredChase = speedChase && !!activeVenetoTerrain();
+      // Leave space around the silhouette for the upcoming line and spray.
       const distance = inStartHouse ? 3.95 :
+        measuredChase ? 4.65 + Math.min(speed, 45) * .028 :
         speedChase ? 3.45 + Math.min(speed, 45) * 0.012 :
         this.course.id === "SG" ? 2.85 :
         this.cameraMode === 1 ? 3.65 :
@@ -424,13 +428,14 @@ export class Renderer {
         // Slight outward tracking shot exposes both steel edges and the spray
         // fan instead of hiding the downhill ski behind the racer.
         const bank = Math.max(-1, Math.min(1, f.edge));
-        eye.x += Math.cos(f.heading) * bank * 0.43;
-        eye.z -= Math.sin(f.heading) * bank * 0.43;
+        const offset=bank*(measuredChase ? .88 : .43);
+        eye.x += Math.cos(f.heading) * offset;
+        eye.z -= Math.sin(f.heading) * offset;
       }
       eye.y = y + (inStartHouse ? 2.35 :
-        speedChase ? 2.15 : this.cameraMode === 1 ? 2.2 : 5);
+        measuredChase ? 2.6 : speedChase ? 2.15 : this.cameraMode === 1 ? 2.2 : 5);
       const lookAhead = inStartHouse ? 1.05 :
-        speedChase ? 1.25 : this.cameraMode === 1 ? 1.35 : 6.5;
+        measuredChase ? 2.8 : speedChase ? 1.25 : this.cameraMode === 1 ? 1.35 : 6.5;
       look = target.clone().add(new pc.Vec3(
         s.vx * (speedChase ? 0.07 : 0.12),
         speedChase ? -0.12 : -0.3,
@@ -444,6 +449,10 @@ export class Renderer {
         const lineOffset = trainingLineX(this.course, aheadZ) - (f.x + forward.x * horizon);
         look.x = f.x + forward.x * lookAhead + Math.max(-0.55, Math.min(0.55, lineOffset * 0.06));
         look.z = f.z + forward.z * lookAhead;
+        if(measuredChase) {
+          const slopeY=terrainHeight(look.x,look.z,this.course)-terrainHeight(f.x,f.z,this.course);
+          look.y += slopeY*.65;
+        }
       }
     }
     // Dedicated side-on crash cinematography, automatically restored after
