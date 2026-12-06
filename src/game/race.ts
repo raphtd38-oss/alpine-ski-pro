@@ -107,8 +107,8 @@ export class Race {
     while (this.nextGate < this.course.gates.length) {
       const g = this.course.gates[this.nextGate];
       const cross=gateCrossing(g,previous,s);
-      if(!cross&&gateLocal(g,s).z<0) break;
-      if(!cross&&s.z<g.z+g.width/2+2) break;
+      if(g.heading===undefined) {if(s.z<g.z)break;}
+      else if(!cross && s.z<g.z+g.width/2+2) break;
       // The gate is an OPEN corridor between its two inner poles.
       // Evaluate the skier's crossing at the gate plane, not at the end
       // of the physics frame. Airborne skis still pass between the flags:
