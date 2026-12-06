@@ -89,7 +89,7 @@ export class World {
       this.snow.diffuseDetailMode = pc.DETAILMODE_OVERLAY;
       this.snow.diffuseDetailMapTiling.set(.65, .65);
       this.snow.normalDetailMap = photoNormal;
-      this.snow.normalDetailMapBumpiness = .18;
+      this.snow.normalDetailMapBumpiness = activeVenetoTerrain() ? .32 : .18;
       this.snow.normalDetailMapTiling.set(1.5, 1.5);
       this.snow.update();
     }
@@ -246,7 +246,7 @@ export class World {
     this.snow.glossMapChannel = "r";
     this.snow.glossInvert = true;
     this.snow.gloss = 1;
-    this.snow.bumpiness = 0.32;
+    this.snow.bumpiness = activeVenetoTerrain() ? 0.52 : 0.32;
     this.snow.update();
   }
   terrain() {
@@ -258,22 +258,30 @@ export class World {
       rock.diffuseVertexColor=true;
       if(!this.alpineAssets?.applyRockMaterial(rock)) this.studioRockPbr(rock);
       rock.update();
-      for(const chunk of measured.chunks(64,this.quality==="low"?12:8)) {
+      // Preserve native 5 m geometry and refine distant mountains on high quality.
+      const farStep={low:12,medium:8,high:5,ultra:4}[this.quality];
+      for(const chunk of measured.chunks(64,farStep)) {
         const colors:number[]=[], rockColors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
-        const exposure:number[]=[];
+        const exposure:number[]=[], surfaceNormals:number[]=[];
         for(let i=0;i<chunk.positions.length;i+=3) {
           const [x,y,z]=chunk.positions.slice(i,i+3);
           const edge=Math.abs(x-measured.center(z))-this.course.width/2;
-          const slope=Math.hypot((measured.height(x+3,z)-measured.height(x-3,z))/6,
-            (measured.height(x,z+3)-measured.height(x,z-3))/6);
+          const dx=(measured.height(x+5,z)-measured.height(x-5,z))/10;
+          const dz=(measured.height(x,z+5)-measured.height(x,z-5))/10;
+          const slope=Math.hypot(dx,dz);
+          const length=Math.hypot(dx,1,dz);
+          // Continuous heightfield normals across materials and chunk edges.
+          surfaceNormals.push(-dx/length,1/length,-dz/length);
+          const broad=.5+.5*Math.sin(x*.027+z*.018)*Math.cos(x*.019-z*.031);
           const n=.5+.5*Math.sin(x*.17+z*.09)*Math.cos(x*.07-z*.13);
           const off=Math.max(0,Math.min(1,edge/24));
           const icy=sampleSnowSurface(x,z,this.course).ice*(1-off);
-          const shade=.96-off*.13+n*.035;
-          colors.push(shade-icy*.045,shade-icy*.012,Math.min(1,shade+.025),1);
-          const stone=.70+n*.24;
-          rockColors.push(stone,stone*.94,stone*.85,1);
-          exposure.push(edge>12 && (slope>.86+n*.36 || (y>-160&&slope>.6+n*.38))?1:0);
+          const shade=.98-off*(.045+.16*broad)+n*.035;
+          colors.push(shade-icy*.065-off*.035,shade-icy*.02,Math.min(1,shade+.025),1);
+          const strata=.5+.5*Math.sin(y*.19+x*.034+z*.012+.8*Math.sin(x*.045));
+          const stone=.50+.19*broad+.13*n+.12*strata;
+          rockColors.push(stone,stone*.97,stone*.94,1);
+          exposure.push(edge>12 && (slope>.78+n*.40 || (y>-160&&slope>.54+n*.38))?1:0);
         }
         for(let i=0;i<chunk.indices.length;i+=3) {
           const a=chunk.indices[i],b=chunk.indices[i+1],c=chunk.indices[i+2];
@@ -284,7 +292,29 @@ export class World {
           [chunk.native?"Veneto measured limestone":"Veneto distant limestone",rockIndices,rock,rockColors],
         ] as const) {
           if(!indices.length) continue;
-          const entity=meshEntity(this.app.graphicsDevice,this.root,name,chunk.positions,indices,mat,col,chunk.uvs);
+          // Compact material submeshes to avoid degenerate normals/tangents
+          // from unused vertices, retaining shared surface normals.
+          const remap=new Map<number,number>();
+          const p:number[]=[], normals:number[]=[], uv:number[]=[], rgba:number[]=[], triangles:number[]=[];
+          for(const old of indices) {
+            let v=remap.get(old);
+            if(v===undefined) {
+              v=p.length/3; remap.set(old,v);
+              p.push(chunk.positions[old*3],chunk.positions[old*3+1],chunk.positions[old*3+2]);
+              normals.push(surfaceNormals[old*3],surfaceNormals[old*3+1],surfaceNormals[old*3+2]);
+              uv.push(chunk.uvs[old*2],chunk.uvs[old*2+1]);
+              rgba.push(col[old*4],col[old*4+1],col[old*4+2],col[old*4+3]);
+            }
+            triangles.push(v);
+          }
+          const mesh=new pc.Mesh(this.app.graphicsDevice);
+          mesh.setPositions(p); mesh.setNormals(normals); mesh.setUvs(0,uv);
+          mesh.setColors(rgba); mesh.setIndices(triangles);
+          mesh.setVertexStream(pc.SEMANTIC_TANGENT,pc.calculateTangents(p,normals,uv,triangles),4);
+          mesh.update(pc.PRIMITIVE_TRIANGLES);
+          const entity=new pc.Entity(name);
+          entity.addComponent("render",{meshInstances:[new pc.MeshInstance(mesh,mat)]});
+          this.root.addChild(entity);
           entity.render!.receiveShadows=true;
           entity.render!.castShadows=false;
         }
@@ -984,8 +1014,9 @@ export class World {
     }
   }
   fences() {
-    const mat = this.mat("Safety mesh", "#f47242");
-    mat.opacity = 0.57;
+    const measured=activeVenetoTerrain();
+    const mat = this.mat("Safety mesh", measured ? "#ec5428" : "#f47242");
+    mat.opacity = measured ? 0.83 : 0.57;
     mat.blendType = pc.BLEND_NORMAL;
     mat.cull = pc.CULLFACE_NONE;
     mat.update();
@@ -1010,26 +1041,27 @@ export class World {
       );
       idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
     };
+    const segment=measured?2:6;
     for (const side of [-1, 1]) {
-      for (let z = 0; z < this.course.length + 30; z += 6) {
+      for (let z = 0; z < this.course.length + 30; z += segment) {
         const x = courseCenterX(z, this.course) +
           side * this.course.width / 2;
-        const nextX = courseCenterX(z + 6, this.course) +
+        const nextX = courseCenterX(z + segment, this.course) +
           side * this.course.width / 2;
         const a = terrainHeight(x, z, this.course);
-        const b = terrainHeight(nextX, z + 6, this.course);
-        for (let y = 0.25; y <= 1.25; y += 0.25)
-          quad([x, a + y, z], [nextX, b + y, z + 6], 0.025);
+        const b = terrainHeight(nextX, z + segment, this.course);
+        for (let y = 0.25; y <= 1.25; y += measured ? .125 : .25)
+          quad([x, a + y, z], [nextX, b + y, z + segment], measured ? .045 : .025);
         // Flexible safety net strands trace the serpentine piste, not x=const.
-        for (let dz = 0; dz < 6; dz += 0.75) {
+        for (let dz = 0; dz < segment; dz += measured ? 0.5 : 0.75) {
           const xx = courseCenterX(z + dz, this.course) +
             side * this.course.width / 2;
           const y = terrainHeight(xx, z + dz, this.course);
           const n = p.length / 3;
           p.push(xx, y + 0.2, z + dz,
             xx, y + 1.3, z + dz,
-            xx, y + 1.3, z + dz + 0.02,
-            xx, y + 0.2, z + dz + 0.02);
+            xx, y + 1.3, z + dz + (measured ? 0.045 : 0.02),
+            xx, y + 0.2, z + dz + (measured ? 0.045 : 0.02));
           idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
         }
         if (z % 24 === 0)
