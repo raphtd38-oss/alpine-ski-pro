@@ -12,13 +12,21 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+      - name: Install geospatial dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin python3-rasterio python3-pyproj
+      - name: Generate and verify native Veneto terrain
+        run: |
+          /usr/bin/python3 tools/terrain/prepare-cortina-veneto.py /tmp/cortina-veneto.tif
+          /usr/bin/python3 tools/terrain/export-cortina-veneto.py /tmp/cortina-veneto.tif
       - run: npm ci
       - name: Bundle licensed alpine GLB and PBR textures
         run: npm run assets:alpine
@@ -28,17 +36,23 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+        env:
+          VENETO_LIDAR: '1'
+      - name: Check production terrain files are bundled
+        run: |
+          test -s dist/terrain/cortina-veneto.json
+          test -s dist/terrain/cortina-veneto.f32
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: browser-evidence
           path: test-results/
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     permissions:
