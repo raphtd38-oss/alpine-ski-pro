@@ -28,6 +28,29 @@ describe("Native Veneto geometry",()=>{
       expect((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])).toBeGreaterThan(0);
     }
   });
+  it("keeps measured near triangles and continuous outer strips",()=>{
+    const large:VenetoMeta={...meta,columns:9,rows:9,north:40,start:[0,40],nativeWindow:[0,0,4,4]};
+    const raster=new Float32Array(81);
+    for(let j=0;j<9;j++)for(let i=0;i<9;i++)raster[j*9+i]=2195-i*317.5+j*3;
+    // Keep every sample above the loader's 1000 m threshold.
+    for(let j=0;j<9;j++)for(let i=3;i<9;i++)raster[j*9+i]=1560-(i-2)*12+j*3;
+    const terrain=new VenetoTerrain(large,raster);
+    const chunks=[...terrain.chunks(64,3)];
+    expect(chunks.filter(c=>c.native)).toHaveLength(1);
+    expect(chunks.some(c=>!c.native)).toBe(true);
+    for(const chunk of chunks) for(let i=0;i<chunk.positions.length;i+=3) {
+      const [x,y,z]=chunk.positions.slice(i,i+3);
+      expect(terrain.height(x,z)).toBeCloseTo(y,7);
+    }
+    const near=chunks.find(c=>c.native)!;
+    const far=chunks.filter(c=>!c.native);
+    // Shared vertical seam contains every native vertex (no T junctions).
+    for(let row=0;row<=4;row++) {
+      const [x,z]=terrain.project(20,40-row*5);
+      expect(near.positions.some((v,i)=>i%3===0&&v===x&&near.positions[i+2]===z)).toBe(true);
+      expect(far.some(c=>c.positions.some((v,i)=>i%3===0&&v===x&&c.positions[i+2]===z))).toBe(true);
+    }
+  });
   it("rejects malformed or incomplete grids",()=>{
     expect(()=>new VenetoTerrain(meta,new Float32Array(2))).toThrow();
     const bad=values.slice();bad[4]=NaN;
@@ -38,6 +61,7 @@ describe("Native Veneto geometry",()=>{
     expect(gates).toHaveLength(43);
     expect(gates.filter(g=>g.turning)).toHaveLength(39);
     expect(gates.every(g=>g.estimated)).toBe(true);
+    expect(gates.every(g=>g.width>=18&&g.width<=27)).toBe(true);
     expect(gates.every((g,i)=>!i||g.z>gates[i-1].z)).toBe(true);
     expect(gates.filter(g=>g.turning).every(g=>Math.abs(g.x-terrain.center(g.z))>g.width/2)).toBe(true);
   });
