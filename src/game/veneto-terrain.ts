@@ -1,3 +1,4 @@
+import { raceSpline } from "./race-spline";
 /** Native 5 m terrain: one triangular surface for drawing and contact.
  * Coordinates are metres, rigidly rotated from EPSG:7795 (no length scaling).
  * The OSM axis is a piste proxy, not the Olympic survey. */
@@ -169,16 +170,16 @@ export function estimatedVenetoGates(terrain: VenetoTerrain) {
   const weights=Array.from({length:42},(_,i)=>1+.12*Math.sin(i*1.71)+.08*Math.sin(i*.47));
   const sum=weights.reduce((a,b)=>a+b,0);
   let s=0,side=1;
-  return Array.from({length:43},(_,id)=>{
+  const gates=Array.from({length:43},(_,id)=>{
     if(id) s+=total*weights[id-1]/sum;
     const z=id===42?last:at(s);
     const turning=!flow.has(id);
     if(turning) side=-side;
     const slope=(terrain.center(Math.min(end,z+8))-terrain.center(Math.max(0,z-8)))/
       Math.max(.001,Math.min(end,z+8)-Math.max(0,z-8));
-    const projection=Math.min(1.35,Math.hypot(1,slope));
-    const width=(18+2*Math.sin(id*.51)**2)*projection;
-    const offset=turning?side*(width/2+1.6+1.4*Math.sin(id*.8)**2):0;
+    const width=18+2*Math.sin(id*.51)**2;
+    const offset=turning?side*(width/2+2.1+2.2*Math.sin(id*.8)**2):0;
     return {id,z,x:terrain.center(z)+offset,width,turning,estimated:true};
   });
+  return gates.map(g=>({...g,heading:Math.atan(raceSpline(gates,end,g.z).slope)}));
 }
