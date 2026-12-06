@@ -608,7 +608,7 @@ async function boot() {
         inspectPose: (frame: Frame | null) => { inspection = frame; inspecting = !!frame; sceneryInspection = false; paused = true; },
         inspectScenery: (frame: Frame) => { inspection = frame; inspecting = sceneryInspection = true; paused = true; },
         getSceneryMaterials: () => ({
-          venetoSnow: renderer.world.root.findByName("Veneto native LiDAR terrain")?.render?.meshInstances.length ?? 0,
+          venetoSnow: !!renderer.world.root.findByName("Veneto native LiDAR terrain"),
           venetoDistant: !!renderer.world.root.findByName("Veneto distant snow mountains"),
           venetoRock: !!renderer.world.root.findByName("Veneto measured limestone") || !!renderer.world.root.findByName("Veneto distant limestone"),
           forest: !!renderer.world.root.findByName("Batched spruce forest"),
