@@ -256,7 +256,7 @@ export class World {
       rock.diffuseVertexColor=true;
       if(!this.alpineAssets?.applyRockMaterial(rock)) this.studioRockPbr(rock);
       rock.update();
-      for(const chunk of measured.chunks()) {
+      for(const chunk of measured.chunks(64,this.quality==="low"?12:8)) {
         const colors:number[]=[], rockColors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
         const exposure:number[]=[];
         for(let i=0;i<chunk.positions.length;i+=3) {
@@ -278,8 +278,8 @@ export class World {
           (exposure[a]+exposure[b]+exposure[c]>=2?rockIndices:snowIndices).push(a,b,c);
         }
         for(const [name,indices,mat,col] of [
-          ["Veneto native LiDAR terrain",snowIndices,this.snow,colors],
-          ["Veneto measured limestone",rockIndices,rock,rockColors],
+          [chunk.native?"Veneto native LiDAR terrain":"Veneto distant snow mountains",snowIndices,this.snow,colors],
+          [chunk.native?"Veneto measured limestone":"Veneto distant limestone",rockIndices,rock,rockColors],
         ] as const) {
           if(!indices.length) continue;
           const entity=meshEntity(this.app.graphicsDevice,this.root,name,chunk.positions,indices,mat,col,chunk.uvs);
@@ -462,9 +462,7 @@ export class World {
     const mat = this.mat("Snow-laden spruce", "#ffffff");
     mat.diffuseVertexColor = true;
     mat.update();
-    const count = { low: 130, medium: 250, high: 380, ultra: 600 }[
-      this.quality
-    ];
+    const count = (activeVenetoTerrain()?{low:420,medium:720,high:1100,ultra:1800}:{low:130,medium:250,high:380,ultra:600})[this.quality];
     for (let t = 0; t < count; t++) {
       const z = -50 + random() * (this.course.length + 140);
       const measured=activeVenetoTerrain();
@@ -476,7 +474,7 @@ export class World {
       if (random() > density) continue;
       const x = courseCenterX(z, this.course) +
         (t % 2 ? 1 : -1) * (this.course.width / 2 +
-          (this.alpineAssets?.has("fir") ? 39 : 6) + random() * 75);
+          (this.alpineAssets?.has("fir") ? 39 : 6) + random() * (measured?180:75));
       if(measured && (!measured.contains(x,z) || Math.hypot(
         (measured.height(x+3,z)-measured.height(x-3,z))/6,
         (measured.height(x,z+3)-measured.height(x,z-3))/6)>1.05)) continue;
