@@ -7,7 +7,7 @@ import "@fontsource/barlow-condensed/latin-500.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
-import { COURSES, EQUIPMENT, terrainHeight } from "./game/course";
+import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse } from "./game/course";
 import { startPushAcceleration } from "./game/superg";
 import { startGateImpulseFraction, startGateAngle, SUPER_G_START_STROKES, startDriveBlend } from "./game/start-gate";
 import { finishReachAmount } from "./game/finish-timing";
@@ -24,7 +24,7 @@ import { Race, replayAt, formatTime } from "./game/race";
 import { PoleSimulation } from "./game/poles";
 import { Input } from "./game/input";
 import { readSettings, writeSettings } from "./game/settings";
-import { Progress } from "./game/storage";
+import { Progress, useVenetoProgressNamespace } from "./game/storage";
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
 import { AthleteInspection } from "./render/athlete-inspection";
@@ -36,6 +36,10 @@ import { UI, type Settings } from "./ui/ui";
 import type { Frame, Controls } from "./game/types";
 
 async function boot() {
+  if(new URLSearchParams(location.search).get("terrain")==="veneto") {
+    await configureVenetoCourse(new URL("terrain/",new URL(import.meta.env.BASE_URL,document.baseURI)));
+    useVenetoProgressNamespace();
+  }
   let inspecting = false;
   const settings = readSettings();
   const requestedQuality = new URLSearchParams(location.search).get("quality");
