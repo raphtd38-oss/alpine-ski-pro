@@ -109,7 +109,7 @@ export function stepPhysics(
   s.flex = smooth(
     s.flex,
     clamp(
-      (Math.abs(s.edge) * outsideLoad * ((speed * speed) / 180)) / e.stiffness,
+      (grounded ? Math.abs(s.edge) * outsideLoad * ((speed * speed) / 180) / e.stiffness : 0),
       0,
       1.4,
     ),
@@ -181,10 +181,10 @@ export function stepPhysics(
       Math.abs(rawSidecutDemand) / Math.max(1, gripLimit) - 1.65);
     // A clean pressured edge tracks. Skid follows actual lateral slip,
     // overload on ice and braking, not the unachievable sidecut estimate.
-    s.skid = nextSkid(s.skid,
+    s.skid = gripLimit > .05 ? nextSkid(s.skid,
       Math.abs(sideVelocity) * 2.1 + excessiveDemand * gripLimit * 0.26 +
       (input.brake ? gripLimit * 1.35 : 0),
-      gripLimit, dt);
+      gripLimit, dt) : smooth(s.skid, 0, 10, dt);
     const totalLateral = solveDualSkiContact({...contacts,sideVelocity}).lateral;
     ax += nx * totalLateral * contact;
     az += nz * totalLateral * contact;
@@ -215,9 +215,9 @@ export function stepPhysics(
     ax -= s.vx * (drag + friction);
     az -= s.vz * (drag + friction);
     // Balance responds to actual lateral control loss, not raw geometry.
-    const stress = Math.max(0,
+    const stress = gripLimit > .05 ? Math.max(0,
       Math.abs(sideVelocity) * 2.4 * edgeGrip / Math.max(1, gripLimit) - 0.72) +
-      s.skid * 0.42;
+      s.skid * 0.42 : 0;
     s.balance = clamp(
       s.balance + (0.22 - stress * (1 - e.stability * 0.6) * 0.55) * dt,
       0,
