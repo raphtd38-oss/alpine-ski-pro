@@ -608,13 +608,18 @@ async function boot() {
         inspectPose: (frame: Frame | null) => { inspection = frame; inspecting = !!frame; sceneryInspection = false; paused = true; },
         inspectScenery: (frame: Frame) => { inspection = frame; inspecting = sceneryInspection = true; paused = true; },
         getSceneryMaterials: () => ({
+          venetoSnow: renderer.world.root.findByName("Veneto native LiDAR terrain")?.render?.meshInstances.length ?? 0,
+          venetoDistant: !!renderer.world.root.findByName("Veneto distant snow mountains"),
+          venetoRock: !!renderer.world.root.findByName("Veneto measured limestone") || !!renderer.world.root.findByName("Veneto distant limestone"),
+          forest: !!renderer.world.root.findByName("Batched spruce forest"),
+          sunset: !!renderer.world.root.findByName("Cortina sunset sky dome — original color gradient"),
           environmentAtlas: renderer.app.scene.envAtlas?.name ?? null,
           backcountry: !!renderer.world.root.findByName(
             "Continuous backcountry beneath the distant Tofane rock ridges"),
           skyboxVisible: renderer.app.scene.layers.getLayerById(LAYERID_SKYBOX)?.enabled ?? false,
           rock: renderer.world.materials.filter(m =>
             ["Cortina pale stratified dolomite", "Tofane continuous fractured limestone ridges",
-             "Cortina 2026 limestone fracture faces"].includes(m.name)).map(m => ({
+             "Cortina 2026 limestone fracture faces", "Veneto exposed limestone PBR"].includes(m.name)).map(m => ({
               name: m.name, diffuse: m.diffuseMap?.name, normal: m.normalMap?.name,
               ao: m.aoMap?.name, roughness: m.glossMap?.name, roughnessInverted: m.glossInvert,
             })),
