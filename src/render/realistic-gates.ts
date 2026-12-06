@@ -1,3 +1,4 @@
+import { gateWorld } from "../game/gate-frame";
 import * as pc from "playcanvas";
 import type { Course, Gate, Quality } from "../game/types";
 import type { PoleState } from "../game/poles";
@@ -499,12 +500,12 @@ class FlagPair {
     quality: Quality,
     gateHeight: number,
   ) {
-    const innerX = gate.x + side * gate.width / 2;
-    const outerX = innerX + side * PARTNER_DISTANCE;
-    const innerY = terrainHeight(innerX, gate.z, course);
-    const outerY = terrainHeight(outerX, gate.z + EXTRA_PANEL_Z, course);
+    const innerLocal=side*gate.width/2,outerLocal=innerLocal+side*PARTNER_DISTANCE;
+    const inner=gateWorld(gate,innerLocal,0),outer=gateWorld(gate,outerLocal,EXTRA_PANEL_Z);
+    const innerY=terrainHeight(inner.x,inner.z,course);
+    const outerY=terrainHeight(outer.x,outer.z,course);
     this.hinge = new pc.Entity("Pole hinge");
-    this.hinge.setLocalPosition(innerX - gate.x, innerY - gateHeight, 0);
+    this.hinge.setLocalPosition(innerLocal,innerY-gateHeight,0);
     parent.addChild(this.hinge);
 
     this.inner = new DeformableGatePole(
@@ -513,7 +514,7 @@ class FlagPair {
     this.partner = new pc.Entity("Second pole of flag pair");
     this.hinge.addChild(this.partner);
     const otherBase = new pc.Vec3(
-      outerX - innerX,
+      side*PARTNER_DISTANCE,
       outerY - innerY,
       EXTRA_PANEL_Z,
     );
@@ -523,10 +524,14 @@ class FlagPair {
     this.partner.setLocalPosition(otherBase);
     // At maximum collision bend, the tip lies on the local Cortina slope
     // including downhill elevation, camber, and snow bank variation.
-    this.inner.setSnowContact((dx, dz) =>
-      terrainHeight(innerX + dx, gate.z + dz, course) - innerY);
-    this.outer.setSnowContact((dx, dz) =>
-      terrainHeight(outerX + dx, gate.z + EXTRA_PANEL_Z + dz, course) - outerY);
+    this.inner.setSnowContact((dx,dz)=>{
+      const p=gateWorld(gate,innerLocal+dx,dz);
+      return terrainHeight(p.x,p.z,course)-innerY;
+    });
+    this.outer.setSnowContact((dx,dz)=>{
+      const p=gateWorld(gate,outerLocal+dx,EXTRA_PANEL_Z+dz);
+      return terrainHeight(p.x,p.z,course)-outerY;
+    });
 
     // Pour le calcul du drapeau, toutes les coordonnées doivent être celles
     // du pivot intérieur, y compris le second piquet.
@@ -644,6 +649,7 @@ export class RealisticSuperGGate {
     const baseY = terrainHeight(gate.x, gate.z, course);
     this.entity = new pc.Entity(`Gate ${gate.id + 1}`);
     this.entity.setLocalPosition(gate.x, baseY, gate.z);
+    this.entity.setLocalEulerAngles(0,(gate.heading??0)*180/Math.PI,0);
     parent.addChild(this.entity);
     this.left = new FlagPair(
       device, this.entity, course, gate, -1, poleMaterial,
