@@ -1523,6 +1523,7 @@ export function configureWeather(
   camera.camera!.clearColor = color(sky);
   app.scene.fog.type = pc.FOG_LINEAR;
   app.scene.fog.color = color(sky);
-  app.scene.fog.start = clear ? 360 : 35;
-  app.scene.fog.end = clear ? 2400 : weather === "snow" ? 260 : 600;
+  const measured=!!activeVenetoTerrain();
+  app.scene.fog.start = clear ? (measured ? 1250 : 360) : 35;
+  app.scene.fog.end = clear ? (measured ? 7800 : 2400) : weather === "snow" ? 260 : 600;
 }
