@@ -1,6 +1,7 @@
 import * as pc from "playcanvas";
 import type { Course, Quality } from "../game/types";
 import { courseCenterX, terrainHeight } from "../game/course";
+import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { beam, color, material, meshEntity, shape } from "./geometry";
 import { cortinaLightingMode, cortinaSkyRGB, type CortinaLightMode } from "./cortina-sky-profile";
 
@@ -119,7 +120,9 @@ export function createCortinaAtmosphere(
     panelI.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
   };
 
-  for (const [i, z] of CORTINA_LIGHT_STATIONS.entries()) {
+  const stationScale=activeVenetoTerrain()?course.length/2105:1;
+  for (const [i, station] of CORTINA_LIGHT_STATIONS.entries()) {
+    const z=station*stationScale;
     const side = i % 2 === 0 ? -1 : 1;
     const x = courseCenterX(z, course) +
       side * (course.width / 2 + 16 + (i % 3) * 1.6);
@@ -186,7 +189,7 @@ export function createCortinaAtmosphere(
     const sector = Math.round(skierZ / 8);
     if (sector === lastSector) return;
     lastSector = sector;
-    const nearestIds = selectFloodlightStations(skierZ, budget);
+    const nearestIds = selectFloodlightStations(skierZ/stationScale,budget,165/stationScale);
     const nearest = new Set(nearestIds);
     // Gradual switch-on: intensities rise as the run descends into dusk.
     // Sunset remains artistic (not a simulated astronomical clock).
