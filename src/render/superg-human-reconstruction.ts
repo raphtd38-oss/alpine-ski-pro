@@ -51,7 +51,7 @@ export class SuperGHumanReconstruction {
     return {...this.diagnostics};
   }
 
-  sample(raw: SGPose, frame: SGSourceFrame, dt: number, equipped = false): SGPose {
+  sample(raw: SGPose, frame: SGSourceFrame, dt: number, _equipped = false): SGPose {
     const speed = Math.max(0, raw.speed);
     const starting = raw.startPhase < 2.1;
     const prestart = raw.startPhase < 0;
@@ -60,7 +60,7 @@ export class SuperGHumanReconstruction {
     const landing = sat(raw.landing);
     const release = raw.phase === "release" || raw.phase === "transition";
     const crossover = release ? smoothstep(.06, .85, Math.abs(raw.edgeRate)) : 0;
-    const grip = sat(raw.engagement) * (1 - .62 * sat(raw.skid));
+    const grip = sat(raw.engagement) * (1 - .62 * sat(raw.skid)) * (1 - flight);
     const outsideLoad = clamp(raw.outsideLoadFraction, .5, .93);
     const force = sat(raw.lateralG / 2.1);
     const commitment = grip * (.68 + .32 * force) * (1 - .72 * crossover);
@@ -79,18 +79,21 @@ export class SuperGHumanReconstruction {
     // A loaded carve moves the hips inside the ski supports. The force ratio
     // sets the desired inclination, and the two-leg IK enforces reach.
     const equilibriumRad = Math.atan2(raw.lateralG, Math.max(.45, frame.pressure ?? 1));
-    const supportedBank = starting || !equipped ? 0 : sideSign * equilibriumRad * 180 / Math.PI * commitment;
-    const inwardShift = equipped ? Math.sin(equilibriumRad) * commitment * outsideBias : 0;
+    // The race root banks with -edge sign (see SuperGCompetitionPose).
+    // Force-driven lean must reinforce that roll, not cancel it. A garment
+    // morph is optional artwork, not a prerequisite for athletic movement.
+    const supportedBank = starting ? 0 : -sideSign * equilibriumRad * 180 / Math.PI * commitment;
+    const inwardShift = starting ? 0 : Math.sin(equilibriumRad) * commitment * outsideBias;
     const target: Channels = {
-      bank: clamp(raw.bankDeg * (.53 + .11 * force) + .32 * supportedBank, -53, 53),
+      bank: clamp((raw.bankDeg * (.72 + .12 * force) + .34 * supportedBank) * (1 - .75 * flight), -42, 42),
       height: clamp(
-        .984 - .085 * tuck - .055 * commitment - .055 * landing
+        .984 - .085 * tuck - .090 * commitment - .055 * landing
           - .042 * brace - .045 * push + .066 * extension
           + .035 * flight - .025 * raw.finishReach, .805, 1.045),
-      side: clamp(raw.pelvisShiftM * (.64 + .14 * outsideBias) - sideSign * inwardShift * .20, -.38, .38),
+      side: clamp(raw.pelvisShiftM * (.76 + .14 * outsideBias) - sideSign * inwardShift * .22, -.38, .38),
       fore: clamp(-.023 - .042 * tuck - .019 * commitment
         - .028 * raw.finishReach, -.115, .01),
-      pelvisRoll: clamp(-sideSign * commitment * (2 + 5 * force), -8, 8),
+      pelvisRoll: clamp(-sideSign * commitment * (3 + 7 * force), -10, 10),
       // The source GLB is yawed 180°: local counterroll must oppose the physical root bank.
       // Bind-pose correction and downhill pitch are applied once by director.
       // Hip hinging is the major source of aero tuck, not a folded upper back.
