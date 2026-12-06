@@ -1,3 +1,4 @@
+import { gateCrossing, gateLocal } from "./gate-frame";
 import { skiTelemetry, interpolateSkiTelemetry } from "./ski-telemetry";
 import type {
   Course,
@@ -103,17 +104,17 @@ export class Race {
         this.finishBeamTriggeredBy = b > 0.05 ? "hand" : "body";
       }
     }
-    while (
-      this.nextGate < this.course.gates.length &&
-      s.z >= this.course.gates[this.nextGate].z
-    ) {
+    while (this.nextGate < this.course.gates.length) {
       const g = this.course.gates[this.nextGate];
+      const cross=gateCrossing(g,previous,s);
+      if(!cross&&gateLocal(g,s).z<0) break;
+      if(!cross&&s.z<g.z+g.width/2+2) break;
       // The gate is an OPEN corridor between its two inner poles.
       // Evaluate the skier's crossing at the gate plane, not at the end
       // of the physics frame. Airborne skis still pass between the flags:
       // the previous height cutoff incorrectly disqualified clean jumps.
       const dz = s.z - previous.z;
-      const f = Math.max(0, Math.min(1,
+      const f = cross?.fraction ?? Math.max(0, Math.min(1,
         dz > 1e-9 ? (g.z - previous.z) / dz : 0));
       const crossingX = previous.x + (s.x - previous.x) * f;
       // A ski edge can brush the flexible inside pole without the entire
@@ -121,7 +122,7 @@ export class Race {
       // half-width rather than imposing an arbitrary extra inward penalty.
       // This is a forgiving gameplay crossing, not FIS homologation.
       const halfCorridor = Math.max(0, g.width / 2 + 0.12);
-      const valid = Number.isFinite(crossingX) &&
+      const valid = g.heading!==undefined ? (cross?.valid??false) : Number.isFinite(crossingX) &&
         Math.abs(crossingX - g.x) <= halfCorridor;
       this.gateStatus[this.nextGate] = valid ? "passed" : "missed";
       if (!valid) this.missed++;
@@ -169,6 +170,9 @@ export class Race {
         (timedDt * (this.course.length - previous.z)) /
           Math.max(1e-9, s.z - previous.z)
       );
+      while(this.nextGate<this.course.gates.length){
+        this.gateStatus[this.nextGate++]="missed";this.missed++;
+      }
       this.phase = "finished";
       this.result = {
         time: this.time,
