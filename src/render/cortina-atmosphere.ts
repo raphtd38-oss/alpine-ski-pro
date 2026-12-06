@@ -18,7 +18,10 @@ export const CORTINA_LIGHT_STATIONS = [
 
 function olympicSky(app: pc.Application, root: pc.Entity, course: Course, mode: CortinaLightMode) {
   const p: number[] = [], colors: number[] = [], idx: number[] = [];
-  const latitude = 24, longitude = 56, radius = 1650;
+  // Enclose the entire six-tile LiDAR mosaic rather than occluding mountains at 1.65 km.
+  const measured=!!activeVenetoTerrain();
+  const latitude = measured ? 48 : 24, longitude = measured ? 96 : 56;
+  const radius = measured ? 9500 : 1650;
   // A common centre keeps the skier inside the dome for the full 2.1 km run.
   const cx = 0, cy = -310, cz = course.length * 0.5;
   for (let j = 0; j <= latitude; j++) {
