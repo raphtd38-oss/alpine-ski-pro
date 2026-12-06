@@ -110,15 +110,40 @@ export async function loadVenetoTerrain(base: URL): Promise<VenetoTerrain> {
   return candidate;
 }
 
-/** All 43 placements are estimates, not FIS coordinates. Four are flow gates.
- * The actual racing line and jump clearances require video/field verification. */
+/** Reconstructed (not surveyed) SG gates. Space in piste-axis metres,
+ * not uniform Z: diagonal traverses must not compress successive turns.
+ * Gate planes are still Z planes, so project their transverse opening. */
 export function estimatedVenetoGates(terrain: VenetoTerrain) {
-  let side=1;
-  const flow = new Set([0,13,28,42]);
+  const end=terrain.finishZ, first=end*.035, last=end*.98;
+  const samples:{z:number;s:number}[]=[{z:first,s:0}];
+  const count=Math.max(42,Math.ceil((last-first)/4));
+  for(let i=1;i<=count;i++) {
+    const z=first+(last-first)*i/count, p=samples[i-1];
+    samples.push({z,s:p.s+Math.hypot(z-p.z,terrain.center(z)-terrain.center(p.z))});
+  }
+  const total=samples.at(-1)!.s;
+  const at=(s:number)=>{
+    let a=0,b=samples.length-1;
+    while(b-a>1){const m=(a+b)>>1;if(samples[m].s<=s)a=m;else b=m;}
+    const p=samples[a],q=samples[b];
+    return p.z+(q.z-p.z)*(s-p.s)/(q.s-p.s);
+  };
+  const flow=new Set([0,13,28,42]);
+  // Modest spacing changes avoid a metronomic slalom. Preserve room for
+  // longer GS-style arcs and a clear approach to the finish.
+  const weights=Array.from({length:42},(_,i)=>1+.12*Math.sin(i*1.71)+.08*Math.sin(i*.47));
+  const sum=weights.reduce((a,b)=>a+b,0);
+  let s=0,side=1;
   return Array.from({length:43},(_,id)=>{
-    const z=terrain.finishZ*(.035+.945*id/42);
+    if(id) s+=total*weights[id-1]/sum;
+    const z=id===42?last:at(s);
     const turning=!flow.has(id);
     if(turning) side=-side;
-    return {id,z,x:terrain.center(z)+(turning?side*8:0),width:11,turning,estimated:true};
+    const slope=(terrain.center(Math.min(end,z+8))-terrain.center(Math.max(0,z-8)))/
+      Math.max(.001,Math.min(end,z+8)-Math.max(0,z-8));
+    const projection=Math.min(1.35,Math.hypot(1,slope));
+    const width=(18+2*Math.sin(id*.51)**2)*projection;
+    const offset=turning?side*(width/2+1.6+1.4*Math.sin(id*.8)**2):0;
+    return {id,z,x:terrain.center(z)+offset,width,turning,estimated:true};
   });
 }
