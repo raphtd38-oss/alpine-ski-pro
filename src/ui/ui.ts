@@ -115,7 +115,12 @@ export class UI {
     this.text("course-name", c.name);
     this.text("discipline-label", "SUPER-G / SG");
     this.text("course-gates", String(c.gates.length));
-    this.text("course-length", c.length + " m");
+    this.text("course-length", Math.round(c.length) + " m");
+    if(c.gates.length===43) {
+      this.el.querySelector(".course-link")!.textContent="LIDAR 5 M · AXE ESTIMÉ · FIS 2 105 M";
+      const label=this.el.querySelector("#course-length")?.nextElementSibling;
+      if(label) label.textContent="PROJECTION HORIZONTALE";
+    }
     this.text("course-drop", Math.round(c.length * c.grade) + " m");
     this.text("hud-course", c.name.toUpperCase() + " · " + c.id);
     this.text(
@@ -165,7 +170,7 @@ export class UI {
           )
           .join(
             "",
-          )}</div><p class="footnote">Musique, impacts et public créés avec <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>. La fluidité automatique ajuste légèrement la résolution et les ombres uniquement si nécessaire, sans limiter les FPS ; les décors et les animations restent visibles. Le choix Élevé ou Ultra détermine le niveau graphique maximal. La brume réduit la visibilité et l’adhérence. Une course en cours recommence si le rendu est reconstruit.</p><p class="footnote">Licences du jeu · <a href="${rocketboxNotice}" target="_blank" rel="noopener">Personnel de piste</a> · <a href="${playcanvasNotice}" target="_blank" rel="noopener">PlayCanvas</a> · <a href="${barlowNotice}" target="_blank" rel="noopener">Barlow</a> · <a href="${condensedNotice}" target="_blank" rel="noopener">Barlow Condensed</a></p><button id="apply" class="primary">APPLIQUER <span>${checkIcon}</span></button>`,
+          )}</div><p class="footnote">Musique, impacts et public créés avec <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>. La fluidité automatique ajuste légèrement la résolution et les ombres uniquement si nécessaire, sans limiter les FPS ; les décors et les animations restent visibles. Le choix Élevé ou Ultra détermine le niveau graphique maximal. La brume réduit la visibilité et l’adhérence. Une course en cours recommence si le rendu est reconstruit.</p><p class="footnote">Relief : <a href="https://idt2.regione.veneto.it/nuovo-dtm-derivato-da-dati-lidar/" target="_blank" rel="noopener">Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>. Tracé et portes estimés, non officiels.</p><p class="footnote">Licences du jeu · <a href="${rocketboxNotice}" target="_blank" rel="noopener">Personnel de piste</a> · <a href="${playcanvasNotice}" target="_blank" rel="noopener">PlayCanvas</a> · <a href="${barlowNotice}" target="_blank" rel="noopener">Barlow</a> · <a href="${condensedNotice}" target="_blank" rel="noopener">Barlow Condensed</a></p><button id="apply" class="primary">APPLIQUER <span>${checkIcon}</span></button>`,
       );
       this.modal.querySelector("#apply")!.addEventListener("click", () => {
         this.settings.quality = (
