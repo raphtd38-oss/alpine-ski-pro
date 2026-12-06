@@ -27,6 +27,7 @@ export function solveDualSkiContact(p:DualSkiInput) {
     const curvature=Math.sin(edge)*(.5+.5*p.stiffness)
       /Math.max(4,p.radius*Math.cos(edge)/(1+p.flex*.12));
     const demand=p.speed*p.speed*curvature*weight;
+    if(limit===0) return {limit,demand,carve:0,lateral:0};
     const carveLimit=limit*(.82+.13*Math.min(1,Math.abs(edge)));
     const carve=clamp(demand,-carveLimit,carveLimit);
     const alignment=-p.sideVelocity*p.alignmentGain*weight;
