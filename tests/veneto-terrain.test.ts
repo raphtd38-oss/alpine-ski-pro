@@ -1,3 +1,6 @@
+import { raceSpline } from "../src/game/race-spline";
+import { gateCrossing, gateLocal, gateWorld } from "../src/game/gate-frame";
+import { detectBannerContact } from "../src/game/banner-contact";
 import { describe, expect, it } from "vitest";
 import { VenetoTerrain, estimatedVenetoGates, type VenetoMeta } from "../src/game/veneto-terrain";
 
@@ -50,6 +53,21 @@ describe("Native Veneto geometry",()=>{
       expect(near.positions.some((v,i)=>i%3===0&&v===x&&near.positions[i+2]===z)).toBe(true);
       expect(far.some(c=>c.positions.some((v,i)=>i%3===0&&v===x&&c.positions[i+2]===z))).toBe(true);
     }
+  });
+  it("aligns the gate plane, scoring, banner contact and spline",()=>{
+    const gates=[{id:0,x:12,z:50,width:20},{id:1,x:-9,z:100,width:20},{id:2,x:14,z:150,width:20}];
+    const g={...gates[0],heading:Math.atan(raceSpline(gates,200,50).slope)};
+    const a=gateWorld(g,0,-2),b=gateWorld(g,0,2);
+    expect(gateCrossing(g,a,b)?.valid).toBe(true);
+    expect(gateCrossing(g,b,a)).toBeNull();
+    expect(gateCrossing(g,gateWorld(g,12,-2),gateWorld(g,12,2))?.valid).toBe(false);
+    const local=gateLocal(g,gateWorld(g,10,0));
+    expect(local.x).toBeCloseTo(10,8);expect(local.z).toBeCloseTo(0,8);
+    expect(detectBannerContact({...a,height:0},{...b,height:0},g)).toBeNull();
+    const hit=detectBannerContact({...gateWorld(g,10.7,-2),height:0},{...gateWorld(g,10.7,2),height:0},g);
+    expect(hit?.crash).toBe(true);
+    expect(raceSpline(gates,200,50).x).toBeCloseTo(g.x,8);
+    expect(raceSpline(gates,200,50-.0001).slope).toBeCloseTo(raceSpline(gates,200,50+.0001).slope,4);
   });
   it("rejects malformed or incomplete grids",()=>{
     expect(()=>new VenetoTerrain(meta,new Float32Array(2))).toThrow();
