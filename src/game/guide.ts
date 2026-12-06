@@ -1,3 +1,4 @@
+import { raceSpline } from "./race-spline";
 import type { Course } from "./types";
 import { courseCenterX } from "./course";
 
@@ -7,6 +8,7 @@ import { courseCenterX } from "./course";
 export function trainingLineX(course: Course, z: number): number {
   const target = Math.max(3, Math.min(course.length, Number.isFinite(z) ? z : 3));
   const { gates } = course;
+  if(gates[0]?.heading!==undefined) return raceSpline(gates,course.length,target).x;
   const start = { x: 0, z: 3 };
   const finish = { x: courseCenterX(course.length, course), z: course.length };
   let i = 0;
