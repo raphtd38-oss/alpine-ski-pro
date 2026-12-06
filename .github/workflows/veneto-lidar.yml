@@ -1,0 +1,43 @@
+name: Veneto LiDAR experiment (no deploy)
+on:
+  pull_request:
+    branches: [test/cortina-profil-olympique]
+permissions:
+  contents: read
+jobs:
+  measured-course:
+    if: github.head_ref == 'test/cortina-veneto-lidar-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install geospatial dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin python3-rasterio python3-pyproj
+      - name: Verify the six source archives and mosaic native cells
+        run: /usr/bin/python3 tools/terrain/prepare-cortina-veneto.py /tmp/cortina-veneto.tif
+      - name: Align estimated course axis and export native asset
+        run: /usr/bin/python3 tools/terrain/export-cortina-veneto.py /tmp/cortina-veneto.tif
+      - run: npm ci
+      - run: npm run assets:alpine
+      - run: npx vitest run tests/veneto-terrain.test.ts
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: veneto-experiment-unvalidated-build
+          path: dist/
+      - run: npx playwright install --with-deps chromium
+      - name: Measured course acceptance tests (Chromium only)
+        run: npx playwright test tests/browser/veneto-lidar.spec.ts
+        env:
+          VENETO_LIDAR: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: veneto-browser-evidence
+          path: test-results/
