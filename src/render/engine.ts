@@ -93,7 +93,7 @@ export class Renderer {
       // The fixed 1,650 m sky dome is centred halfway down the 2.1 km
       // course. From the start its far side lies ~2.8 km away; clipping at
       // 2.4 km exposed the clear colour as a huge hard-edged disc.
-      farClip: 3200,
+      farClip: activeVenetoTerrain() ? 13000 : 3200,
       nearClip: 0.08,
       fov: 58,
     });
