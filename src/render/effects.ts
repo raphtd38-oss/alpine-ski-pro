@@ -1,6 +1,7 @@
 import * as pc from "playcanvas";
 import type { Course, SkierState, Quality } from "../game/types";
 import { terrainHeight } from "../game/course";
+import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { skiTrackQuad, snowSprayVelocity, snowPlumeIntensity, type TrackSample, type SkiContactPoints } from "../game/snow";
 import { skiSnowMark, snowPlumeSource, crashSnowEnergy } from "../game/snow-contact";
 import { sampleSnowSurface } from "../game/surface";
@@ -36,6 +37,8 @@ export class SnowEffects {
   ridgeMat: pc.StandardMaterial;
   sprayMat: pc.StandardMaterial;
   particleLimit: number;
+  powderTexture: pc.Texture;
+  measured: boolean;
 
   constructor(
     public app: pc.Application,
@@ -43,15 +46,16 @@ export class SnowEffects {
     public quality: Quality,
   ) {
     app.root.addChild(this.root);
+    this.measured = Boolean(activeVenetoTerrain());
     this.mat = material("Carved ski grooves", "#9bb4c1");
-    this.mat.opacity = 0.43;
+    this.mat.opacity = this.measured ? 0.58 : 0.43;
     this.mat.blendType = pc.BLEND_NORMAL;
     this.mat.depthWrite = false;
     this.mat.cull = pc.CULLFACE_NONE;
     this.mat.update();
 
     const count = { low: 260, medium: 500, high: 900, ultra: 1400 }[quality];
-    this.particleLimit = { low: 18, medium: 65, high: 115, ultra: 180 }[quality];
+    this.particleLimit = (this.measured ? {low:40,medium:110,high:220,ultra:320} : {low:18,medium:65,high:115,ultra:180})[quality];
     this.positions = Array(count * 12).fill(0);
     this.ridgePositions = Array(count * 12).fill(0);
     // Unused ribbon cells stay well below the mountainside; they never flash
@@ -102,6 +106,25 @@ export class SnowEffects {
     this.sprayMat.opacity = 0.86;
     this.sprayMat.blendType = pc.BLEND_NORMAL;
     this.sprayMat.depthWrite = false;
+    // A soft granular opacity mask replaces visible square particle cards.
+    const powder = document.createElement("canvas");
+    powder.width = powder.height = 64;
+    const ctx = powder.getContext("2d")!;
+    const pixels = ctx.createImageData(64,64);
+    const noise = rng(919);
+    for(let y=0;y<64;y++) for(let x=0;x<64;x++) {
+      const r=Math.hypot((x-31.5)/31.5,(y-31.5)/31.5);
+      const envelope=Math.pow(Math.max(0,1-r*r),2.1);
+      const density=Math.round(255*envelope*(.57+.43*noise()));
+      const i=(y*64+x)*4;
+      pixels.data.set([density,density,density,255],i);
+    }
+    ctx.putImageData(pixels,0,0);
+    this.powderTexture=new pc.Texture(app.graphicsDevice,{name:"Soft granular powder opacity",mipmaps:true});
+    this.powderTexture.setSource(powder);
+    this.powderTexture.addressU=this.powderTexture.addressV=pc.ADDRESS_CLAMP_TO_EDGE;
+    this.sprayMat.opacityMap=this.powderTexture;
+    this.sprayMat.opacityMapChannel="r";
     this.sprayMat.update();
     this.spray = meshEntity(
       app.graphicsDevice,
@@ -109,7 +132,7 @@ export class SnowEffects {
       "Speed-relative carving spray",
       [0, -1000, 0, 0, -1000, 0, 0, -1000, 0],
       [0, 1, 2],
-      this.sprayMat,
+      this.sprayMat, undefined, [0,0,1,0,0,1],
     );
     this.spray.render!.castShadows = false;
     this.spray.enabled = false;
@@ -172,8 +195,8 @@ export class SnowEffects {
       while (this.emissionTime >= tick) {
         this.emissionTime -= tick;
         const n = Math.min(
-          this.quality === "low" ? 4 : 11,
-          Math.ceil(plumeIntensity * (1.75 + snow.depth * .45)),
+          this.quality === "low" ? (this.measured?6:4) : (this.measured?16:11),
+          Math.ceil(plumeIntensity * (this.measured?2.8:1.75) + plumeIntensity*snow.depth*.45),
         );
         for (let i = 0; i < n && this.particles.length < this.particleLimit; i++) {
           const random = this.random();
@@ -245,10 +268,11 @@ export class SnowEffects {
     const p: number[] = [];
     const idx: number[] = [];
     const normals: number[] = [];
+    const uv: number[] = [];
     for (const a of this.particles) {
       if (a.life <= 0) continue;
       const k = p.length / 3;
-      const radius = Math.min(0.09, a.size +
+      const radius = Math.min(this.measured ? .16 : .09, a.size +
         Math.max(0, a.life) * (a.size * .58));
       // Two triangles form a view-facing translucent snowflake. The previous
       // fixed world-space triangles disappeared edge-on when the camera moved.
@@ -260,12 +284,13 @@ export class SnowEffects {
       const h = Math.max(1e-5, Math.hypot(nx, nz));
       const rx = nz / h, rz = -nx / h;
       const ux = -ny * nx / h, uy = h, uz = -ny * nz / h;
-      const size = radius * 1.7;
+      const size = radius * (this.measured ? 2.4 : 1.7);
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         p.push(a.x + rx * size * sx + ux * size * sy,
           a.y + uy * size * sy,
           a.z + rz * size * sx + uz * size * sy);
         normals.push(nx, ny, nz);
+        uv.push((sx+1)/2,(sy+1)/2);
       }
       idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
     }
@@ -276,6 +301,7 @@ export class SnowEffects {
     const mesh = this.spray.render!.meshInstances[0].mesh!;
     mesh.setPositions(p);
     mesh.setNormals(normals);
+    mesh.setUvs(0,uv);
     mesh.setIndices(idx);
     mesh.update();
     this.spray.enabled = true;
@@ -308,5 +334,6 @@ export class SnowEffects {
     this.mat.destroy();
     this.ridgeMat.destroy();
     this.sprayMat.destroy();
+    this.powderTexture.destroy();
   }
 }
