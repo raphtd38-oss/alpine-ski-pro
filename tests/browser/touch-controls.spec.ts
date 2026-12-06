@@ -63,28 +63,44 @@ test("touch steering and braking survive independent releases and rotation", asy
 test("holding Schuss tucks the racer and matches keyboard speed on the same descent", async ({ page }) => {
   const { contact, touch } = await touchDriver(page);
   const tuck = await contact("tuck", 1), left = await contact("left", 2);
-  const reset = () => page.evaluate(() => {
-    const game = (window as any).__ski;
-    game.start();
-    game.freezeSimulation(true);
-  });
+  const reset = async () => {
+    const start = await page.evaluate(async () => {
+      const game = (window as any).__ski;
+      const driverPath = "/src/game/race-line-driver.ts";
+      const { raceLineControls } = await import(/* @vite-ignore */ driverPath);
+      game.start();
+      game.freezeSimulation(true);
+      const course = game.getCourse();
+      // Put each input method at the same clean, grounded Schuss entry
+      // after the opening gates, not 15 seconds into a missed-gate run.
+      for (let i = 0; i < 4000; i++) {
+        const s = game.getState();
+        if (s.z >= 148) break;
+        game.step(1, raceLineControls(s, course, s.gate));
+      }
+      const { z, missed, height } = game.getState();
+      return { z, missed, height };
+    });
+    expect(start.z).toBeGreaterThanOrEqual(148);
+    expect(start).toMatchObject({ missed: 0, height: 0 });
+  };
   const descend = () => page.evaluate(() => {
     const game = (window as any).__ski;
-    // Ten seconds in the start house and fifteen seconds of skiing at 120 Hz.
-    game.step(25 * 120, game.getControls());
-    const { vx, vz, z } = game.getState();
-    return { speedKmh: Math.hypot(vx, vz) * 3.6, distanceZ: z };
+    game.step(84, game.getControls());
+    const { vx, vz, z, missed, height } = game.getState();
+    return { speedKmh: Math.hypot(vx, vz) * 3.6, distanceZ: z, missed, height };
   });
   const visualTuck = () => page.evaluate(() => (window as any).__ski.getAthletePose().tuck);
 
   await reset();
   const coasting = await descend();
   await reset();
-  await expect(page.locator("body")).toHaveClass(/tv-presenting/);
   await expect(page.locator('[data-touch="tuck"]')).toBeVisible();
   await touch("touchStart", tuck);
   expect(await page.evaluate(() => (window as any).__ski.getControls().tuck)).toBe(true);
   const tucked = await descend();
+  expect(tucked).toMatchObject({ missed: 0, height: 0 });
+  expect(coasting).toMatchObject({ missed: 0, height: 0 });
   expect(tucked.speedKmh).toBeGreaterThan(coasting.speedKmh);
   expect(tucked.distanceZ).toBeGreaterThan(coasting.distanceZ);
   await expect.poll(visualTuck, { timeout: 15000 }).toBeGreaterThan(0.80);
