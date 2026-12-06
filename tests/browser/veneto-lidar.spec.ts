@@ -9,7 +9,8 @@ test("measured course: descent, natural flight, landing and timed runout", async
   const course=await page.evaluate(()=> (window as any).__ski.getCourse());
   expect(course.gates).toHaveLength(43);
   expect(course.width).toBe(82);
-  expect(course.gates.every((g:any)=>g.width>=18)).toBe(true);
+  expect(course.gates.every((g:any)=>g.width>=18&&Number.isFinite(g.heading))).toBe(true);
+  expect(new Set(course.gates.map((g:any)=>Math.round(g.heading*100))).size).toBeGreaterThan(10);
   const visual=await page.evaluate(()=> (window as any).__ski.getSceneryMaterials());
   expect(visual).toMatchObject({venetoSnow:true,venetoDistant:true,venetoRock:true,forest:true,sunset:true});
   expect(visual.snow.diffuse).toBeTruthy();
