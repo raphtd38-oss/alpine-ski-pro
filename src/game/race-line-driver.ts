@@ -1,9 +1,11 @@
+import { raceSpline } from "./race-spline";
 import { clamp, type Controls, type Course, type SkierState } from "./types";
 
 type Point = { x: number; z: number };
 
 /** A smooth path through the gate centres, with slopes set by their neighbours. */
 function courseLine(course: Course, z: number, gate: number) {
+  if(course.gates[0]?.heading!==undefined) return raceSpline(course.gates,course.length,z);
   const points = course.gates;
   const start: Point = { x: 0, z: 3 };
   const finish: Point = { x: points[points.length - 1]?.x ?? 0, z: course.length };
