@@ -1,10 +1,10 @@
 import type { Discipline, Frame, Result } from "./types";
 // Every layout has its own times and ghost. Career totals follow the skier.
 const PROFILE_KEY = "alpine-ski-pro:cortina-2026:profil-v1";
-const VENETO_V1_KEY = VENETO_V2_KEY;
+const VENETO_V1_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v1";
 const VENETO_V2_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v2";
 let KEY = PROFILE_KEY;
-export function useVenetoProgressNamespace() { KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v1"; }
+export function useVenetoProgressNamespace() { KEY = VENETO_V2_KEY; }
 const PREVIOUS_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v3";
 const OLDER_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v2";
 const PREVIOUS_CORTINA_KEY = "alpine-ski-pro:cortina-2026:v1";
