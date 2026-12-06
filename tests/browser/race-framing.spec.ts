@@ -14,21 +14,28 @@ test("the live chase keeps the racer and gate in sight at 15 and 60 rendered fra
     const app = pc.Application.getApplication()!;
     const camera = (app.root.findByName("Camera") as import("playcanvas").Entity).camera!;
     const athlete = app.root.findByName("Skier")!;
-    const coast = { steer: 0, tuck: false, brake: false, jump: false };
+    const driverPath = "/src/game/race-line-driver.ts";
+    const { raceLineControls } = await import(/* @vite-ignore */ driverPath);
+    const course = api.getCourse() as import("../../src/game/types").Course;
     const project = (bone: string) => camera.worldToScreen(athlete.findByName(bone)!.getPosition());
     return [15, 60].map(hz => {
       api.start();
       api.freezeSimulation(true);
-      while (api.getState().phase === "countdown") api.step(1, coast);
-      api.step(13 * 120, coast);
+      // Ski the offset opening gates before comparing the same Schuss
+      // approach at both render rates. Neutral now misses a gate.
+      for (let i = 0; i < 4000; i++) {
+        const s = api.getState();
+        if (s.z >= 148) break;
+        api.step(1, raceLineControls(s, course, s.gate));
+      }
+      const schuss = { steer: 0, tuck: true, brake: false, jump: false };
       app.fire("update", 1 / hz);
-      for (let i = 0; i < 2 * hz; i++) {
-        api.step(120 / hz, coast);
+      for (let i = 0; i < .6 * hz; i++) {
+        api.step(120 / hz, schuss);
         app.fire("update", 1 / hz);
       }
       const head = project("Head"), left = project("LeftFoot"), right = project("RightFoot");
       const s = api.getState();
-      const course = api.getCourse() as import("../../src/game/types").Course;
       const next = course.gates.find(g => g.z > s.z)!;
       const gate = camera.worldToScreen(new pc.Vec3(next.x, terrain.terrainHeight(next.x, next.z, course) + 1, next.z));
       const height = ((left.y + right.y) / 2 - head.y) / innerHeight;
@@ -36,10 +43,13 @@ test("the live chase keeps the racer and gate in sight at 15 and 60 rendered fra
       const notice = document.querySelector("#toast")!.getBoundingClientRect();
       return { height, headY: head.y, feetY: Math.max(left.y, right.y),
         headX: head.x, clockRight: timer.right, noticeBottom: notice.bottom,
-        gateX: gate.x, gateY: gate.y, gateDepth: gate.z, z: s.z, speed: Math.hypot(s.vx, s.vz) * 3.6 };
+        gateX: gate.x, gateY: gate.y, gateDepth: gate.z, z: s.z, missed: s.missed, fallen: s.fallen, speed: Math.hypot(s.vx, s.vz) * 3.6 };
     });
   });
   for (const s of samples) {
+    expect(s.z).toBeGreaterThan(157);
+    expect(s.missed).toBe(0);
+    expect(s.fallen).toBe(0);
     expect(s.speed).toBeGreaterThan(90);
     expect(s.height).toBeGreaterThan(.23);
     expect(s.height).toBeLessThan(.40);

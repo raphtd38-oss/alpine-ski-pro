@@ -99,7 +99,8 @@ function addReferenceCliffs(
         stratification - fracture * 5.5 +
         .45 * Math.sin(along * 107 + t * 71 + seed);
       const x = x0 + face.side * lateral;
-      const y = terrainHeight(x0, z, course) - 2.2 + t * h +
+      const y = terrainHeight(x0, z, course) +
+        (terrainHeight(x, z, course) - terrainHeight(x0, z, course)) * Math.pow(1-t, 3) - 2.2 + t * h +
         1.1 * Math.sin(along * 32 + t * 18);
       return { x, y, z, t, along };
     };
@@ -126,18 +127,18 @@ function addReferenceCliffs(
         // Snow collects on irregular, upward-facing erosion shelves.
         if (k > rockLevels * .47 && (k % Math.max(1, Math.floor(rockLevels / 6)) === 0) &&
             Math.sin(j / rockSections * 31 + faceIndex * 3) > -.3) {
-          const p0 = sample(j, k), p1 = sample(j + 1, k);
-          const aS = v(snowfall, p0.x - face.side * .48, p0.y + .32, p0.z,
-            [.87, .91, .92]);
-          const bS = v(snowfall, p1.x - face.side * .48, p1.y + .30, p1.z,
-            [.91, .94, .95]);
-          const cS = v(snowfall, p0.x - face.side * 1.55,
-            p0.y + .29, p0.z,
-            [.77, .84, .87]);
-          const dS = v(snowfall, p1.x - face.side * 1.38,
-            p1.y + .27, p1.z,
-            [.80, .87, .90]);
-          if (face.side < 0) quad(snowfall, aS, bS, cS, dS);
+          // Use the cliff's actual vertices: former horizontal cards
+          // protruded by up to 1.55 m even where there was no ledge.
+          const membrane = (index: number, tint: Tint) => {
+            const i = index * 3;
+            return v(snowfall, rock.positions[i] - face.side * .028,
+              rock.positions[i+1] + .012, rock.positions[i+2], tint);
+          };
+          const aS = membrane(a, [.87, .91, .92]);
+          const bS = membrane(b, [.91, .94, .95]);
+          const cS = membrane(a + 1, [.77, .84, .87]);
+          const dS = membrane(b + 1, [.80, .87, .90]);
+          if (face.side > 0) quad(snowfall, aS, bS, cS, dS);
           else quad(snowfall, aS, cS, bS, dS);
         }
       }
@@ -209,15 +210,15 @@ function addTalus(
     const side = i % 2 ? 1 : -1;
     const x = courseCenterX(z, course) + side *
       (course.width / 2 + 11 + rand() * 105);
-    const y = terrainHeight(x, z, course) + .14;
+    const y = terrainHeight(x, z, course);
+    const foot = (xx: number, zz: number) => terrainHeight(xx, zz, course) - .20;
     const s = .23 + Math.pow(rand(), 2) * 2.7;
     const tint: Tint = i % 5 ? [.48,.46,.43] : [.69,.57,.46];
-    const a = v(debris,x-s,y,z-s,tint);
-    const b = v(debris,x+s*.85,y+.05*s,z-s*.4,tint);
-    const c = v(debris,x+s*.13,y+s*.82,z+.07*s,
-      [.70,.67,.60]);
-    const d = v(debris,x+s*.6,y,z+s,tint);
-    const e = v(debris,x-s*.92,y+.03*s,z+s*.7,tint);
+    const a = v(debris,x-s,foot(x-s,z-s),z-s,tint);
+    const b = v(debris,x+s*.85,foot(x+s*.85,z-s*.4),z-s*.4,tint);
+    const c = v(debris,x+s*.13,y+s*.82,z+.07*s,[.70,.67,.60]);
+    const d = v(debris,x+s*.6,foot(x+s*.6,z+s),z+s,tint);
+    const e = v(debris,x-s*.92,foot(x-s*.92,z+s*.7),z+s*.7,tint);
     triangle(debris,a,c,b);
     triangle(debris,b,c,d);
     triangle(debris,d,c,e);

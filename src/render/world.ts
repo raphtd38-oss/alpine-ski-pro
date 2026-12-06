@@ -3,7 +3,8 @@ import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
 import { AlpineAssets } from "./alpine-assets";
-import { terrainHeight, gradient, courseCenterX } from "../game/course";
+import { terrainHeight, courseCenterX } from "../game/course";
+import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
 import { snowTexel } from "./snow-texture";
@@ -95,6 +96,15 @@ export class World {
     this.snow.useSkybox = this.quality !== "low";
     this.snow.update();
     this.terrain();
+    if(activeVenetoTerrain()) {
+      // No synthetic cliffs, floating ridge groups, or schematic landmarks.
+      // Keep race objects on the real surface until surveyed placements exist.
+      this.buildTrainingGuide();
+      this.gates();
+      this.fences();
+      this.finishArena();
+      return;
+    }
     const shoulderSnow = addCortinaSnowShoulders(
       this.app, this.root, this.course, this.quality,
     );
@@ -231,6 +241,16 @@ export class World {
     this.snow.update();
   }
   terrain() {
+    const measured=activeVenetoTerrain();
+    if(measured) {
+      for(const chunk of measured.chunks()) {
+        const entity=meshEntity(this.app.graphicsDevice,this.root,
+          "Veneto native LiDAR terrain",chunk.positions,chunk.indices,this.snow,undefined,chunk.uvs);
+        entity.render!.receiveShadows=true;
+        entity.render!.castShadows=false;
+      }
+      return;
+    }
     const p: number[] = [],
       ind: number[] = [],
       col: number[] = [],
@@ -861,19 +881,19 @@ export class World {
     const archRoot = new pc.Entity(finish ? "Finish arch" : "Start arch");
     this.root.addChild(archRoot);
     if (!finish) this.startArch = archRoot;
-    const w = finish ? 14 : 7,
+    const w = finish ? 17 : 7,
       h = terrainHeight(0, z, this.course);
     for (const x of [-w / 2, w / 2])
       shape(
         archRoot,
         "box",
         "Arch tower",
-        [x, h + 2.1, z],
-        [finish ? 1.2 : 0.35, 4.2, finish ? 1.1 : 0.5],
+        [x, (h + 4.2 + terrainHeight(x, z, this.course) - .16) / 2, z],
+        [finish ? 1.2 : 0.35, h + 4.36 - terrainHeight(x, z, this.course), finish ? 1.1 : 0.5],
         finish ? this.red : this.dark,
       );
     const sign = this.sign(
-      finish ? "ALPINE SKI PRO  /  FINISH" : `ALPINE  /  ${label}`,
+      finish ? "CORTINA   /   ARRIVÉE" : `ALPINE  /  ${label}`,
       w,
       1,
       finish ? "#d82728" : "#152b3a",
@@ -893,7 +913,7 @@ export class World {
           archRoot,
           "box",
           "Finish checker",
-          [x, h + 0.05, z],
+          [x + w / 40, terrainHeight(x + w / 40, z, this.course) + 0.028, z],
           [w / 20, 0.02, 1.1],
           i % 2 ? this.snow : this.dark,
         );
@@ -1050,26 +1070,25 @@ export class World {
       seats = this.mat("Arena seat red", "#bd2833"),
       screen = this.mat("Timing display", "#071b27", 0.15, 0.2);
     for (const side of [-1, 1]) {
-      const x = side * (c.width / 2 + 8),
-        y = terrainHeight(x, z, c);
+      const x = side * (c.width / 2 + 8);
       for (let tier = 0; tier < 4; tier++) {
-        const terrace = shape(
-          this.root,
-          "box",
-          "Grandstand terrace",
-          [x + side * tier * 1.2, y + tier * 0.65 + 0.35, z],
-          [1.4, 0.28, 20],
-          steel,
-        );
-        terrace.setEulerAngles(
-          (-Math.atan(gradient(x, z, c)[1]) * 180) / Math.PI,
-          0,
-          0,
-        );
+        const xx = x + side * tier * 1.2;
+        for (let segment = -1; segment <= 1; segment++) {
+          const zz = z + segment * 6.4;
+          const yy = terrainHeight(xx, zz, c) + tier * .65 + .35;
+          shape(this.root, "box", "Grandstand terrace", [xx, yy, zz],
+            [1.4, .28, 6.4], steel);
+          for (const dz of [-2.7, 2.7]) {
+            const ground = terrainHeight(xx, zz + dz, c) - .12;
+            const height = Math.max(.18, yy - ground);
+            shape(this.root, "box", "Grounded grandstand footing",
+              [xx, ground + height / 2, zz + dz], [.22, height, .22], steel);
+          }
+        }
         for (let row = 0; row < 12; row++) {
           const zz = z - 9 + row * 1.55,
             xx = x + side * tier * 1.2,
-            yy = terrainHeight(x, zz, c) + tier * 0.65 + 0.9;
+            yy = terrainHeight(xx, z + Math.max(-1, Math.min(1, Math.round((zz-z)/6.4))) * 6.4, c) + tier * 0.65 + 0.9;
           shape(
             this.root,
             "box",
@@ -1099,24 +1118,26 @@ export class World {
           }
         }
       }
-      const banner = this.sign(
-        "ALPINE SKI PRO   /   RACE SERIES",
-        20,
-        1,
-        "#ce2a2e",
-      );
-      shape(
-        this.root,
-        "box",
-        "Red finish barrier",
-        [
-          side * (c.width / 2 + 0.3),
-          terrainHeight((side * c.width) / 2, z + 5, c) + 0.75,
-          z + 5,
-        ],
-        [0.18, 1.2, 32],
-        banner.m,
-      );
+      const banner = this.mat("Deep red finish fencing fabric", "#b72739", 0, .28);
+      // Bend the finish fencing away from the beam so there is genuine
+      // runout space. Each panel follows its own piece of sloped terrain.
+      const railP: number[] = [], railI: number[] = [];
+      const laneEdge = (zz: number) => side * (8.5 +
+        Math.min(18, Math.abs(zz - z) * (zz < z ? .43 : .65)));
+      for (let zz = z - 38; zz < z + 94; zz += 4) {
+        const x0 = laneEdge(zz), x1 = laneEdge(zz + 4);
+        const y0 = terrainHeight(x0, zz, c), y1 = terrainHeight(x1, zz + 4, c);
+        const n = railP.length / 3;
+        railP.push(x0, y0 - .06, zz, x1, y1 - .06, zz + 4,
+          x0, y0 + 1.22, zz, x1, y1 + 1.22, zz + 4);
+        railI.push(n, n+1, n+2, n+1, n+3, n+2);
+        shape(this.root, "cylinder", "Finish fence support",
+          [x0, y0 + .57, zz], [.085, 1.32, .085], steel);
+      }
+      banner.cull = pc.CULLFACE_NONE;
+      banner.update();
+      meshEntity(this.app.graphicsDevice, this.root,
+        "Ground-following Rumerlo finish fencing", railP, railI, banner);
       for (const zz of [z - 25, z + 25]) {
         const xx = side * (c.width / 2 + 4),
           h = terrainHeight(xx, zz, c);
@@ -1204,8 +1225,8 @@ export class World {
         [0.18, 3, 0.18],
         steel,
       );
-    for (const x of [-5, 5]) {
-      const zz = z + 47,
+    for (const x of [-31, 31]) {
+      const zz = z + 51,
         h = terrainHeight(x, zz, c);
       shape(
         this.root,
@@ -1226,13 +1247,12 @@ export class World {
       roof.setEulerAngles(0, 45, 0);
     }
     // Ground-level crossed flags identify the exact timing beam.
-    const h = terrainHeight(0, z, c);
-    for (const x of [-7, 7])
+    for (const x of [-8.35, 8.35])
       shape(
         this.root,
         "box",
         "Timing photocell",
-        [x, terrainHeight(x, z, c) + 0.44, z],
+        [x, terrainHeight(x, z, c) + 0.18, z],
         [0.22, 0.22, 0.22],
         this.dark,
       );
@@ -1250,21 +1270,23 @@ export class World {
       // nearly invisible light indication across the finish corridor.
       for (const side of [-1, 1])
         for (const dz of [0, 0.32]) {
-          const x = side * 6.6;
+          const x = side * 8.15;
           const y = terrainHeight(x, z + dz, c);
           shape(this.root, "box", "SG twin photoelectric finish sensor",
             [x, y + 0.38, z + dz],
             [0.24, 0.19, 0.25], emitter);
         }
-      for (let x = -6.3; x < 6.3; x += 0.7) {
+      const positions: number[] = [], indices: number[] = [];
+      for (let i = 0; i < 24; i++) {
+        const x = -8.15 + i * (16.3 / 24), next = x + 16.3 / 24;
         const y0 = terrainHeight(x, z, c) + 0.38;
-        const y1 = terrainHeight(x + 0.7, z, c) + 0.38;
-        const p = [x,y0,z, x+0.7,y1,z,
-          x+0.7,y1+0.016,z, x,y0+0.016,z];
-        const segment = meshEntity(this.app.graphicsDevice, this.root,
-          "Low finish beam marker", p, [0,1,2,0,2,3], beamMat);
-        segment.render!.castShadows = false;
+        const y1 = terrainHeight(next, z, c) + 0.38;
+        const offset = positions.length / 3;
+        positions.push(x,y0,z, next,y1,z, next,y1+.016,z, x,y0+.016,z);
+        indices.push(offset,offset+1,offset+2,offset,offset+2,offset+3);
       }
+      meshEntity(this.app.graphicsDevice, this.root, "Low finish beam marker",
+        positions, indices, beamMat).render!.castShadows = false;
     }
   }
 

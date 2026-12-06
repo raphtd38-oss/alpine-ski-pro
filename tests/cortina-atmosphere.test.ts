@@ -23,9 +23,10 @@ describe("Cortina race environment layout", () => {
     expect(Math.max(...turns)).toBeLessThan(26);
     expect(Math.min(...headings)).toBeLessThan(-0.55);
     expect(Math.max(...headings)).toBeGreaterThan(0.55);
-    for (const gate of course.gates.slice(0, 3)) {
-      expect(gate.width / 2 - Math.abs(gate.x)).toBeGreaterThan(9);
-    }
+    const opening = course.gates.slice(0, 5);
+    expect(opening[0].width / 2 - Math.abs(opening[0].x)).toBeGreaterThan(7);
+    expect(opening.some(gate => gate.x + gate.width / 2 < 0)).toBe(true);
+    expect(opening.some(gate => gate.x - gate.width / 2 > 0)).toBe(true);
     for (const gate of course.gates) {
       const offset = Math.abs(gate.x - superGCenterX(gate.z));
       expect(offset + gate.width / 2 + 5).toBeLessThan(course.width / 2);

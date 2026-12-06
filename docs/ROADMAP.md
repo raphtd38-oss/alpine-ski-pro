@@ -1,3 +1,9 @@
+## Cortina · reconstruction à partir du terrain
+
+- [x] Première version d’essai du profil, des deux décollages et de l’arrivée.
+- [ ] Géoréférencer le MNT et l’axe, mesurer les dévers et comparer les secteurs à l’épreuve olympique.
+- [ ] Reconstituer séparément les portes vérifiables et les placements estimés.
+
 ## Jouabilité du tracé de Cortina
 
 - [x] Relier plusieurs portes par virage, dégager les réceptions et ramener le dernier passage devant l’arche.

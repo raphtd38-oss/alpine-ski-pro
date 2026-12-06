@@ -66,25 +66,28 @@ test("World-Cup-style Super-G start house, four-pole flags and terrain crest", a
   expect((await page.evaluate(() => (window as any).__ski.getState())).timingWandAngle)
     .toBeGreaterThan(10);
   await page.screenshot({ path: "test-results/superg-start-push.png" });
-  await page.evaluate(() => (window as any).__ski.freezeSimulation(false));
-
-  const crest = await page.evaluate(() => {
+  // The opening gates now require steering. Use the same race-line
+  // inputs as the full-course test, not the old no-input Schuss shortcut.
+  const crest = await page.evaluate(async () => {
     const api = (window as any).__ski;
-    const neutral = { steer: 0, tuck: false, brake: false, jump: false };
+    const modulePath = "/src/game/race-line-driver.ts";
+    const { raceLineControls } = await import(/* @vite-ignore */ modulePath);
+    const course = api.getCourse();
     let maxHeight = 0, takeoffs = 0;
     for (let i = 0; i < 6500; i++) {
-      api.step(1, neutral);
       const state = api.getState();
-      maxHeight = Math.max(maxHeight, state.height);
-      if (state.lastTakeoffZ > 100) takeoffs++;
-      // Capture the actual airborne pose, not the slope after the landing.
-      if (state.z > 285 && state.height > 0.055) break;
+      const control = raceLineControls(state, course, state.gate);
+      api.step(1, state.z > 240 && state.z < 355
+        ? { ...control, tuck: true, brake: false } : control);
+      const next = api.getState();
+      maxHeight = Math.max(maxHeight, next.height);
+      if (next.lastTakeoffZ > 100) takeoffs++;
+      if (next.z > 285 && next.height > 0.055) break;
     }
-    const last = api.getState();
-    return { ...last, maxHeight, takeoffs };
+    return { ...api.getState(), maxHeight, takeoffs };
   });
   expect(crest.z).toBeGreaterThan(285);
-  expect(crest.takeoffs).toBeGreaterThan(0);
+  expect(crest.takeoffs, JSON.stringify({z:crest.z,x:crest.x,vz:crest.vz,phase:crest.phase,missed:crest.missed,fallen:crest.fallen})).toBeGreaterThan(0);
   expect(crest.maxHeight).toBeGreaterThan(0.05);
   await page.waitForTimeout(200);
   await page.screenshot({ path: "test-results/superg-airborne.png" });
@@ -94,16 +97,14 @@ test("World-Cup-style Super-G start house, four-pole flags and terrain crest", a
   expect(clearance).toBeGreaterThan(1.65);
 
   // Check the last turn and show the blue-dyed sides before the photo-finish.
-  const finalApproach = await page.evaluate(() => {
+  const finalApproach = await page.evaluate(async () => {
     const api = (window as any).__ski;
-    const neutral = { steer: 0, tuck: false, brake: false, jump: false };
+    const modulePath = "/src/game/race-line-driver.ts";
+    const { raceLineControls } = await import(/* @vite-ignore */ modulePath);
     for (let i = 0; i < 28000; i++) {
       const st = api.getState(), c = api.getCourse();
       if (st.z > c.length - 14) break;
-      const next = c.gates[st.gate] || { x: 0, z: c.length };
-      const heading = Math.atan2(next.x - st.x, Math.max(24, next.z - st.z));
-      const steer = Math.max(-0.95, Math.min(0.95, (heading - st.heading) * 2.5));
-      api.step(1, { ...neutral, steer, brake: st.vz > 30 });
+      api.step(1, raceLineControls(st, c, st.gate));
     }
     return api.getState();
   });
@@ -112,33 +113,37 @@ test("World-Cup-style Super-G start house, four-pole flags and terrain crest", a
   await page.screenshot({ path: "test-results/superg-last-turn.png" });
 
   // Verify that the entire Super-G reaches the finish photoelectric beam.
-  const finish = await page.evaluate(() => {
+  const finish = await page.evaluate(async () => {
     const api = (window as any).__ski;
-    const neutral = { steer: 0, tuck: false, brake: false, jump: false };
+    const modulePath = "/src/game/race-line-driver.ts";
+    const { raceLineControls } = await import(/* @vite-ignore */ modulePath);
     for (let i = 0; i < 28000; i++) {
       const st = api.getState(), c = api.getCourse();
       if (st.phase === "finished") break;
-      const next = c.gates[st.gate] || { x: 0, z: c.length };
-      const heading = Math.atan2(next.x - st.x, Math.max(24, next.z - st.z));
-      const steer = Math.max(-0.95, Math.min(0.95, (heading - st.heading) * 2.5));
-      api.step(1, { ...neutral, steer, brake: st.vz > 30 });
+      api.step(1, raceLineControls(st, c, st.gate));
     }
     return api.getState();
   });
   expect(finish.phase).toBe("finished");
   expect(finish.gate).toBe(42);
+  expect(finish.missed).toBe(0);
   expect(finish.finishBeamTime).not.toBeNull();
   expect(finish.finishBeamTriggeredBy).toBe("hand");
+  await page.evaluate(() => (window as any).__ski.freezeSimulation(false));
   await page.waitForFunction(
     () => (window as any).__ski.getState().celebrationTime > 0.45,
     {}, { timeout: 15000 },
   );
+  const runout = await page.evaluate(() => (window as any).__ski.getState());
+  expect(runout.z).toBeGreaterThan(finish.z + 1);
+  expect(runout.finishBeamTime).toBe(finish.finishBeamTime);
+  expect(runout.vz).toBeLessThan(finish.vz);
   await page.screenshot({ path: "test-results/superg-finish-reach.png" });
   await expect(page.locator("#modal")).toBeVisible({ timeout: 15000 });
   // Preserve the SG records and replay workflow after removing other courses.
   if (finish.missed === 0) {
     const records = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("alpine-ski-pro:cortina-2026:42g-v3") ?? "null")?.records?.SG ?? []);
+      JSON.parse(localStorage.getItem("alpine-ski-pro:cortina-2026:profil-v1") ?? "null")?.records?.SG ?? []);
     expect(records.length).toBeGreaterThan(0);
   }
   await page.locator("#replay").click();
