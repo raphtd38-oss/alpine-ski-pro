@@ -4,6 +4,7 @@ import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
 import { AlpineAssets } from "./alpine-assets";
 import { terrainHeight, courseCenterX } from "../game/course";
+import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
 import { snowTexel } from "./snow-texture";
@@ -95,6 +96,15 @@ export class World {
     this.snow.useSkybox = this.quality !== "low";
     this.snow.update();
     this.terrain();
+    if(activeVenetoTerrain()) {
+      // No synthetic cliffs, floating ridge groups, or schematic landmarks.
+      // Keep race objects on the real surface until surveyed placements exist.
+      this.buildTrainingGuide();
+      this.gates();
+      this.fences();
+      this.finishArena();
+      return;
+    }
     const shoulderSnow = addCortinaSnowShoulders(
       this.app, this.root, this.course, this.quality,
     );
@@ -231,6 +241,16 @@ export class World {
     this.snow.update();
   }
   terrain() {
+    const measured=activeVenetoTerrain();
+    if(measured) {
+      for(const chunk of measured.chunks()) {
+        const entity=meshEntity(this.app.graphicsDevice,this.root,
+          "Veneto native LiDAR terrain",chunk.positions,chunk.indices,this.snow,undefined,chunk.uvs);
+        entity.render!.receiveShadows=true;
+        entity.render!.castShadows=false;
+      }
+      return;
+    }
     const p: number[] = [],
       ind: number[] = [],
       col: number[] = [],
