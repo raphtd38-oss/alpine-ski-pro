@@ -59,9 +59,15 @@ export class SuperGHumanReconstruction {
     const flight = sat(Math.max(raw.airborne, frame.height > .06 ? 1 : 0));
     const landing = sat(raw.landing);
     const release = raw.phase === "release" || raw.phase === "transition";
-    const crossover = release ? smoothstep(.06, .85, Math.abs(raw.edgeRate)) : 0;
+    // Unweight through the flat ski even when the sampled phase skips a label.
+    const flatness = 1 - smoothstep(.05,.42,Math.abs(raw.edge));
+    const crossover = (release ? 1 : flatness) *
+      smoothstep(.06,.85,Math.abs(raw.edgeRate)) * (1-flight);
     const grip = sat(raw.engagement) * (1 - .62 * sat(raw.skid)) * (1 - flight);
-    const outsideLoad = clamp(raw.outsideLoadFraction, .5, .93);
+    const measuredLoad=frame.load;
+    const outsideLoad = Number.isFinite(measuredLoad)
+      ? clamp(raw.edge >= 0 ? measuredLoad! : 1-measuredLoad!,.5,.93)
+      : clamp(raw.outsideLoadFraction, .5, .93);
     const force = sat(raw.lateralG / 2.1);
     const commitment = grip * (.68 + .32 * force) * (1 - .72 * crossover);
     const outsideBias = sat((outsideLoad - .5) / .43);
@@ -71,8 +77,9 @@ export class SuperGHumanReconstruction {
     const extension = sat(crossover + .85 * raw.startExtension);
     const push = pushing ? sat(raw.startPoleImpulse) : 0;
     const brace = prestart ? sat(raw.startBrace) : 0;
+    const terrainCompression=clamp(frame.suspension ?? 0,-.04,.20);
     const compression = sat(.55 * commitment + .36 * landing + .18 * tuck
-      + .24 * push - .42 * extension);
+      + .24 * push - .42 * extension + terrainCompression*2);
     const sideSign = Math.sign(raw.edge);
     // The rigid two skis establish a stable stance. We never fake the
     // deep two-leg crouch by translating both feet into the same hip.
@@ -89,7 +96,8 @@ export class SuperGHumanReconstruction {
       height: clamp(
         .984 - .085 * tuck - .090 * commitment - .055 * landing
           - .042 * brace - .045 * push + .066 * extension
-          + .035 * flight - .025 * raw.finishReach, .805, 1.045),
+          - .035 * flight - .025 * raw.finishReach
+          - .42 * terrainCompression, .805, 1.045),
       side: clamp(raw.pelvisShiftM * (.76 + .14 * outsideBias) - sideSign * inwardShift * .22, -.38, .38),
       fore: clamp(-.023 - .042 * tuck - .019 * commitment
         - .028 * raw.finishReach, -.115, .01),
@@ -110,7 +118,7 @@ export class SuperGHumanReconstruction {
       // Contact-dependent acceleration of the entire chain makes the edge
       // switch readable without discontinuous pose snaps or fake keyframes.
       const seconds = clamp(dt, 0, .08);
-      const supportHz = 13;
+      const supportHz = landing > .1 ? 20 : 13;
       const trunkHz = 9;
       const filtered: Channels = {...this.channels};
       for (const key of Object.keys(target) as (keyof Channels)[]) {
