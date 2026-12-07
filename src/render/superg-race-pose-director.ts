@@ -23,7 +23,7 @@ import { PRO_POLE } from "./equipment-specs";
 import { gateCrashPose } from "./gate-crash-pose";
 import { humanRacerPose } from "./human-racer-pose";
 import { SuperGHumanReconstruction } from "./superg-human-reconstruction";
-import { raceArmTarget, elbowReachBounds } from "./race-arm-kinematics";
+import { raceArmTarget, elbowReachBounds, constrainRaceWrist } from "./race-arm-kinematics";
 import { prestartWarmup, type PrestartWarmup } from "./prestart-warmup";
 import {
   SuperGCompetitionPose,
@@ -455,12 +455,22 @@ export class SuperGRacePoseDirector {
       const upperRest = elbow.getLocalPosition().clone();
       const lowerRest = wrist.getLocalPosition().clone();
       const lenA = upperRest.length(), lenB = lowerRest.length();
-      const delta = target.clone().sub(upperWorld);
+      let delta = target.clone().sub(upperWorld);
       const armBounds = elbowReachBounds(lenA,lenB);
       const minReach = Math.abs(lenA - lenB) + .024;
       const maxReach = lenA + lenB - .008;
       const minLimited = minReach + (Math.max(minReach,armBounds.min)-minReach)*raceBlend;
       const maxLimited = maxReach + (Math.min(maxReach,armBounds.max)-maxReach)*raceBlend;
+      if (raceBlend > 0) {
+        // Banking moves the two shoulders to very different world heights.
+        // Solve the intersection of elbow reach and the grip-height envelope,
+        // not an unconstrained shoulder target followed by a second clamp.
+        const pelvisFromShoulder = pelvis.y - upperWorld.y;
+        const wrist = constrainRaceWrist(delta.x,delta.y,delta.z,minLimited,maxLimited,
+          pelvisFromShoulder - .095,pelvisFromShoulder + .165);
+        delta.lerp(delta.clone(),new pc.Vec3(wrist.x,wrist.y,wrist.z),raceBlend);
+        target.copy(upperWorld).add(delta);
+      }
       const distance = bounded(delta.length(), minLimited, maxLimited);
       const direction = normalized(delta, new pc.Vec3(0, -1, 0));
       const wristGoal = upperWorld.clone().add(

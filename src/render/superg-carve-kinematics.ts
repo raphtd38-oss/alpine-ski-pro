@@ -331,8 +331,8 @@ export class SuperGCompetitionPose {
     const rate = Math.sign(a.edgeRate);
     let phase: EdgePhase = "flat";
     if (airborne) phase = "airborne";
-    else if (edgeAbs < 0.09) phase = "flat";
     else if (edgeAbs < 0.19 && Math.abs(a.edgeRate) > 0.28) phase = "transition";
+    else if (edgeAbs < 0.09) phase = "flat";
     else if (a.edgeRate * sign > 0.25) phase = "engage";
     else if (a.edgeRate * sign < -0.20) phase = "release";
     else if (peak > 0.15) phase = "loaded";

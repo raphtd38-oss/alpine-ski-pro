@@ -59,7 +59,13 @@ export class SuperGHumanReconstruction {
     const flight = sat(Math.max(raw.airborne, frame.height > .06 ? 1 : 0));
     const landing = sat(raw.landing);
     const release = raw.phase === "release" || raw.phase === "transition";
-    const crossover = release ? smoothstep(.06, .85, Math.abs(raw.edgeRate)) : 0;
+    // Do not drop extension abruptly at the instant the skis pass flat.
+    // Fade the crossover out as the new edge and support build, and suppress
+    // it in flight/start/finish where independent choreography owns motion.
+    const rateBlend = smoothstep(.12, 1.15, Math.abs(raw.edgeRate));
+    const nearFlat = 1 - smoothstep(.12,.48,Math.abs(raw.edge));
+    const unloading = 1 - smoothstep(.08,.38,Math.abs(raw.outsideLoadFraction-.5));
+    const crossover = equipped && !starting ? sat(rateBlend * Math.max(release?1:0,nearFlat*unloading) * (1-flight) * (1-raw.finishReach)) : release ? smoothstep(.06,.85,Math.abs(raw.edgeRate)) : 0;
     const grip = sat(raw.engagement) * (1 - .62 * sat(raw.skid));
     const outsideLoad = clamp(raw.outsideLoadFraction, .5, .93);
     const force = sat(raw.lateralG / 2.1);

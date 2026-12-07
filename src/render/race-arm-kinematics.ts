@@ -35,3 +35,21 @@ export function elbowReachBounds(upper:number,lower:number,minFlexDeg=30,maxFlex
   const reach=(deg:number)=>Math.sqrt(Math.max(0,upper*upper+lower*lower+2*upper*lower*Math.cos(deg*Math.PI/180)));
   return {min:reach(maxFlexDeg),max:reach(minFlexDeg)};
 }
+
+/** Intersect the elbow-reach shell with a pelvis-relative wrist-height band.
+ * The desired forward/lateral direction is preserved while radial reach is
+ * adjusted. For extreme incompatible geometry, arm reach has priority.
+ * All arguments are metres, with Y relative to the shoulder. */
+export function constrainRaceWrist(
+  x:number,y:number,z:number, minReach:number,maxReach:number,
+  minY:number,maxY:number,
+) {
+  const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
+  const low=Math.max(-maxReach,minY), high=Math.min(maxReach,maxY);
+  const height=low<=high ? clamp(y,low,high) : clamp(y,-maxReach,maxReach);
+  const planar=Math.hypot(x,z);
+  const minPlanar=Math.sqrt(Math.max(0,minReach*minReach-height*height));
+  const maxPlanar=Math.sqrt(Math.max(0,maxReach*maxReach-height*height));
+  const radius=clamp(planar,minPlanar,maxPlanar);
+  return {x:planar>1e-8?x*radius/planar:0,y:height,z:planar>1e-8?z*radius/planar:radius};
+}

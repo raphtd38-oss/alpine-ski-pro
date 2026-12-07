@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {raceArmTarget,elbowReachBounds} from "../src/render/race-arm-kinematics";
+import {raceArmTarget,elbowReachBounds,constrainRaceWrist} from "../src/render/race-arm-kinematics";
 const base={outward:1 as const,tuck:0,engagement:.8,supportBias:.6,release:0,flight:0,landing:0};
 describe("shoulder-relative racing arms",()=>{
  it("mirrors the outside arm without mirroring forward reach",()=>{
@@ -27,5 +27,21 @@ describe("shoulder-relative racing arms",()=>{
   expect(angle(bounds.min)).toBeCloseTo(135);
   expect(angle(bounds.max)).toBeCloseTo(30);
   expect(bounds.max).toBeLessThan(a+b);
+ });
+});
+
+describe("wrist height / elbow reach intersection",()=>{
+ it("lowers a high shoulder and raises a low shoulder without violating reach",()=>{
+  for(const [y,low,high] of [[.28,-.34,-.08],[-.25,.04,.30]]){
+   const b=elbowReachBounds(.31,.27),p=constrainRaceWrist(.10,y,.40,b.min,b.max,low,high);
+   expect(p.y).toBeGreaterThanOrEqual(low);expect(p.y).toBeLessThanOrEqual(high);
+   expect(Math.hypot(p.x,p.y,p.z)).toBeGreaterThanOrEqual(b.min-1e-9);
+   expect(Math.hypot(p.x,p.y,p.z)).toBeLessThanOrEqual(b.max+1e-9);
+   expect(p.z).toBeGreaterThan(0);
+  }
+ });
+ it("prioritises finite anatomical reach when a height band is impossible",()=>{
+  const p=constrainRaceWrist(0,2,0,.2,.55,.8,1.1);
+  expect(Math.hypot(p.x,p.y,p.z)).toBeCloseTo(.55);
  });
 });
