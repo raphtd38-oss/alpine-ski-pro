@@ -9,11 +9,11 @@ import {writeFileSync} from "node:fs";
  * 23 km/h low-edge start-house-only comparison.
  */
 test("full-speed left and right ski carve silhouette A/B",async({page})=>{
-  test.setTimeout(230000);
+  test.setTimeout(360000);
   const out:Record<string,any>={};
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
-  for(const mode of ["human-v3","rebuild"]){
+  for(const mode of ["human-v3","rebuild","athlete-v2"]){
     await page.goto("/?quality=low&racer=mobile&renderer=webgl2&pose="+mode);
     await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
     await page.locator("#play").click();
@@ -37,7 +37,7 @@ test("full-speed left and right ski carve silhouette A/B",async({page})=>{
       expect(p.leftAnkleTargetErrorM).toBeLessThan(.01);
       expect(p.rightAnkleTargetErrorM).toBeLessThan(.01);
       expect(p.headWorld[1]-p.pelvisWorld[1]).toBeGreaterThan(.35);
-      if(mode==="rebuild"){
+      if(mode!=="human-v3"){
         // Strong angulation must be visible on the actual mesh in both turns.
         expect(Math.sign(p.bodyBankDeg)).toBe(-Math.sign(edge));
         expect(Math.abs(p.bodyBankDeg)).toBeGreaterThan(25);

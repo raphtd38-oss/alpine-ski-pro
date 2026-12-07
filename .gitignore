@@ -9,3 +9,6 @@ public/assets/alpine/
 public/audio/pole-hard.wav
 public/audio/pole-soft.wav
 public/audio/pole-return.wav
+
+# Reproducible athlete V2 outputs (old GLBs remain tracked)
+public/assets/racer/athlete-v2-*.glb
