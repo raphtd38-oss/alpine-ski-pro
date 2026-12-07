@@ -148,7 +148,7 @@ export function createCortinaAtmosphere(
     closestDistanceM: number; spotlights: boolean;
   };
 } {
-  const lightingMode = cortinaLightingMode(typeof window === "undefined" ? "" : window.location.search);
+  const lightingMode = cortinaLightingMode(typeof window === "undefined" ? "" : window.location.search,!!activeVenetoTerrain());
   const sky = olympicSky(app, root, course, lightingMode, quality);
   const steel = material("Floodlight steel lattice", "#6f757c", 0.48, 0.40);
   const joint = material("Floodlight electrical box", "#4a515b", 0.14, 0.27);
