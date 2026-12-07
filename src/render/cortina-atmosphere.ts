@@ -16,58 +16,105 @@ export const CORTINA_LIGHT_STATIONS = [
   1210, 1350, 1480, 1625, 1760, 1895, 2040,
 ] as const;
 
-function olympicSky(app: pc.Application, root: pc.Entity, course: Course, mode: CortinaLightMode) {
-  const p: number[] = [], colors: number[] = [], idx: number[] = [];
-  // Enclose the entire six-tile LiDAR mosaic rather than occluding mountains at 1.65 km.
-  const measured=!!activeVenetoTerrain();
-  const latitude = measured ? 48 : 24, longitude = measured ? 96 : 56;
-  const radius = measured ? 9500 : 1650;
-  // A common centre keeps the skier inside the dome for the full 2.1 km run.
-  const cx = 0, cy = -310, cz = course.length * 0.5;
-  for (let j = 0; j <= latitude; j++) {
-    const phi = -Math.PI / 2 + (j / latitude) * Math.PI;
-    const v = Math.sin(phi), cosPhi = Math.cos(phi);
-    const rgb = cortinaSkyRGB(v, mode);
-    for (let i = 0; i <= longitude; i++) {
-      const theta = (i / longitude) * Math.PI * 2;
-      p.push(cx + radius * cosPhi * Math.cos(theta),
-        cy + radius * v,
-        cz + radius * cosPhi * Math.sin(theta));
-      // Subtle horizontal bands evoke the warm violet Dolomite afterglow.
-      const gold = mode === "sunset"
-        ? Math.pow(Math.max(0, Math.sin(theta + 0.75)), 6) *
-          Math.max(0, 1 - Math.abs(v - 0.10) * 2.5) * 0.085 : 0;
-      // Sunset cirrus streaks fade toward the zenith and horizon; this is
-      // still a single static sky mesh, not particles or a video texture.
-      const lowClouds = Math.exp(-Math.pow((v - 0.16) / 0.31, 2));
-      const filament =
-        Math.pow(Math.max(0,
-          0.64 * Math.sin(theta * 11.5 + v * 33.1) +
-          0.36 * Math.cos(theta * 21.7 - v * 17.2)
-        ), 5) * lowClouds * (mode === "sunset" ? 0.18 : 0.045);
-      colors.push(Math.min(1, rgb[0] + gold + filament),
-        Math.min(1, rgb[1] + gold * 0.28 + filament * 0.37),
-        Math.min(1, rgb[2] + filament * 0.16), 1);
+/** Seamless direction-space noise: natural cloud shapes instead of sine stripes. */
+function cloudNoise(x:number,z:number,seed:number):number {
+  const ix=Math.floor(x),iz=Math.floor(z);
+  const a=x-ix,b=z-iz,u=a*a*(3-2*a),v=b*b*(3-2*b);
+  const hash=(i:number,j:number)=>{
+    let h=Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(seed,69069);
+    h=Math.imul(h^(h>>>13),1274126177);
+    return ((h^(h>>>16))>>>0)/4294967295;
+  };
+  return (hash(ix,iz)*(1-u)+hash(ix+1,iz)*u)*(1-v)+
+    (hash(ix,iz+1)*(1-u)+hash(ix+1,iz+1)*u)*v;
+}
+const sat=(x:number)=>Math.max(0,Math.min(1,x));
+function cloudField(x:number,z:number,seed:number):number {
+  let total=0,amp=.53;
+  for(let k=0;k<5;k++){
+    total+=amp*cloudNoise(x,z,seed+k*31);
+    x=x*2.03+13.17;z=z*2.03-7.11;amp*=.49;
+  }
+  return total;
+}
+/** Build a full panoramic texture once per course/quality change.
+ * Two altitude layers are evaluated on a horizontal cloud plane, so clouds
+ * flatten toward the horizon and wrap around the camera without a seam.
+ * Lighting, shadows and fog stay in the actual 3D world.
+ */
+function panoramicSky(app:pc.Application,mode:CortinaLightMode,quality:Quality) {
+  const canvas=document.createElement("canvas");
+  canvas.width=quality==="low"?768:1536;
+  canvas.height=canvas.width/2;
+  const w=canvas.width,h=canvas.height,ctx=canvas.getContext("2d")!;
+  const image=ctx.createImageData(w,h);
+  const dirs=Array.from({length:w},(_,i)=>[Math.cos(i/w*2*Math.PI),Math.sin(i/w*2*Math.PI)]);
+  for(let j=0;j<h;j++){
+    // Explicit UV convention: V=0 at north/zenith; canvas is not flipped.
+    const phi=Math.PI/2-j/(h-1)*Math.PI;
+    const elevation=Math.sin(phi),horizontal=Math.cos(phi);
+    const base=cortinaSkyRGB(elevation,mode);
+    const horizon=sat((elevation-.025)/.16);
+    const proj=horizontal/Math.max(.06,elevation);
+    for(let i=0;i<w;i++){
+      const [dx,dz]=dirs[i];
+      let r=base[0],g=base[1],b=base[2];
+      if(elevation>.025){
+        const x=dx*proj*2.4+3.7,z=dz*proj*2.4-8.1;
+        const f=cloudField(x,z,47);
+        const shape=sat((f-.43)/.23);
+        const opacity=shape*shape*(3-2*shape)*horizon*.96;
+        const shade=sat(.62+1.6*(f-cloudField(x-.15,z+.13,47)));
+        const high=sat((cloudField(dx*proj*1.1+15,dz*proj*1.8-4,83)-.56)/.17)*.28*horizon;
+        const cloud=mode==="daylight"?[.72+.28*shade,.77+.23*shade,.83+.17*shade]:
+          [.79+.19*shade,.52+.40*shade,.53+.34*shade];
+        const a=sat(opacity+high*(1-opacity));
+        r=r*(1-a)+cloud[0]*a;g=g*(1-a)+cloud[1]*a;b=b*(1-a)+cloud[2]*a;
+      }
+      const k=(j*w+i)*4;
+      image.data[k]=Math.round(255*sat(r));
+      image.data[k+1]=Math.round(255*sat(g));
+      image.data[k+2]=Math.round(255*sat(b));
+      image.data[k+3]=255;
     }
   }
-  for (let j = 0; j < latitude; j++)
-    for (let i = 0; i < longitude; i++) {
-      const a = j * (longitude + 1) + i, b = a + longitude + 1;
-      idx.push(a, b, a + 1, a + 1, b, b + 1);
+  ctx.putImageData(image,0,0);
+  const texture=new pc.Texture(app.graphicsDevice,{name:"Cortina layered alpine cloud panorama",mipmaps:true,flipY:false});
+  texture.setSource(canvas);
+  texture.addressU=pc.ADDRESS_REPEAT;
+  texture.addressV=pc.ADDRESS_CLAMP_TO_EDGE;
+  return texture;
+}
+function olympicSky(app:pc.Application,root:pc.Entity,course:Course,mode:CortinaLightMode,quality:Quality) {
+  const p:number[]=[],colors:number[]=[],idx:number[]=[],uv:number[]=[];
+  const measured=!!activeVenetoTerrain();
+  const latitude=48,longitude=96,radius=measured?9500:1650;
+  const cx=0,cy=-310,cz=course.length*.5;
+  for(let j=0;j<=latitude;j++){
+    const phi=-Math.PI/2+j/latitude*Math.PI;
+    const v=Math.sin(phi),horizontal=Math.cos(phi),rgb=cortinaSkyRGB(v,mode);
+    for(let i=0;i<=longitude;i++){
+      const theta=i/longitude*Math.PI*2;
+      p.push(cx+radius*horizontal*Math.cos(theta),cy+radius*v,cz+radius*horizontal*Math.sin(theta));
+      colors.push(...rgb,1);
+      uv.push(i/longitude,1-j/latitude);
     }
-  const mat = material("Cortina procedural sunset sky", "#000000");
-  mat.useLighting = false;
-  mat.useFog = false;
-  mat.diffuseVertexColor = false;
-  mat.emissiveVertexColor = true;
-  mat.emissive = new pc.Color(1, 1, 1);
-  mat.cull = pc.CULLFACE_NONE;
-  mat.depthWrite = false;
-  mat.update();
-  const sky = meshEntity(app.graphicsDevice, root,
-    "Cortina sunset sky dome — original color gradient", p, idx, mat, colors);
-  sky.render!.castShadows = false;
-  return mat;
+  }
+  for(let j=0;j<latitude;j++)for(let i=0;i<longitude;i++){
+    const a=j*(longitude+1)+i,b=a+longitude+1;
+    idx.push(a,b,a+1,a+1,b,b+1);
+  }
+  const mat=material("Cortina procedural sunset sky","#000000");
+  mat.useLighting=false;mat.useFog=false;mat.diffuseVertexColor=false;
+  mat.emissive=new pc.Color(1,1,1);
+  const texture=measured?panoramicSky(app,mode,quality):null;
+  mat.emissiveVertexColor=!texture;
+  if(texture)mat.emissiveMap=texture;
+  mat.cull=pc.CULLFACE_NONE;mat.depthWrite=false;mat.update();
+  const sky=meshEntity(app.graphicsDevice,root,
+    "Cortina sunset sky dome — original color gradient",p,idx,mat,colors,texture?uv:undefined);
+  sky.render!.castShadows=false;
+  return {mat,texture};
 }
 
 interface FloodLamp {
@@ -94,6 +141,7 @@ export function createCortinaAtmosphere(
   app: pc.Application, root: pc.Entity, course: Course, quality: Quality,
 ): {
   materials: pc.StandardMaterial[];
+  textures: pc.Texture[];
   update: (skierZ: number) => void;
   getDiagnostics: () => {
     total: number; active: number; shadows: number;
@@ -101,7 +149,7 @@ export function createCortinaAtmosphere(
   };
 } {
   const lightingMode = cortinaLightingMode(typeof window === "undefined" ? "" : window.location.search);
-  const sky = olympicSky(app, root, course, lightingMode);
+  const sky = olympicSky(app, root, course, lightingMode, quality);
   const steel = material("Floodlight steel lattice", "#6f757c", 0.48, 0.40);
   const joint = material("Floodlight electrical box", "#4a515b", 0.14, 0.27);
   const white = material("Floodlight illuminated LED front", "#fff4da", 0.02, 0.12);
@@ -223,6 +271,7 @@ export function createCortinaAtmosphere(
       spotlights: lamps.every(item => item.light.light?.type === "spot"),
     };
   };
-  return { materials: [sky, steel, joint, white, insulation],
+  return { materials: [sky.mat, steel, joint, white, insulation],
+    textures: sky.texture ? [sky.texture] : [],
     update, getDiagnostics };
 }
