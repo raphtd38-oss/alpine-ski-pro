@@ -21,6 +21,7 @@ import { skiSurfaceRotation, minimumSoleClearance } from "./ski-contact-frame";
 import { RacerPhysiology } from "./racer-physiology";
 import { PRO_POLE } from "./equipment-specs";
 import { raceArmGoal } from "./race-arm-goal";
+import { AthleteV2Motion } from "./athlete-v2/motion";
 import { gateCrashPose } from "./gate-crash-pose";
 import { humanRacerPose } from "./human-racer-pose";
 import { SuperGHumanReconstruction } from "./superg-human-reconstruction";
@@ -250,6 +251,8 @@ export class SuperGRacePoseDirector {
   /** Unified biomechanics is default; ?pose=human-v3 and ?pose=legacy are rollbacks. */
   readonly humanMode: boolean;
   readonly reconstructionMode: boolean;
+  readonly athleteV2: boolean;
+  private readonly v2Motion = new AthleteV2Motion();
   private readonly physiology = new RacerPhysiology();
   private signals?: ReturnType<RacerPhysiology["sample"]>;
   private readonly cuffFlex = [0, 0];
@@ -289,6 +292,7 @@ export class SuperGRacePoseDirector {
     this.humanMode = humanMode ??
       (typeof window !== "undefined" && poseChoice !== "legacy");
     this.reconstructionMode = this.humanMode && poseChoice !== "human-v3";
+    this.athleteV2 = this.reconstructionMode && (poseChoice === "athlete-v2" || poseChoice === null);
     if (!actor.isSeamless || equipment.id !== "SG")
       throw new Error("The Super-G race director requires the seamless SG racer");
     const required = (name: string) => {
@@ -330,6 +334,7 @@ export class SuperGRacePoseDirector {
   reset(): void {
     this.model.reset();
     this.humanMotion.reset();
+    this.v2Motion.reset();
     this.physiology.reset();
     this.signals = undefined;
     this.poleWeights[0] = this.poleWeights[1] = 0;
@@ -459,6 +464,9 @@ export class SuperGRacePoseDirector {
         this.handOffsets[i]=offset.clone();
       }else this.handOffsets[i]=null;
       const target = (racing?upperWorld:pelvis).clone().add(yaw.transformVector(offset));
+      // Keep race hands in the functional pole-grip zone; a banked shoulder
+      // must not drag the downhill glove below the hips.
+      if(racing && finishHand<.05) target.y=bounded(target.y,pelvis.y-.115,pelvis.y+.205);
       const delta = target.clone().sub(upperWorld);
       const minReach = Math.abs(lenA - lenB) + .024;
       const maxReach = lenA + lenB - .008;
@@ -631,7 +639,8 @@ export class SuperGRacePoseDirector {
   update(f: Frame, c: Course, dt: number): void {
     const frame = f as SGSourceFrame;
     const inputPose = this.model.sample(frame, dt);
-    const pose = this.reconstructionMode
+    const pose = this.athleteV2 ? this.v2Motion.sample(inputPose,frame,dt)
+      : this.reconstructionMode
       ? this.humanMotion.sample(inputPose, frame, dt, !!this.garment)
       : this.humanMode ? humanRacerPose(inputPose, frame) : inputPose;
     const warmup = prestartWarmup(this.reconstructionMode ? frame.startPhase : undefined);
