@@ -62,15 +62,26 @@ export function planStartBroadcast(
   // 4.6–7.0  coaches / encouragement (full-time, not sped-up)
   // 7.0–8.2  official timing / final beep prelude
   // 8.2–10   starter / final concentration and 3–2–1 GO
-  const shot=phase< -8.0 ? shots[0] :
+  // Three deliberately distinct compositions in the opening beat. The
+  // front elevation is inspired by the real Cortina World Cup start facade.
+  const shot=phase< -9.25 ? {...shots[0], cameraX:0, cameraZ:9.0,
+      heightAboveSnowM:3.1, focusZ:3.25, focusAboveSnowM:1.55, fovDeg:60} :
+    phase< -8.60 ? {...shots[0], id:6, caption:"Cabine de départ · Casque",
+      cameraX:.28,cameraZ:4.54,heightAboveSnowM:1.68,
+      focusX:0,focusZ:3,focusAboveSnowM:1.57,fovDeg:29} :
+    phase< -8.0 ? {...shots[0], id:7, caption:"Cabine de départ · Préparation",
+      cameraX:.72,cameraZ:4.56,heightAboveSnowM:1.48,
+      focusX:0,focusZ:3,focusAboveSnowM:1.11,fovDeg:43} :
     phase< -5.4 ? shots[1] :
     phase< -3.0 ? shots[2] :
     phase< -1.8 ? shots[3] :
     phase<0 ? shots[4] : shots[5];
   if(shot.name==="launch"){
     const follow=clamp(z,0,12);
+    const q=clamp((phase-1.45)/.65,0,1);
+    const blend=q*q*(3-2*q);
     return {...shot,focusZ:shot.focusZ+follow*.76,
-      cameraZ:shot.cameraZ+follow*.48};
+      cameraZ:shot.cameraZ+follow*.48, fovDeg:shot.fovDeg+9*blend};
   }
   return {...shot};
 }

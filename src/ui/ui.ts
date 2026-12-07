@@ -28,6 +28,7 @@ export class UI {
   changeCamera: () => void = () => {};
   resume: () => void = () => {};
   restart: () => void = () => {};
+  restartQuick: () => void = () => {};
   home: () => void = () => {};
   replay: () => void = () => {};
   onReplaySpeed: (speed: number) => void = () => {};
@@ -235,7 +236,7 @@ export class UI {
   paused(guide?: { enabled: boolean; change: (enabled: boolean) => void }) {
     this.panel(
       "Une respiration.",
-      `<p class="panel-intro">La montagne peut attendre. Le chronomètre est arrêté.</p>${guide ? `<div class="toggles"><label>Trajectoire pointillée<input type="checkbox" id="race-line" ${guide.enabled ? "checked" : ""}></label></div>` : ""}<div class="pause-buttons"><button id="continue" class="primary">REPRENDRE <span>→</span></button><button id="restart" class="secondary">Recommencer</button><button id="home" class="text-button">Retour au menu</button></div>`,
+      `<p class="panel-intro">La montagne peut attendre. Le chronomètre est arrêté.</p>${guide ? `<div class="toggles"><label>Trajectoire pointillée<input type="checkbox" id="race-line" ${guide.enabled ? "checked" : ""}></label></div>` : ""}<div class="pause-buttons"><button id="continue" class="primary">REPRENDRE <span>→</span></button><button id="restart" class="secondary">Recommencer</button><button id="restart-quick" class="secondary">Recommencer sans cinématique</button><button id="home" class="text-button">Retour au menu</button></div>`,
     );
     const line = this.modal.querySelector<HTMLInputElement>("#race-line");
     if (guide && line) line.addEventListener("change", () => guide.change(line.checked));
@@ -246,6 +247,7 @@ export class UI {
     this.modal
       .querySelector("#restart")!
       .addEventListener("click", () => this.restart());
+    this.modal.querySelector("#restart-quick")!.addEventListener("click", () => this.restartQuick());
     this.modal
       .querySelector("#home")!
       .addEventListener("click", () => this.home());
@@ -253,11 +255,12 @@ export class UI {
   results(r: Result, best: boolean, training: boolean) {
     this.panel(
       r.valid ? "La ligne est à vous." : "Jusqu’au bout.",
-      `<div class="result-badge ${r.valid ? "" : "invalid"}">${training ? "ENTRAÎNEMENT" : r.valid ? (best ? "NOUVEAU RECORD PERSONNEL" : "COURSE TERMINÉE") : "DISQUALIFIÉ · PORTE(S) MANQUÉE(S)"}</div><div class="result-time">${formatTime(r.time)}</div><div class="result-stats"><div><strong>${COURSES[r.course].gates.length - r.missed} / ${COURSES[r.course].gates.length}</strong><small>PORTES VALIDÉES</small></div><div><strong>${EQUIPMENT[r.equipment].name}</strong><small>ÉQUIPEMENT</small></div></div>${r.splits.length ? `<div class="splits">${r.splits.map((t, i) => `<span>INTER ${i + 1}<b>${formatTime(t)}</b></span>`).join("")}</div>` : ""}<p class="footnote">${training ? "Les entraînements ne modifient pas les records." : r.valid ? (this.progress.available ? "Résultat et progression enregistrés sur ce navigateur." : "Stockage indisponible : résultat conservé uniquement pour cette session.") : "Le temps est affiché à titre indicatif et ne compte pas au classement."}</p><div class="result-actions"><button id="again" class="primary">UNE AUTRE DESCENTE <span>${launchIcon}</span></button><button id="replay" class="secondary">Voir le replay</button><button id="home" class="text-button">Menu</button></div>`,
+      `<div class="result-badge ${r.valid ? "" : "invalid"}">${training ? "ENTRAÎNEMENT" : r.valid ? (best ? "NOUVEAU RECORD PERSONNEL" : "COURSE TERMINÉE") : "DISQUALIFIÉ · PORTE(S) MANQUÉE(S)"}</div><div class="result-time">${formatTime(r.time)}</div><div class="result-stats"><div><strong>${COURSES[r.course].gates.length - r.missed} / ${COURSES[r.course].gates.length}</strong><small>PORTES VALIDÉES</small></div><div><strong>${EQUIPMENT[r.equipment].name}</strong><small>ÉQUIPEMENT</small></div></div>${r.splits.length ? `<div class="splits">${r.splits.map((t, i) => `<span>INTER ${i + 1}<b>${formatTime(t)}</b></span>`).join("")}</div>` : ""}<p class="footnote">${training ? "Les entraînements ne modifient pas les records." : r.valid ? (this.progress.available ? "Résultat et progression enregistrés sur ce navigateur." : "Stockage indisponible : résultat conservé uniquement pour cette session.") : "Le temps est affiché à titre indicatif et ne compte pas au classement."}</p><div class="result-actions"><button id="again" class="primary">UNE AUTRE DESCENTE <span>${launchIcon}</span></button><button id="restart-quick" class="secondary">Recommencer sans cinématique</button><button id="replay" class="secondary">Voir le replay</button><button id="home" class="text-button">Menu</button></div>`,
     );
     this.modal
       .querySelector("#again")!
       .addEventListener("click", () => this.restart());
+    this.modal.querySelector("#restart-quick")!.addEventListener("click", () => this.restartQuick());
     this.modal.querySelector("#replay")!.addEventListener("click", () => {
       this.close();
       this.replay();

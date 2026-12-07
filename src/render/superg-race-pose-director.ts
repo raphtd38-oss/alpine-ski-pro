@@ -405,8 +405,7 @@ export class SuperGRacePoseDirector {
         ? bounded(pose.startPoleImpulse, 0, 1) : 0;
       // The three departure pushes alternate arms: this is not the old
       // static mannequin grip applied for every frame of the race.
-      const stroke = push * Math.sin(pose.startPhase * 12
-        + (side === "L" ? 0 : Math.PI));
+      const stroke = push * Math.sin(pose.startPhase * 12);
       const finishHand = side === "R" ? finish : 0;
       const release = pose.phase === "release" || pose.phase === "transition"
         ? bounded(Math.abs(pose.edgeRate) / 1.5, 0, 1) : 0;
@@ -419,7 +418,7 @@ export class SuperGRacePoseDirector {
       // fists on the hips with elbows pointing sideways like a gorilla.
       // Racing dynamics below are unchanged once startPhase >= 0.
       const prestart=pose.startPhase<0;
-      const lateral = outward * (prestart ? .175 : (
+      const lateral = outward * (prestart ? .175 - .055 * warmup.fistEnergy : (
         .255 + .025 * load + .025 * landing - (this.garment ? .18 : .055) * tuck
         + .015 * outside + .022 * supportBias * load
       ));
@@ -601,7 +600,7 @@ export class SuperGRacePoseDirector {
     const pose = this.reconstructionMode
       ? this.humanMotion.sample(inputPose, frame, dt, !!this.garment)
       : this.humanMode ? humanRacerPose(inputPose, frame) : inputPose;
-    const warmup = prestartWarmup(this.reconstructionMode ? frame.startPhase : undefined);
+    const warmup = prestartWarmup(this.humanMode ? frame.startPhase : undefined);
     this.lastWarmup = warmup;
     if (warmup.active) {
       pose.pelvisHeightM += warmup.pelvisBounceM;
