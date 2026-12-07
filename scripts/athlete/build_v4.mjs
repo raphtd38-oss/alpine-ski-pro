@@ -1,0 +1,198 @@
+// V4 model candidate: new surface and equipment, preserving the original rig and motion clips.
+import {readFileSync,writeFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+const exp=Math.exp;
+// All values in metres, bind-pose coordinates (forward -Z).
+const gauss=(v,c,w)=>exp(-(((v-c)/w)**2));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const add=(a,b)=>a.map((v,i)=>v+b[i]);
+const mul=(a,s)=>a.map(v=>v*s);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit=a=>mul(a,1/(Math.hypot(...a)||1));
+function shape(p){
+  const [x,y,z]=p, ax=Math.abs(x), side=Math.sign(x)||1;
+  let out=[...p];
+  // Explicit anatomical landmarks sampled from the donor's 25-joint bind pose.
+  // Muscle belly taper vanishes near each joint, so knee/elbow skinning is preserved.
+  const sections=[
+    [[.134,.940,-.023],[.174,.570,-.214],.108,.14,.10], // quadriceps / hamstrings
+    [[.174,.570,-.214],[.171,.251,-.092],.081,.095,.075], // calf
+    [[.285,1.352,-.254],[.343,1.232,-.372],.075,.075,.09], // upper arm
+    [[.343,1.232,-.372],[.261,1.193,-.536],.055,.065,.060], // forearm
+  ];
+  for(const [a,b,r,width,amount] of sections){
+    const q=[ax,y,z],ab=sub(b,a),t=dot(sub(q,a),ab)/dot(ab,ab);
+    if(t<=0||t>=1)continue;
+    const axis=add(a,mul(ab,t)),rad=sub(q,axis),len=Math.hypot(...rad);
+    const envelope=Math.sin(Math.PI*t)**2*gauss(len,r,width);
+    out=add(out,[side*rad[0]*amount*envelope,rad[1]*amount*envelope,rad[2]*amount*envelope]);
+  }
+  // Controlled taper of lower ribs/waist, fuller gluteal and upper-thorax profile.
+  // The same spatial field is applied to the fitted bib; no detached suit layers.
+  const torso=gauss(ax,0,.24);
+  const waist=gauss(y,1.12,.11)*torso;
+  const glute=gauss(y,.98,.12)*gauss(ax,.115,.115)*gauss(z,.07,.14);
+  const chest=gauss(y,1.38,.13)*torso*gauss(z,-.18,.16);
+  out[0]*=1-.065*waist;
+  out[2]+=.014*glute-.012*chest+.006*waist;
+  // Shallow sewn-panel relief along the hips/thighs; fades before knee/boot.
+  const seam=gauss(ax,.235,.011)*gauss(y,.82,.16)*gauss(z,-.04,.18);
+  out[0]+=side*.0025*seam;
+  return out;
+}
+function generate(source,dest){
+  const original=readFileSync(source), digest=createHash("sha256").update(original).digest("hex");
+  const jsonLen=original.readUInt32LE(12);
+  const doc=JSON.parse(original.toString("utf8",20,20+jsonLen));
+  let bin=Buffer.from(original.subarray(28+jsonLen));
+  function accessor(index){
+    const a=doc.accessors[index];
+    if(a.componentType!==5126||a.type!=="VEC3")throw Error("unsupported V2 vector accessor");
+    if(a.sparse){
+      const sp=a.sparse,ix=sp.indices,values=sp.values;
+      if(a.bufferView!==undefined)throw Error("unexpected dense+sparse V2 morph");
+      const io=(doc.bufferViews[ix.bufferView].byteOffset??0)+(ix.byteOffset??0);
+      const vo=(doc.bufferViews[values.bufferView].byteOffset??0)+(values.byteOffset??0);
+      const offsets=new Map();
+      for(let j=0;j<sp.count;j++){
+        const idx=ix.componentType===5123?bin.readUInt16LE(io+j*2):
+          ix.componentType===5125?bin.readUInt32LE(io+j*4):bin.readUInt8(io+j);
+        offsets.set(idx,vo+j*12);
+      }
+      return {a,read:i=>offsets.has(i)?[0,1,2].map(k=>bin.readFloatLE(offsets.get(i)+k*4)):[0,0,0],
+        write:(i,p)=>{if(offsets.has(i))p.forEach((v,k)=>bin.writeFloatLE(v,offsets.get(i)+k*4));}};
+    }
+    const v=doc.bufferViews[a.bufferView];
+    const start=(v.byteOffset??0)+(a.byteOffset??0),stride=v.byteStride??12;
+    return {a,read:i=>[0,1,2].map(k=>bin.readFloatLE(start+i*stride+4*k)),
+      write:(i,p)=>p.forEach((value,k)=>bin.writeFloatLE(value,start+i*stride+4*k))};
+  }
+  let changed=0, maximum=0;
+  const done=new Set();
+  for(const [index,mesh] of doc.meshes.entries()){
+    if(index!==0 && mesh.name!=="Race bib overlay front")continue;
+    for(const primitive of mesh.primitives){
+      const id=primitive.attributes.POSITION;
+      if(done.has(id))continue;
+      done.add(id);
+      const pos=accessor(id), normal=accessor(primitive.attributes.NORMAL);
+      const morphs=(primitive.targets??[]).filter(t=>t.POSITION!==undefined).map(t=>accessor(t.POSITION));
+      const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+      for(let i=0;i<pos.a.count;i++){
+        const old=pos.read(i),next=shape(old),n=normal.read(i);
+        const delta=Math.hypot(...next.map((v,k)=>v-old[k]));
+        if(delta>1e-6)changed++;maximum=Math.max(maximum,delta);
+        // Transform tangents by a numerical Jacobian; cofactor normal stays
+        // perpendicular to the resculpted surface even at UV seams.
+        const h=1e-4,columns=[0,1,2].map(k=>{const q=[...old];q[k]+=h;
+          return shape(q).map((v,j)=>(v-next[j])/h);});
+        const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+        const cof=[cross(columns[1],columns[2]),cross(columns[2],columns[0]),cross(columns[0],columns[1])];
+        const nn=[0,1,2].map(k=>cof.reduce((sum,c,j)=>sum+c[k]*n[j],0));
+        const norm=Math.hypot(...nn)||1;
+        normal.write(i,nn.map(v=>v/norm));
+        for(const m of morphs){
+          const d=m.read(i),morphed=shape(old.map((v,k)=>v+d[k]));
+          m.write(i,morphed.map((v,k)=>v-next[k]));
+          // Bounds on optional delta accessors must not remain stale.
+          // Recomputed below after all sparse or dense deltas are transformed.
+        }
+        pos.write(i,next);
+        next.forEach((v,k)=>{lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v);});
+      }
+      pos.a.min=lo;pos.a.max=hi;
+      for(const m of morphs){
+        const min=[0,0,0],max=[0,0,0];
+        for(let i=0;i<m.a.count;i++)m.read(i).forEach((v,k)=>{min[k]=Math.min(min[k],v);max[k]=Math.max(max[k],v);});
+        m.a.min=min;m.a.max=max;
+      }
+    }
+  }
+  if(changed<100||maximum>.04)throw Error("invalid V4 anatomical surface");
+  // Preserve every existing texture and morph. Tune PBR against snow daylight:
+  // rubber, polycarbonate, woven fabric and steel are deliberately distinct.
+  const tune=(name,metal,rough)=>{const m=doc.materials.find(m=>m.name===name);if(!m)throw Error("missing "+name);
+    m.pbrMetallicRoughness.metallicFactor=metal;m.pbrMetallicRoughness.roughnessFactor=rough;return m;};
+  tune("One-piece anatomically joined PBR speed suit",0,.66).normalTexture.scale=.7;
+  tune("Original ALPINE SKI PRO race bib",0,.76);
+  tune("Carbon racing helmet original",.18,.23).normalTexture.scale=.45;
+  tune("Reflective mirrored goggles",.82,.12);
+  tune("Goggle frame dark rubber",0,.79);
+  tune("Molded speed racing mittens",0,.72);
+  tune("RELEASE LEVERS AND BOOT SHELL",.04,.34);
+  tune("RACE STEEL EDGES AND SCREWS",.95,.25);
+  tune("ASP ORIGINAL SUPER-G RACE TOPSHEET",.08,.22);
+  tune("Visage • peau et lèvres",0,.53);
+  // Real skinned hardware: a closed ribbon with rectangular webbing profile.
+  // All points are in the same bind space as the helmet; rigid Head weights.
+  // Append buffer views instead of editing existing rig, clips or inverse binds.
+  const append=(data,target)=>{const start=(bin.length+3)&~3;
+    bin=Buffer.concat([bin,Buffer.alloc(start-bin.length),data]);
+    const index=doc.bufferViews.length;doc.bufferViews.push({buffer:0,byteOffset:start,byteLength:data.length,...(target?{target}:{})});return index;};
+  const acc=(values,type,componentType,target,bounds=false)=>{
+    const count=type==="VEC3"?3:type==="VEC4"?4:1;
+    const size=componentType===5126?4:componentType===5123?2:1, b=Buffer.alloc(values.length*size);
+    values.forEach((v,i)=>{if(componentType===5126)b.writeFloatLE(v,i*size);else if(size===2)b.writeUInt16LE(v,i*size);else b.writeUInt8(v,i);});
+    const a={bufferView:append(b,target),componentType,count:values.length/count,type};
+    if(bounds){a.min=Array(count).fill(Infinity);a.max=Array(count).fill(-Infinity);
+      values.forEach((v,i)=>{const j=i%count;a.min[j]=Math.min(a.min[j],v);a.max[j]=Math.max(a.max[j],v);});}
+    doc.accessors.push(a);return doc.accessors.length-1;};
+  const material=(name,color,metallicFactor,roughnessFactor)=>{
+    doc.materials.push({name,doubleSided:true,pbrMetallicRoughness:{baseColorFactor:color,metallicFactor,roughnessFactor}});
+    return doc.materials.length-1;};
+  const webbing=material("V4 woven helmet retention webbing",[.026,.032,.041,1],0,.87);
+  const alloy=material("V4 anodized retention buckle",[.18,.21,.23,1],.72,.38);
+  const head=doc.skins[0].joints.findIndex(n=>doc.nodes[n].name==="Head");
+  if(head<0)throw Error("Head joint not found");
+  const addRibbon=(name,points,width,depth,mat)=>{
+    const p=[],n=[],j=[],w=[],ix=[];
+    for(let i=0;i<points.length;i++){
+      const tangent=unit(sub(points[Math.min(i+1,points.length-1)],points[Math.max(0,i-1)]));
+      let u=unit(cross(tangent,[0,0,1]));if(Math.hypot(...u)<.1)u=unit(cross(tangent,[0,1,0]));
+      const v=unit(cross(tangent,u));
+      const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+      for(let k=0;k<4;k++){
+        const next=corners[(k+1)%4],cur=corners[k],normal=unit(add(mul(u,cur[0]+next[0]),mul(v,cur[1]+next[1])));
+        for(const c of [cur,next]){
+          p.push(...add(points[i],add(mul(u,c[0]*width/2),mul(v,c[1]*depth/2))));
+          n.push(...normal);j.push(head,0,0,0);w.push(1,0,0,0);
+        }
+        if(i){const a=(i-1)*8+k*2,b=i*8+k*2;ix.push(a,b,a+1,a+1,b,b+1);}
+      }
+    }
+    const primitive={attributes:{POSITION:acc(p,"VEC3",5126,34962,true),NORMAL:acc(n,"VEC3",5126,34962),
+      JOINTS_0:acc(j,"VEC4",5121,34962),WEIGHTS_0:acc(w,"VEC4",5126,34962)},indices:acc(ix,"SCALAR",5123,34963),material:mat};
+    const mesh=doc.meshes.length;doc.meshes.push({name,primitives:[primitive]});
+    doc.scenes[0].nodes.push(doc.nodes.length);doc.nodes.push({name,mesh,skin:0});
+  };
+  // SG helmet is hard-shell ear protection with exposed chin, NOT a motorcycle
+  // full-face chin bar. Webbing follows cheeks beneath the helmet.
+  for(const s of [-1,1]){
+    addRibbon("V4 helmet chin strap "+s,[[s*.116,1.659,-.229],[s*.101,1.624,-.266],
+      [s*.078,1.590,-.308],[s*.043,1.579,-.330],[0,1.579,-.334]],.015,.0025,webbing);
+  }
+  addRibbon("V4 chin strap adjuster",[[.058,1.591,-.322],[.079,1.609,-.309]],.024,.006,alloy);
+  bin=Buffer.concat([bin,Buffer.alloc((4-bin.length%4)%4)]);
+  doc.buffers[0].byteLength=bin.length;
+  doc.asset.extras={...doc.asset.extras,athleteVersion:4,sourceSHA256:digest,
+    changedVertices:changed,maxSurfaceDisplacementM:maximum,sourceTopology:"original continuous donor; anatomy surface revision, not scan",
+    bindForward:"-Z",units:"m",addedEquipment:["V4 helmet chin strap -1","V4 helmet chin strap 1","V4 chin strap adjuster"]};
+  doc.asset.generator="Alpine Ski Pro V4 compatible athlete model / surface and equipment candidate";
+  const contract={sourceSHA256:digest,units:"metres",coordinateSystem:"glTF +Y up, -Z forward; game yaw 180 degrees",
+    joints:doc.skins[0].joints.map((id)=>({name:doc.nodes[id].name,translation:doc.nodes[id].translation??[0,0,0],rotation:doc.nodes[id].rotation??[0,0,0,1]})),
+    sockets:{skis:["LeftFoot","RightFoot"],poles:["LeftHand","RightHand"],helmet:"Head",cuffs:["Left cuff hinge","Right cuff hinge"]},
+    dimensions:{skiLengthM:2.12,simulationRadiusM:36},lod:dest.includes("mobile")?"mobile":"full",bodyBounds:[doc.accessors[doc.meshes[0].primitives[0].attributes.POSITION].min,doc.accessors[doc.meshes[0].primitives[0].attributes.POSITION].max]};
+  writeFileSync(dest.replace(/\.glb$/,".rig.json"),JSON.stringify(contract,null,2));
+  const text=Buffer.from(JSON.stringify(doc),"utf8"),pad=(4-text.length%4)%4;
+  const json=Buffer.concat([text,Buffer.alloc(pad,32)]);
+  const header=Buffer.alloc(20),chunk=Buffer.alloc(8);
+  header.writeUInt32LE(0x46546c67,0);header.writeUInt32LE(2,4);
+  header.writeUInt32LE(28+json.length+bin.length,8);
+  header.writeUInt32LE(json.length,12);header.writeUInt32LE(0x4e4f534a,16);
+  chunk.writeUInt32LE(bin.length,0);chunk.writeUInt32LE(0x004e4942,4);
+  writeFileSync(dest,Buffer.concat([header,json,chunk,bin]));
+  console.log("ATHLETE_V4",dest,changed,maximum,digest);
+}
+for(const lod of ["mobile","full"])generate("public/assets/racer/athlete-"+lod+".glb","public/assets/racer/athlete-v4-"+lod+".glb");

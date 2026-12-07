@@ -257,6 +257,29 @@ export class Athlete {
           v,t,base,undefined,uv);
       }
       this.poles.push(pole);
+      // Closed webbing loop, attached to the existing grip frame. It has no
+      // physical constraint and never modifies pole IK, length or ground contact.
+      if(equipment.id==="SG" && this.rig.findByName("V4 helmet chin strap 1")){
+        const v:number[]=[],tri:number[]=[],uv:number[]=[];
+        const cy=PRO_POLE.shaftLength/2-.052;
+        const count=32;
+        for(let i=0;i<=count;i++){
+          const a=i/count*Math.PI*2;
+          const cx=side*(.018+.046*(1-Math.cos(a)));
+          const y=cy-.056*Math.sin(a);
+          for(let k=0;k<4;k++){
+            const wide=k===0||k===3?-.006:.006;
+            const thick=k<2?-.0014:.0014;
+            v.push(cx+side*Math.cos(a)*wide,y+Math.sin(a)*wide,.006+thick);
+            uv.push(i/count,k/3);
+          }
+          if(i)for(let k=0;k<4;k++){
+            const p=(i-1)*4+k,q=(i-1)*4+(k+1)%4,r=i*4+k,s=i*4+(k+1)%4;
+            tri.push(p,q,r,q,s,r);
+          }
+        }
+        meshEntity(app.graphicsDevice,pole,"V4 speed pole wrist webbing",v,tri,poleGrip,undefined,uv);
+      }
       // Speed-discipline poles: small basket, ergonomic grip, compact guard.
       // Large slalom hand shields would be wrong for a Super-G racer.
       shape(
