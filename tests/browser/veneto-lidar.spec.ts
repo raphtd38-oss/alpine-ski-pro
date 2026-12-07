@@ -77,7 +77,7 @@ test("measured course: descent, natural flight, landing and timed runout", async
   const shots=await page.evaluate(()=>{
     const api=(window as any).__ski,frames=api.getRaceFrames(),end=api.getCourse().length;
     const sections=[["upper-carve",.08,.32],["forest-carve",.38,.68],["lower-carve",.70,.96]] as const;
-    const out=sections.flatMap(([name,a,b])=>{
+    const out:{name:string;frame:any}[]=sections.flatMap(([name,a,b])=>{
       const f=frames.filter((f:any)=>f.z>=end*a&&f.z<=end*b&&f.height<=.005&&!f.fallen)
         .sort((a:any,b:any)=>Math.abs(b.edge)-Math.abs(a.edge))[0];
       return f?[{name,frame:f}]:[];
