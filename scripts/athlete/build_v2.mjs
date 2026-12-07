@@ -20,8 +20,23 @@ function generate(source,dest){
   const doc=JSON.parse(original.toString("utf8",20,20+jsonLen));
   const bin=Buffer.from(original.subarray(28+jsonLen));
   function accessor(index){
-    const a=doc.accessors[index],v=doc.bufferViews[a.bufferView];
-    if(a.componentType!==5126||a.type!=="VEC3"||a.sparse)throw Error("unsupported V2 vector accessor");
+    const a=doc.accessors[index];
+    if(a.componentType!==5126||a.type!=="VEC3")throw Error("unsupported V2 vector accessor");
+    if(a.sparse){
+      const sp=a.sparse,ix=sp.indices,values=sp.values;
+      if(a.bufferView!==undefined)throw Error("unexpected dense+sparse V2 morph");
+      const io=(doc.bufferViews[ix.bufferView].byteOffset??0)+(ix.byteOffset??0);
+      const vo=(doc.bufferViews[values.bufferView].byteOffset??0)+(values.byteOffset??0);
+      const offsets=new Map();
+      for(let j=0;j<sp.count;j++){
+        const idx=ix.componentType===5123?bin.readUInt16LE(io+j*2):
+          ix.componentType===5125?bin.readUInt32LE(io+j*4):bin.readUInt8(io+j);
+        offsets.set(idx,vo+j*12);
+      }
+      return {a,read:i=>offsets.has(i)?[0,1,2].map(k=>bin.readFloatLE(offsets.get(i)+k*4)):[0,0,0],
+        write:(i,p)=>{if(offsets.has(i))p.forEach((v,k)=>bin.writeFloatLE(v,offsets.get(i)+k*4));}};
+    }
+    const v=doc.bufferViews[a.bufferView];
     const start=(v.byteOffset??0)+(a.byteOffset??0),stride=v.byteStride??12;
     return {a,read:i=>[0,1,2].map(k=>bin.readFloatLE(start+i*stride+4*k)),
       write:(i,p)=>p.forEach((value,k)=>bin.writeFloatLE(value,start+i*stride+4*k))};
@@ -54,12 +69,17 @@ function generate(source,dest){
           const d=m.read(i),morphed=shape(old.map((v,k)=>v+d[k]));
           m.write(i,morphed.map((v,k)=>v-next[k]));
           // Bounds on optional delta accessors must not remain stale.
-          delete m.a.min;delete m.a.max;
+          // Recomputed below after all sparse or dense deltas are transformed.
         }
         pos.write(i,next);
         next.forEach((v,k)=>{lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v);});
       }
       pos.a.min=lo;pos.a.max=hi;
+      for(const m of morphs){
+        const min=[0,0,0],max=[0,0,0];
+        for(let i=0;i<m.a.count;i++)m.read(i).forEach((v,k)=>{min[k]=Math.min(min[k],v);max[k]=Math.max(max[k],v);});
+        m.a.min=min;m.a.max=max;
+      }
     }
   }
   if(changed<100||maximum>.04)throw Error("invalid V2 garment deformation");
