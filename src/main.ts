@@ -150,7 +150,7 @@ async function boot() {
     renderer.cameraReady = false;
     renderer.effects.reset();
     if (renderer.world.trainingGuide)
-      renderer.world.trainingGuide.enabled = false;
+      renderer.world.trainingGuide.enabled = training || settings.raceLine;
     ui.setReplayUI(false);
     ui.setRace(true);
     ui.text("race-message", "");
@@ -173,7 +173,7 @@ async function boot() {
   ui.restart = () => start(race.training);
   const setRaceLine = (enabled: boolean) => {
     if (!renderer.world.trainingGuide) return;
-    renderer.world.trainingGuide.enabled = false;
+    renderer.world.trainingGuide.enabled = enabled;
     if (!race.training) {
       settings.raceLine = enabled;
       writeSettings(settings);

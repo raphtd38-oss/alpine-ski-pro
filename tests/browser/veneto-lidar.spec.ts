@@ -1,6 +1,82 @@
 import { test, expect } from "@playwright/test";
+import { writeFileSync, mkdirSync } from "node:fs";
 
 test.skip(process.env.VENETO_LIDAR !== "1", "Requires verified native Veneto asset");
+
+test("V4 course geometry and independent evidence",async ({page})=>{
+  await page.goto("/?terrain=veneto&quality=low&renderer=webgl2");
+  await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
+  const data=await page.evaluate(async()=>{
+    const api=(window as any).__ski,course=api.getCourse();
+    const path="/src/game/course.ts";
+    const {terrainHeight,courseCenterX}=await import(/* @vite-ignore */ path);
+    const rows=course.gates.map((g:any,i:number)=>{
+      const p=course.gates[i-1];
+      const pole=(q:any,side:number)=>({x:q.x+side*Math.cos(q.heading)*q.width/2,z:q.z-side*Math.sin(q.heading)*q.width/2});
+      const min=p?Math.min(...[-1,1].flatMap(a=>[-1,1].map(b=>{
+        const u=pole(p,a),v=pole(g,b);return Math.hypot(u.x-v.x,u.z-v.z);
+      }))):null;
+      const h=terrainHeight(g.x,g.z,course);
+      return {id:i+1,x:g.x,z:g.z,elevation:2195+h,width:g.width,headingDeg:g.heading*180/Math.PI,minPoleGap:min,turning:g.turning,
+        grade:(terrainHeight(g.x,g.z-5,course)-terrainHeight(g.x,g.z+5,course))*10,
+        crossfall:(terrainHeight(g.x+3,g.z,course)-terrainHeight(g.x-3,g.z,course))*100/6};
+    });
+    const samples=Array.from({length:401},(_,i)=>{
+      const z=course.length*i/400,x=courseCenterX(z,course);
+      return {x,z,h:2195+terrainHeight(x,z,course)};
+    });
+    return {rows,samples,width:course.width,length:course.length};
+  });
+  const dir="test-results/v4-course";mkdirSync(dir,{recursive:true});
+  writeFileSync(dir+"/geometry.json",JSON.stringify(data,null,2));
+  writeFileSync(dir+"/gates.csv",["id,x_m,z_m,elevation_m,width_m,heading_deg,min_pole_gap_m,turning,grade_pct,crossfall_pct",...data.rows.map((r:any)=>[r.id,r.x,r.z,r.elevation,r.width,r.headingDeg,r.minPoleGap??"",r.turning,r.grade,r.crossfall].join(","))].join("\n"));
+  const W=900,H=650;
+  const minX=Math.min(...data.samples.map((p:any)=>p.x))-data.width/2-15;
+  const maxX=Math.max(...data.samples.map((p:any)=>p.x))+data.width/2+15;
+  const scale=Math.min((W-100)/(maxX-minX),(H-100)/data.length);
+  const x=(v:number)=>W/2+(v-(minX+maxX)/2)*scale,z=(v:number)=>50+v*scale;
+  const path=(side:number)=>data.samples.map((p:any)=>x(p.x+side*data.width/2)+","+z(p.z)).join(" ");
+  const svg=(title:string,body:string)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><rect width="100%" height="100%" fill="#f3f6f9"/><text x="20" y="28" font-size="18" font-family="sans-serif">'+title+'</text>'+body+'</svg>';
+  const map=svg("Cortina V4 — plan en projection (axe OSM)",[-1,1].map(s=>'<polyline points="'+path(s)+'" fill="none" stroke="#2478b9" stroke-width="2"/>').join("")+
+    data.rows.map((r:any)=>{const a=r.headingDeg*Math.PI/180,dx=Math.cos(a)*r.width/2,dz=-Math.sin(a)*r.width/2;return '<line x1="'+x(r.x-dx)+'" y1="'+z(r.z-dz)+'" x2="'+x(r.x+dx)+'" y2="'+z(r.z+dz)+'" stroke="'+(r.id%2?"#cb3232":"#1565ba")+'" stroke-width="3"/><text x="'+(x(r.x)+9)+'" y="'+z(r.z)+'" font-size="9">'+r.id+'</text>';}).join(""));
+  writeFileSync(dir+"/map.svg",map);
+  const px=(v:number)=>60+v/data.length*790,py=(h:number)=>60+(2195-h)/635*520;
+  writeFileSync(dir+"/profile.svg",svg("Profil altimétrique V4 — altitude en mètres / station projetée",Array.from({length:7},(_,i)=>{const h=2195-i*100;return '<line x1="60" x2="850" y1="'+py(h)+'" y2="'+py(h)+'" stroke="#ccd4de"/><text x="8" y="'+(py(h)+4)+'" font-size="12">'+h+'</text>';}).join("")+
+    '<polyline points="'+data.samples.map((p:any)=>px(p.z)+","+py(p.h)).join(" ")+'" fill="none" stroke="#196f9f" stroke-width="3"/>'+data.rows.map((r:any)=>'<circle cx="'+px(r.z)+'" cy="'+py(r.elevation)+'" r="2" fill="#c33232"/>').join("")));
+  for(const [name,index] of [["start",0],["schuss",4],["delta",13],["curvone",19],["scarpadon",23],["rumerlo",35],["finish",42]] as const){
+    await page.evaluate(i=>{const api=(window as any).__ski,g=api.getCourse().gates[i];api.inspectScenery({...api.getState(),x:g.x,z:g.z,t:0,heading:g.heading,edge:0,height:0,tuck:0,fallen:0});},index);
+    await page.waitForTimeout(300);
+    await page.screenshot({path:dir+"/"+name+".png"});
+  }
+  await page.evaluate(()=> (window as any).__ski.inspectScenery(null));
+  // Three complete attempts with the same physics and independent speed settings.
+  const results=await page.evaluate(async()=>{
+    const api=(window as any).__ski,path="/src/game/race-line-driver.ts";
+    const {raceLineControls}=await import(/* @vite-ignore */ path);
+    const runs=[];
+    for(const style of ["reference","cautious","fast"]){
+      api.start();api.freezeSimulation(true);const c=api.getCourse(),turns=[];
+      for(let i=0;i<50000;i++){
+        const s=api.getState();if(s.phase==="finished")break;
+        const ctrl=raceLineControls(s,c,s.gate);
+        const speed=Math.hypot(s.vx,s.vz);
+        if(style==="cautious"&&speed>22){ctrl.tuck=false;ctrl.brake=true;}
+        if(style==="fast"&&speed<27&&!ctrl.brake&&Math.abs(ctrl.steer)<.5)ctrl.tuck=true;
+        api.step(1,{...ctrl,jump:false});const after=api.getState();
+        if(after.gate>s.gate)turns.push({gate:s.gate+1,missed:after.missed>s.missed,speedKmh:speed*3.6,height:s.height,edge:s.edge,x:s.x,z:s.z,fallen:s.fallen});
+      }
+      runs.push({style,state:api.getState(),turns});api.freezeSimulation(false);
+    }
+    return runs;
+  });
+  writeFileSync(dir+"/descents.json",JSON.stringify(results,null,2));
+  await test.info().attach("V4 descent results",{body:JSON.stringify(results,null,2),contentType:"application/json"});
+  expect(data.rows).toHaveLength(43);
+  expect(data.rows.every((r:any)=>r.width>=6&&r.width<=8&&(r.minPoleGap===null||r.minPoleGap>=25))).toBe(true);
+  expect(results.every((r:any)=>r.state.phase==="finished")).toBe(true);
+  expect(results.some((r:any)=>r.state.missed===0)).toBe(true);
+});
+
 test("measured course: descent, natural flight, landing and timed runout", async ({page})=>{
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
