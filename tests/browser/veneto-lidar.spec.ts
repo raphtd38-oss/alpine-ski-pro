@@ -17,8 +17,12 @@ test("V4 course geometry and independent evidence",async ({page})=>{
         const u=pole(p,a),v=pole(g,b);return Math.hypot(u.x-v.x,u.z-v.z);
       }))):null;
       const h=terrainHeight(g.x,g.z,course);
+      const a=p??{x:0,z:0},b=g,c=course.gates[i+1]??{x:0,z:course.length};
+      const k=2*Math.abs((b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x))/Math.max(1e-9,Math.hypot(b.x-a.x,b.z-a.z)*Math.hypot(c.x-b.x,c.z-b.z)*Math.hypot(c.x-a.x,c.z-a.z));
+      const turnRadius=k>1e-6?1/k:null;
+      const lateralAt90Kmh=k*625;
       const centerGap3D=p?Math.hypot(g.x-p.x,g.z-p.z,h-terrainHeight(p.x,p.z,course)):null;
-      return {id:i+1,x:g.x,z:g.z,elevation:2195+h,width:g.width,headingDeg:g.heading*180/Math.PI,minPoleGap:min,centerGap3D,turning:g.turning,
+      return {id:i+1,x:g.x,z:g.z,elevation:2195+h,width:g.width,headingDeg:g.heading*180/Math.PI,minPoleGap:min,centerGap3D,turnRadius,lateralAt90Kmh,turning:g.turning,
         grade:(terrainHeight(g.x,g.z-5,course)-terrainHeight(g.x,g.z+5,course))*10,
         crossfall:(terrainHeight(g.x+3,g.z,course)-terrainHeight(g.x-3,g.z,course))*100/6};
     });
@@ -30,7 +34,7 @@ test("V4 course geometry and independent evidence",async ({page})=>{
   });
   const dir="test-results/v4-course";mkdirSync(dir,{recursive:true});
   writeFileSync(dir+"/geometry.json",JSON.stringify(data,null,2));
-  writeFileSync(dir+"/gates.csv",["id,x_m,z_m,elevation_m,width_m,heading_deg,min_pole_gap_m,center_gap_3d_m,turning,grade_pct,crossfall_pct",...data.rows.map((r:any)=>[r.id,r.x,r.z,r.elevation,r.width,r.headingDeg,r.minPoleGap??"",r.centerGap3D??"",r.turning,r.grade,r.crossfall].join(","))].join("\n"));
+  writeFileSync(dir+"/gates.csv",["id,x_m,z_m,elevation_m,width_m,heading_deg,min_pole_gap_m,center_gap_3d_m,turn_radius_m,lateral_at_90kmh_mps2,turning,grade_pct,crossfall_pct",...data.rows.map((r:any)=>[r.id,r.x,r.z,r.elevation,r.width,r.headingDeg,r.minPoleGap??"",r.centerGap3D??"",r.turnRadius??"",r.lateralAt90Kmh,r.turning,r.grade,r.crossfall].join(","))].join("\n"));
   const W=900,H=650;
   const minX=Math.min(...data.samples.map((p:any)=>p.x))-data.width/2-15;
   const maxX=Math.max(...data.samples.map((p:any)=>p.x))+data.width/2+15;
