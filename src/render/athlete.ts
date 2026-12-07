@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { AnatomicalSecondary } from "./anatomical-secondary";
 import type { Course, Equipment, Frame } from "../game/types";
 import { terrainHeight, gradient } from "../game/course";
 import { shape, material, meshEntity } from "./geometry";
@@ -38,6 +39,7 @@ export class Athlete {
   ownedMaterials: pc.StandardMaterial[] = [];
   ownedTextures: pc.Texture[] = [];
   /** Connected 25-bone racer owns its own 3D carving solver. Ghost/fallback unchanged. */
+  private anatomicalSecondary: AnatomicalSecondary;
   private competitionDirector: SuperGRacePoseDirector | null = null;
   /** Contact projection of the actual rendered skis, for matching snow trails. */
   getSkiContacts() {
@@ -62,6 +64,7 @@ export class Athlete {
       asset.resource as pc.ContainerResource
     ).instantiateRenderEntity();
     this.root.addChild(this.rig);
+    this.anatomicalSecondary = new AnatomicalSecondary(this.rig);
     this.isSeamless = !!this.rig.findByName("ONE seamless fused skinned athlete body") &&
       !!this.rig.findByName("LeftUpLeg") && !!this.rig.findByName("RightFoot");
     if (this.isSeamless) {
@@ -361,7 +364,7 @@ export class Athlete {
       this.competitionDirector = new SuperGRacePoseDirector(this, equipment);
     }
   }
-  resetCompetitionPose() { this.competitionDirector?.reset(); }
+  resetCompetitionPose() { this.competitionDirector?.reset(); this.anatomicalSecondary.reset(); }
   getCompetitionDiagnostics(): SGDirectorDiagnostics | null {
     return this.competitionDirector?.getDiagnostics() ?? null;
   }
@@ -390,6 +393,7 @@ export class Athlete {
     // and tips need to retain their own world direction and edge angle.
     if (this.competitionDirector) {
       this.competitionDirector.update(f, c, dt);
+      this.anatomicalSecondary.update(f, dt);
       return;
     }
     const y = terrainHeight(f.x, f.z, c) + f.height;
@@ -713,6 +717,7 @@ export class Athlete {
       0, this.isSeamless ? 180 : 0, this.visualFall * 76,
     );
     this.rig.setLocalPosition(0, this.visualFall * 0.15, 0);
+    this.anatomicalSecondary.update(f, dt);
   }
   destroy() {
     this.root.destroy();

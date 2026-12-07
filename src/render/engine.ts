@@ -143,6 +143,7 @@ export class Renderer {
     const params = new URLSearchParams(location.search);
     const requested = params.get("racer");
     const v4Model = params.get("model") !== "legacy";
+    const anatomical = params.get("model") === "anatomical";
     const mobile = requested === "mobile" ||
       (requested !== "full" && (quality === "low" || quality === "medium" ||
         window.matchMedia("(pointer: coarse)").matches ||
@@ -151,7 +152,7 @@ export class Renderer {
       const variant = mobile ? "mobile" : "full";
       const racer = new pc.Asset("Original seamless Super-G racer " + variant, "container", {
         url: import.meta.env.BASE_URL + "assets/racer/" +
-          (requested === "seamless" ? "seamless-" : v4Model ? "athlete-v4-" : "athlete-") + variant + ".glb",
+          (requested === "seamless" ? "seamless-" : anatomical ? "athlete-v4-a100-" : v4Model ? "athlete-v4-" : "athlete-") + variant + ".glb",
       });
       try {
         await new Promise<void>((resolve, reject) => {
