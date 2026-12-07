@@ -1,3 +1,4 @@
+import { gradient } from "./course";
 import { clamp, type Controls, type Course, type SkierState } from "./types";
 
 type Point = { x: number; z: number };
@@ -26,11 +27,24 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   const speed = Math.max(3, s.vz);
   const lead = .4;
   const line = courseLine(course, s.z + speed*lead, nextGate);
+  const [gx,gz]=gradient(s.x,s.z,course);
+  const gravityScale=9.81/(1+gx*gx+gz*gz);
+  const gravityCorrection=clamp(gravityScale*(gx-line.slope*gz),-4,4);
   const desiredAcceleration = speed*speed*line.curvature +
-    3.5*(line.x - s.x - s.vx*lead) + 2.0*(speed*line.slope - s.vx);
+    3.5*(line.x - s.x - s.vx*lead) + 2.0*(speed*line.slope - s.vx) +
+    gravityCorrection;
+  // Account for edge response and crossfall before the gate, not after it.
   const steer = clamp(Math.atan(desiredAcceleration*36 / Math.max(36,speed*speed)) / 1.10, -.97, .97);
   // Slow down in advance if the following gate asks for more grip than the snow supplies.
   const nextBend = courseLine(course, s.z + speed*1.8, nextGate);
-  const cap = clamp(Math.sqrt(6.0 / Math.max(.001, Math.abs(nextBend.curvature), Math.abs(line.curvature))), 10, 30);
-  return { steer, tuck: speed < cap && Math.abs(steer) < .65, brake: speed > cap + .6 && Math.abs(steer) < .8, jump: false };
+  let cap = clamp(Math.sqrt(6.0 / Math.max(.001, Math.abs(nextBend.curvature), Math.abs(line.curvature))), 10, 30);
+  // Preview the whole braking horizon: a single faraway curvature sample
+  // can skip a tight turn altogether. Brake on approach rather than on apex.
+  for(let d=3;d<=Math.max(30,speed*2.5);d+=3){
+    const bend=courseLine(course,s.z+d,nextGate);
+    const limit=clamp(Math.sqrt(5.5/Math.max(.001,Math.abs(bend.curvature))),8,30);
+    cap=Math.min(cap,Math.sqrt(limit*limit+2*2.2*d));
+  }
+  return { steer, tuck: speed < cap && Math.abs(steer) < .65,
+    brake: speed > cap + .6 && (Math.abs(steer) < .8 || speed > cap + 3.5), jump: false };
 }

@@ -73,3 +73,41 @@ describe("photo-inspired Super-G carve posture", () => {
     expect(Number.isFinite(sample.rightFoot.snowClearanceM)).toBe(true);
   });
 });
+
+describe("continuous measured support through a complete edge change",()=>{
+  function frame(t:number, edge:number, left:number, airborne=false):Frame{
+    return {t,x:0,z:t*28,heading:0,edge,vx:0,vz:28,
+      height:airborne?.4:0,tuck:.2,fallen:0,startPhase:12,
+      load:left,pressure:airborne?0:1.2,
+      normalForceLeft:airborne?0:1000*left,
+      normalForceRight:airborne?0:1000*(1-left),
+      lateralAcceleration:edge*15};
+  }
+  it("uses physical left support for the GLB right ski and releases gradually",()=>{
+    const rig=new SuperGCompetitionPose();
+    let t=0;
+    let p=rig.sample(frame(t,.9,.85),1/120);
+    for(let i=0;i<120;i++){t+=1/120;p=rig.sample(frame(t,.9,.85),1/120);}
+    expect(p.rightFoot.visualLoad).toBeCloseTo(.85,3);
+    expect(p.leftFoot.visualLoad).toBeCloseTo(.15,3);
+    for(let i=0;i<120;i++){
+      t+=1/120;
+      const previous=p.rightFoot.visualLoad;
+      const u=(i+1)/120;
+      p=rig.sample(frame(t,.9-1.8*u,.85-.7*u),1/120);
+      expect(Math.abs(p.rightFoot.visualLoad-previous)).toBeLessThan(.025);
+      expect(p.rightFoot.visualLoad+p.leftFoot.visualLoad).toBeCloseTo(1,10);
+    }
+    expect(p.leftFoot.visualLoad).toBeGreaterThan(.75);
+    for(let i=0;i<120;i++){t+=1/120;p=rig.sample(frame(t,-.9,.15,true),1/120);}
+    expect(p.leftFoot.visualLoad).toBeCloseTo(.5,3);
+    expect(p.rightFoot.visualLoad).toBeCloseTo(.5,3);
+  });
+  it("normal force share takes precedence over stale legacy load",()=>{
+    const rig=new SuperGCompetitionPose();
+    let p=rig.sample(frame(0,.9,.8),1/120);
+    for(let i=1;i<=120;i++)
+      p=rig.sample({...frame(i/120,.9,.8),load:.5},1/120);
+    expect(p.rightFoot.visualLoad).toBeCloseTo(.8,3);
+  });
+});

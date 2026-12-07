@@ -17,23 +17,31 @@ test("measured course: descent, natural flight, landing and timed runout", async
     api.start();api.freezeSimulation(true);
     const c=api.getCourse();
     let flight=0,landings=0,maxHeight=0,airborne=false;
+    const missedGates:unknown[]=[];
     for(let i=0;i<50000;i++){
       const before=api.getState();
       if(before.phase==="finished") break;
       const controls=raceLineControls(before,c,before.gate);
       api.step(1,{...controls,jump:false});
       const s=api.getState();
+      if(s.missed>before.missed){
+        const gate=c.gates[before.gate];
+        missedGates.push({gate:gate?.id,index:before.gate,gateX:gate?.x,
+          gateZ:gate?.z,gateWidth:gate?.width,x:s.x,z:s.z,
+          vx:s.vx,vz:s.vz,edge:s.edge,pressure:s.pressure,height:s.height,
+          steer:controls.steer,brake:controls.brake,fallen:s.fallen});
+      }
       maxHeight=Math.max(maxHeight,s.height);
       if(!airborne&&s.height>.05){airborne=true;flight++;}
       if(airborne&&s.height<=.005){airborne=false;landings++;}
     }
-    return {state:api.getState(),flight,landings,maxHeight};
+    return {state:api.getState(),flight,landings,maxHeight,missedGates};
   });
   await test.info().attach("descent-diagnostics",{body:JSON.stringify(result,null,2),contentType:"application/json"});
   await page.screenshot({path:"test-results/veneto-finish.png"});
   expect(result.state.phase,JSON.stringify(result)).toBe("finished");
   expect(result.state.gate).toBe(43);
-  expect(result.state.missed).toBe(0);
+  expect(result.state.missed,JSON.stringify(result.missedGates)).toBe(0);
   expect(result.flight).toBeGreaterThan(0);
   expect(result.landings).toBeGreaterThan(0);
   expect(result.state.finishBeamTime).not.toBeNull();
