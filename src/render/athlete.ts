@@ -365,6 +365,7 @@ export class Athlete {
     }
   }
   resetCompetitionPose() { this.competitionDirector?.reset(); this.anatomicalSecondary.reset(); }
+  getAnatomicalControlCount() { return this.anatomicalSecondary.count; }
   getCompetitionDiagnostics(): SGDirectorDiagnostics | null {
     return this.competitionDirector?.getDiagnostics() ?? null;
   }

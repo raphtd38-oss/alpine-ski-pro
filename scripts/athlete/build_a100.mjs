@@ -5,7 +5,7 @@ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0), mix=(a,b,t)=>add(a,mul(sub(b,a),
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const norm=a=>mul(a,1/(Math.hypot(...a)||1));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export function extend(source){
+export function extend(source,advanced=false){
   const jl=source.readUInt32LE(12),d=JSON.parse(source.toString("utf8",20,20+jl));
   let bin=Buffer.from(source.subarray(28+jl));
   const skin=d.skins[0], original=skin.joints.length;
@@ -47,7 +47,7 @@ export function extend(source){
     d.nodes.push({name,translation:local,extras:{role:name,anchor}});
     (d.nodes[skin.joints[parentIndex]].children??=[]).push(node);
     skin.joints.push(node);matrices.push(inverse);lookup.set(name,id);
-    const control={name,id,anchor:anchorIndex,p,radius,vertices:0};
+    const control={name,id,anchor:anchorIndex,p,radius,vertices:0,mass:0};
     controls.push(control);if(!groups.has(anchorIndex))groups.set(anchorIndex,[]);groups.get(anchorIndex).push(control);
   }
   function strip(side,role,a,b,count,radius){
@@ -87,6 +87,77 @@ export function extend(source){
       joint("A100_"+side+"_"+role+"_0","Head","Head",p,.031);
     }
   }
+  // A250 adds targeted soft-tissue correctives, NOT fictitious anatomical hinges.
+  // Hardware/rigid boots are excluded. The suit ankle controls only deform cloth.
+  if(advanced){
+    const cloud=new Map();
+    const samples=(meshType,anchor)=>{
+      const key=meshType+":"+anchor;if(cloud.has(key))return cloud.get(key);
+      const id=index(anchor),out=[];
+      for(const [mi,mesh] of d.meshes.entries()){
+        if(meshType==="body"?mi!==0:meshType==="face"?mesh.name!=="Visage de course":!(/protective glove phy/i.test(mesh.name??"")))continue;
+        for(const p of mesh.primitives){
+          const a=p.attributes;if(a.JOINTS_0===undefined||a.WEIGHTS_0===undefined)continue;
+          for(let i=0;i<d.accessors[a.POSITION].count;i++){
+            const js=read(a.JOINTS_0,i),ws=read(a.WEIGHTS_0,i);
+            const w=ws.reduce((sum,v,k)=>sum+(js[k]===id?v:0),0);
+            if(w>.12)out.push({p:read(a.POSITION,i),w});
+          }
+        }
+      }
+      cloud.set(key,out);return out;
+    };
+    const used=new Map();
+    const put=(side,role,i,anchor,target,radius,kind="body")=>{
+      const key=kind+":"+anchor,previous=used.get(key)??[];
+      let best=null,score=Infinity;
+      const sign=side==="Left"?-1:1;
+      for(const v of samples(kind,anchor)){
+        if(v.p[0]*sign<-.008)continue;
+        if(previous.some(p=>Math.hypot(...sub(p,v.p))<radius*.18))continue;
+        const delta=sub(v.p,target),dist=dot(delta,delta)/(.35+v.w);
+        if(dist<score){score=dist;best=v.p;}
+      }
+      const p=best??target;
+      if(best){previous.push(best);used.set(key,previous);}
+      const name="A250_"+side+"_"+role+"_"+i;
+      joint(name,anchor,anchor,p,radius);
+      controls.at(-1).sampled=!!best;
+    };
+    const segment=(side,role,a,b,count,offset,radius)=>{
+      const pa=center(a),pb=center(b);
+      for(let i=0;i<count;i++)put(side,role,i,a,add(mix(pa,pb,(i+1)/(count+1)),offset),radius);
+    };
+    for(const [side,s] of [["Left",-1],["Right",1]]){
+      const U=side+"UpLeg",K=side+"Leg",A=side+"Ankle",S=side+"Shoulder",B=side+"UpperArm",E=side+"ForeArm",H=side+"Hand";
+      segment(side,"quadriceps",U,K,4,[s*.025,0,-.075],.055);
+      segment(side,"hamstrings",U,K,4,[-s*.02,0,.065],.052);
+      segment(side,"gastrocnemius",K,A,3,[s*.018,0,.055],.047);
+      segment(side,"tibialis",K,A,3,[-s*.018,0,-.05],.044);
+      for(let i=0;i<4;i++)put(side,"patella",i,i<2?U:K,add(center(K),[s*(i%2===0?.033:-.033),i<2?.04:-.032,-.055]),.044);
+      for(let i=0;i<4;i++)put(side,"anklecloth",i,K,add(mix(center(K),center(A),.79+i*.045),[s*(i%2?.028:-.028),0,-.035]),.041);
+      segment(side,"deltoid",B,E,3,[s*.06,.025,0],.052);
+      segment(side,"scapula",S,B,3,[-s*.035,.015,.045],.051);
+      segment(side,"biceps",B,E,3,[0,0,-.055],.043);
+      segment(side,"triceps",B,E,3,[0,0,.055],.043);
+      segment(side,"flexors",E,H,3,[-s*.025,-.025,-.02],.035);
+      segment(side,"extensors",E,H,3,[s*.025,.025,.02],.035);
+      for(let i=0;i<2;i++){
+        put(side,"thenar",i,H,[s*(.225+i*.01),1.166,-.53-i*.018],.022,"glove");
+        put(side,"hypothenar",i,H,[s*(.296-i*.009),1.16,-.53-i*.018],.022,"glove");
+      }
+      for(let i=0;i<4;i++)put(side,"gluteal",i,i<2?"Hips":U,add(center(U),[s*(.035+(i%2)*.025),i<2?.045:-.025,.07]),.061);
+      const features=[
+        ["nasolabial",0,[s*.027,1.644,-.362]],["nasolabial",1,[s*.037,1.633,-.355]],
+        ["masseter",0,[s*.061,1.631,-.315]],["masseter",1,[s*.056,1.61,-.32]],
+        ["mouthcorner",0,[s*.035,1.623,-.365]],["mouthcorner",1,[s*.04,1.619,-.357]],
+        ["chin",0,[s*.018,1.596,-.345]],["chin",1,[s*.027,1.603,-.343]],
+        ["cheeklift",0,[s*.052,1.655,-.348]],["cheeklift",1,[s*.061,1.647,-.337]]
+      ];
+      for(const [role,i,p] of features)put(side,role,i,"Head",p,.014,"face");
+    }
+    if(skin.joints.length!==250)throw Error("A250 count "+skin.joints.length);
+  }
   skin.inverseBindMatrices=acc(matrices.flat(),"MAT4",5126);
   // Only cloth, skin and glove shells may deform. Hardware stays rigid.
   // Transfer from existing parent weights; use nearest bounded support, retain
@@ -102,7 +173,15 @@ export function extend(source){
       const push=(j,w)=>weights.set(j,(weights.get(j)??0)+w);
       for(let k=0;k<4;k++){
         const j=oldJ[k],w=oldW[k];if(w<=0)continue;
-        const list=(groups.get(j)??[]).map(c=>({c,s:Math.exp(-dot(sub(pos,c.p),sub(pos,c.p))/(c.radius*c.radius))})).sort((a,b)=>b.s-a.s).slice(0,2);
+        const list=[];
+        for(const c of groups.get(j)??[]){
+          const delta=sub(pos,c.p),d2=dot(delta,delta)/(c.radius*c.radius);
+          if(d2>9)continue;
+          const item={c,s:Math.exp(-d2)};
+          if(!list[0]||item.s>list[0].s){list[1]=list[0];list[0]=item;}
+          else if(!list[1]||item.s>list[1].s)list[1]=item;
+        }
+        if(!list[1])list.length=list[0]?1:0;
         const strength=list.length?Math.min(.48,list[0].s*.48):0;
         const total=list.reduce((s,x)=>s+x.s,0);
         push(j,w*(1-strength));
@@ -112,13 +191,13 @@ export function extend(source){
       const sum=sorted.reduce((s,x)=>s+x[1],0);
       if(!Number.isFinite(sum)||sum<=0)throw Error("invalid skin weights");
       while(sorted.length<4)sorted.push([0,0]);
-      for(const [j,w] of sorted){js.push(j);ws.push(w/sum);if(j>=original&&w>0)controls[j-original].vertices++;}
+      for(const [j,w] of sorted){js.push(j);ws.push(w/sum);if(j>=original&&w>0){controls[j-original].vertices++;controls[j-original].mass+=w/sum;}}
     }
     a.JOINTS_0=acc(js,"VEC4",5123,34962);a.WEIGHTS_0=acc(ws,"VEC4",5126,34962);
   }
   if(skin.joints.length<100)throw Error("rig joint count below target");
   const report={joints:skin.joints.length,original,weighted:controls.filter(c=>c.vertices>0).length,
-    controls:controls.map(({name,vertices,radius})=>({name,vertices,radius})),unweighted:controls.filter(c=>!c.vertices).map(c=>c.name)};
+    controls:controls.map(({name,vertices,radius,mass,sampled})=>({name,vertices,radius,mass,sampled})),unweighted:controls.filter(c=>!c.vertices).map(c=>c.name)};
   d.asset.extras={...d.asset.extras,experimentalAnatomicalRig:report};
   d.buffers[0].byteLength=bin.length;
   const raw=Buffer.from(JSON.stringify(d)),json=Buffer.concat([raw,Buffer.alloc((4-raw.length%4)%4,32)]);
@@ -129,8 +208,12 @@ export function extend(source){
 }
 for(const lod of ["mobile","full"]){
   const base="public/assets/racer/athlete-v4-";
-  const {glb,report}=extend(readFileSync(base+lod+".glb"));
-  writeFileSync(base+"a100-"+lod+".glb",glb);
-  writeFileSync(base+"a100-"+lod+".rig.json",JSON.stringify(report,null,2));
-  console.log("A100",lod,report.joints,"joints;",report.weighted,"new weighted; unweighted:",report.unweighted);
+  const source=readFileSync(base+lod+".glb");
+  for(const advanced of [false,true]){
+    const tag=advanced?"a250-":"a100-";
+    const {glb,report}=extend(source,advanced);
+    writeFileSync(base+tag+lod+".glb",glb);
+    writeFileSync(base+tag+lod+".rig.json",JSON.stringify(report,null,2));
+    console.log(tag,lod,report.joints,"joints;",report.weighted,"new weighted; unweighted:",report.unweighted);
+  }
 }

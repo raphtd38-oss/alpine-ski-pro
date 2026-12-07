@@ -635,6 +635,7 @@ async function boot() {
         },
         athleteModelDetails: () => ({
           v4: !!renderer.athlete.rig.findByName("V4 helmet chin strap 1"),
+          anatomicalControls: renderer.athlete.getAnatomicalControlCount(),
           lod: renderer.racerVariant,
           rig: Object.keys(renderer.athlete.joints),
           pose: renderer.athlete.getCompetitionDiagnostics(),
