@@ -1,0 +1,33 @@
+# Alpine Ski Pro — V4 Finish: reprise inter-chats
+
+PR: https://github.com/raphtd38-oss/alpine-ski-pro/pull/79
+Branch: v4/finish. Base: bb2b99aece0a04ada6061936576d29871734adb8.
+Initial implementation: 6e9451d28d8b4b1ab6528edf1cdcf38223996505.
+Initial CI: https://github.com/raphtd38-oss/alpine-ski-pro/actions/runs/47889693852
+
+## Rules for every contributor
+No Work, Codex or paid credits; no main merge/deploy. Fetch latest branch HEAD and this file before changing code; do not overwrite concurrent commits. Use small tested commits, append a dated checkpoint here when code changes, and post CI/artifact links on PR #79. If CI is still running, inspect status and independently review next improvements; do not cancel useful checks with cosmetic-only commits. Never claim tests or screenshots passed without evidence. Coordinate interface changes with v4/course, v4/athlete-physics, v4/athlete-model, v4/environment. Preserve existing storage keys and ghosts.
+
+## Current implementation (initial checkpoint 2026-12-07)
+- src/game/finish-timing.ts: shared finish geometry, low dual optical channels, analytic swept collision proxies and steering/brake controls. Not actual joint collision yet.
+- src/game/race.ts: timing and passage validation; result remains separate from runout.
+- src/game/storage.ts / src/main.ts: finish-v4 namespace; prior records preserved; delayed runout and frozen display.
+- src/render/world.ts: blue line, cell housings, spectators, fenced arena and media/team areas.
+- src/render/engine.ts: TV approach/side/braking/reaction framing.
+- tests/finish-v4.test.ts and tests/browser/superg.spec.ts: added speed/invalid-crossing tests and braking capture.
+- docs/v4-finish.md: design decisions and references.
+
+## Priority queue
+1. Inspect latest CI against exact head. Fix regressions in all tests (especially legacy timing and storage assertions); keep old replay compatibility.
+2. Refine geometric crossing: continuous actual sphere/beam overlap, lateral limits, fallen/airborne handling, separate A/B signals, correct validity and DSQ display; integrate authoritative fixed-step rig transforms when available. Ensure render pose agrees with timing; no fabricated time gain.
+3. Prove braking from 12/24/36/45 m/s on measured terrain. Verify sufficient runout width and length, avoid clipping safety fences, stop naturally rather than on a timer.
+4. Implement ranked reactions, look at results board, snow spray, animated cheering; improve grandstands, flags, media, leader zone and screen. Keep mobile performance.
+5. Produce genuine browser captures of finish line, tribunes, hand/beam interaction, braking and reaction. Compare against previous screenshots and real competition references. Link CI artifact with exact SHA.
+6. Reconcile contracts with sibling branches; no merge without owner approval.
+
+## Checkpoint format (append each iteration)
+UTC date | branch HEAD | changed files | tests actually executed and result | artifact URLs | known defects | next actionable step.
+If no code changes, report via PR comment rather than triggering another build. All work remains public in repository; do not store credentials or personal data.
+
+## Reprise
+Any new chat can read this document plus docs/v4-finish.md, PR #79 comments, branch HEAD and latest Actions logs to continue without this conversation.
