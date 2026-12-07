@@ -261,6 +261,7 @@ export class SuperGRacePoseDirector {
   private readonly poleWeights: [number, number] = [0, 0];
   private visualFall = 0;
   private humanHandError: [number,number] = [0,0];
+  private handOffsets: [pc.Vec3 | null, pc.Vec3 | null] = [null,null];
   private lastPose: SGPose | null = null;
   private lastWarmup: PrestartWarmup = prestartWarmup(undefined);
   private lastLegError: [number, number] = [0, 0];
@@ -331,6 +332,7 @@ export class SuperGRacePoseDirector {
     this.lastPose = null;
     this.lastWarmup = prestartWarmup(undefined);
     this.humanHandError = [0,0];
+    this.handOffsets = [null,null];
   }
 
   private setTorso(pose: SGPose): void {
@@ -380,7 +382,7 @@ export class SuperGRacePoseDirector {
    * hold both poles. Solve UPPER ARM and FOREARM with their actual GLB lengths
    * and parent world transforms. The lower-body IK remains independent.
    */
-  private setHumanArms(pose: SGPose, warmup: PrestartWarmup): void {
+  private setHumanArms(pose: SGPose, warmup: PrestartWarmup, dt: number): void {
     if (!this.humanMode) return;
     const yaw = new pc.Quat().setFromEulerAngles(0, pose.headingDeg, 0);
     const pelvis = this.pelvis.getPosition();
@@ -431,8 +433,25 @@ export class SuperGRacePoseDirector {
         + .045 * release - .16 * stroke + .11 * flight
         + .18 * finishHand
       )) + warmup.armForwardM[i];
-      const target = pelvis.clone().add(yaw.transformVector(
-        new pc.Vec3(lateral, height, fore)));
+      // Race arms respond continuously to actual left/right load, not a
+      // binary outside-side switch. Filter in the athlete's heading frame
+      // so the hands never lag behind the skier's world-space motion.
+      const offset = new pc.Vec3(lateral,height,fore);
+      if(this.reconstructionMode && !prestart && pose.startPhase >= 2.1){
+        const foot = side === "L" ? pose.leftFoot : pose.rightFoot;
+        const bias = bounded((foot.visualLoad-.5)*2,-1,1)*load;
+        const guard = (1-tuck);
+        offset.x += outward*(.065*bias*guard+.045*flight+.035*landing);
+        offset.y += .035*bias*guard+.03*landing;
+        offset.z += .06*bias*guard+.04*landing;
+        const previous=this.handOffsets[i];
+        if(previous && Number.isFinite(dt) && dt>=0 && dt<=.25){
+          const alpha=1-Math.exp(-14*dt);
+          offset.sub(previous).mulScalar(alpha).add(previous);
+        }
+      }
+      this.handOffsets[i]=offset.clone();
+      const target = pelvis.clone().add(yaw.transformVector(offset));
 
       const upperWorld = upper.getPosition();
       const upperRest = elbow.getLocalPosition().clone();
@@ -682,7 +701,7 @@ export class SuperGRacePoseDirector {
     this.setArms(pose);
     // The pelvis must be projected into both ski reach spheres BEFORE
     // solving arms; otherwise wrists/poles drift when leg IK adjusts COM.
-    this.setHumanArms(pose, warmup);
+    this.setHumanArms(pose, warmup, dt);
     this.setPoles(pose, dt, c);
     if (crash.active) {
       // 3-stage World-Cup-style fall with the EXISTING 25-bone racer, not a
