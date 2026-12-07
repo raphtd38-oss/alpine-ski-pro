@@ -20,6 +20,8 @@ import { gradient, terrainHeight } from "../game/course";
 import { skiSurfaceRotation, minimumSoleClearance } from "./ski-contact-frame";
 import { RacerPhysiology } from "./racer-physiology";
 import { PRO_POLE } from "./equipment-specs";
+import { raceArmGoal } from "./race-arm-goal";
+import { AthleteV2Motion } from "./athlete-v2/motion";
 import { gateCrashPose } from "./gate-crash-pose";
 import { humanRacerPose } from "./human-racer-pose";
 import { SuperGHumanReconstruction } from "./superg-human-reconstruction";
@@ -104,6 +106,10 @@ export interface SGDirectorDiagnostics {
   rightAnkleWorld?: number[];
   leftWristWorld?: number[];
   rightWristWorld?: number[];
+  leftShoulderWorld?: number[];
+  rightShoulderWorld?: number[];
+  leftElbowWorld?: number[];
+  rightElbowWorld?: number[];
   leftHumanHandTargetErrorM?: number;
   rightHumanHandTargetErrorM?: number;
 }
@@ -245,6 +251,8 @@ export class SuperGRacePoseDirector {
   /** Unified biomechanics is default; ?pose=human-v3 and ?pose=legacy are rollbacks. */
   readonly humanMode: boolean;
   readonly reconstructionMode: boolean;
+  readonly athleteV2: boolean;
+  private readonly v2Motion = new AthleteV2Motion();
   private readonly physiology = new RacerPhysiology();
   private signals?: ReturnType<RacerPhysiology["sample"]>;
   private readonly cuffFlex = [0, 0];
@@ -261,6 +269,7 @@ export class SuperGRacePoseDirector {
   private readonly poleWeights: [number, number] = [0, 0];
   private visualFall = 0;
   private humanHandError: [number,number] = [0,0];
+  private handOffsets: [pc.Vec3 | null, pc.Vec3 | null] = [null,null];
   private lastPose: SGPose | null = null;
   private lastWarmup: PrestartWarmup = prestartWarmup(undefined);
   private lastLegError: [number, number] = [0, 0];
@@ -283,6 +292,7 @@ export class SuperGRacePoseDirector {
     this.humanMode = humanMode ??
       (typeof window !== "undefined" && poseChoice !== "legacy");
     this.reconstructionMode = this.humanMode && poseChoice !== "human-v3";
+    this.athleteV2 = this.reconstructionMode && (poseChoice === "athlete-v2" || poseChoice === null);
     if (!actor.isSeamless || equipment.id !== "SG")
       throw new Error("The Super-G race director requires the seamless SG racer");
     const required = (name: string) => {
@@ -324,6 +334,7 @@ export class SuperGRacePoseDirector {
   reset(): void {
     this.model.reset();
     this.humanMotion.reset();
+    this.v2Motion.reset();
     this.physiology.reset();
     this.signals = undefined;
     this.poleWeights[0] = this.poleWeights[1] = 0;
@@ -331,6 +342,7 @@ export class SuperGRacePoseDirector {
     this.lastPose = null;
     this.lastWarmup = prestartWarmup(undefined);
     this.humanHandError = [0,0];
+    this.handOffsets = [null,null];
   }
 
   private setTorso(pose: SGPose): void {
@@ -380,7 +392,7 @@ export class SuperGRacePoseDirector {
    * hold both poles. Solve UPPER ARM and FOREARM with their actual GLB lengths
    * and parent world transforms. The lower-body IK remains independent.
    */
-  private setHumanArms(pose: SGPose, warmup: PrestartWarmup): void {
+  private setHumanArms(pose: SGPose, warmup: PrestartWarmup, dt: number): void {
     if (!this.humanMode) return;
     const yaw = new pc.Quat().setFromEulerAngles(0, pose.headingDeg, 0);
     const pelvis = this.pelvis.getPosition();
@@ -431,13 +443,30 @@ export class SuperGRacePoseDirector {
         + .045 * release - .16 * stroke + .11 * flight
         + .18 * finishHand
       )) + warmup.armForwardM[i];
-      const target = pelvis.clone().add(yaw.transformVector(
-        new pc.Vec3(lateral, height, fore)));
-
       const upperWorld = upper.getPosition();
       const upperRest = elbow.getLocalPosition().clone();
       const lowerRest = wrist.getLocalPosition().clone();
       const lenA = upperRest.length(), lenB = lowerRest.length();
+      const racing=this.reconstructionMode && !prestart && pose.startPhase >= 2.1;
+      const foot = side === "L" ? pose.leftFoot : pose.rightFoot;
+      const goal=raceArmGoal({outward,load,tuck,support:foot.visualLoad,
+        flight,landing,release,finish:finishHand,armLength:lenA+lenB});
+      // Shoulder-relative targets move with the actual shoulder instead of
+      // folding both hands toward the pelvis as the body banks.
+      const offset = racing ? new pc.Vec3(...goal.hand) :
+        new pc.Vec3(lateral,height,fore);
+      if(racing){
+        const previous=this.handOffsets[i];
+        if(previous && Number.isFinite(dt) && dt>=0 && dt<=.25){
+          const alpha=1-Math.exp(-14*dt);
+          offset.sub(previous).mulScalar(alpha).add(previous);
+        }
+        this.handOffsets[i]=offset.clone();
+      }else this.handOffsets[i]=null;
+      const target = (racing?upperWorld:pelvis).clone().add(yaw.transformVector(offset));
+      // Keep race hands in the functional pole-grip zone; a banked shoulder
+      // must not drag the downhill glove below the hips.
+      if(racing && finishHand<.05) target.y=bounded(target.y,pelvis.y-.115,pelvis.y+.205);
       const delta = target.clone().sub(upperWorld);
       const minReach = Math.abs(lenA - lenB) + .024;
       const maxReach = lenA + lenB - .008;
@@ -450,8 +479,8 @@ export class SuperGRacePoseDirector {
       const bend = Math.sqrt(Math.max(0, lenA * lenA - along * along));
       // Elbow pole stays laterally outside the body and slightly behind.
       // Its projection removes twist if the shoulder changes with the tuck.
-      const pole = yaw.transformVector(new pc.Vec3(
-        outward * .75, -.12 - .11 * tuck, -.50 + .15 * flight));
+      const pole = yaw.transformVector(racing ? new pc.Vec3(...goal.elbowPole) :
+        new pc.Vec3(outward * .75, -.12 - .11 * tuck, -.50 + .15 * flight));
       pole.sub(direction.clone().mulScalar(pole.dot(direction)));
       const bendDirection = normalized(pole, new pc.Vec3(outward, 0, 0));
       const elbowGoal = upperWorld.clone().add(
@@ -546,14 +575,28 @@ export class SuperGRacePoseDirector {
       // pointing skyward on steep crossfalls. Drive the free trailing tip
       // from the actual course surface instead, with a compact race silhouette.
       const trailing = bounded(arm.trailing, 0, 1);
+      const freeRace = this.reconstructionMode && pose.startPhase >= 2.1;
+      const outward = side === "L" ? 1 : -1;
+      const trailingDistance = freeRace ? .72 + .24 * trailing : .43 + .28 * trailing;
       const terrainTip = wristWorld.clone().add(
-        backward.clone().mulScalar(.43 + .28 * trailing));
-      terrainTip.x += side === "L" ? .055 : -.055;
+        backward.clone().mulScalar(trailingDistance));
+      terrainTip.x += outward * (freeRace ? .11 * Math.cos(headingRad) : .055);
+      if(freeRace) terrainTip.z -= outward * .11 * Math.sin(headingRad);
       if (pose.airborne > .05) {
         // Pole and wrist fly together: never pin a pole to the snow midair.
         terrainTip.y = wristWorld.y - (.22 + .11 * pose.airborne);
       } else {
         terrainTip.y = terrainHeight(terrainTip.x, terrainTip.z, c) + .045;
+        // A fixed-length free pole cannot aim at a nearer point on snow:
+        // its true tip would overshoot and pierce the slope. Extend its
+        // trailing direction until the virtual target is within reach.
+        if(freeRace) {
+          const length = PRO_POLE.shaftLength - PRO_POLE.gripLength * .5;
+          for(let k=0;k<6 && terrainTip.distance(wristWorld)<length+.035;k++){
+            terrainTip.add(backward.clone().mulScalar(.13));
+            terrainTip.y=terrainHeight(terrainTip.x,terrainTip.z,c)+.055;
+          }
+        }
       }
       const tipInRoot = inverseRoot.transformPoint(terrainTip);
       const trailRotation = rotateTo(axisUp, normalized(
@@ -596,7 +639,8 @@ export class SuperGRacePoseDirector {
   update(f: Frame, c: Course, dt: number): void {
     const frame = f as SGSourceFrame;
     const inputPose = this.model.sample(frame, dt);
-    const pose = this.reconstructionMode
+    const pose = this.athleteV2 ? this.v2Motion.sample(inputPose,frame,dt)
+      : this.reconstructionMode
       ? this.humanMotion.sample(inputPose, frame, dt, !!this.garment)
       : this.humanMode ? humanRacerPose(inputPose, frame) : inputPose;
     const warmup = prestartWarmup(this.reconstructionMode ? frame.startPhase : undefined);
@@ -682,7 +726,7 @@ export class SuperGRacePoseDirector {
     this.setArms(pose);
     // The pelvis must be projected into both ski reach spheres BEFORE
     // solving arms; otherwise wrists/poles drift when leg IK adjusts COM.
-    this.setHumanArms(pose, warmup);
+    this.setHumanArms(pose, warmup, dt);
     this.setPoles(pose, dt, c);
     if (crash.active) {
       // 3-stage World-Cup-style fall with the EXISTING 25-bone racer, not a
@@ -759,6 +803,10 @@ export class SuperGRacePoseDirector {
       rightKneeWorld: xyz(this.bones.R.knee),
       leftAnkleWorld: xyz(this.bones.L.ankle),
       rightAnkleWorld: xyz(this.bones.R.ankle),
+      leftShoulderWorld: this.actor.joints.LUpperArm ? xyz(this.actor.joints.LUpperArm) : [],
+      rightShoulderWorld: this.actor.joints.RUpperArm ? xyz(this.actor.joints.RUpperArm) : [],
+      leftElbowWorld: this.actor.joints.LElbow ? xyz(this.actor.joints.LElbow) : [],
+      rightElbowWorld: this.actor.joints.RElbow ? xyz(this.actor.joints.RElbow) : [],
       leftWristWorld: this.actor.joints.LWrist
         ? xyz(this.actor.joints.LWrist) : [],
       rightWristWorld: this.actor.joints.RWrist

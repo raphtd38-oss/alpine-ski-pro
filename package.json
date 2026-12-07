@@ -10,7 +10,7 @@
     "pretest": "npm run assets",
     "test": "node scripts/check_skier.mjs && vitest run --exclude 'tests/browser/**'",
     "test:e2e": "playwright test",
-    "assets": "node scripts/build_skier_pro.mjs",
+    "assets": "node scripts/build_skier_pro.mjs && npm run assets:athlete-v2",
     "format": "prettier --write src tests scripts/*.mjs *.ts *.json *.html docs/*.md README.md AGENTS.md",
     "assets:verify": "node scripts/check_skier.mjs",
     "prebuild": "npm run assets && npm run assets:verify && node scripts/generate_flex_gate_audio.mjs",
@@ -22,7 +22,8 @@
     "studio:inspect": "node scripts/studio.mjs inspect",
     "studio:verify": "node scripts/studio.mjs verify",
     "studio:optimize": "node scripts/studio.mjs optimize",
-    "predev": "node scripts/generate_flex_gate_audio.mjs"
+    "predev": "node scripts/generate_flex_gate_audio.mjs && npm run assets:athlete-v2",
+    "assets:athlete-v2": "node scripts/athlete/build_v2.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.0",
