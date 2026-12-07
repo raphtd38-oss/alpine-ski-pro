@@ -105,6 +105,10 @@ export interface SGDirectorDiagnostics {
   rightAnkleWorld?: number[];
   leftWristWorld?: number[];
   rightWristWorld?: number[];
+  leftShoulderWorld?: number[];
+  rightShoulderWorld?: number[];
+  leftElbowWorld?: number[];
+  rightElbowWorld?: number[];
   leftHumanHandTargetErrorM?: number;
   rightHumanHandTargetErrorM?: number;
 }
@@ -563,14 +567,28 @@ export class SuperGRacePoseDirector {
       // pointing skyward on steep crossfalls. Drive the free trailing tip
       // from the actual course surface instead, with a compact race silhouette.
       const trailing = bounded(arm.trailing, 0, 1);
+      const freeRace = this.reconstructionMode && pose.startPhase >= 2.1;
+      const outward = side === "L" ? 1 : -1;
+      const trailingDistance = freeRace ? .72 + .24 * trailing : .43 + .28 * trailing;
       const terrainTip = wristWorld.clone().add(
-        backward.clone().mulScalar(.43 + .28 * trailing));
-      terrainTip.x += side === "L" ? .055 : -.055;
+        backward.clone().mulScalar(trailingDistance));
+      terrainTip.x += outward * (freeRace ? .11 * Math.cos(headingRad) : .055);
+      if(freeRace) terrainTip.z -= outward * .11 * Math.sin(headingRad);
       if (pose.airborne > .05) {
         // Pole and wrist fly together: never pin a pole to the snow midair.
         terrainTip.y = wristWorld.y - (.22 + .11 * pose.airborne);
       } else {
         terrainTip.y = terrainHeight(terrainTip.x, terrainTip.z, c) + .045;
+        // A fixed-length free pole cannot aim at a nearer point on snow:
+        // its true tip would overshoot and pierce the slope. Extend its
+        // trailing direction until the virtual target is within reach.
+        if(freeRace) {
+          const length = PRO_POLE.shaftLength - PRO_POLE.gripLength * .5;
+          for(let k=0;k<6 && terrainTip.distance(wristWorld)<length+.035;k++){
+            terrainTip.add(backward.clone().mulScalar(.13));
+            terrainTip.y=terrainHeight(terrainTip.x,terrainTip.z,c)+.055;
+          }
+        }
       }
       const tipInRoot = inverseRoot.transformPoint(terrainTip);
       const trailRotation = rotateTo(axisUp, normalized(
@@ -776,6 +794,10 @@ export class SuperGRacePoseDirector {
       rightKneeWorld: xyz(this.bones.R.knee),
       leftAnkleWorld: xyz(this.bones.L.ankle),
       rightAnkleWorld: xyz(this.bones.R.ankle),
+      leftShoulderWorld: this.actor.joints.LUpperArm ? xyz(this.actor.joints.LUpperArm) : [],
+      rightShoulderWorld: this.actor.joints.RUpperArm ? xyz(this.actor.joints.RUpperArm) : [],
+      leftElbowWorld: this.actor.joints.LElbow ? xyz(this.actor.joints.LElbow) : [],
+      rightElbowWorld: this.actor.joints.RElbow ? xyz(this.actor.joints.RElbow) : [],
       leftWristWorld: this.actor.joints.LWrist
         ? xyz(this.actor.joints.LWrist) : [],
       rightWristWorld: this.actor.joints.RWrist
