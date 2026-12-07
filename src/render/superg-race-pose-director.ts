@@ -441,9 +441,11 @@ export class SuperGRacePoseDirector {
         const foot = side === "L" ? pose.leftFoot : pose.rightFoot;
         const bias = bounded((foot.visualLoad-.5)*2,-1,1)*load;
         const guard = (1-tuck);
+        // A loaded race stance carries the hands ahead of the body.
+        // Tuck narrows the arms; landing opens them to absorb imbalance.
         offset.x += outward*(.065*bias*guard+.045*flight+.035*landing);
-        offset.y += .035*bias*guard+.03*landing;
-        offset.z += .06*bias*guard+.04*landing;
+        offset.y += .035*bias*guard+.03*landing-.025*load*guard;
+        offset.z += .06*bias*guard+.04*landing+.065*load;
         const previous=this.handOffsets[i];
         if(previous && Number.isFinite(dt) && dt>=0 && dt<=.25){
           const alpha=1-Math.exp(-14*dt);
