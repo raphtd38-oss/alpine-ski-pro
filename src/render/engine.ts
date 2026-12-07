@@ -45,6 +45,7 @@ export class Renderer {
   course!: Course;
   cameraMode = 0;
   cameraReady = false;
+  skipStartFilm = false;
   private lastBroadcastShotId = -1;
   private lastTVStartShotId = -1;
   private readonly startTVOverlay: HTMLDivElement;
@@ -319,7 +320,7 @@ export class Renderer {
     let eye: pc.Vec3, look: pc.Vec3;
     let broadcastFov = 42;
     let broadcastCut = false;
-    const tvStart = !this.menu && this.cameraMode !== 2 &&
+    const tvStart = !this.menu && !this.skipStartFilm && this.cameraMode !== 2 &&
       this.course.id === "SG" && f.fallen <= 0
       ? planStartBroadcast(f.startPhase, f.z) : null;
     const previousStartShot = this.lastTVStartShotId;
@@ -338,7 +339,7 @@ export class Renderer {
       if (this.startTVClock.textContent !== timerText) this.startTVClock.textContent = timerText;
     } else {
       this.lastTVStartShotId = -1;
-      if (previousStartShot >= 0) broadcastCut = true;
+      if (previousStartShot >= 0 && previousStartShot !== 5) broadcastCut = true;
       this.startTVOverlay.classList.remove("active");
     }
     if (this.menu) {
@@ -368,7 +369,7 @@ export class Renderer {
       // navy side wall; widen this shot WITHOUT moving the player or physics.
       const portrait = window.innerHeight > window.innerWidth * 1.16;
       if (portrait) {
-        if (tvStart.name === "establishing") {
+        if (tvStart.id === 0) {
           // Straight-on camera like the owner's reference wide shot.
           // Do not use the oblique broadcast angle on portrait viewports:
           // even an extreme zoom-out framed only the booth's right wall.
@@ -489,7 +490,7 @@ export class Renderer {
     // In normal 60Hz gameplay the position delta is only a few centimetres.
     const tracking = this.course.id === "SG" && !this.menu && !tvStart && !crashCam && this.cameraMode < 2;
     const travel = tracking && this.chaseAnchor ? target.clone().sub(this.chaseAnchor) : null;
-    const cutTracking = tracking && (!travel || travel.lengthSq() > 12 * 12);
+    const cutTracking = tracking && ((!travel && previousStartShot !== 5) || (travel !== null && travel.lengthSq() > 12 * 12));
     this.chaseAnchor = tracking ? target : null;
     const current = this.cleanCameraPos ?? this.camera.getPosition();
     const snap = !this.cameraReady ||
@@ -522,7 +523,7 @@ export class Renderer {
     // Reapply contact clearance after smoothing, before camera shake.
     if (this.course.id === "SG" && (this.cameraMode !== 2 || crashCam) && !this.menu) {
       const pos = this.camera.getPosition().clone();
-      const floor = terrainHeight(pos.x, pos.z, this.course) + 1.9;
+      const floor = terrainHeight(pos.x, pos.z, this.course) + (tvStart ? .75 : 1.9);
       if (pos.y < floor) {
         pos.y = floor;
         this.camera.setPosition(pos);

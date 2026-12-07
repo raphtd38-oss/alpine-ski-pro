@@ -132,11 +132,12 @@ async function boot() {
     ui.updateCourse();
     audio.setEnabled(settings.sound);
   };
-  function start(training = false) {
+  function start(training = false, skipFilm = false) {
     state = initialState();
     previous = { ...state };
     race = new Race(COURSES[settings.course], settings.equipment, training);
-    race.start();
+    race.start(skipFilm);
+    renderer.skipStartFilm = skipFilm;
     poles = new PoleSimulation(race.course);
     playing = true;
     replaying = false;
@@ -171,6 +172,7 @@ async function boot() {
     if (playing) ui.toast(renderer.changeCamera());
   };
   ui.restart = () => start(race.training);
+  ui.restartQuick = () => start(race.training, true);
   const setRaceLine = (enabled: boolean) => {
     if (!renderer.world.trainingGuide) return;
     renderer.world.trainingGuide.enabled = enabled;
@@ -276,13 +278,16 @@ async function boot() {
   });
   function fixed(dt: number, control: Controls) {
     if (race.phase === "countdown") {
+      const before = race.countdown;
       race.tickCountdown(dt);
+      if (race.course.id === "SG" && [7.4, 1.1].some(cue => before > cue && race.countdown <= cue))
+        audio.polePlant();
       const count = Math.ceil(race.countdown);
       if (count !== lastCountdown) {
         // The first seven seconds are TV prestart ambience, not a sequence
         // of nine beeps. Only 3–2–1–GO uses the actual starter sounds.
         if (count <= 3 && count >= 0)
-          audio.tone(count === 0 ? 880 : 440);
+          audio.tone(count === 0 ? 880 : 440, count === 0 ? .27 : .11);
         lastCountdown = count;
       }
       return;
@@ -539,6 +544,7 @@ async function boot() {
         depth: sampleSnowSurface(state.x, state.z, race.course, settings.weather).depth,
       },
     );
+    audio.startAmbience(playing && !paused && !replaying && race.phase === "countdown" && race.course.id === "SG");
     audio.menu(!playing);
     audio.crowd(
       playing && !paused ? 1 - Math.abs(race.course.length - state.z) / 100 : 0,
@@ -736,6 +742,8 @@ async function boot() {
         getState: () => ({
           ...state,
           phase: race.phase,
+          countdown: race.countdown,
+          skipStartFilm: renderer.skipStartFilm,
           time: race.time,
           gate: race.nextGate,
           missed: race.missed,

@@ -30,6 +30,9 @@ export function addRealSkiWinterUniform(
   const knit=make("fitted ribbed knit cap",
     role==="referee"?"#26343f":phase===1?"#273641":"#304650");
   const hem=make("small knit cap rolled cuff","#1c2932");
+  const shell=make("insulated technical ski jacket",role==="referee"?"#a34335":role==="physio"?"#305b55":phase===1?"#234c68":"#36576b");
+  const cuff=make("dark waterproof cuffs and gaiters","#192732");
+  const zip=make("weatherproof zipper","#b6c5cc");
   const fleece=make("real close fitting neck-warmer","#222c37");
   let parts=0;
   // Mesh vertices authored in character-model coordinates then transformed
@@ -76,6 +79,19 @@ export function addRealSkiWinterUniform(
       [1.465,.148,.151],[1.494,.157,.159],
       [1.552,.141,.145],[1.582,.128,.133],
     ],fleece);
+    // Contoured soft-shell torso, modeled as a short fitted jacket with
+    // insulated waist and a high collar. All geometry follows the chest.
+    addRings(neck,"Technical insulated jacket shell",[
+      [.98,.177,.118],[1.06,.205,.135],[1.22,.215,.145],
+      [1.40,.226,.139],[1.49,.192,.129],[1.535,.148,.115],
+    ],shell);
+    addRings(neck,"Waterproof jacket hem",[
+      [.985,.18,.122],[1.032,.201,.135]
+    ],cuff);
+    // Small contrasting zipper along the front, not the formal shirt/tie.
+    addRings(neck,"Front weatherproof zipper",[
+      [1.06,.008,.006],[1.22,.008,.006],[1.40,.008,.006],[1.49,.008,.006]
+    ],zip,.145);
     if(role==="physio"){
       const pack=make("burnt orange medical pack","#d46b30");
       const trim=make("reflective pack piping","#e9d8b8");
@@ -92,6 +108,19 @@ export function addRealSkiWinterUniform(
           [1.50,.017,.081],[1.515,.008,.024],
         ],hem,-.018,side*.124);
       }
+    }
+  }
+  // Limb-following cuffs: create tapered caps from actual bone positions,
+  // never place rigid global cylinders across moving elbow/knee joints.
+  const worldToModel=modelToWorld.clone().invert();
+  for(const side of ["Left","Right"]){
+    for(const [suffix,dy,rx,rz] of [["Hand",.045,.045,.045],["Foot",.08,.065,.11]] as const){
+      const joint=rig.findByName("mixamorig:"+side+suffix) as pc.Entity|null;
+      if(!joint)continue;
+      const pos=worldToModel.transformPoint(joint.getPosition());
+      addRings(joint,"Technical "+side+" "+suffix+" cuff",[
+        [pos.y-dy,rx*.83,rz*.83],[pos.y,rx,rz],[pos.y+dy,rx*.88,rz*.88],
+      ],cuff,pos.z,pos.x);
     }
   }
   return {materials,parts};
