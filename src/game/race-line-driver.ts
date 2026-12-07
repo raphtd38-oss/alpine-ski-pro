@@ -1,3 +1,4 @@
+import { gateLocal } from "./gate-frame";
 import { raceSpline } from "./race-spline";
 import { clamp, type Controls, type Course, type SkierState } from "./types";
 
@@ -28,8 +29,29 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   const speed = Math.max(3, s.vz);
   const lead = .4;
   const line = courseLine(course, s.z + speed*lead, nextGate);
-  const desiredAcceleration = speed*speed*line.curvature +
+  let desiredAcceleration = speed*speed*line.curvature +
     3.5*(line.x - s.x - s.vx*lead) + 2.0*(speed*line.slope - s.vx);
+  // Don't commit to the following turn while the current gate is still
+  // outside our projected crossing window. Evaluate the real rotated plane
+  // (not its nominal Z). The correction is a bounded normal steering input,
+  // not a movement override or scoring concession.
+  const gate=course.gates[nextGate];
+  if(gate?.heading!==undefined && s.height<=.005){
+    const p=gateLocal(gate,s);
+    const v=gateLocal(gate,{x:s.x+s.vx,z:s.z+s.vz});
+    const vx=v.x-p.x,vz=v.z-p.z;
+    const t=-p.z/Math.max(.01,vz);
+    if(vz>1 && t>.22 && t<1.6){
+      const cross=p.x+vx*t;
+      const margin=gate.width*.32;
+      const excess=Math.max(0,Math.abs(cross)-margin);
+      if(excess>0){
+        const lateral=-Math.sign(cross)*Math.min(7,2*excess/Math.max(.3,t*t));
+        const weight=clamp(excess/3,0,1)*clamp((1.6-t)/.5,0,1);
+        desiredAcceleration=desiredAcceleration*(1-weight)+lateral*Math.cos(gate.heading)*weight;
+      }
+    }
+  }
   const steer = clamp(Math.atan(desiredAcceleration*36 / Math.max(36,speed*speed)) / 1.10, -.97, .97);
   // Slow down in advance if the following gate asks for more grip than the snow supplies.
   const nextBend = courseLine(course, s.z + speed*1.8, nextGate);
