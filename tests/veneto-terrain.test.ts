@@ -96,13 +96,8 @@ describe("Native Veneto geometry",()=>{
     const bad=values.slice();bad[4]=NaN;
     expect(()=>new VenetoTerrain(meta,bad)).toThrow();
   });
-  it("keeps all 43 estimated gate groups distinct, 39 directional",()=>{
-    const terrain=new VenetoTerrain(meta,values), gates=estimatedVenetoGates(terrain);
-    expect(gates).toHaveLength(43);
-    expect(gates.filter(g=>g.turning)).toHaveLength(39);
-    expect(gates.every(g=>g.estimated)).toBe(true);
-    expect(gates.every(g=>g.width>=18&&g.width<=27)).toBe(true);
-    expect(gates.every((g,i)=>!i||g.z>gates[i-1].z)).toBe(true);
-    expect(gates.filter(g=>g.turning).every(g=>Math.abs(g.x-terrain.center(g.z))>g.width/2)).toBe(true);
+  it("rejects a course too short to fit 43 regulatory gate groups",()=>{
+    const terrain=new VenetoTerrain(meta,values);
+    expect(()=>estimatedVenetoGates(terrain)).toThrow(/too short/);
   });
 });

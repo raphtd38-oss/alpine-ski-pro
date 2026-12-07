@@ -8,8 +8,13 @@ test("measured course: descent, natural flight, landing and timed runout", async
   await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
   const course=await page.evaluate(()=> (window as any).__ski.getCourse());
   expect(course.gates).toHaveLength(43);
-  expect(course.width).toBe(82);
-  expect(course.gates.every((g:any)=>g.width>=18&&Number.isFinite(g.heading))).toBe(true);
+  expect(course.width).toBe(76);
+  expect(course.gates.every((g:any)=>g.width>=6&&g.width<=8&&Number.isFinite(g.heading))).toBe(true);
+  for(let i=1;i<course.gates.length;i++){
+    const pole=(g:any)=>({x:g.x+Math.cos(g.heading)*(g.id%2===0?1:-1)*g.width/2,z:g.z-Math.sin(g.heading)*(g.id%2===0?1:-1)*g.width/2});
+    const a=pole(course.gates[i-1]),b=pole(course.gates[i]);
+    expect(Math.hypot(b.x-a.x,b.z-a.z)).toBeGreaterThanOrEqual(25);
+  }
   expect(new Set(course.gates.map((g:any)=>Math.round(g.heading*100))).size).toBeGreaterThan(10);
   const visual=await page.evaluate(()=> (window as any).__ski.getSceneryMaterials());
   expect(visual).toMatchObject({venetoSnow:true,venetoDistant:true,venetoRock:true,forest:true,sunset:true});

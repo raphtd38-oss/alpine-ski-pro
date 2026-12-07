@@ -1,5 +1,3 @@
-import { raceSpline } from "../game/race-spline";
-import { gateWorld } from "../game/gate-frame";
 import { appendAlpineTree, appendSnowSpruce } from "./alpine-tree-geometry";
 import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
@@ -894,26 +892,6 @@ export class World {
         1, az / 0.95 + distance / 0.95);
       indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
     };
-    // Continuous joined ribbon follows the actual gate-centre trajectory.
-    // Every cross section shares vertices with its neighbours, no gaps.
-    if(activeVenetoTerrain()) {
-      const steps=Math.ceil(this.course.length/.18);
-      let distance=0,previousX=0,previousZ=0;
-      for(let i=0;i<=steps;i++){
-        const z=this.course.length*i/steps;
-        const line=raceSpline(this.course.gates,this.course.length,z);
-        const length=Math.hypot(1,line.slope);
-        const half=.19+.035*Math.sin(z*.43)+.018*Math.sin(z*1.17);
-        if(i)distance+=Math.hypot(line.x-previousX,z-previousZ);
-        previousX=line.x;previousZ=z;
-        for(const side of [-1,1]){
-          const x=line.x+side*half/length,zz=z-side*half*line.slope/length;
-          p.push(x,terrainHeight(x,zz,this.course)+.025,zz);
-          uv.push(side<0?0:1,distance/.95);
-        }
-        if(i<steps){const a=i*2;indices.push(a,a+2,a+1,a+1,a+2,a+3);}
-      }
-    }
     // Two blue outlines follow the *curving* piste, with organic width
     // variations instead of mathematically-perfect fluorescent ribbons.
     const dyeStep=activeVenetoTerrain()?0.35:2.3;
@@ -931,27 +909,6 @@ export class World {
           courseCenterX(next, this.course) + offset + wobble(next), next,
           width,
         );
-      }
-    }
-    // Blue transverse terrain-awareness strips before crest / compression
-    // and immediately around the takeoff, never on an unrelated straight.
-    for (const roller of activeVenetoTerrain()?[]:SUPER_G_ROLLERS) {
-      for (const shift of [-24, -10, 8, 23]) {
-        const z = roller.z + shift, cx = courseCenterX(z, this.course);
-        for (let i = 0; i < 24; i++) {
-          const x0 = cx - 17 + i * (34 / 24);
-          addStroke(x0, z, x0 + 34 / 24, z,
-            0.19 + 0.04 * Math.sin(i * 2.3));
-        }
-      }
-    }
-    // Parallel local guides on the outside of each gate, leading the
-    // skier's eyes into a medium/long racing turn.
-    for (const gate of activeVenetoTerrain()?[]:this.course.gates) {
-      for (const side of [-1, 1]) {
-        const a=gateWorld(gate,side*(gate.width/2+1.73),-5.5);
-        const b=gateWorld(gate,side*(gate.width/2+1.57),3.5);
-        addStroke(a.x,a.z,b.x,b.z,.28);
       }
     }
     const source = document.createElement("canvas");
@@ -991,7 +948,7 @@ export class World {
     material.opacity = activeVenetoTerrain()?0.76:0.91;
     material.update();
     const mesh = meshEntity(this.app.graphicsDevice, this.root,
-      "FIS inspired sprayed blue piste edges gate approaches and jump lines",
+      "FIS inspired sprayed blue piste edges",
       p, indices, material, undefined, uv);
     mesh.render!.castShadows = false;
   }
@@ -1154,6 +1111,16 @@ export class World {
       mat,
     );
     e.render!.castShadows = false;
+    // Pads on selected outer net supports at the high-speed and steep sectors.
+    const pad = this.mat("Safety impact pads", "#c8322d");
+    for (const fraction of [.07,.13,.29,.49,.56,.67,.91]) {
+      const z = this.course.length*fraction;
+      for(const side of [-1,1]){
+        const x=courseCenterX(z,this.course)+side*(this.course.width/2+.3);
+        shape(this.root,"box","Padded outer net support",
+          [x,terrainHeight(x,z,this.course)+.85,z],[.65,1.7,.65],pad);
+      }
+    }
   }
   buildings() {
     const timber = this.mat("Larch timber", "#5a3a2b");
