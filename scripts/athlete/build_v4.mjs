@@ -2,6 +2,7 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {deflateSync} from "node:zlib";
+import {gloveBodyFit,faceShape,faceColor,gloveGeometry} from "./v4-detail.mjs";
 const exp=Math.exp;
 // All values in metres, bind-pose coordinates (forward -Z).
 const gauss=(v,c,w)=>exp(-(((v-c)/w)**2));
@@ -43,7 +44,7 @@ function shape(p){
   // Shallow sewn-panel relief along the hips/thighs; fades before knee/boot.
   const seam=gauss(ax,.235,.011)*gauss(y,.82,.16)*gauss(z,-.04,.18);
   out[0]+=side*.0025*seam;
-  return out;
+  return gloveBodyFit(out);
 }
 function generate(source,dest){
   const original=readFileSync(source), digest=createHash("sha256").update(original).digest("hex");
@@ -75,30 +76,35 @@ function generate(source,dest){
   let changed=0, maximum=0;
   const done=new Set();
   for(const [index,mesh] of doc.meshes.entries()){
-    if(index!==0 && mesh.name!=="Race bib overlay front")continue;
+    const face=mesh.name==="Visage de course";
+    if(index!==0 && mesh.name!=="Race bib overlay front" && !face)continue;
+    const deform=face?faceShape:shape;
     for(const primitive of mesh.primitives){
       const id=primitive.attributes.POSITION;
       if(done.has(id))continue;
       done.add(id);
       const pos=accessor(id), normal=accessor(primitive.attributes.NORMAL);
-      const morphs=(primitive.targets??[]).filter(t=>t.POSITION!==undefined).map(t=>accessor(t.POSITION));
+      const morphs=(primitive.targets??[]).filter(t=>t.POSITION!==undefined).map(t=>({p:accessor(t.POSITION),n:t.NORMAL===undefined?null:accessor(t.NORMAL)}));
+      const deformNormal=(old,next,n)=>{
+        const h=1e-4,columns=[0,1,2].map(k=>{const q=[...old];q[k]+=h;
+          return deform(q).map((v,j)=>(v-next[j])/h);});
+        const cof=[cross(columns[1],columns[2]),cross(columns[2],columns[0]),cross(columns[0],columns[1])];
+        return unit([0,1,2].map(k=>cof.reduce((sum,c,j)=>sum+c[k]*n[j],0)));
+      };
       const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
       for(let i=0;i<pos.a.count;i++){
-        const old=pos.read(i),next=shape(old),n=normal.read(i);
+        const old=pos.read(i),next=deform(old),n=normal.read(i);
         const delta=Math.hypot(...next.map((v,k)=>v-old[k]));
         if(delta>1e-6)changed++;maximum=Math.max(maximum,delta);
         // Transform tangents by a numerical Jacobian; cofactor normal stays
         // perpendicular to the resculpted surface even at UV seams.
-        const h=1e-4,columns=[0,1,2].map(k=>{const q=[...old];q[k]+=h;
-          return shape(q).map((v,j)=>(v-next[j])/h);});
-        const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-        const cof=[cross(columns[1],columns[2]),cross(columns[2],columns[0]),cross(columns[0],columns[1])];
-        const nn=[0,1,2].map(k=>cof.reduce((sum,c,j)=>sum+c[k]*n[j],0));
-        const norm=Math.hypot(...nn)||1;
-        normal.write(i,nn.map(v=>v/norm));
+        const nn=deformNormal(old,next,n);
+        normal.write(i,nn);
         for(const m of morphs){
-          const d=m.read(i),morphed=shape(old.map((v,k)=>v+d[k]));
-          m.write(i,morphed.map((v,k)=>v-next[k]));
+          const d=m.p.read(i),oldM=add(old,d),morphed=deform(oldM);
+          m.p.write(i,sub(morphed,next));
+          if(m.n){const target=deformNormal(oldM,morphed,unit(add(n,m.n.read(i))));
+            m.n.write(i,sub(target,nn));}
           // Bounds on optional delta accessors must not remain stale.
           // Recomputed below after all sparse or dense deltas are transformed.
         }
@@ -106,7 +112,7 @@ function generate(source,dest){
         next.forEach((v,k)=>{lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v);});
       }
       pos.a.min=lo;pos.a.max=hi;
-      for(const m of morphs){
+      for(const morph of morphs)for(const m of [morph.p,morph.n].filter(Boolean)){
         const min=[0,0,0],max=[0,0,0];
         for(let i=0;i<m.a.count;i++)m.read(i).forEach((v,k)=>{min[k]=Math.min(min[k],v);max[k]=Math.max(max[k],v);});
         m.a.min=min;m.a.max=max;
@@ -127,7 +133,7 @@ function generate(source,dest){
   tune("RELEASE LEVERS AND BOOT SHELL",.04,.34);
   tune("RACE STEEL EDGES AND SCREWS",.95,.25);
   tune("ASP ORIGINAL SUPER-G RACE TOPSHEET",.08,.22);
-  tune("Visage • peau et lèvres",0,.53);
+  tune("Visage • peau et lèvres",0,.64);
   // Real skinned hardware: a closed ribbon with rectangular webbing profile.
   // All points are in the same bind space as the helmet; rigid Head weights.
   // Append buffer views instead of editing existing rig, clips or inverse binds.
@@ -180,6 +186,49 @@ function generate(source,dest){
   const material=(name,color,metallicFactor,roughnessFactor)=>{
     doc.materials.push({name,doubleSided:true,pbrMetallicRoughness:{baseColorFactor:color,metallicFactor,roughnessFactor}});
     return doc.materials.length-1;};
+  // Detailed glove geometry follows the real donor hand, including the wrist
+  // transition. The existing hand bones and all their transforms stay intact.
+  const readVec4=(id,i)=>{
+    const a=doc.accessors[id],v=doc.bufferViews[a.bufferView];
+    const size={5121:1,5123:2,5126:4}[a.componentType];
+    if(!size||a.type!=="VEC4")throw Error("unexpected hand weight format");
+    const start=(v.byteOffset??0)+(a.byteOffset??0)+i*(v.byteStride??size*4);
+    return [0,1,2,3].map(k=>{const o=start+k*size;
+      const x=size===4?bin.readFloatLE(o):size===2?bin.readUInt16LE(o):bin.readUInt8(o);
+      return a.normalized&&size!==4?x/(size===2?65535:255):x;});
+  };
+  const skin=doc.skins[0],body=doc.meshes[0].primitives[0],bodyPos=accessor(body.attributes.POSITION);
+  const gloveMat=material("V4 fitted leather and impact-protection gloves",[1,1,1,1],0,.74);
+  doc.materials[gloveMat].doubleSided=false;
+  const gloveStats=[];
+  for(const [side,name] of [[-1,"Left"],[1,"Right"]]){
+    const hand=skin.joints.findIndex(n=>doc.nodes[n].name===name+"Hand");
+    const mesh=doc.meshes.find(m=>m.name===name+" protective glove physical overlay");
+    if(hand<0||!mesh)throw Error("missing donor hand or glove "+name);
+    const points=[];
+    for(let i=0;i<bodyPos.a.count;i++){
+      const p=bodyPos.read(i);
+      if(p[2]>=-.48)continue;
+      const joints=readVec4(body.attributes.JOINTS_0,i),weights=readVec4(body.attributes.WEIGHTS_0,i);
+      if(joints.some((j,k)=>j===hand&&weights[k]>.65))points.push(p);
+    }
+    const g=gloveGeometry(side,points,dest.includes("mobile"));
+    if(g.sampleCount<30||g.maxFitError>1e-6)throw Error("unfitted glove "+name);
+    const joints=[],weights=[];
+    for(let i=0;i<g.pos.length/3;i++){joints.push(hand,0,0,0);weights.push(1,0,0,0);}
+    mesh.primitives=[{attributes:{POSITION:acc(g.pos,"VEC3",5126,34962,true),
+      NORMAL:acc(g.normal,"VEC3",5126,34962),COLOR_0:acc(g.colors,"VEC4",5126,34962),
+      JOINTS_0:acc(joints,"VEC4",5121,34962),WEIGHTS_0:acc(weights,"VEC4",5126,34962)},
+      indices:acc(g.idx,"SCALAR",5123,34963),material:gloveMat}];
+    gloveStats.push({side:name,vertices:g.pos.length/3,triangles:g.idx.length/3,
+      donorSamples:g.sampleCount,analyticFitErrorM:g.maxFitError});
+  }
+  // Existing HM08 face topology, with independently shaded anatomical regions.
+  // Leave the original skin and animation channel indices intact.
+  const face=doc.meshes.find(m=>m.name==="Visage de course").primitives[0];
+  const facePos=accessor(face.attributes.POSITION),faceColors=[];
+  for(let i=0;i<facePos.a.count;i++)faceColors.push(...faceColor(facePos.read(i)),1);
+  face.attributes.COLOR_0=acc(faceColors,"VEC4",5126,34962);
   const webbing=material("V4 woven helmet retention webbing",[.026,.032,.041,1],0,.87);
   const alloy=material("V4 anodized retention buckle",[.18,.21,.23,1],.72,.38);
   const head=doc.skins[0].joints.findIndex(n=>doc.nodes[n].name==="Head");
@@ -227,7 +276,7 @@ function generate(source,dest){
   doc.buffers[0].byteLength=bin.length;
   doc.asset.extras={...doc.asset.extras,athleteVersion:4,sourceSHA256:digest,
     changedVertices:changed,maxSurfaceDisplacementM:maximum,sourceTopology:"original continuous donor; anatomy surface revision, not scan",
-    bindForward:"-Z",units:"m",addedEquipment:["V4 helmet chin strap -1","V4 helmet chin strap 1","V4 chin strap adjuster"]};
+    bindForward:"-Z",units:"m",gloves:gloveStats,faceDetail:"HM08 landmark sculpt, neutral skin gradient and corrected expression normals",addedEquipment:["V4 helmet chin strap -1","V4 helmet chin strap 1","V4 chin strap adjuster"]};
   doc.asset.generator="Alpine Ski Pro V4 compatible athlete model / surface and equipment candidate";
   const contract={sourceSHA256:digest,units:"metres",coordinateSystem:"glTF +Y up, -Z forward; game yaw 180 degrees",
     joints:doc.skins[0].joints.map((id)=>({name:doc.nodes[id].name,translation:doc.nodes[id].translation??[0,0,0],rotation:doc.nodes[id].rotation??[0,0,0,1]})),

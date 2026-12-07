@@ -1,0 +1,98 @@
+// Original procedural details, no external assets. Bind coordinates in metres.
+function smooth(a,b,x){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
+
+function gauss(x,c,w){return Math.exp(-(((x-c)/w)**2));}
+
+function dot(a,b){return a.reduce((s,v,i)=>s+v*b[i],0);}
+
+function norm(a){const n=Math.hypot(...a)||1;return a.map(v=>v/n);}
+
+function sub(a,b){return a.map((v,i)=>v-b[i]);}
+
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+
+function gloveBodyFit(p){
+  const [x,y,z]=p,s=Math.sign(x)||1,a=Math.abs(x);
+  const w=smooth(.155,.205,a)*(1-smooth(.34,.38,a))*gauss(y,1.18,.078)*
+    smooth(-.65,-.60,z)*(1-smooth(-.485,-.445,z));
+  return [s*(a-.18*w*(a-.263)),y-.13*w*(y-1.176),z];
+}
+
+function faceShape(p){
+  const [x,y,z]=p,ax=Math.abs(x),front=smooth(.28,.35,-z);
+  const jaw=gauss(y,1.607,.034)*gauss(ax,.048,.035);
+  const nose=gauss(x,0,.020)*gauss(y,1.674,.023)*front;
+  const chin=gauss(x,0,.035)*gauss(y,1.595,.026)*front;
+  const cheek=gauss(ax,.049,.021)*gauss(y,1.655,.028)*front;
+  return [x*(1+.018*jaw),y-.0012*chin,z-.0018*nose+.0013*chin-.0010*cheek];
+}
+
+function faceColor(p){
+  const [x,y,z]=p,ax=Math.abs(x),front=smooth(.28,.35,-z);
+  const cheeks=gauss(ax,.051,.030)*gauss(y,1.651,.034)*front;
+  const nose=gauss(x,0,.024)*gauss(y,1.671,.027)*front;
+  const lip=gauss(y,1.623,.010)*Math.exp(-((x/.036)**4))*front;
+  const crease=gauss(y,1.623,.0025)*gauss(x,0,.032)*front;
+  const lower=gauss(y,1.599,.033)*gauss(x,0,.06)*front;
+  const noise=.003*Math.sin(379*x+71*y)*Math.sin(313*y-211*z);
+  const base=[.54,.346,.255];
+  return base.map((v,k)=>Math.max(0,Math.min(1,v+
+    cheeks*[.026,-.010,-.014][k]+nose*[.016,-.006,-.010][k]+
+    lip*[-.085,-.105,-.077][k]+crease*[-.060,-.047,-.036][k]+
+    lower*[-.019,-.016,-.010][k]+noise)));
+}
+
+function gloveGeometry(side,points,mobile){
+  const center=[side*.263,1.176,-.533],radii=[.055,.049,.078];
+  const samples=points.map(p=>{const v=sub(p,center).map((x,i)=>x/radii[i]);
+    return {d:norm(v),r:Math.hypot(...v)};}).filter(p=>p.r>.45);
+  function details(d){
+    const dorsal=smooth(.02,.68,d[1]),front=smooth(-.05,.60,-d[2]);
+    const across=[-.62,-.21,.21,.62].map(c=>gauss(d[0],c,.15));
+    const knuckles=Math.max(...across)*dorsal*front;
+    const thumb=gauss(d[0],-side*.80,.30)*gauss(d[1],.04,.47)*gauss(d[2],-.42,.40);
+    const seam=gauss(d[1],-.08,.075)*(1-smooth(.50,.90,d[2]));
+    const cuff=smooth(.35,.85,d[2]);
+    return {knuckles,thumb,seam,cuff,dorsal,front};
+  }
+  function radius(d){
+    const t=details(d);
+    let r=.98+.065*t.knuckles+.11*t.thumb-.09*t.cuff;
+    for(const s of samples)r=Math.max(r,s.r+.065-4*(1-dot(s.d,d)));
+    return r;
+  }
+  const pos=[],colors=[],idx=[],normal=[],rings=mobile?22:34,slices=mobile?40:56;
+  function vertex(d){
+    const r=radius(d),t=details(d);
+    pos.push(...d.map((v,k)=>center[k]+r*radii[k]*v));
+    const armor=t.dorsal*t.front, palm=1-t.dorsal;
+    const red=t.knuckles*.33+t.thumb*.13;
+    colors.push(.034+.028*armor+.11*red-.013*t.seam,
+      .043+.032*armor-.010*t.seam+.008*palm,
+      .057+.037*armor-.015*t.seam+.008*palm,1);
+    normal.push(0,0,0);
+  }
+  vertex([0,1,0]);
+  for(let i=1;i<rings;i++){const a=Math.PI*i/rings;
+    for(let j=0;j<slices;j++){const b=2*Math.PI*j/slices;
+      vertex([Math.sin(a)*Math.cos(b),Math.cos(a),Math.sin(a)*Math.sin(b)]);}}
+  const bottom=pos.length/3;vertex([0,-1,0]);
+  const ring=(i,j)=>1+(i-1)*slices+(j+slices)%slices;
+  function tri(a,b,c){
+    const p=i=>pos.slice(i*3,i*3+3),pa=p(a),pb=p(b),pc=p(c);
+    let n=cross(sub(pb,pa),sub(pc,pa));
+    if(dot(n,sub(pa,center))<0){[b,c]=[c,b];n=n.map(v=>-v);}
+    idx.push(a,b,c);
+    for(const i of [a,b,c])for(let k=0;k<3;k++)normal[3*i+k]+=n[k];
+  }
+  for(let j=0;j<slices;j++){
+    tri(0,ring(1,j),ring(1,j+1));
+    for(let i=1;i<rings-1;i++){tri(ring(i,j),ring(i+1,j),ring(i,j+1));
+      tri(ring(i,j+1),ring(i+1,j),ring(i+1,j+1));}
+    tri(bottom,ring(rings-1,j+1),ring(rings-1,j));
+  }
+  for(let i=0;i<normal.length;i+=3)normal.splice(i,3,...norm(normal.slice(i,i+3)));
+  const maxFitError=Math.max(0,...samples.map(s=>(s.r-radius(s.d))*Math.max(...radii)));
+  return {pos,normal,colors,idx,maxFitError,sampleCount:samples.length};
+}
+export {gloveBodyFit,faceShape,faceColor,gloveGeometry};

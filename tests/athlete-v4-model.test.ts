@@ -43,4 +43,50 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
     }
     expect(candidate.readUInt32LE(8)).toBe(candidate.length);
   });
+
+  it("uses closed fitted glove surfaces, normalized normals and unchanged hand joints",()=>{
+    const read=(id:number,i:number)=>{
+      const ac=b.accessors[id],view=b.bufferViews[ac.bufferView];
+      const count=({SCALAR:1,VEC3:3,VEC4:4} as Record<string,number>)[ac.type];
+      const size=({5121:1,5123:2,5126:4} as Record<number,number>)[ac.componentType];
+      const start=28+candidate.readUInt32LE(12)+(view.byteOffset??0)+(ac.byteOffset??0)+i*(view.byteStride??count*size);
+      return Array.from({length:count},(_,k)=>size===4?candidate.readFloatLE(start+k*size):
+        size===2?candidate.readUInt16LE(start+k*size):candidate.readUInt8(start+k*size));
+    };
+    for(const side of ["Left","Right"]){
+      const mesh=b.meshes.find((m:any)=>m.name===side+" protective glove physical overlay");
+      const p=mesh.primitives[0],at=p.attributes;
+      const count=b.accessors[at.POSITION].count;
+      expect(count).toBe(lod==="mobile"?842:1850);
+      const hand=b.skins[0].joints.findIndex((n:number)=>b.nodes[n].name===side+"Hand");
+      for(let i=0;i<count;i++){
+        expect(Math.hypot(...read(at.NORMAL,i))).toBeCloseTo(1,5);
+        expect(read(at.JOINTS_0,i)).toEqual([hand,0,0,0]);
+        expect(read(at.WEIGHTS_0,i)).toEqual([1,0,0,0]);
+      }
+      const edges=new Map<string,number>();
+      const indexCount=b.accessors[p.indices].count;
+      for(let i=0;i<indexCount;i+=3){
+        const tri=[0,1,2].map(k=>read(p.indices,i+k)[0]);
+        expect(new Set(tri).size).toBe(3);
+        expect(Math.max(...tri)).toBeLessThan(count);
+        for(let k=0;k<3;k++){
+          const key=[tri[k],tri[(k+1)%3]].sort((a,b)=>a-b).join(":");
+          edges.set(key,(edges.get(key)??0)+1);
+        }
+      }
+      expect([...edges.values()].every(n=>n===2)).toBe(true);
+      const stats=b.asset.extras.gloves.find((g:any)=>g.side===side);
+      expect(stats.donorSamples).toBeGreaterThan(30);
+      expect(stats.analyticFitErrorM).toBeLessThan(.001);
+      expect(b.materials[p.material].name).toMatch(/fitted leather/);
+    }
+    const oldFace=a.meshes.find((m:any)=>m.name==="Visage de course");
+    const face=b.meshes.find((m:any)=>m.name==="Visage de course");
+    expect(face.extras).toEqual(oldFace.extras);
+    expect(face.primitives[0].targets).toEqual(oldFace.primitives[0].targets);
+    expect(face.primitives[0].attributes.COLOR_0).not.toBe(oldFace.primitives[0].attributes.COLOR_0);
+    expect(b.accessors[face.primitives[0].attributes.COLOR_0].count).toBe(
+      b.accessors[face.primitives[0].attributes.POSITION].count);
+  });
 });
