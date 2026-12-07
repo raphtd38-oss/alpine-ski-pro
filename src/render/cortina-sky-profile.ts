@@ -3,9 +3,12 @@
  * Sunset is default per the current mission; daylight remains via ?lighting=daylight.
  */
 export type CortinaLightMode = "daylight" | "sunset";
-export const cortinaLightingMode = (query: string): CortinaLightMode => {
-  try { return new URLSearchParams(query).get("lighting") === "daylight" ? "daylight" : "sunset"; }
-  catch { return "sunset"; }
+export const cortinaLightingMode = (query: string,preferDaylight=false): CortinaLightMode => {
+  const fallback=preferDaylight?"daylight":"sunset";
+  try {
+    const requested=new URLSearchParams(query).get("lighting");
+    return requested==="daylight"||requested==="sunset"?requested:fallback;
+  } catch { return fallback; }
 };
 type SkyStop = { y: number; rgb: readonly [number,number,number] };
 export const DAYLIGHT_RAMP: readonly SkyStop[] = [
