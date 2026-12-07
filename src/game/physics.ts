@@ -10,6 +10,8 @@ import {
 import { gradient, terrainHeight, courseCenterX } from "./course";
 import { shouldLaunchAtCrest } from "./superg";
 import { beginMajorCrash, CRASH_MAX_SECONDS, CRASH_SETTLE_SECONDS } from "./crash";
+import { gateLocal, gateWorld } from "./gate-frame";
+import { BANNER_PANEL_WIDTH_M } from "./banner-contact";
 import {
   nextSkid,
   pressureGripFactor,
@@ -90,6 +92,20 @@ export function stepPhysics(
       } else s.vx = s.vz = 0;
     }
     s.x += s.vx*dt; s.z += s.vz*dt;
+    const barrier=s.crashBarrier;
+    if(barrier){
+      const {gate,side,entry}=barrier;
+      const local=gateLocal(gate,s);
+      const depth=side*local.x-gate.width/2;
+      if(depth<-.28 || depth>BANNER_PANEL_WIDTH_M+.28 || s.height>2.05) s.crashBarrier=undefined;
+      else if(entry*(local.z+.04)<.20){
+        const position=gateWorld(gate,local.x,-.04+entry*.20);
+        s.x=position.x;s.z=position.z;
+        const v=gateLocal(gate,{x:gate.x+s.vx,z:gate.z+s.vz});
+        const tangent=gateWorld(gate,v.x,entry*Math.max(0,entry*v.z));
+        s.vx=tangent.x-gate.x;s.vz=tangent.z-gate.z;
+      }
+    }
     s.distance += Math.hypot(s.vx,s.vz)*dt;
     if (s.height > 0) {
       s.height = Math.max(0,h+s.height+s.verticalSpeed*dt-4.905*dt*dt-terrainHeight(s.x,s.z,c));
@@ -330,7 +346,7 @@ export function stepPhysics(
   const normalForce = s.height > 0 ? 0 : SKIER_MASS_KG * s.normalAcceleration;
   s.normalForceLeft = normalForce * s.load;
   s.normalForceRight = normalForce * (1 - s.load);
-  s.yawRate = angleDiff(s.heading, previousHeading) / dt;
+  if (!s.crashCause) s.yawRate = angleDiff(s.heading, previousHeading) / dt;
   // Light inside ski follows a slightly wider direction; no independent
   // fake steering is added by the renderer. Angles remain in radians.
   const toe = 0.015 * Math.sin(s.edge);

@@ -1,7 +1,7 @@
 import { gateLocal, gateWorld } from "./gate-frame";
 import type { Gate, SkierState } from "./types";
 import { clamp } from "./types";
-import { contactLevel, type ContactLevel, type ContactBody } from "./crash";
+import { BANNER_CRITICAL_DEPTH, contactLevel, type ContactLevel, type ContactBody } from "./crash";
 
 /**
  * Legal Super-G passage is through the clear corridor between inner poles.
@@ -15,7 +15,7 @@ import { contactLevel, type ContactLevel, type ContactBody } from "./crash";
 export const BANNER_PANEL_WIDTH_M = 1.03;
 export const BANNER_GRAZE_REACH_M = 0.43;
 /** Gameplay tuning, not a FIS rule. */
-export const BANNER_CRASH_THRESHOLD = 0.30;
+export const BANNER_CRASH_THRESHOLD = BANNER_CRITICAL_DEPTH;
 export const BANNER_CONTACT_HALF_DEPTH_M = 0.19;
 export const BANNER_MAX_SKIER_HEIGHT_M = 2.05;
 export const GATE_CRASH_DURATION_S = 3.15;

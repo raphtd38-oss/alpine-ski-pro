@@ -211,11 +211,12 @@ export class PoleSimulation {
             Math.max(banner.penetration, banner.normalSpeed / 40));
           // Resolve against the entry face, remove most normal momentum,
           // retain tangential inertia. Subsequent motion is a body slide.
-          const local=gateLocal(gate,current);
           const entry=gateLocal(gate,previous).z <= -.04 ? -1 : 1;
+          const local=gateLocal(gate,banner);
           const stop=gateWorld(gate,local.x,-.04 + entry*.20);
+          current.crashBarrier={gate,side:banner.side,entry};
           const v=gateLocal(gate,{x:gate.x+current.vx,z:gate.z+current.vz});
-          const impulse=gateWorld(gate,v.x*.75-banner.side*1.6,v.z*.32);
+          const impulse=gateWorld(gate,v.x*.75-banner.side*2.6,-entry*Math.min(.5,Math.abs(v.z)*.04)*-1);
           current.x=stop.x;current.z=stop.z;
           current.vx=impulse.x-gate.x;
           current.vz=Math.max(0,impulse.z-gate.z);

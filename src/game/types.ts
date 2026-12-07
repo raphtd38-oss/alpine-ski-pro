@@ -84,6 +84,8 @@ export interface SkierState extends SkiContactTelemetry {
   fallen: number;
   /** Fixed-step seconds since a major crash; -1 inactive. */
   crashCause?: CrashCause;
+  /** Collision constraint for the sliding body, not the race/replay score. */
+  crashBarrier?: {gate: Gate; side: number; entry: number};
   gateCrashElapsed: number;
   gateCrashSide: number;
   gateCrashSeverity: number;

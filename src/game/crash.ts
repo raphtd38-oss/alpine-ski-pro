@@ -3,6 +3,7 @@ import { clamp, type CrashCause, type SkierState } from "./types";
 /** Gameplay tuning, not measured injury thresholds or FIS rules. */
 export type ContactLevel = "light" | "medium" | "violent";
 export type ContactBody = "arm" | "shin" | "torso";
+export const BANNER_CRITICAL_DEPTH = .30;
 export const CRASH_SETTLE_SECONDS = 3.15;
 export const CRASH_MAX_SECONDS = 8;
 export function contactLevel(speed: number, normalSpeed: number, penetration: number,
@@ -10,7 +11,7 @@ export function contactLevel(speed: number, normalSpeed: number, penetration: nu
   const normal = Math.abs(normalSpeed);
   const p = clamp(penetration, 0, 1);
   if (kind === "banner") {
-    if (p > .30 || (body === "torso" && normal > 25 && p > .20)) return "violent";
+    if (p > BANNER_CRITICAL_DEPTH + 1e-9 || (body === "torso" && normal > 25 && p > .20)) return "violent";
     return p > .08 || (p > 0 && normal > 12) ? "medium" : "light";
   }
   // Protected arm blocks in SL are routine. Direct high-speed shin hits are not.

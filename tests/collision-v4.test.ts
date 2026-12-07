@@ -29,6 +29,10 @@ describe("V4 collision integration",()=>{
     sim.update(hard.a,hard.b,FIXED_DT);
     expect(hard.b.crashCause).toBe("banner");
     expect(hard.b.z).toBeLessThan(10);
+    for(let i=0;i<120;i++){
+      stepPhysics(hard.b,controls,EQUIPMENT.SG,course,FIXED_DT);
+      if(hard.b.crashBarrier) expect(hard.b.z).toBeLessThanOrEqual(9.77);
+    }
   });
   it("normal protected SL contact is light, direct fast shin impact is violent",()=>{
     expect(contactLevel(25,25,.6,"arm","pole",true)).toBe("light");
