@@ -31,3 +31,6 @@ If no code changes, report via PR comment rather than triggering another build. 
 
 ## Reprise
 Any new chat can read this document plus docs/v4-finish.md, PR #79 comments, branch HEAD and latest Actions logs to continue without this conversation.
+
+## Checkpoint: swept optical intersection
+2026-12-07 | parent 466690a8c5717f85cc175a50a214ba6ef6b0b42d | CI 47890105364 failed; original 248/249, historic hand-first regression. Root cause: checking leading Z extremity alone then rejecting by Y missed valid later sphere overlap on a slope. Changed to finite-segment quadratic intersection and forward terrain-relative glove proxy. Preserved historical test unchanged; strengthened speed tests to require hand and added analytic geometry tests. CI for this commit pending. Remaining: real rig joint matching, runout and rank reactions. No merge.

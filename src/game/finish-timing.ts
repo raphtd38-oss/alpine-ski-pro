@@ -73,8 +73,13 @@ export function finishContacts(s: PoseState,c: Course): Contact[] {
   for(const side of [-.15,.15]) {
     result.push(point(side,.015,.29,.145,"body"));
   }
-  if(s.fallen>0) result.push(point(0,.1,.24,.21,"body"));
-  result.push(point(.22+reach*.08,.16+.49*reach,.96-.65*reach,.075,"hand"));
+  const hand=point(.22+reach*.08,.16+.49*reach,.96-.65*reach,.075,"hand");
+  // A reaching glove tracks the snow in front of the boots, not the snow
+  // under the binding. On the final slope these elevations differ.
+  hand.y+=reach*(terrainHeight(hand.x,hand.z,c)-terrainHeight(s.x,s.z,c));
+  result.push(hand);
+  // Keep the contact indexing stable through a fall transition.
+  result.push(point(0,.1,s.fallen>0?.24:1.04,.21,"body"));
   return result;
 }
 export function beamY(c:Course,x:number,channel:"a"|"b"="a"):number {
@@ -84,20 +89,49 @@ export function beamY(c:Course,x:number,channel:"a"|"b"="a"):number {
   const hi=terrainHeight(g.x+g.half,g.z,c)+g[channel];
   return lo+(hi-lo)*t;
 }
-/** Swept sphere samples: interpolate forward contact at the line, reject
- * outside corridor and over/under the straight beam. No time bonus. */
+/** Earliest intersection of a linearly moving sphere with a finite optical
+ * segment. Project onto its axis, split at endpoint transitions, then solve
+ * the quadratic squared-distance equation within each interval. */
+export function sweptBeamSphere(a:Point,b:Point,radius:number,lo:Point,hi:Point):number|null{
+  const dot=(u:Point,v:Point)=>u.x*v.x+u.y*v.y+u.z*v.z;
+  const sub=(u:Point,v:Point):Point=>({x:u.x-v.x,y:u.y-v.y,z:u.z-v.z});
+  const scale=(u:Point,k:number):Point=>({x:u.x*k,y:u.y*k,z:u.z*k});
+  const axis=sub(hi,lo), len2=dot(axis,axis);
+  if(len2<1e-12||radius<=0) return null;
+  const start=sub(a,lo),delta=sub(b,a);
+  const p=dot(start,axis)/len2,q=dot(delta,axis)/len2;
+  const cuts=[0,1];
+  if(Math.abs(q)>1e-12) for(const t of [-p/q,(1-p)/q]) if(t>0&&t<1) cuts.push(t);
+  cuts.sort((x,y)=>x-y);
+  for(let i=0;i<cuts.length-1;i++){
+    const l=cuts[i],h=cuts[i+1],m=p+q*(l+h)/2;
+    const d0=sub(start,scale(axis,m<=0?0:m>=1?1:p));
+    const dv=sub(delta,scale(axis,m>0&&m<1?q:0));
+    const A=dot(dv,dv), B=2*dot(d0,dv), C=dot(d0,d0)-radius*radius;
+    const value=(t:number)=>(A*t+B)*t+C;
+    if(value(l)<=1e-10) return l;
+    if(A<1e-12) continue;
+    const disc=B*B-4*A*C;
+    if(disc<0) continue;
+    const t=(-B-Math.sqrt(disc))/(2*A);
+    if(t>=l-1e-9&&t<=h+1e-9) return clamp(t,l,h);
+  }
+  return null;
+}
+/** Swept overlap rather than checking just the foremost point of a sphere.
+ * A glove can enter the beam after its leading tip has crossed the plane. */
 export function detectFinishBeam(previous:PoseState,next:PoseState,c:Course,channel:"a"|"b"="a") {
   if(next.z<=previous.z) return null;
-  const g=finishGeometry(c), a=finishContacts(previous,c),b=finishContacts(next,c);
+  const g=finishGeometry(c);
+  if(previous.z<g.z-3 && next.z<g.z-3 || previous.z>g.z+2) return null;
+  const a=finishContacts(previous,c),b=finishContacts(next,c);
+  const lo={x:g.x-g.half,y:beamY(c,g.x-g.half,channel),z:g.z};
+  const hi={x:g.x+g.half,y:beamY(c,g.x+g.half,channel),z:g.z};
   let first:{fraction:number;kind:Contact["kind"]}|null=null;
-  for(let i=0;i<Math.min(a.length,b.length);i++){
+  for(let i=0;i<a.length;i++){
     const u=a[i],v=b[i];
-    if(u.kind!==v.kind) continue;
-    const za=u.z+u.radius,zb=v.z+v.radius;
-    if(!(za<g.z && zb>=g.z) || zb<=za) continue;
-    const f=(g.z-za)/(zb-za),x=u.x+(v.x-u.x)*f,y=u.y+(v.y-u.y)*f;
-    if(Math.abs(x-g.x)>g.half || Math.abs(y-beamY(c,x,channel))>u.radius) continue;
-    if(!first || f<first.fraction) first={fraction:f,kind:u.kind};
+    const hit=sweptBeamSphere(u,v,u.radius,lo,hi);
+    if(hit!==null && (!first || hit<first.fraction)) first={fraction:hit,kind:u.kind};
   }
   return first;
 }

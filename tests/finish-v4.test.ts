@@ -1,7 +1,7 @@
 import { describe,it,expect } from "vitest";
 import { COURSES } from "../src/game/course";
 import { initialState } from "../src/game/physics";
-import { detectFinishBeam, finishGeometry, finishRunoutControls, finishPoseReach } from "../src/game/finish-timing";
+import { detectFinishBeam, finishGeometry, finishRunoutControls, finishPoseReach, sweptBeamSphere } from "../src/game/finish-timing";
 import { Race } from "../src/game/race";
 const c=COURSES.SG,g=finishGeometry(c);
 describe("V4 finish geometry",()=>{
@@ -14,9 +14,21 @@ describe("V4 finish geometry",()=>{
     }
     expect(race.result?.valid).toBe(true);
     expect(race.finishBeamTime).not.toBeNull();
+    expect(race.finishBeamTriggeredBy).toBe("hand");
     expect(race.result?.time).toBe(race.finishBeamTime);
     expect(race.result!.time).toBeLessThan(2/speed);
     expect(s.z).toBeGreaterThan(g.z);
+  });
+  it("intersects an offset sphere at its true geometric entry, not its tip",()=>{
+    const lo={x:-2,y:0,z:0},hi={x:2,y:0,z:0};
+    const hit=sweptBeamSphere({x:0,y:.06,z:-.2},{x:0,y:.06,z:.2},.1,lo,hi);
+    expect(hit).toBeCloseTo(.3,8);
+    expect(sweptBeamSphere({x:0,y:.11,z:-.2},{x:0,y:.11,z:.2},.1,lo,hi)).toBeNull();
+    expect(sweptBeamSphere({x:2.2,y:0,z:-.2},{x:2.2,y:0,z:.2},.1,lo,hi)).toBeNull();
+  });
+  it("does not lose an overlap when a step boundary is inside the sphere",()=>{
+    const lo={x:-1,y:0,z:0},hi={x:1,y:0,z:0};
+    expect(sweptBeamSphere({x:0,y:.08,z:-.02},{x:0,y:.08,z:.2},.1,lo,hi)).toBe(0);
   });
   it("rejects lateral misses and airborne reaches",()=>{
     const a={...initialState(),x:g.x+g.half+2,z:g.z-1,vz:32};
