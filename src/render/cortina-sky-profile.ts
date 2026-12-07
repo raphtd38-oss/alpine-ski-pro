@@ -18,10 +18,10 @@ export const DAYLIGHT_RAMP: readonly SkyStop[] = [
 ];
 export const SUNSET_RAMP: readonly SkyStop[] = [
   { y: -1, rgb: [.43,.38,.48] },
-  { y: -.16, rgb: [.79,.50,.51] },
-  { y: .02, rgb: [.99,.61,.43] },
-  { y: .17, rgb: [.91,.56,.55] },
-  { y: .48, rgb: [.53,.47,.67] },
+  { y: -.16, rgb: [.66,.32,.40] },
+  { y: .015, rgb: [1,.51,.28] },
+  { y: .15, rgb: [.69,.36,.51] },
+  { y: .42, rgb: [.31,.35,.60] },
   { y: 1, rgb: [.21,.34,.58] },
 ];
 export function cortinaSkyRGB(height: number, mode: CortinaLightMode): [number,number,number] {

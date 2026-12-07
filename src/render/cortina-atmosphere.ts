@@ -20,7 +20,7 @@ function olympicSky(app: pc.Application, root: pc.Entity, course: Course, mode: 
   const p: number[] = [], colors: number[] = [], idx: number[] = [];
   // Enclose the entire six-tile LiDAR mosaic rather than occluding mountains at 1.65 km.
   const measured=!!activeVenetoTerrain();
-  const latitude = measured ? 48 : 24, longitude = measured ? 96 : 56;
+  const latitude = measured ? 80 : 24, longitude = measured ? 160 : 56;
   const radius = measured ? 9500 : 1650;
   // A common centre keeps the skier inside the dome for the full 2.1 km run.
   const cx = 0, cy = -310, cz = course.length * 0.5;
@@ -45,9 +45,14 @@ function olympicSky(app: pc.Application, root: pc.Entity, course: Course, mode: 
           0.64 * Math.sin(theta * 11.5 + v * 33.1) +
           0.36 * Math.cos(theta * 21.7 - v * 17.2)
         ), 5) * lowClouds * (mode === "sunset" ? 0.18 : 0.045);
-      colors.push(Math.min(1, rgb[0] + gold + filament),
-        Math.min(1, rgb[1] + gold * 0.28 + filament * 0.37),
-        Math.min(1, rgb[2] + filament * 0.16), 1);
+      const cloudHeight = v - .11 - .035 * Math.sin(theta * 3);
+      const cloudMask = measured && mode === "sunset"
+        ? Math.exp(-Math.pow(cloudHeight / .125, 2)) *
+          Math.pow(.5 + .5 * Math.sin(theta * 11 + cloudHeight * 49 +
+            .56 * Math.sin(theta * 19)), 4) * .66 : 0;
+      colors.push(Math.min(1, rgb[0] + gold + filament - .27 * cloudMask),
+        Math.min(1, rgb[1] + gold * 0.28 + filament * 0.37 - .23 * cloudMask),
+        Math.min(1, rgb[2] + filament * 0.16 - .07 * cloudMask), 1);
     }
   }
   for (let j = 0; j < latitude; j++)
