@@ -1,5 +1,4 @@
-import { raceSpline } from "../game/race-spline";
-import { gateWorld } from "../game/gate-frame";
+import { speedCourseDye, blueDyeAlpha } from "./fis-blue-dye";
 import { appendAlpineTree, appendSnowSpruce, appendNaturalConifer } from "./alpine-tree-geometry";
 import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
@@ -454,8 +453,8 @@ export class World {
       );
       indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
     }
-    const mat = this.mat("Optional dotted race trajectory", "#4595d8", 0.03, 0.28);
-    mat.opacity = 0.48;
+    const mat = this.mat("Optional dotted race trajectory", "#6e9fc3", 0, 0.18);
+    mat.opacity = 0.32;
     mat.blendType = pc.BLEND_NORMAL;
     mat.depthWrite = false;
     mat.cull = pc.CULLFACE_NONE;
@@ -919,127 +918,55 @@ export class World {
    * All triangles are combined into one mesh / one dye material. */
   superGBlueDye() {
     this.blueBorderDye = true;
-    const p: number[] = [], indices: number[] = [], uv: number[] = [];
-    const addStroke = (
-      ax: number, az: number, bx: number, bz: number, width: number,
-    ) => {
-      const dx = bx - ax, dz = bz - az;
-      const distance = Math.max(0.001, Math.hypot(dx, dz));
-      const nx = (dz / distance) * width / 2;
-      const nz = (-dx / distance) * width / 2;
-      const corners: [number, number][] = [
-        [ax + nx, az + nz], [ax - nx, az - nz],
-        [bx + nx, bz + nz], [bx - nx, bz - nz],
-      ];
-      const n = p.length / 3;
-      for (const [x, z] of corners)
-        p.push(x, terrainHeight(x, z, this.course) + (activeVenetoTerrain()?0.022:0.064), z);
-      // Physical dye weave: 0.95m repeat, leaving fine atomized edges.
-      uv.push(0, az / 0.95, 1, az / 0.95,
-        0, az / 0.95 + distance / 0.95,
-        1, az / 0.95 + distance / 0.95);
-      indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
-    };
-    // Continuous joined ribbon follows the actual gate-centre trajectory.
-    // Every cross section shares vertices with its neighbours, no gaps.
-    if(activeVenetoTerrain()) {
-      const steps=Math.ceil(this.course.length/.18);
-      let distance=0,previousX=0,previousZ=0;
-      for(let i=0;i<=steps;i++){
-        const z=this.course.length*i/steps;
-        const line=raceSpline(this.course.gates,this.course.length,z);
-        const length=Math.hypot(1,line.slope);
-        const half=.19+.035*Math.sin(z*.43)+.018*Math.sin(z*1.17);
-        if(i)distance+=Math.hypot(line.x-previousX,z-previousZ);
-        previousX=line.x;previousZ=z;
+    const p:number[]=[], indices:number[]=[], uv:number[]=[], rgba:number[]=[];
+    const strokes=speedCourseDye(this.course,
+      (x,z)=>terrainHeight(x,z,this.course),z=>courseCenterX(z,this.course));
+    for(const stroke of strokes){
+      const base=p.length/3,points=stroke.points;
+      let distance=0;
+      for(let j=0;j<points.length;j++){
+        const a=points[Math.max(0,j-1)],b=points[Math.min(points.length-1,j+1)],c=points[j];
+        const dx=b.x-a.x,dz=b.z-a.z,length=Math.max(.001,Math.hypot(dx,dz));
+        if(j)distance+=Math.hypot(c.x-a.x,c.z-a.z);
+        const fade=Math.min(1,(j+1)/4,(points.length-j)/4);
         for(const side of [-1,1]){
-          const x=line.x+side*half/length,zz=z-side*half*line.slope/length;
-          p.push(x,terrainHeight(x,zz,this.course)+.025,zz);
-          uv.push(side<0?0:1,distance/.95);
+          const x=c.x+side*dz/length*c.width/2,z=c.z-side*dx/length*c.width/2;
+          p.push(x,terrainHeight(x,z,this.course)+(activeVenetoTerrain()?.032:.064),z);
+          uv.push(side<0?0:1,distance/1.6);
+          rgba.push(1,1,1,fade);
         }
-        if(i<steps){const a=i*2;indices.push(a,a+2,a+1,a+1,a+2,a+3);}
+        if(j<points.length-1){const n=base+j*2;indices.push(n,n+2,n+1,n+1,n+2,n+3);}
       }
     }
-    // Two blue outlines follow the *curving* piste, with organic width
-    // variations instead of mathematically-perfect fluorescent ribbons.
-    const dyeStep=activeVenetoTerrain()?0.35:2.3;
-    for (let z = 0; z < this.course.length; z += dyeStep) {
-      const next = Math.min(this.course.length, z + dyeStep);
-      for (const side of [-1, 1]) {
-        const offset = side * (this.course.width / 2 - 2.0);
-        const wobble = (value: number) =>
-          0.065 * Math.sin(value * 0.31 + side * 1.2) +
-          0.045 * Math.sin(value * 0.89 + side * 2.3);
-        const width = 0.24 +
-          0.07 * (1 + Math.sin(z * 0.29 + side)) / 2;
-        addStroke(
-          courseCenterX(z, this.course) + offset + wobble(z), z,
-          courseCenterX(next, this.course) + offset + wobble(next), next,
-          width,
-        );
-      }
+    const source=document.createElement("canvas");
+    source.width=128;source.height=256;
+    const ctx=source.getContext("2d")!,img=ctx.createImageData(128,256);
+    const random=rng(20261119);
+    for(let y=0;y<256;y++)for(let x=0;x<128;x++){
+      const i=(y*128+x)*4,g=random();
+      img.data[i]=Math.round(25+18*g);
+      img.data[i+1]=Math.round(87+32*g);
+      img.data[i+2]=Math.round(145+38*g);
+      img.data[i+3]=Math.round(230*blueDyeAlpha(x/127,y/255,g));
     }
-    // Blue transverse terrain-awareness strips before crest / compression
-    // and immediately around the takeoff, never on an unrelated straight.
-    for (const roller of activeVenetoTerrain()?[]:SUPER_G_ROLLERS) {
-      for (const shift of [-24, -10, 8, 23]) {
-        const z = roller.z + shift, cx = courseCenterX(z, this.course);
-        for (let i = 0; i < 24; i++) {
-          const x0 = cx - 17 + i * (34 / 24);
-          addStroke(x0, z, x0 + 34 / 24, z,
-            0.19 + 0.04 * Math.sin(i * 2.3));
-        }
-      }
-    }
-    // Parallel local guides on the outside of each gate, leading the
-    // skier's eyes into a medium/long racing turn.
-    for (const gate of activeVenetoTerrain()?[]:this.course.gates) {
-      for (const side of [-1, 1]) {
-        const a=gateWorld(gate,side*(gate.width/2+1.73),-5.5);
-        const b=gateWorld(gate,side*(gate.width/2+1.57),3.5);
-        addStroke(a.x,a.z,b.x,b.z,.28);
-      }
-    }
-    const source = document.createElement("canvas");
-    source.width = source.height = 128;
-    const ctx = source.getContext("2d")!;
-    const img = ctx.createImageData(128, 128);
-    const random = rng(20261119);
-    for (let y = 0; y < 128; y++)
-      for (let x = 0; x < 128; x++) {
-        const a = (y * 128 + x) * 4;
-        const edge = Math.min(1, Math.max(0, (Math.min(x, 127-x)-2-4*Math.sin(y*.19)-3*Math.cos(y*.43)) / 30));
-        const speckle = random();
-        const intensity = 0.78 + speckle * 0.22;
-        img.data[a] = Math.round(30 * intensity);
-        img.data[a + 1] = Math.round(108 * intensity);
-        img.data[a + 2] = Math.round(183 * intensity);
-        img.data[a + 3] = Math.round(
-          (speckle < 0.065 ? 0.18 : 0.58 + speckle * 0.42) *
-          (edge * edge) * 218,
-        );
-      }
-    ctx.putImageData(img, 0, 0);
-    const texture = new pc.Texture(this.app.graphicsDevice, {
-      name: "Original powder sprayed FIS-style blue dye", mipmaps: true,
+    ctx.putImageData(img,0,0);
+    const texture=new pc.Texture(this.app.graphicsDevice,{
+      name:"Original powder sprayed FIS-style blue dye",mipmaps:true,
     });
     texture.setSource(source);
-    texture.addressU = texture.addressV = pc.ADDRESS_REPEAT;
-    texture.anisotropy = 8;
+    texture.addressU=pc.ADDRESS_CLAMP_TO_EDGE;texture.addressV=pc.ADDRESS_REPEAT;
+    texture.anisotropy=ENVIRONMENT_PROFILES[this.quality].anisotropy;
     this.resources.push(texture);
-    const material = this.mat("Atomized blue piste marking", "#ffffff", 0, 0.30);
-    material.diffuseMap = texture;
-    material.opacityMap = texture;
-    material.opacityMapChannel = "a";
-    material.blendType = pc.BLEND_NORMAL;
-    material.depthWrite = false;
-    material.cull = pc.CULLFACE_NONE;
-    material.opacity = activeVenetoTerrain()?0.76:0.91;
-    material.update();
-    const mesh = meshEntity(this.app.graphicsDevice, this.root,
-      "FIS inspired sprayed blue piste edges gate approaches and jump lines",
-      p, indices, material, undefined, uv);
-    mesh.render!.castShadows = false;
+    const mat=this.mat("Atomized blue piste marking","#ffffff",0,.12);
+    mat.diffuseMap=texture;
+    mat.opacityMap=texture;mat.opacityMapChannel="a";
+    mat.opacityVertexColor=true;mat.opacityVertexColorChannel="a";
+    mat.blendType=pc.BLEND_NORMAL;mat.depthWrite=false;mat.cull=pc.CULLFACE_NONE;
+    mat.opacity=.86;mat.update();
+    const mesh=meshEntity(this.app.graphicsDevice,this.root,
+      "FIS inspired sprayed blue piste edges gate approaches and jump lines",p,indices,mat,rgba,uv);
+    mesh.render!.castShadows=false;
+    mesh.render!.receiveShadows=true;
   }
 
   superGMarkers() {
