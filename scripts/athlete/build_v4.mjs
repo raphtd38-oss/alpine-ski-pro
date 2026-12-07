@@ -2,7 +2,7 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {deflateSync} from "node:zlib";
-import {gloveBodyFit,faceShape,faceColor,gloveGeometry} from "./v4-detail.mjs";
+import {gloveBodyFit,faceShape,faceColor,gloveGeometry,armSculpt} from "./v4-detail.mjs";
 const exp=Math.exp;
 // All values in metres, bind-pose coordinates (forward -Z).
 const gauss=(v,c,w)=>exp(-(((v-c)/w)**2));
@@ -21,8 +21,6 @@ function shape(p){
   const sections=[
     [[.134,.940,-.023],[.174,.570,-.214],.108,.14,.10], // quadriceps / hamstrings
     [[.174,.570,-.214],[.171,.251,-.092],.081,.095,.075], // calf
-    [[.285,1.352,-.254],[.343,1.232,-.372],.075,.075,-.13], // upper arm
-    [[.343,1.232,-.372],[.261,1.193,-.536],.055,.065,.060], // forearm
   ];
   for(const [a,b,r,width,amount] of sections){
     const q=[ax,y,z],ab=sub(b,a),t=dot(sub(q,a),ab)/dot(ab,ab);
@@ -44,7 +42,7 @@ function shape(p){
   // Shallow sewn-panel relief along the hips/thighs; fades before knee/boot.
   const seam=gauss(ax,.235,.011)*gauss(y,.82,.16)*gauss(z,-.04,.18);
   out[0]+=side*.0025*seam;
-  return gloveBodyFit(out);
+  return gloveBodyFit(armSculpt(out));
 }
 function generate(source,dest){
   const original=readFileSync(source), digest=createHash("sha256").update(original).digest("hex");
@@ -268,10 +266,10 @@ function generate(source,dest){
   // SG helmet is hard-shell ear protection with exposed chin, NOT a motorcycle
   // full-face chin bar. Webbing follows cheeks beneath the helmet.
   for(const s of [-1,1]){
-    addRibbon("V4 helmet chin strap "+s,[[s*.116,1.659,-.229],[s*.101,1.624,-.266],
-      [s*.078,1.590,-.308],[s*.043,1.579,-.330],[0,1.579,-.334]],.015,.0025,webbing);
+    addRibbon("V4 helmet chin strap "+s,[[s*.116,1.659,-.229],[s*.087,1.637,-.269],
+      [s*.057,1.613,-.308],[s*.033,1.596,-.338],[0,1.591,-.348]],.015,.0025,webbing);
   }
-  addRibbon("V4 chin strap adjuster",[[.058,1.591,-.322],[.079,1.609,-.309]],.024,.006,alloy);
+  addRibbon("V4 chin strap adjuster",[[.048,1.607,-.319],[.067,1.622,-.295]],.022,.005,alloy);
   bin=Buffer.concat([bin,Buffer.alloc((4-bin.length%4)%4)]);
   doc.buffers[0].byteLength=bin.length;
   doc.asset.extras={...doc.asset.extras,athleteVersion:4,sourceSHA256:digest,

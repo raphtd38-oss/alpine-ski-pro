@@ -118,4 +118,28 @@ function gloveGeometry(side,points,mobile){
   }
   return {pos,normal,colors,idx,maxFitError,meshFitMinClearanceM,sampleCount:samples.length};
 }
-export {gloveBodyFit,faceShape,faceColor,gloveGeometry};
+function armSculpt(p){
+  const [x,y,z]=p,side=Math.sign(x)||1,ax=Math.abs(x);
+  if(ax<.17||ax>.48||y<1.10||y>1.60||z<-.59||z>-.025)return p;
+  const q=[ax,y,z],knots=[[.224,1.457,-.138],[.285,1.352,-.250],[.343,1.232,-.368],[.261,1.193,-.532]];
+  const candidates=[];
+  for(let i=0;i<3;i++){
+    const a=knots[i],ab=sub(knots[i+1],a);
+    const t=Math.max(0,Math.min(1,dot(sub(q,a),ab)/dot(ab,ab)));
+    const axis=a.map((v,k)=>v+t*ab[k]),rad=sub(q,axis),d=Math.hypot(...rad);
+    const amount=i===0?.12+.11*t:i===1?.26+.035*Math.sin(Math.PI*t):.29*(1-smooth(.56,1,t))+.025;
+    candidates.push({axis,rad,d,w:gauss(d,0,.045),amount});
+  }
+  const total=candidates.reduce((s,c)=>s+c.w,0);
+  if(total<1e-10)return p;
+  const gate=smooth(.175,.24,ax)*smooth(1.10,1.18,y)*(1-smooth(1.52,1.60,y))*
+    smooth(-.59,-.53,z)*(1-smooth(-.08,-.025,z));
+  const delta=[0,0,0];
+  for(const c of candidates){
+    const w=gate*c.w/total*gauss(c.d,0,.145)*c.amount;
+    c.rad.forEach((v,k)=>delta[k]-=v*w);
+  }
+  return [x+side*delta[0],y+delta[1],z+delta[2]];
+}
+
+export {gloveBodyFit,faceShape,faceColor,gloveGeometry,armSculpt};
