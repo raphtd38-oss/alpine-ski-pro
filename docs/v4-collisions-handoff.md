@@ -1,0 +1,16 @@
+# Reprise V4 — collisions et chutes
+
+Branche: v4/collisions · PR #78 (brouillon, ne pas fusionner) · base bb2b99aece0a04ada6061936576d29871734adb8.
+Dernier commit de code au moment de ce journal: 76bb4c3f3a236c23b2c583d33ac0b41eb4582cb5. Toujours relire HEAD avant toute modification (d'autres chats peuvent contribuer).
+
+## État
+- 30% de pénétration critique (paramètre gameplay, pas FIS), classification légère/moyenne/violente, réévaluation d'un contact déjà détecté, contrainte de textile pendant glissade, inertie et DNF permanent, cause de chute dans replay et pose, préparation métadonnée SL.
+- Fichiers centraux: src/game/{crash,banner-contact,poles,physics,race,types}.ts, src/main.ts, src/render/{gate-crash-pose,superg-race-pose-director,engine}.ts, src/ui/ui.ts.
+- Tests: tests/collision-v4.test.ts, tests/banner-collision.test.ts, tests/browser/collision-v4.spec.ts. Aucun succès global ni capture validée à ce stade. CI au moment du journal: 47889938005: in_progress/en attente.
+
+## Prochaine itération
+1. Vérifier CI du HEAD exact, lire logs des échecs et corriger la cause réelle sans affaiblir les assertions. Examiner notamment les tests historiques de piquets et trajectoires, seuil 30% aux limites, conservation de l'inertie, cas de chute au bord ou après réception et DNF avant arrivée.
+2. Vérifier une descente complète propre avec le pilote race-line et les portes réelles, pas seulement 42 traversées isolées. Conserver la difficulté et vérifier les faux positifs.
+3. Ajouter tests de contacts multiples, différents angles et vitesses, piquets extérieurs, impacts SL normaux, chutes dans chaque sens, replay complet. Améliorer le réalisme des poses, glissade et neige, envisager ragdoll articulé si faisable. Vérifier intégration avec v4/athlete-physics et v4/athlete-model sans toucher leurs branches.
+4. Récupérer captures/vidéos réelles de GitHub Actions (browser-evidence), consigner SHA et liens de runs/artifacts. Ne jamais présenter des preuves inexistantes comme acquises.
+5. À chaque itération, committer des changements cohérents sur cette branche et actualiser ce journal dans la même opération: date, fichiers, tests, résultats, défauts connus, prochaine action. Aucun secret, aucune fusion main, aucun Work/Codex/achat de crédits. Si accès ou CI bloqués, documenter précisément et laisser la branche reprenable.
