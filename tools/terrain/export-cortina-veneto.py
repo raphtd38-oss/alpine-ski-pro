@@ -13,7 +13,6 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 import rasterio
-from rasterio.windows import Window
 from pyproj import Transformer
 
 WAYS = (99343082, 243086802)
@@ -154,10 +153,13 @@ def export(source, output, osm_dir=None, route_file=None):
         max_e,max_n = pad.max(axis=0)+300
         c0=max(0,math.floor((min_e-east)/5)); c1=min(src.width,math.ceil((max_e-east)/5)+1)
         r0=max(0,math.floor((north-max_n)/5)); r1=min(src.height,math.ceil((north-min_n)/5)+1)
-        data = np.asarray(src.read(1,window=Window(c0,r0,c1-c0,r1-r0)),dtype="<f4")
-        e,n = east+5*c0,north-5*r0
+        # Keep the entire six-tile mosaic for the distant Dolomite skyline.
+        # The inclusive near window retains every 5 m triangle for racing.
+        data = np.asarray(all_data,dtype="<f4")
+        e,n = east,north
         meta = dict(version=1,crs="EPSG:7795",spacing=5,columns=data.shape[1],rows=data.shape[0],
                     east=e,north=n,start=start.tolist(),direction=direction,
+                    nativeWindow=[c0,r0,c1-1,r1-1],
                     startElevation=2195,finishElevation=1560,axis=axis,
                     attribution="Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale; axis © OpenStreetMap contributors",
                     axisSource="manual EPSG:7795 LineString" if route_file else "OSM ways 99343082, 243086802; endpoint elevation crossings estimated",
@@ -171,7 +173,7 @@ def export(source, output, osm_dir=None, route_file=None):
         output.mkdir(parents=True,exist_ok=True)
         (output/"cortina-veneto.f32").write_bytes(data.tobytes(order="C"))
         (output/"cortina-veneto.json").write_text(json.dumps(meta,ensure_ascii=False),encoding="utf-8")
-        print(f"Native {data.shape[1]}×{data.shape[0]} grid; projected finish {axis[-1][0]:.1f} m; proxy horizontal length {path_length:.1f} m")
+        print(f"Full native {data.shape[1]}×{data.shape[0]} grid; race window {c1-c0}×{r1-r0}; projected finish {axis[-1][0]:.1f} m; proxy horizontal length {path_length:.1f} m")
         print("All course/finish positions estimated from public piste axis; not surveyed Olympic gate coordinates.")
 
 

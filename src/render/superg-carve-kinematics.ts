@@ -212,6 +212,8 @@ interface Scratch {
   armL: number;
   armR: number;
   load: number;
+  // Signed support: fraction on the physical left ski (GLB right foot).
+  leftSupport: number;
   lastFrameTime: number;
   lastPosZ: number;
   initialized: boolean;
@@ -220,7 +222,7 @@ interface Scratch {
 const newScratch = (): Scratch => ({
   edge: 0, bank: 0, pelvisY: 1.01, pelvisX: 0,
   tuck: 0, edgeRate: 0, start: 0, pole: 0,
-  armL: 0, armR: 0, load: 0.5, lastFrameTime: NaN,
+  armL: 0, armR: 0, load: 0.5, leftSupport: 0.5, lastFrameTime: NaN,
   lastPosZ: NaN, initialized: false,
 });
 
@@ -323,6 +325,16 @@ export class SuperGCompetitionPose {
     // continuous through a sign reversal even if a race replay seeks.
     a.load = smooth(a.load, loadTransfer.outsideLoad,
       11.5, sDt);
+    // Use real normal-force shares when available. Legacy replays still
+    // have an estimate, but it must cross 50/50 rather than swap instantly.
+    const nL = Math.max(0, safe(frame.normalForceLeft));
+    const nR = Math.max(0, safe(frame.normalForceRight));
+    const total = nL + nR;
+    const inferredLeft = Number.isFinite(frame.load)
+      ? clamp(frame.load!,0,1)
+      : .5 + sideSign*(loadTransfer.outsideLoad-.5);
+    const targetLeft = flight ? .5 : total > 1e-3 ? nL/total : inferredLeft;
+    a.leftSupport = smooth(a.leftSupport,clamp(targetLeft,0,1),11.5,sDt);
     const peak = smoothstep(0.38, 0.95, engagement);
     const sign = sideSign;
     const airborne = flight > 0.70;
@@ -426,7 +438,7 @@ export class SuperGCompetitionPose {
         snowClearanceM: T.slopeContactClearanceM + metalClearance,
         releaseLiftM: inside
           ? (release ? 0.018 : 0.004) * engagement : 0,
-        visualLoad: outside ? loadBalance : showOutside ? 1 - loadBalance : 0.5,
+        visualLoad: side === "R" ? a.leftSupport : 1-a.leftSupport,
         bootPitchDeg: -5 - 8 * a.tuck + 4 * extension + 3 * landing,
       };
     };

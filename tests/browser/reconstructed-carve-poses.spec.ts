@@ -28,7 +28,9 @@ test("full-speed left and right ski carve silhouette A/B",async({page})=>{
         edgeLeft:edge,edgeRight:edge,
         skiYawLeft:edge*.16,skiYawRight:edge*.16,
       };
-      await page.evaluate(f=>(window as any).__ski.inspectPose(f),f);
+      // Each static image measures the settled carve, not the two frames
+      // immediately after swapping from the opposite turn mid-carve.
+      await page.evaluate(f=>(window as any).__ski.inspectPose(f,true),f);
       await waitForGameFrame(page);
       const p=await page.evaluate(()=>(window as any).__ski.getAthletePose().competitionPose);
       expect(p.humanMode).toBe(true);
@@ -37,12 +39,35 @@ test("full-speed left and right ski carve silhouette A/B",async({page})=>{
       expect(p.leftAnkleTargetErrorM).toBeLessThan(.01);
       expect(p.rightAnkleTargetErrorM).toBeLessThan(.01);
       expect(p.headWorld[1]-p.pelvisWorld[1]).toBeGreaterThan(.35);
+      if(mode==="rebuild"){
+        // Strong angulation must be visible on the actual mesh in both turns.
+        expect(Math.sign(p.bodyBankDeg)).toBe(-Math.sign(edge));
+        expect(Math.abs(p.bodyBankDeg)).toBeGreaterThan(25);
+        const outer=edge>0?p.rightKneeFlexionDeg:p.leftKneeFlexionDeg;
+        const inner=edge>0?p.leftKneeFlexionDeg:p.rightKneeFlexionDeg;
+        expect(inner-outer).toBeGreaterThan(15);
+        expect(p.leftHumanHandTargetErrorM).toBeLessThan(.12);
+        expect(p.rightHumanHandTargetErrorM).toBeLessThan(.12);
+        for(const side of ["left","right"]){
+          const shoulder=p[side+"ShoulderWorld"], elbow=p[side+"ElbowWorld"],
+            hand=p[side+"WristWorld"];
+          expect(shoulder[1]-elbow[1]).toBeGreaterThan(.10);
+          expect(shoulder[1]-hand[1]).toBeGreaterThan(.12);
+          const forward=(hand[0]-shoulder[0])*Math.sin(f.heading)+
+            (hand[2]-shoulder[2])*Math.cos(f.heading);
+          expect(forward).toBeGreaterThan(.12);
+          expect(p[side+"HandGripErrorM"]).toBeLessThan(.015);
+        }
+      }
       out[mode+"-"+turn]={
         pelvis:p.pelvisWorld,head:p.headWorld,
         knees:[p.leftKneeWorld,p.rightKneeWorld],
         angle:[p.leftKneeFlexionDeg,p.rightKneeFlexionDeg],
         bank:p.bodyBankDeg,hip:p.pelvisHeightM,
         hands:[p.leftHumanHandTargetErrorM,p.rightHumanHandTargetErrorM],
+        shoulders:[p.leftShoulderWorld,p.rightShoulderWorld],
+        elbows:[p.leftElbowWorld,p.rightElbowWorld],
+        wrists:[p.leftWristWorld,p.rightWristWorld],
       };
       await page.screenshot({path:"test-results/reconstruction-29mps-"+mode+"-"+turn+".png"});
     }

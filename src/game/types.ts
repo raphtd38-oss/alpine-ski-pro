@@ -6,6 +6,9 @@ export interface Gate {
   x: number;
   z: number;
   width: number;
+  heading?: number; // radians, downhill normal in world X/Z
+  turning?: boolean;
+  estimated?: boolean;
 }
 export interface Course {
   id: Discipline;

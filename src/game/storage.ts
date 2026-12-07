@@ -1,8 +1,10 @@
 import type { Discipline, Frame, Result } from "./types";
 // Every layout has its own times and ghost. Career totals follow the skier.
 const PROFILE_KEY = "alpine-ski-pro:cortina-2026:profil-v1";
+const VENETO_V1_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v1";
+const VENETO_V2_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v2";
 let KEY = PROFILE_KEY;
-export function useVenetoProgressNamespace() { KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v1"; }
+export function useVenetoProgressNamespace() { KEY = VENETO_V2_KEY; }
 const PREVIOUS_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v3";
 const OLDER_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v2";
 const PREVIOUS_CORTINA_KEY = "alpine-ski-pro:cortina-2026:v1";
@@ -77,7 +79,7 @@ export class Progress {
     try {
       const raw = localStorage.getItem(KEY);
       const fromOldCourse = !raw;
-      const source = raw ?? (KEY !== PROFILE_KEY ? localStorage.getItem(PROFILE_KEY) : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ??
+      const source = raw ?? (KEY !== PROFILE_KEY ? localStorage.getItem(VENETO_V1_KEY) ?? localStorage.getItem(PROFILE_KEY) : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ??
         localStorage.getItem(OLDER_LAYOUT_KEY) ?? localStorage.getItem(PREVIOUS_CORTINA_KEY) ?? localStorage.getItem(LEGACY_KEY);
       if (source) {
         const d = JSON.parse(source);
@@ -156,7 +158,7 @@ export class Progress {
   }
   previousLayoutBest(course: Discipline): number | undefined {
     try {
-      const raw = (KEY !== PROFILE_KEY ? localStorage.getItem(PROFILE_KEY) : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ?? localStorage.getItem(OLDER_LAYOUT_KEY);
+      const raw = (KEY !== PROFILE_KEY ? localStorage.getItem(VENETO_V1_KEY) ?? localStorage.getItem(PROFILE_KEY) : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ?? localStorage.getItem(OLDER_LAYOUT_KEY);
       const rows = raw && JSON.parse(raw).records?.[course];
       if (Array.isArray(rows)) {
         const times = rows.filter(validResult).map(r => r.time);
