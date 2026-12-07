@@ -34,6 +34,13 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
       expect(b.accessors[p.attributes.POSITION].count).toBeGreaterThan(8);
       expect(b.accessors[p.attributes.WEIGHTS_0].count).toBe(b.accessors[p.attributes.POSITION].count);
     }
+    const suit=b.materials.find((m:any)=>m.name==="One-piece anatomically joined PBR speed suit");
+    for(const i of [suit.pbrMetallicRoughness.baseColorTexture.index,suit.normalTexture.index]){
+      const image=b.images[b.textures[i].source];
+      expect(image.name).toMatch(/^V4 fine/);
+      expect(image.mimeType).toBe("image/png");
+      expect(b.bufferViews[image.bufferView].byteLength).toBeGreaterThan(100);
+    }
     expect(candidate.readUInt32LE(8)).toBe(candidate.length);
   });
 });

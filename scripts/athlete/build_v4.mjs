@@ -1,6 +1,7 @@
 // V4 model candidate: new surface and equipment, preserving the original rig and motion clips.
 import {readFileSync,writeFileSync} from "node:fs";
 import {createHash} from "node:crypto";
+import {deflateSync} from "node:zlib";
 const exp=Math.exp;
 // All values in metres, bind-pose coordinates (forward -Z).
 const gauss=(v,c,w)=>exp(-(((v-c)/w)**2));
@@ -19,7 +20,7 @@ function shape(p){
   const sections=[
     [[.134,.940,-.023],[.174,.570,-.214],.108,.14,.10], // quadriceps / hamstrings
     [[.174,.570,-.214],[.171,.251,-.092],.081,.095,.075], // calf
-    [[.285,1.352,-.254],[.343,1.232,-.372],.075,.075,.09], // upper arm
+    [[.285,1.352,-.254],[.343,1.232,-.372],.075,.075,-.13], // upper arm
     [[.343,1.232,-.372],[.261,1.193,-.536],.055,.065,.060], // forearm
   ];
   for(const [a,b,r,width,amount] of sections){
@@ -35,7 +36,9 @@ function shape(p){
   const waist=gauss(y,1.12,.11)*torso;
   const glute=gauss(y,.98,.12)*gauss(ax,.115,.115)*gauss(z,.07,.14);
   const chest=gauss(y,1.38,.13)*torso*gauss(z,-.18,.16);
-  out[0]*=1-.065*waist;
+  const deltoid=gauss(ax,.29,.085)*gauss(y,1.40,.085)*gauss(z,-.20,.15);
+  out[0]*=1-.065*waist-.055*deltoid;
+  out[2]+=.008*deltoid;
   out[2]+=.014*glute-.012*chest+.006*waist;
   // Shallow sewn-panel relief along the hips/thighs; fades before knee/boot.
   const seam=gauss(ax,.235,.011)*gauss(y,.82,.16)*gauss(z,-.04,.18);
@@ -131,6 +134,41 @@ function generate(source,dest){
   const append=(data,target)=>{const start=(bin.length+3)&~3;
     bin=Buffer.concat([bin,Buffer.alloc(start-bin.length),data]);
     const index=doc.bufferViews.length;doc.bufferViews.push({buffer:0,byteOffset:start,byteLength:data.length,...(target?{target}:{})});return index;};
+  // Replace the conspicuous coarse checker weave observed in the old engine
+  // captures. Keep the garment's original vertex colours and sewn panel layout.
+  // Original embedded RGB PNGs, generated offline with no dependencies.
+  const crc32=bytes=>{let c=0xffffffff;
+    for(const v of bytes){c^=v;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}
+    return (c^0xffffffff)>>>0;};
+  const chunkPNG=(type,data)=>{const label=Buffer.from(type),h=Buffer.alloc(8),tail=Buffer.alloc(4);
+    h.writeUInt32BE(data.length);label.copy(h,4);tail.writeUInt32BE(crc32(Buffer.concat([label,data])));
+    return Buffer.concat([h,data,tail]);};
+  const mapSize=dest.includes("mobile")?512:1024;
+  const png=(normal)=>{
+    const rows=Buffer.alloc((mapSize*3+1)*mapSize),period=4;
+    for(let y=0;y<mapSize;y++)for(let x=0;x<mapSize;x++){
+      const u=x/mapSize,v=y/mapSize;
+      const warp=Math.sin(2*Math.PI*x/period+.20*Math.sin(2*Math.PI*v*7));
+      const weft=Math.sin(2*Math.PI*y/period+.20*Math.sin(2*Math.PI*u*9));
+      const variation=Math.sin(2*Math.PI*(u*11+v*13))*Math.sin(2*Math.PI*(u*7-v*5));
+      const i=y*(mapSize*3+1)+1+x*3;
+      const rgb=normal?[128+8*warp,128+8*weft,254]:
+        [235+2*warp*weft+2*variation,236+2*warp*weft+2*variation,238+2*warp*weft+2*variation];
+      rgb.forEach((value,k)=>rows[i+k]=Math.round(value));
+    }
+    const header=Buffer.alloc(13);header.writeUInt32BE(mapSize,0);header.writeUInt32BE(mapSize,4);
+    header[8]=8;header[9]=2;
+    return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunkPNG("IHDR",header),
+      chunkPNG("IDAT",deflateSync(rows,{level:9})),chunkPNG("IEND",Buffer.alloc(0))]);};
+  const textileTexture=(name,normal)=>{
+    const imageIndex=doc.images.length;doc.images.push({name,mimeType:"image/png",bufferView:append(png(normal))});
+    const sampler=doc.textures[doc.materials.find(m=>m.name==="One-piece anatomically joined PBR speed suit").pbrMetallicRoughness.baseColorTexture.index].sampler;
+    doc.textures.push({name,source:imageIndex,...(sampler!==undefined?{sampler}:{})});return doc.textures.length-1;};
+  const fabric=doc.materials.find(m=>m.name==="One-piece anatomically joined PBR speed suit");
+  const albedo=textileTexture("V4 fine low contrast woven stretch textile albedo",false);
+  const normalMap=textileTexture("V4 fine low relief stretch textile normal",true);
+  fabric.pbrMetallicRoughness.baseColorTexture={index:albedo};
+  fabric.normalTexture={index:normalMap,scale:.42};
   const acc=(values,type,componentType,target,bounds=false)=>{
     const count=type==="VEC3"?3:type==="VEC4"?4:1;
     const size=componentType===5126?4:componentType===5123?2:1, b=Buffer.alloc(values.length*size);
@@ -161,6 +199,17 @@ function generate(source,dest){
         }
         if(i){const a=(i-1)*8+k*2,b=i*8+k*2;ix.push(a,b,a+1,a+1,b,b+1);}
       }
+    }
+    // Seal both ends with independent flat-normal cap vertices.
+    for(const i of [0,points.length-1]){
+      const normal=unit(sub(points[i],points[i===0?1:i-1]));
+      const start=p.length/3;
+      for(const k of [0,2,4,6]){
+        p.push(...p.slice((i*8+k)*3,(i*8+k)*3+3));n.push(...normal);
+        j.push(head,0,0,0);w.push(1,0,0,0);
+      }
+      if(i===0)ix.push(start,start+2,start+1,start,start+3,start+2);
+      else ix.push(start,start+1,start+2,start,start+2,start+3);
     }
     const primitive={attributes:{POSITION:acc(p,"VEC3",5126,34962,true),NORMAL:acc(n,"VEC3",5126,34962),
       JOINTS_0:acc(j,"VEC4",5121,34962),WEIGHTS_0:acc(w,"VEC4",5126,34962)},indices:acc(ix,"SCALAR",5123,34963),material:mat};
