@@ -20,6 +20,7 @@ import { gradient, terrainHeight } from "../game/course";
 import { skiSurfaceRotation, minimumSoleClearance } from "./ski-contact-frame";
 import { RacerPhysiology } from "./racer-physiology";
 import { PRO_POLE } from "./equipment-specs";
+import { raceArmGoal } from "./race-arm-goal";
 import { gateCrashPose } from "./gate-crash-pose";
 import { humanRacerPose } from "./human-racer-pose";
 import { SuperGHumanReconstruction } from "./superg-human-reconstruction";
@@ -433,32 +434,27 @@ export class SuperGRacePoseDirector {
         + .045 * release - .16 * stroke + .11 * flight
         + .18 * finishHand
       )) + warmup.armForwardM[i];
-      // Race arms respond continuously to actual left/right load, not a
-      // binary outside-side switch. Filter in the athlete's heading frame
-      // so the hands never lag behind the skier's world-space motion.
-      const offset = new pc.Vec3(lateral,height,fore);
-      if(this.reconstructionMode && !prestart && pose.startPhase >= 2.1){
-        const foot = side === "L" ? pose.leftFoot : pose.rightFoot;
-        const bias = bounded((foot.visualLoad-.5)*2,-1,1)*load;
-        const guard = (1-tuck);
-        // A loaded race stance carries the hands ahead of the body.
-        // Tuck narrows the arms; landing opens them to absorb imbalance.
-        offset.x += outward*(.065*bias*guard+.045*flight+.035*landing);
-        offset.y += .035*bias*guard+.03*landing-.025*load*guard;
-        offset.z += .06*bias*guard+.04*landing+.065*load;
+      const upperWorld = upper.getPosition();
+      const upperRest = elbow.getLocalPosition().clone();
+      const lowerRest = wrist.getLocalPosition().clone();
+      const lenA = upperRest.length(), lenB = lowerRest.length();
+      const racing=this.reconstructionMode && !prestart && pose.startPhase >= 2.1;
+      const foot = side === "L" ? pose.leftFoot : pose.rightFoot;
+      const goal=raceArmGoal({outward,load,tuck,support:foot.visualLoad,
+        flight,landing,release,finish:finishHand,armLength:lenA+lenB});
+      // Shoulder-relative targets move with the actual shoulder instead of
+      // folding both hands toward the pelvis as the body banks.
+      const offset = racing ? new pc.Vec3(...goal.hand) :
+        new pc.Vec3(lateral,height,fore);
+      if(racing){
         const previous=this.handOffsets[i];
         if(previous && Number.isFinite(dt) && dt>=0 && dt<=.25){
           const alpha=1-Math.exp(-14*dt);
           offset.sub(previous).mulScalar(alpha).add(previous);
         }
-      }
-      this.handOffsets[i]=offset.clone();
-      const target = pelvis.clone().add(yaw.transformVector(offset));
-
-      const upperWorld = upper.getPosition();
-      const upperRest = elbow.getLocalPosition().clone();
-      const lowerRest = wrist.getLocalPosition().clone();
-      const lenA = upperRest.length(), lenB = lowerRest.length();
+        this.handOffsets[i]=offset.clone();
+      }else this.handOffsets[i]=null;
+      const target = (racing?upperWorld:pelvis).clone().add(yaw.transformVector(offset));
       const delta = target.clone().sub(upperWorld);
       const minReach = Math.abs(lenA - lenB) + .024;
       const maxReach = lenA + lenB - .008;
@@ -471,8 +467,8 @@ export class SuperGRacePoseDirector {
       const bend = Math.sqrt(Math.max(0, lenA * lenA - along * along));
       // Elbow pole stays laterally outside the body and slightly behind.
       // Its projection removes twist if the shoulder changes with the tuck.
-      const pole = yaw.transformVector(new pc.Vec3(
-        outward * .75, -.12 - .11 * tuck, -.50 + .15 * flight));
+      const pole = yaw.transformVector(racing ? new pc.Vec3(...goal.elbowPole) :
+        new pc.Vec3(outward * .75, -.12 - .11 * tuck, -.50 + .15 * flight));
       pole.sub(direction.clone().mulScalar(pole.dot(direction)));
       const bendDirection = normalized(pole, new pc.Vec3(outward, 0, 0));
       const elbowGoal = upperWorld.clone().add(
