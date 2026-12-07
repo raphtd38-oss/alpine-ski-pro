@@ -126,7 +126,11 @@ export class SuperGHumanReconstruction {
         const rate = key === "height" || key === "side" || key === "bank"
           ? supportHz : trunkHz;
         const w = 1 - Math.exp(-rate * seconds);
-        filtered[key] += (target[key] - filtered[key]) * w;
+        const step = (target[key] - filtered[key]) * w;
+        // Bound visible angular velocity when contact disappears at a crest.
+        // This is a visual tuning limit, not measured athlete telemetry.
+        const maxStep = key === "bank" ? 220 * seconds : Infinity;
+        filtered[key] += Math.max(-maxStep, Math.min(maxStep, step));
       }
       this.channels = filtered;
     }
