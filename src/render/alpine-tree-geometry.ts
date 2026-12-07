@@ -59,7 +59,7 @@ export function appendAlpineTree(mesh: TreeMesh, x:number,y:number,z:number,
  * silhouette stays readable at long distance and in low quality, unlike
  * thin isolated branch diamonds. One indexed mesh, no per-tree draw call. */
 export function appendSnowSpruce(mesh:TreeMesh,x:number,y:number,z:number,
-  height:number,random:()=>number,detail:number,larch=false):void {
+  height:number,random:()=>number,detail:number,larch=false,pine=false):void {
   if(larch){appendAlpineTree(mesh,x,y,z,height,random,Math.max(2,detail),true);return;}
   const {p,i,colors}=mesh;
   const add=(a:number,b:number,c:number,rgb:readonly number[])=>{
@@ -74,22 +74,22 @@ export function appendSnowSpruce(mesh:TreeMesh,x:number,y:number,z:number,
     add(x+Math.cos(a)*r+leanX*t,y+height*t,z+Math.sin(a)*r+leanZ*t,bark);
   }
   for(let k=0;k<6;k++){const j=(k+1)%6;i.push(base+k,base+6+k,base+j,base+j,base+6+k,base+6+j);}
-  const tiers=5+detail,segments=8+detail*2;
+  const tiers=(pine?4:5)+detail,segments=8+detail*2;
   const green=[.055+random()*.045,.15+random()*.07,.095+random()*.06];
   const frost=.20+random()*.25;
   for(let j=0;j<tiers;j++){
-    const t=.14+j*.76/(tiers-1),by=y+height*t;
+    const t=(pine?.30:.14)+j*(pine?.60:.76)/(tiers-1),by=y+height*t;
     const cx=x+leanX*t,cz=z+leanZ*t;
-    const width=height*(.18+random()*.035)*Math.pow(1-t,.78);
+    const width=height*(pine?.26:.18+random()*.035)*Math.pow(1-t,pine?.48:.78);
     const top=add(cx,by+height*(.13+.055*(1-t)),cz,green.map(v=>v*1.12));
     const bottom=add(cx,by-height*.035,cz,green.map(v=>v*.60));
     const rim=p.length/3,phase=rotation+j*2.399963;
     for(let k=0;k<segments;k++){
       const a=phase+k*Math.PI*2/segments;
-      const r=width*(k%2===0?1:.64)*(.78+random()*.38);
+      const r=width*(k%2===0?1:.56)*(.72+random()*.46);
       const tint=green.map(v=>v*(.83+random()*.30));
       // Patches of snow on the tops, dark foliage visible underneath.
-      const snowy=random()<frost;
+      const snowy=random()<frost*(pine?.65:1);
       add(cx+Math.cos(a)*r,by-height*(.025+random()*.025),cz+Math.sin(a)*r,
         snowy?[.70+random()*.14,.78+random()*.12,.81+random()*.12]:tint);
     }
@@ -99,5 +99,5 @@ export function appendSnowSpruce(mesh:TreeMesh,x:number,y:number,z:number,
     }
   }
   // Needle sprays interrupt the regular whorl edge in the closest view.
-  if(detail>=4)appendAlpineTree(mesh,x,y,z,height,random,3,false);
+  if(detail>=4)appendAlpineTree(mesh,x,y,z,height,random,detail===5?5:3,false);
 }

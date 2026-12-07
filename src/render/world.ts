@@ -10,6 +10,7 @@ import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
 import { snowTexel } from "./snow-texture";
+import { ENVIRONMENT_PROFILES, winterSurface, forestEcology, limestoneTint } from "./environment-profile";
 import { graniteTexel } from "./studio-rock-texel";
 import { gatePoleCanvas, gateBannerCanvas } from "./gate-textures";
 import { gateFlagFlutter } from "../game/gates-visual";
@@ -207,7 +208,7 @@ export class World {
     // CPU-generated PBR maps are created once at level load, not every frame.
     // They provide soft grooming ridges, micro-normal sparkle and varying
     // roughness with no external assets or extra draw calls.
-    const size = 512;
+    const size = ENVIRONMENT_PROFILES[this.quality].snowSize;
     const albedo = document.createElement("canvas");
     const normal = document.createElement("canvas");
     const rough = document.createElement("canvas");
@@ -222,7 +223,7 @@ export class World {
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
         const i = (y * size + x) * 4;
-        const texel = snowTexel(x, y);
+        const texel = snowTexel(x * 512 / size, y * 512 / size);
         const [r, g, b] = texel.diffuse;
         const [nx, ny, nz] = texel.normal;
         ai.data.set([r, g, b, 255], i);
@@ -239,7 +240,7 @@ export class World {
       });
       texture.setSource(canvas);
       texture.addressU = texture.addressV = pc.ADDRESS_REPEAT;
-      texture.anisotropy = 8;
+      texture.anisotropy = ENVIRONMENT_PROFILES[this.quality].anisotropy;
       this.resources.push(texture);
       return texture;
     };
@@ -261,6 +262,18 @@ export class World {
       rock.diffuseVertexColor=true;
       if(!this.alpineAssets?.applyRockMaterial(rock)) this.studioRockPbr(rock);
       rock.update();
+      const powder=this.mat("Veneto windblown powder PBR","#f1f5f7",0,.14);
+      powder.diffuseVertexColor=true;
+      this.alpineAssets?.applySnowMaterial(powder);
+      powder.bumpiness=.24;
+      powder.useSkybox=this.quality!=="low";
+      powder.update();
+      const ice=this.mat("Veneto polished race ice PBR","#dcebf5",0,.76);
+      ice.diffuseVertexColor=true;
+      ice.normalMap=this.snow.normalMap;
+      ice.bumpiness=.085;
+      ice.useSkybox=this.quality!=="low";
+      ice.update();
       // Preserve native 5 m geometry and refine distant mountains on high quality.
       const farStep={low:12,medium:8,high:5,ultra:4}[this.quality];
       const sun=measuredSun(cortinaLightingMode(window.location.search,true));
@@ -268,7 +281,8 @@ export class World {
       const shadowCache=new Map<string,readonly [number,number,number]>();
       for(const chunk of measured.chunks(64,farStep)) {
         const colors:number[]=[], rockColors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
-        const exposure:number[]=[], surfaceNormals:number[]=[];
+        const exposure:number[]=[], surfaceNormals:number[]=[], edges:number[]=[], iceField:number[]=[];
+        const powderIndices:number[]=[],iceIndices:number[]=[];
         for(let i=0;i<chunk.positions.length;i+=3) {
           const [x,y,z]=chunk.positions.slice(i,i+3);
           const edge=Math.abs(x-measured.center(z))-this.course.width/2;
@@ -282,6 +296,7 @@ export class World {
           const n=.5+.5*Math.sin(x*.17+z*.09)*Math.cos(x*.07-z*.13);
           const off=Math.max(0,Math.min(1,edge/24));
           const icy=sampleSnowSurface(x,z,this.course).ice*(1-off);
+          edges.push(edge); iceField.push(icy);
           const shade=.96-off*(.12+.22*broad)+n*.035;
           // Natural green-grey distant woodland tint; the racing lane and
           // its immediate shoulder remain groomed white snow.
@@ -301,20 +316,23 @@ export class World {
           colors.push((snowR*(1-woodland)+.17*woodland)*tint[0],
             (snowG*(1-woodland)+.28*woodland)*tint[1],
             (snowB*(1-woodland)+.23*woodland)*tint[2],1);
-          const strata=.5+.5*Math.sin(y*.19+x*.034+z*.012+.8*Math.sin(x*.045));
-          const stone=.31+.23*broad+.13*n+.16*strata;
-          rockColors.push(stone*tint[0],stone*.94*tint[1],stone*.89*tint[2],1);
+          const stone=limestoneTint(x,y,z,broad,n);
+          rockColors.push(stone[0]*tint[0],stone[1]*tint[1],stone[2]*tint[2],1);
           // Limestone exposure follows steep rock faces, not a single
           // elevation threshold. No change to measured height or grip.
           exposure.push(edge>18 && (slope>.60+n*.32 || (y>-160&&slope>.47+n*.29))?1:0);
         }
         for(let i=0;i<chunk.indices.length;i+=3) {
           const a=chunk.indices[i],b=chunk.indices[i+1],c=chunk.indices[i+2];
-          (exposure[a]+exposure[b]+exposure[c]>=2?rockIndices:snowIndices).push(a,b,c);
+          const kind=winterSurface((edges[a]+edges[b]+edges[c])/3,(iceField[a]+iceField[b]+iceField[c])/3,exposure[a]+exposure[b]+exposure[c]);
+          const target=kind==="rock"?rockIndices:kind==="ice"&&chunk.native?iceIndices:kind==="powder"?powderIndices:snowIndices;
+          target.push(a,b,c);
         }
         for(const [name,indices,mat,col] of [
           [chunk.native?"Veneto native LiDAR terrain":"Veneto distant snow mountains",snowIndices,this.snow,colors],
           [chunk.native?"Veneto measured limestone":"Veneto distant limestone",rockIndices,rock,rockColors],
+          [chunk.native?"Veneto native powder":"Veneto distant snow mountains",powderIndices,powder,colors],
+          ["Veneto race ice",iceIndices,ice,colors],
         ] as const) {
           if(!indices.length) continue;
           // Compact material submeshes to avoid degenerate normals/tangents
@@ -327,7 +345,10 @@ export class World {
               v=p.length/3; remap.set(old,v);
               p.push(chunk.positions[old*3],chunk.positions[old*3+1],chunk.positions[old*3+2]);
               normals.push(surfaceNormals[old*3],surfaceNormals[old*3+1],surfaceNormals[old*3+2]);
-              uv.push(chunk.uvs[old*2],chunk.uvs[old*2+1]);
+              // Tilt rock UVs with elevation to reduce stretched vertical cliffs.
+              const yy=chunk.positions[old*3+1];
+              if(mat===rock) uv.push(chunk.uvs[old*2]*.55+yy*.16,chunk.uvs[old*2+1]*.55+yy*.21);
+              else uv.push(chunk.uvs[old*2],chunk.uvs[old*2+1]);
               rgba.push(col[old*4],col[old*4+1],col[old*4+2],col[old*4+3]);
             }
             triangles.push(v);
@@ -518,10 +539,10 @@ export class World {
       // and exposed upper slopes. Use native triangles for every trunk base.
       const random=rng(406),mat=this.mat("Snow-laden spruce","#ffffff");
       mat.diffuseVertexColor=true;mat.update();
-      const nearDetail={low:2,medium:3,high:4,ultra:5}[this.quality];
+      const nearDetail=ENVIRONMENT_PROFILES[this.quality].treeDetail;
       const spacing={low:10,medium:8,high:7,ultra:6.5}[this.quality];
       const farSpacing={low:32,medium:26,high:22,ultra:18}[this.quality];
-      const reach={low:370,medium:510,high:720,ultra:850}[this.quality];
+      const reach=ENVIRONMENT_PROFILES[this.quality].forestReach;
       for(let station=-60;station<this.course.length+100;station+=120){
         const p:number[]=[],idx:number[]=[],cols:number[]=[];
         for(const side of [-1,1]) {
@@ -545,12 +566,13 @@ export class World {
                 (measured.height(x,z+3)-measured.height(x,z-3))/6);
               if(slope>.92)continue;
               const elevation=y+m.startElevation;
-              const treeline=Math.max(0,Math.min(1,(2280-elevation)/240));
               const patch=.52+.26*Math.sin(x*.038+z*.017)+.22*Math.cos(x*.023-z*.031);
-              const density=treeline*Math.max(.20,Math.min(.98,.48+patch*.75))*(slope>.65?.67:1);
-              if(random()>density)continue;
-              const height=(7+random()*12)*(.62+.38*treeline);
-              appendSnowSpruce({p,i:idx,colors:cols},x,y-.20,z,height,random,near?nearDetail:1,random()<.09);
+              const eco=forestEcology(elevation,slope,patch);
+              if(random()>eco.density)continue;
+              const species=random();
+              const larch=species<eco.larch, pine=!larch&&species<eco.larch+eco.pine;
+              const height=(7+random()*12)*(.62+.38*eco.treeline)*(pine?.72:1);
+              appendSnowSpruce({p,i:idx,colors:cols},x,y-.20,z,height,random,near?nearDetail:1,larch,pine);
             }
             offset+=step;
           }

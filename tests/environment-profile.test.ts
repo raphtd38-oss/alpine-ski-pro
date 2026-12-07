@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { ENVIRONMENT_PROFILES, winterSurface, forestEcology, limestoneTint } from "../src/render/environment-profile";
+describe("V4 environment-only profiles",()=>{
+  it("differentiates all four budgets monotonically",()=>{
+    const p=Object.values(ENVIRONMENT_PROFILES);
+    for(const key of ["skyWidth","shadowDistance","treeDetail","forestReach","anisotropy"] as const)
+      expect(p.map(v=>v[key])).toEqual([...new Set(p.map(v=>v[key]))].sort((a,b)=>a-b));
+  });
+  it("never exposes cliff faces in the race corridor",()=>{
+    expect(winterSurface(-10,.2,3)).toBe("groomed");
+    expect(winterSurface(-10,.9,3)).toBe("ice");
+    expect(winterSurface(8,.9,0)).toBe("powder");
+    expect(winterSurface(25,.9,2)).toBe("rock");
+  });
+  it("thins forest near treeline and changes species",()=>{
+    expect(forestEcology(2400,.2,.6).density).toBe(0);
+    expect(forestEcology(1600,.2,.6).density).toBeGreaterThan(forestEcology(2200,.2,.6).density);
+    expect(forestEcology(2200,.2,.6).larch).toBeGreaterThan(forestEcology(1600,.2,.6).larch);
+  });
+  it("has deterministic bounded limestone colors",()=>{
+    const v=limestoneTint(20,100,300,.5,.5);
+    expect(v).toEqual(limestoneTint(20,100,300,.5,.5));
+    expect(v.every(c=>c>=0&&c<=1)).toBe(true);
+    expect(v).not.toEqual(limestoneTint(20,120,300,.5,.5));
+  });
+});
