@@ -1,6 +1,5 @@
-import { raceSpline } from "../game/race-spline";
-import { gateWorld } from "../game/gate-frame";
-import { appendAlpineTree, appendSnowSpruce } from "./alpine-tree-geometry";
+import { speedCourseDye, blueDyeAlpha } from "./fis-blue-dye";
+import { appendAlpineTree, appendSnowSpruce, appendNaturalConifer } from "./alpine-tree-geometry";
 import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
@@ -10,6 +9,7 @@ import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
 import { snowTexel } from "./snow-texture";
+import { ENVIRONMENT_PROFILES, winterSurface, forestEcology, limestoneTint, rockExposure, forestBatchDistance, forestHighDetail } from "./environment-profile";
 import { graniteTexel } from "./studio-rock-texel";
 import { gatePoleCanvas, gateBannerCanvas } from "./gate-textures";
 import { gateFlagFlutter } from "../game/gates-visual";
@@ -59,6 +59,8 @@ export class World {
     total: number; active: number; shadows: number;
     closestDistanceM: number; spotlights: boolean;
   }) | null = null;
+  private forestBatches: { coarse:pc.Entity; fine:pc.Entity; bounds:[number,number,number,number] }[]=[];
+  private forestLastZ=Infinity;
   blueBorderDye = false;
   constructor(
     public app: pc.Application,
@@ -207,7 +209,7 @@ export class World {
     // CPU-generated PBR maps are created once at level load, not every frame.
     // They provide soft grooming ridges, micro-normal sparkle and varying
     // roughness with no external assets or extra draw calls.
-    const size = 512;
+    const size = ENVIRONMENT_PROFILES[this.quality].snowSize;
     const albedo = document.createElement("canvas");
     const normal = document.createElement("canvas");
     const rough = document.createElement("canvas");
@@ -222,7 +224,7 @@ export class World {
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
         const i = (y * size + x) * 4;
-        const texel = snowTexel(x, y);
+        const texel = snowTexel(x * 512 / size, y * 512 / size);
         const [r, g, b] = texel.diffuse;
         const [nx, ny, nz] = texel.normal;
         ai.data.set([r, g, b, 255], i);
@@ -239,7 +241,7 @@ export class World {
       });
       texture.setSource(canvas);
       texture.addressU = texture.addressV = pc.ADDRESS_REPEAT;
-      texture.anisotropy = 8;
+      texture.anisotropy = ENVIRONMENT_PROFILES[this.quality].anisotropy;
       this.resources.push(texture);
       return texture;
     };
@@ -261,14 +263,27 @@ export class World {
       rock.diffuseVertexColor=true;
       if(!this.alpineAssets?.applyRockMaterial(rock)) this.studioRockPbr(rock);
       rock.update();
+      const powder=this.mat("Veneto windblown powder PBR","#f1f5f7",0,.14);
+      powder.diffuseVertexColor=true;
+      this.alpineAssets?.applySnowMaterial(powder);
+      powder.bumpiness=.24;
+      powder.useSkybox=this.quality!=="low";
+      powder.update();
+      const ice=this.mat("Veneto polished race ice PBR","#dcebf5",0,.76);
+      ice.diffuseVertexColor=true;
+      ice.normalMap=this.snow.normalMap;
+      ice.bumpiness=.085;
+      ice.useSkybox=this.quality!=="low";
+      ice.update();
       // Preserve native 5 m geometry and refine distant mountains on high quality.
-      const farStep={low:12,medium:8,high:5,ultra:4}[this.quality];
+      const farStep={low:9,medium:6,high:5,ultra:4}[this.quality];
       const sun=measuredSun(cortinaLightingMode(window.location.search,true));
       // Cache shared edge vertices so adjacent chunks use identical shadows.
       const shadowCache=new Map<string,readonly [number,number,number]>();
       for(const chunk of measured.chunks(64,farStep)) {
         const colors:number[]=[], rockColors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
-        const exposure:number[]=[], surfaceNormals:number[]=[];
+        const exposure:number[]=[], surfaceNormals:number[]=[], edges:number[]=[], iceField:number[]=[];
+        const powderIndices:number[]=[],iceIndices:number[]=[];
         for(let i=0;i<chunk.positions.length;i+=3) {
           const [x,y,z]=chunk.positions.slice(i,i+3);
           const edge=Math.abs(x-measured.center(z))-this.course.width/2;
@@ -282,7 +297,8 @@ export class World {
           const n=.5+.5*Math.sin(x*.17+z*.09)*Math.cos(x*.07-z*.13);
           const off=Math.max(0,Math.min(1,edge/24));
           const icy=sampleSnowSurface(x,z,this.course).ice*(1-off);
-          const shade=.96-off*(.12+.22*broad)+n*.035;
+          edges.push(edge); iceField.push(icy);
+          const shade=.98-off*(.09+.13*broad)+n*.045;
           // Natural green-grey distant woodland tint; the racing lane and
           // its immediate shoulder remain groomed white snow.
           const elevation=y+measured.meta.startElevation;
@@ -291,30 +307,37 @@ export class World {
           const woodland=Math.max(0,Math.min(1,(edge-100)/120))*treeBand*
             Math.max(0,Math.min(1,(.94-slope)/.36))*
             Math.max(0,Math.min(1,(stand-.18)*1.55));
-          const snowR=shade-icy*.065-off*.035,snowG=shade-icy*.02,snowB=Math.min(1,shade+.025);
+          const snowR=shade-icy*.085-off*.025,snowG=shade-icy*.035,snowB=Math.min(1,shade+.012);
           const shadowKey=x.toFixed(3)+":"+z.toFixed(3);
           let tint=shadowCache.get(shadowKey);
           if(!tint){
             tint=terrainLightTint(mountainSunVisibility(measured,x,y,z,sun));
             shadowCache.set(shadowKey,tint);
           }
-          colors.push((snowR*(1-woodland)+.17*woodland)*tint[0],
-            (snowG*(1-woodland)+.28*woodland)*tint[1],
-            (snowB*(1-woodland)+.23*woodland)*tint[2],1);
-          const strata=.5+.5*Math.sin(y*.19+x*.034+z*.012+.8*Math.sin(x*.045));
-          const stone=.31+.23*broad+.13*n+.16*strata;
-          rockColors.push(stone*tint[0],stone*.94*tint[1],stone*.89*tint[2],1);
-          // Limestone exposure follows steep rock faces, not a single
-          // elevation threshold. No change to measured height or grip.
-          exposure.push(edge>18 && (slope>.60+n*.32 || (y>-160&&slope>.47+n*.29))?1:0);
+          const snow=[snowR*(1-woodland)+.28*woodland,
+            snowG*(1-woodland)+.35*woodland,snowB*(1-woodland)+.30*woodland];
+          const stone=limestoneTint(x,y,z,broad,n);
+          const bare=rockExposure(edge,slope,y,n);
+          // Both material batches share a soft snow/stone colour transition.
+          // Keep the piste pristine; reduce visible triangular colour islands.
+          for(let channel=0;channel<3;channel++){
+            colors.push((snow[channel]*(1-bare*.30)+stone[channel]*bare*.30)*tint[channel]);
+            rockColors.push((snow[channel]*(1-bare)+stone[channel]*bare)*tint[channel]);
+          }
+          colors.push(1); rockColors.push(1);
+          exposure.push(bare>.5?1:0);
         }
         for(let i=0;i<chunk.indices.length;i+=3) {
           const a=chunk.indices[i],b=chunk.indices[i+1],c=chunk.indices[i+2];
-          (exposure[a]+exposure[b]+exposure[c]>=2?rockIndices:snowIndices).push(a,b,c);
+          const kind=winterSurface((edges[a]+edges[b]+edges[c])/3,(iceField[a]+iceField[b]+iceField[c])/3,exposure[a]+exposure[b]+exposure[c]);
+          const target=kind==="rock"?rockIndices:kind==="ice"&&chunk.native&&(this.quality==="high"||this.quality==="ultra")?iceIndices:kind==="powder"?powderIndices:snowIndices;
+          target.push(a,b,c);
         }
         for(const [name,indices,mat,col] of [
           [chunk.native?"Veneto native LiDAR terrain":"Veneto distant snow mountains",snowIndices,this.snow,colors],
           [chunk.native?"Veneto measured limestone":"Veneto distant limestone",rockIndices,rock,rockColors],
+          [chunk.native?"Veneto native powder":"Veneto distant snow mountains",powderIndices,powder,colors],
+          ["Veneto race ice",iceIndices,ice,colors],
         ] as const) {
           if(!indices.length) continue;
           // Compact material submeshes to avoid degenerate normals/tangents
@@ -327,7 +350,10 @@ export class World {
               v=p.length/3; remap.set(old,v);
               p.push(chunk.positions[old*3],chunk.positions[old*3+1],chunk.positions[old*3+2]);
               normals.push(surfaceNormals[old*3],surfaceNormals[old*3+1],surfaceNormals[old*3+2]);
-              uv.push(chunk.uvs[old*2],chunk.uvs[old*2+1]);
+              // Tilt rock UVs with elevation to reduce stretched vertical cliffs.
+              const yy=chunk.positions[old*3+1];
+              if(mat===rock) uv.push(chunk.uvs[old*2]*.55+yy*.16,chunk.uvs[old*2+1]*.55+yy*.21);
+              else uv.push(chunk.uvs[old*2],chunk.uvs[old*2+1]);
               rgba.push(col[old*4],col[old*4+1],col[old*4+2],col[old*4+3]);
             }
             triangles.push(v);
@@ -427,8 +453,8 @@ export class World {
       );
       indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
     }
-    const mat = this.mat("Optional dotted race trajectory", "#4595d8", 0.03, 0.28);
-    mat.opacity = 0.48;
+    const mat = this.mat("Optional dotted race trajectory", "#6e9fc3", 0, 0.18);
+    mat.opacity = 0.32;
     mat.blendType = pc.BLEND_NORMAL;
     mat.depthWrite = false;
     mat.cull = pc.CULLFACE_NONE;
@@ -518,14 +544,17 @@ export class World {
       // and exposed upper slopes. Use native triangles for every trunk base.
       const random=rng(406),mat=this.mat("Snow-laden spruce","#ffffff");
       mat.diffuseVertexColor=true;mat.update();
-      const nearDetail={low:2,medium:3,high:4,ultra:5}[this.quality];
+      const nearDetail=ENVIRONMENT_PROFILES[this.quality].treeDetail;
       const spacing={low:10,medium:8,high:7,ultra:6.5}[this.quality];
       const farSpacing={low:32,medium:26,high:22,ultra:18}[this.quality];
-      const reach={low:370,medium:510,high:720,ultra:850}[this.quality];
+      const reach=ENVIRONMENT_PROFILES[this.quality].forestReach;
       for(let station=-60;station<this.course.length+100;station+=120){
-        const p:number[]=[],idx:number[]=[],cols:number[]=[];
-        for(const side of [-1,1]) {
-          for(let offset=this.course.width/2+7;offset<reach;){
+        for(const side of [-1,1]) for(const band of [0,1]) {
+          const coarse={p:[] as number[],i:[] as number[],colors:[] as number[]};
+          const fine={p:[] as number[],i:[] as number[],colors:[] as number[]};
+          const bounds:[number,number,number,number]=[Infinity,Infinity,-Infinity,-Infinity];
+          const nearLimit=this.course.width/2+130;
+          for(let offset=band===0?this.course.width/2+7:nearLimit;offset<(band===0?nearLimit:reach);){
             const near=offset<this.course.width/2+130;
             const step=near?spacing:farSpacing;
             for(let zz=station;zz<station+120;zz+=step){
@@ -545,22 +574,38 @@ export class World {
                 (measured.height(x,z+3)-measured.height(x,z-3))/6);
               if(slope>.92)continue;
               const elevation=y+m.startElevation;
-              const treeline=Math.max(0,Math.min(1,(2280-elevation)/240));
               const patch=.52+.26*Math.sin(x*.038+z*.017)+.22*Math.cos(x*.023-z*.031);
-              const density=treeline*Math.max(.20,Math.min(.98,.48+patch*.75))*(slope>.65?.67:1);
-              if(random()>density)continue;
-              const height=(7+random()*12)*(.62+.38*treeline);
-              appendSnowSpruce({p,i:idx,colors:cols},x,y-.20,z,height,random,near?nearDetail:1,random()<.09);
+              const eco=forestEcology(elevation,slope,patch);
+              if(random()>eco.density)continue;
+              const species=random();
+              const larch=species<eco.larch, pine=!larch&&species<eco.larch+eco.pine;
+              const height=(7+random()*12)*(.62+.38*eco.treeline)*(pine?.72:1);
+              const seed=Math.floor(random()*4294967296);
+              // Independent geometry seeds keep placements stable when detail changes.
+              appendSnowSpruce(coarse,x,y-.20,z,height,rng(seed),1,larch,pine);
+              if(band===0&&this.quality!=="low"){
+                appendNaturalConifer(fine,x,y-.20,z,height,rng(seed),Math.max(3,nearDetail),larch,pine);
+                bounds[0]=Math.min(bounds[0],x-5);bounds[1]=Math.min(bounds[1],z-5);
+                bounds[2]=Math.max(bounds[2],x+5);bounds[3]=Math.max(bounds[3],z+5);
+              }
             }
             offset+=step;
           }
-        }
-        if(idx.length){
-          const tree=meshEntity(this.app.graphicsDevice,this.root,
-            "Batched spruce forest",p,idx,mat,cols);
-          tree.render!.castShadows=this.quality!=="low";
+          if(coarse.i.length){
+            const tree=meshEntity(this.app.graphicsDevice,this.root,
+              "Batched spruce forest",coarse.p,coarse.i,mat,coarse.colors);
+            tree.render!.castShadows=false;
+            if(fine.i.length){
+              const nearTree=meshEntity(this.app.graphicsDevice,this.root,
+                "Foreground natural conifers",fine.p,fine.i,mat,fine.colors);
+              nearTree.enabled=false;
+              nearTree.render!.castShadows=this.quality==="high"||this.quality==="ultra";
+              this.forestBatches.push({coarse:tree,fine:nearTree,bounds});
+            }
+          }
         }
       }
+      this.updateForestLod(0);
       return;
     }
     const random = rng(406);
@@ -873,127 +918,55 @@ export class World {
    * All triangles are combined into one mesh / one dye material. */
   superGBlueDye() {
     this.blueBorderDye = true;
-    const p: number[] = [], indices: number[] = [], uv: number[] = [];
-    const addStroke = (
-      ax: number, az: number, bx: number, bz: number, width: number,
-    ) => {
-      const dx = bx - ax, dz = bz - az;
-      const distance = Math.max(0.001, Math.hypot(dx, dz));
-      const nx = (dz / distance) * width / 2;
-      const nz = (-dx / distance) * width / 2;
-      const corners: [number, number][] = [
-        [ax + nx, az + nz], [ax - nx, az - nz],
-        [bx + nx, bz + nz], [bx - nx, bz - nz],
-      ];
-      const n = p.length / 3;
-      for (const [x, z] of corners)
-        p.push(x, terrainHeight(x, z, this.course) + (activeVenetoTerrain()?0.022:0.064), z);
-      // Physical dye weave: 0.95m repeat, leaving fine atomized edges.
-      uv.push(0, az / 0.95, 1, az / 0.95,
-        0, az / 0.95 + distance / 0.95,
-        1, az / 0.95 + distance / 0.95);
-      indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
-    };
-    // Continuous joined ribbon follows the actual gate-centre trajectory.
-    // Every cross section shares vertices with its neighbours, no gaps.
-    if(activeVenetoTerrain()) {
-      const steps=Math.ceil(this.course.length/.18);
-      let distance=0,previousX=0,previousZ=0;
-      for(let i=0;i<=steps;i++){
-        const z=this.course.length*i/steps;
-        const line=raceSpline(this.course.gates,this.course.length,z);
-        const length=Math.hypot(1,line.slope);
-        const half=.19+.035*Math.sin(z*.43)+.018*Math.sin(z*1.17);
-        if(i)distance+=Math.hypot(line.x-previousX,z-previousZ);
-        previousX=line.x;previousZ=z;
+    const p:number[]=[], indices:number[]=[], uv:number[]=[], rgba:number[]=[];
+    const strokes=speedCourseDye(this.course,
+      (x,z)=>terrainHeight(x,z,this.course),z=>courseCenterX(z,this.course));
+    for(const stroke of strokes){
+      const base=p.length/3,points=stroke.points;
+      let distance=0;
+      for(let j=0;j<points.length;j++){
+        const a=points[Math.max(0,j-1)],b=points[Math.min(points.length-1,j+1)],c=points[j];
+        const dx=b.x-a.x,dz=b.z-a.z,length=Math.max(.001,Math.hypot(dx,dz));
+        if(j)distance+=Math.hypot(c.x-a.x,c.z-a.z);
+        const fade=Math.min(1,(j+1)/4,(points.length-j)/4);
         for(const side of [-1,1]){
-          const x=line.x+side*half/length,zz=z-side*half*line.slope/length;
-          p.push(x,terrainHeight(x,zz,this.course)+.025,zz);
-          uv.push(side<0?0:1,distance/.95);
+          const x=c.x+side*dz/length*c.width/2,z=c.z-side*dx/length*c.width/2;
+          p.push(x,terrainHeight(x,z,this.course)+(activeVenetoTerrain()?.032:.064),z);
+          uv.push(side<0?0:1,distance/1.6);
+          rgba.push(1,1,1,fade);
         }
-        if(i<steps){const a=i*2;indices.push(a,a+2,a+1,a+1,a+2,a+3);}
+        if(j<points.length-1){const n=base+j*2;indices.push(n,n+2,n+1,n+1,n+2,n+3);}
       }
     }
-    // Two blue outlines follow the *curving* piste, with organic width
-    // variations instead of mathematically-perfect fluorescent ribbons.
-    const dyeStep=activeVenetoTerrain()?0.35:2.3;
-    for (let z = 0; z < this.course.length; z += dyeStep) {
-      const next = Math.min(this.course.length, z + dyeStep);
-      for (const side of [-1, 1]) {
-        const offset = side * (this.course.width / 2 - 2.0);
-        const wobble = (value: number) =>
-          0.065 * Math.sin(value * 0.31 + side * 1.2) +
-          0.045 * Math.sin(value * 0.89 + side * 2.3);
-        const width = 0.24 +
-          0.07 * (1 + Math.sin(z * 0.29 + side)) / 2;
-        addStroke(
-          courseCenterX(z, this.course) + offset + wobble(z), z,
-          courseCenterX(next, this.course) + offset + wobble(next), next,
-          width,
-        );
-      }
+    const source=document.createElement("canvas");
+    source.width=128;source.height=256;
+    const ctx=source.getContext("2d")!,img=ctx.createImageData(128,256);
+    const random=rng(20261119);
+    for(let y=0;y<256;y++)for(let x=0;x<128;x++){
+      const i=(y*128+x)*4,g=random();
+      img.data[i]=Math.round(25+18*g);
+      img.data[i+1]=Math.round(87+32*g);
+      img.data[i+2]=Math.round(145+38*g);
+      img.data[i+3]=Math.round(230*blueDyeAlpha(x/127,y/255,g));
     }
-    // Blue transverse terrain-awareness strips before crest / compression
-    // and immediately around the takeoff, never on an unrelated straight.
-    for (const roller of activeVenetoTerrain()?[]:SUPER_G_ROLLERS) {
-      for (const shift of [-24, -10, 8, 23]) {
-        const z = roller.z + shift, cx = courseCenterX(z, this.course);
-        for (let i = 0; i < 24; i++) {
-          const x0 = cx - 17 + i * (34 / 24);
-          addStroke(x0, z, x0 + 34 / 24, z,
-            0.19 + 0.04 * Math.sin(i * 2.3));
-        }
-      }
-    }
-    // Parallel local guides on the outside of each gate, leading the
-    // skier's eyes into a medium/long racing turn.
-    for (const gate of activeVenetoTerrain()?[]:this.course.gates) {
-      for (const side of [-1, 1]) {
-        const a=gateWorld(gate,side*(gate.width/2+1.73),-5.5);
-        const b=gateWorld(gate,side*(gate.width/2+1.57),3.5);
-        addStroke(a.x,a.z,b.x,b.z,.28);
-      }
-    }
-    const source = document.createElement("canvas");
-    source.width = source.height = 128;
-    const ctx = source.getContext("2d")!;
-    const img = ctx.createImageData(128, 128);
-    const random = rng(20261119);
-    for (let y = 0; y < 128; y++)
-      for (let x = 0; x < 128; x++) {
-        const a = (y * 128 + x) * 4;
-        const edge = Math.min(1, Math.max(0, (Math.min(x, 127-x)-2-4*Math.sin(y*.19)-3*Math.cos(y*.43)) / 30));
-        const speckle = random();
-        const intensity = 0.78 + speckle * 0.22;
-        img.data[a] = Math.round(30 * intensity);
-        img.data[a + 1] = Math.round(108 * intensity);
-        img.data[a + 2] = Math.round(183 * intensity);
-        img.data[a + 3] = Math.round(
-          (speckle < 0.065 ? 0.18 : 0.58 + speckle * 0.42) *
-          (edge * edge) * 218,
-        );
-      }
-    ctx.putImageData(img, 0, 0);
-    const texture = new pc.Texture(this.app.graphicsDevice, {
-      name: "Original powder sprayed FIS-style blue dye", mipmaps: true,
+    ctx.putImageData(img,0,0);
+    const texture=new pc.Texture(this.app.graphicsDevice,{
+      name:"Original powder sprayed FIS-style blue dye",mipmaps:true,
     });
     texture.setSource(source);
-    texture.addressU = texture.addressV = pc.ADDRESS_REPEAT;
-    texture.anisotropy = 8;
+    texture.addressU=pc.ADDRESS_CLAMP_TO_EDGE;texture.addressV=pc.ADDRESS_REPEAT;
+    texture.anisotropy=ENVIRONMENT_PROFILES[this.quality].anisotropy;
     this.resources.push(texture);
-    const material = this.mat("Atomized blue piste marking", "#ffffff", 0, 0.30);
-    material.diffuseMap = texture;
-    material.opacityMap = texture;
-    material.opacityMapChannel = "a";
-    material.blendType = pc.BLEND_NORMAL;
-    material.depthWrite = false;
-    material.cull = pc.CULLFACE_NONE;
-    material.opacity = activeVenetoTerrain()?0.76:0.91;
-    material.update();
-    const mesh = meshEntity(this.app.graphicsDevice, this.root,
-      "FIS inspired sprayed blue piste edges gate approaches and jump lines",
-      p, indices, material, undefined, uv);
-    mesh.render!.castShadows = false;
+    const mat=this.mat("Atomized blue piste marking","#ffffff",0,.12);
+    mat.diffuseMap=texture;
+    mat.opacityMap=texture;mat.opacityMapChannel="a";
+    mat.opacityVertexColor=true;mat.opacityVertexColorChannel="a";
+    mat.blendType=pc.BLEND_NORMAL;mat.depthWrite=false;mat.cull=pc.CULLFACE_NONE;
+    mat.opacity=.86;mat.update();
+    const mesh=meshEntity(this.app.graphicsDevice,this.root,
+      "FIS inspired sprayed blue piste edges gate approaches and jump lines",p,indices,mat,rgba,uv);
+    mesh.render!.castShadows=false;
+    mesh.render!.receiveShadows=true;
   }
 
   superGMarkers() {
@@ -1570,7 +1543,19 @@ export class World {
       if (status[i] === "passed") g.tags.add("passed");
     });
   }
+  private updateForestLod(z:number) {
+    if(Math.abs(z-this.forestLastZ)<8)return;
+    this.forestLastZ=z;
+    const x=courseCenterX(z,this.course);
+    for(const batch of this.forestBatches){
+      const distance=forestBatchDistance(x,z,batch.bounds);
+      const detail=forestHighDetail(batch.fine.enabled,distance,this.quality);
+      batch.fine.enabled=detail;
+      batch.coarse.enabled=!detail;
+    }
+  }
   updateCortinaLights(skierZ: number) {
+    this.updateForestLod(skierZ);
     this.cortinaLightUpdate?.(skierZ);
   }
   getCortinaLightDiagnostics() {
@@ -1579,6 +1564,7 @@ export class World {
   destroy() {
     this.cortinaLightUpdate = null;
     this.cortinaLightDiagnostics = null;
+    this.forestBatches.length=0;
     this.realGateRigs.forEach((rig) => rig.destroy());
     this.root.destroy();
     this.resources.forEach((t) => t.destroy());

@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import { loadAmmoPhysics, AmmoGateSensors } from "./ammo-physics";
 import { Athlete } from "./athlete";
 import { World, configureWeather } from "./world";
@@ -234,6 +235,7 @@ export class Renderer {
     this.baseShadowResolution =
       quality === "ultra" ? 4096 : quality === "high" ? 2048 : 1024;
     this.sun.light!.shadowResolution = this.baseShadowResolution;
+    this.sun.light!.shadowDistance = ENVIRONMENT_PROFILES[quality].shadowDistance;
     const measured=!!activeVenetoTerrain();
     const day = cortinaLightingMode(window.location.search,measured) === "daylight";
     this.sun.light!.intensity = weather === "clear"

@@ -48,7 +48,7 @@ export class SnowEffects {
     app.root.addChild(this.root);
     this.measured = Boolean(activeVenetoTerrain());
     this.mat = material("Carved ski grooves", "#9bb4c1");
-    this.mat.opacity = this.measured ? 0.58 : 0.43;
+    this.mat.opacity = this.measured ? 0.48 : 0.43;
     this.mat.blendType = pc.BLEND_NORMAL;
     this.mat.depthWrite = false;
     this.mat.cull = pc.CULLFACE_NONE;
@@ -85,7 +85,7 @@ export class SnowEffects {
     trailMesh.update();
 
     this.ridgeMat = material("Raised fresh snow along ski edges", "#ecf5f7");
-    this.ridgeMat.opacity = 0.53;
+    this.ridgeMat.opacity = this.measured ? .62 : .53;
     this.ridgeMat.blendType = pc.BLEND_NORMAL;
     this.ridgeMat.depthWrite = false;
     this.ridgeMat.cull = pc.CULLFACE_NONE;
@@ -101,7 +101,7 @@ export class SnowEffects {
     ridgeMesh.update();
 
     this.sprayMat = material("Carving powder crystals", "#f0f7fa");
-    this.sprayMat.emissive.set(0.08, 0.1, 0.12);
+    this.sprayMat.emissive.set(0.035, 0.045, 0.055);
     this.sprayMat.cull = pc.CULLFACE_NONE;
     this.sprayMat.opacity = 0.86;
     this.sprayMat.blendType = pc.BLEND_NORMAL;
