@@ -45,22 +45,8 @@ export function gateSpacing(gates:readonly Gate[]) {
 export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"height">):Gate[] {
   const end=terrain.finishZ,first=55,last=end-38;
   if(last-first<42*33)throw new Error("Course too short for 43 safe SG gate groups");
-  const samples=[{z:first,s:0}];
-  for(let z=first;z<last;){
-    const previous=z;z=Math.min(last,z+2);
-    samples.push({z,s:samples.at(-1)!.s+Math.hypot(z-previous,terrain.center(z)-terrain.center(previous))});
-  }
-  const total=samples.at(-1)!.s;
-  const at=(s:number)=>{
-    let a=0,b=samples.length-1;
-    while(b-a>1){const m=(a+b)>>1;if(samples[m].s<=s)a=m;else b=m;}
-    const p=samples[a],q=samples[b];return p.z+(q.z-p.z)*(s-p.s)/(q.s-p.s);
-  };
   const flow=new Set([0,13,28,42]);
-  // Explicit course-setter rhythm: straighter start and finish, wider arcs
-  // in the open middle, tighter but not slalom-like traverses.
   const offsets=[0,-3,5,-6,7,-6,5,-7,8,-7,6,-5,4,0,-6,7,-9,8,-7,9,-8,7,-6,7,-8,6,-5,4,0,-6,7,-6,8,-7,6,-5,6,-7,6,-5,4,-3,0];
-  // A local average filters sharp OSM polyline kinks, not the physical terrain.
   const axis=(z:number)=>{
     let sum=0,weight=0;
     for(let d=-24;d<=24;d+=4){
@@ -69,27 +55,63 @@ export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"heig
     }
     return clamp(sum/weight,terrain.center(z)-12,terrain.center(z)+12);
   };
-  const gates:Gate[]=[];
-  for(let id=0;id<43;id++){
-    const nominal=at(total*id/42);
-    const lower=id?gates[id-1].z+33:first;
-    const upper=last-(42-id)*33;
-    const center=clamp(nominal,lower,upper);
-    let z=center,best=Infinity;
-    const width=7+0.5*Math.sin(id*.83);
-    for(let delta=-8;delta<=8;delta+=2){
-      const zz=clamp(center+delta,lower,upper);
-      if(id===0||id===42){z=id===0?first:last;break;}
-      const x=axis(zz)+offsets[id]*.65;
-      const h=terrain.height(x,zz);
-      const curvature=(terrain.height(x,zz-8)-2*h+terrain.height(x,zz+8))/64;
-      const cross=Math.abs(terrain.height(x-3,zz)-terrain.height(x+3,zz))/6;
-      const cost=Math.abs(curvature)*180+cross*1.5+Math.abs(delta)*.035;
-      if(cost<best){best=cost;z=zz;}
-    }
-    const x=axis(z)+offsets[id]*.65;
-    gates.push({id,x,z,width,turning:!flow.has(id),estimated:true});
+  // FIS 1001.2: course length is a measured distance, not a projected Z.
+  // Compute a 3D arc on the prepared piste, without stretching the DEM.
+  const steps=Math.ceil((last-first)/2);
+  const samples=Array.from({length:steps+1},(_,i)=>{
+    const z=first+(last-first)*i/steps,x=axis(z);
+    return {z,x,h:terrain.height(x,z),s:0};
+  });
+  for(let i=1;i<samples.length;i++){
+    const a=samples[i-1],b=samples[i];
+    b.s=a.s+Math.hypot(b.x-a.x,b.z-a.z,b.h-a.h);
   }
+  const total=samples[steps].s, mean=total/42;
+  // 45–60m is our design target, NOT a FIS minimum.
+  // Distribute all 42 intervals globally; independent +/-8m tweaks can
+  // create a short interval right next to a long one.
+  const weights=Array.from({length:42},(_,i)=>1+.08*Math.sin(i*.72)+.06*Math.sin(i*1.63));
+  const sum=weights.reduce((a,b)=>a+b,0);
+  const target=weights.map(w=>total*w/sum);
+  const minArc=Math.min(42,mean*.86);
+  const coords=(id:number,j:number)=>{
+    const z=samples[j].z,x=samples[j].x+offsets[id]*.65;
+    return {x,z,h:terrain.height(x,z)};
+  };
+  const costs=Array.from({length:43},()=>new Float64Array(steps+1).fill(Infinity));
+  const parents=Array.from({length:43},()=>new Int32Array(steps+1).fill(-1));
+  costs[0][0]=0;
+  let cumulative=0;
+  for(let id=1;id<43;id++){
+    cumulative+=target[id-1];
+    const current=samples.map((_,j)=>coords(id,j));
+    const previous=samples.map((_,j)=>coords(id-1,j));
+    for(let j=1;j<=steps;j++){
+      if(id===42&&j!==steps)continue;
+      if(id!==42&&Math.abs(samples[j].s-cumulative)>85)continue;
+      const p=current[j];
+      const curvature=(terrain.height(p.x,p.z-8)-2*p.h+terrain.height(p.x,p.z+8))/64;
+      const cross=Math.abs(terrain.height(p.x-3,p.z)-terrain.height(p.x+3,p.z))/6;
+      const site=Math.abs(curvature)*180+cross*1.5;
+      for(let k=j-1;k>=0;k--){
+        const gap=samples[j].s-samples[k].s;
+        if(gap>Math.max(100,mean*2.2))break;
+        if(gap<minArc||p.z-previous[k].z<33||!Number.isFinite(costs[id-1][k]))continue;
+        const q=previous[k],chord=Math.hypot(p.x-q.x,p.z-q.z,p.h-q.h);
+        const short=Math.max(0,45-chord);
+        const cost=costs[id-1][k]+site+((gap-target[id-1])/7)**2+(short/4)**2;
+        if(cost<costs[id][j]){costs[id][j]=cost;parents[id][j]=k;}
+      }
+    }
+  }
+  if(!Number.isFinite(costs[42][steps]))throw new Error("43 SG gates cannot meet the measured spacing constraints");
+  const stations=new Array<number>(43);
+  let index=steps;
+  for(let id=42;id>=0;id--){stations[id]=index;if(id)index=parents[id][index];}
+  const gates:Gate[]=stations.map((j,id)=>{
+    const p=coords(id,j);
+    return {id,x:p.x,z:p.z,width:7+.5*Math.sin(id*.83),turning:!flow.has(id),estimated:true};
+  });
   // Relax alternating centre placements where a macro bend already provides
   // a directional change. Preserve explicit turns on straight stretches.
   const original=gates.map(g=>g.x);

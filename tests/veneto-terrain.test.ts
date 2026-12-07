@@ -108,6 +108,9 @@ describe("Native Veneto geometry",()=>{
       if(i)expect(g.z-gates[i-1].z).toBeGreaterThanOrEqual(33-1e-8);
     }
     expect(gateSpacing(gates).slice(1).every(g=>g.turningPoleDistanceM!>=25)).toBe(true);
+    const gaps=gates.slice(1).map((g,i)=>Math.hypot(g.x-gates[i].x,g.z-gates[i].z,terrain.height(g.x,g.z)-terrain.height(gates[i].x,gates[i].z)));
+    expect(Math.min(...gaps)).toBeGreaterThan(40);
+    expect(gaps.reduce((a,b)=>a+b,0)/gaps.length).toBeGreaterThan(45);
   });
   it("rejects a course too short to fit 43 regulatory gate groups",()=>{
     const terrain=new VenetoTerrain(meta,values);

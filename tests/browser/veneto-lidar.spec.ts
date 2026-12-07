@@ -17,7 +17,8 @@ test("V4 course geometry and independent evidence",async ({page})=>{
         const u=pole(p,a),v=pole(g,b);return Math.hypot(u.x-v.x,u.z-v.z);
       }))):null;
       const h=terrainHeight(g.x,g.z,course);
-      return {id:i+1,x:g.x,z:g.z,elevation:2195+h,width:g.width,headingDeg:g.heading*180/Math.PI,minPoleGap:min,turning:g.turning,
+      const centerGap3D=p?Math.hypot(g.x-p.x,g.z-p.z,h-terrainHeight(p.x,p.z,course)):null;
+      return {id:i+1,x:g.x,z:g.z,elevation:2195+h,width:g.width,headingDeg:g.heading*180/Math.PI,minPoleGap:min,centerGap3D,turning:g.turning,
         grade:(terrainHeight(g.x,g.z-5,course)-terrainHeight(g.x,g.z+5,course))*10,
         crossfall:(terrainHeight(g.x+3,g.z,course)-terrainHeight(g.x-3,g.z,course))*100/6};
     });
@@ -29,7 +30,7 @@ test("V4 course geometry and independent evidence",async ({page})=>{
   });
   const dir="test-results/v4-course";mkdirSync(dir,{recursive:true});
   writeFileSync(dir+"/geometry.json",JSON.stringify(data,null,2));
-  writeFileSync(dir+"/gates.csv",["id,x_m,z_m,elevation_m,width_m,heading_deg,min_pole_gap_m,turning,grade_pct,crossfall_pct",...data.rows.map((r:any)=>[r.id,r.x,r.z,r.elevation,r.width,r.headingDeg,r.minPoleGap??"",r.turning,r.grade,r.crossfall].join(","))].join("\n"));
+  writeFileSync(dir+"/gates.csv",["id,x_m,z_m,elevation_m,width_m,heading_deg,min_pole_gap_m,center_gap_3d_m,turning,grade_pct,crossfall_pct",...data.rows.map((r:any)=>[r.id,r.x,r.z,r.elevation,r.width,r.headingDeg,r.minPoleGap??"",r.centerGap3D??"",r.turning,r.grade,r.crossfall].join(","))].join("\n"));
   const W=900,H=650;
   const minX=Math.min(...data.samples.map((p:any)=>p.x))-data.width/2-15;
   const maxX=Math.max(...data.samples.map((p:any)=>p.x))+data.width/2+15;
@@ -43,6 +44,7 @@ test("V4 course geometry and independent evidence",async ({page})=>{
   const px=(v:number)=>60+v/data.length*790,py=(h:number)=>60+(2195-h)/635*520;
   writeFileSync(dir+"/profile.svg",svg("Profil altimétrique V4 — altitude en mètres / station projetée",Array.from({length:7},(_,i)=>{const h=2195-i*100;return '<line x1="60" x2="850" y1="'+py(h)+'" y2="'+py(h)+'" stroke="#ccd4de"/><text x="8" y="'+(py(h)+4)+'" font-size="12">'+h+'</text>';}).join("")+
     '<polyline points="'+data.samples.map((p:any)=>px(p.z)+","+py(p.h)).join(" ")+'" fill="none" stroke="#196f9f" stroke-width="3"/>'+data.rows.map((r:any)=>'<circle cx="'+px(r.z)+'" cy="'+py(r.elevation)+'" r="2" fill="#c33232"/>').join("")));
+  await page.evaluate(()=> (window as any).__ski.start());
   for(const [name,index] of [["start",0],["schuss",4],["delta",13],["curvone",19],["scarpadon",23],["rumerlo",35],["finish",42]] as const){
     await page.evaluate(i=>{const api=(window as any).__ski,g=api.getCourse().gates[i];api.inspectScenery({...api.getState(),x:g.x,z:g.z,t:0,heading:g.heading,edge:0,height:0,tuck:0,fallen:0});},index);
     await page.waitForTimeout(300);
