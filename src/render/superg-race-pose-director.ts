@@ -23,6 +23,7 @@ import { PRO_POLE } from "./equipment-specs";
 import { gateCrashPose } from "./gate-crash-pose";
 import { humanRacerPose } from "./human-racer-pose";
 import { SuperGHumanReconstruction } from "./superg-human-reconstruction";
+import { raceArmTarget, elbowReachBounds, constrainRaceWrist } from "./race-arm-kinematics";
 import { prestartWarmup, type PrestartWarmup } from "./prestart-warmup";
 import {
   SuperGCompetitionPose,
@@ -106,6 +107,12 @@ export interface SGDirectorDiagnostics {
   rightWristWorld?: number[];
   leftHumanHandTargetErrorM?: number;
   rightHumanHandTargetErrorM?: number;
+  leftElbowFlexionDeg?: number;
+  rightElbowFlexionDeg?: number;
+  leftHandForwardM?: number;
+  rightHandForwardM?: number;
+  leftElbowWorld?: number[];
+  rightElbowWorld?: number[];
 }
 
 const clone = (v: pc.Vec3) => v.clone();
@@ -399,6 +406,8 @@ export class SuperGRacePoseDirector {
       const outward = side === "L" ? 1 : -1;
       const outside = pose.outsideSide === side ? 1 : 0;
       const inside = pose.outsideSide && !outside ? 1 : 0;
+      const foot = side === "L" ? pose.leftFoot : pose.rightFoot;
+      const supportBias = bounded((foot.visualLoad - .5) * 2, -1, 1) * (1 - flight);
       const push = pose.startPhase >= 0 && pose.startPhase < 2.1
         ? bounded(pose.startPoleImpulse, 0, 1) : 0;
       // The three departure pushes alternate arms: this is not the old
@@ -419,15 +428,15 @@ export class SuperGRacePoseDirector {
       const prestart=pose.startPhase<0;
       const lateral = outward * (prestart ? .175 : (
         .255 + .025 * load + .025 * landing - (this.garment ? .18 : .055) * tuck
-        + .015 * outside
+        + .015 * outside + .022 * supportBias * load
       ));
       const height = (prestart ? .205 : (
         .095 + (this.garment ? .155 : .064) * tuck - .025 * outside * load
-        + .025 * inside * release + .08 * stroke
+        + .025 * inside * release + .08 * stroke - .028 * supportBias * load
         + .095 * flight - .26 * finishHand
       )) + warmup.armOffsetY[i];
       const fore = (prestart ? .287 : (
-        .215 + .13 * tuck + .045 * outside * load
+        .215 + .13 * tuck + .045 * outside * load + .025 * supportBias * load
         + .045 * release - .16 * stroke + .11 * flight
         + .18 * finishHand
       )) + warmup.armForwardM[i];
@@ -435,13 +444,34 @@ export class SuperGRacePoseDirector {
         new pc.Vec3(lateral, height, fore)));
 
       const upperWorld = upper.getPosition();
+      // Preserve cinematic start, finish reach and human-v3 rollback. During
+      // racing, shoulder-relative targets prevent a deep bank from dragging
+      // the hands back down to the belt and flaring the elbows.
+      const raceBlend = this.reconstructionMode ? bounded((pose.startPhase - 2.1) / .6, 0, 1) * (1 - finish) : 0;
+      const raceArm = raceArmTarget({outward, tuck, engagement:load, supportBias, release, flight, landing});
+      const shoulderTarget = upperWorld.clone().add(yaw.transformVector(new pc.Vec3(
+        raceArm.lateral, raceArm.vertical, raceArm.forward)));
+      target.lerp(target.clone(), shoulderTarget, raceBlend);
       const upperRest = elbow.getLocalPosition().clone();
       const lowerRest = wrist.getLocalPosition().clone();
       const lenA = upperRest.length(), lenB = lowerRest.length();
-      const delta = target.clone().sub(upperWorld);
+      let delta = target.clone().sub(upperWorld);
+      const armBounds = elbowReachBounds(lenA,lenB);
       const minReach = Math.abs(lenA - lenB) + .024;
       const maxReach = lenA + lenB - .008;
-      const distance = bounded(delta.length(), minReach, maxReach);
+      const minLimited = minReach + (Math.max(minReach,armBounds.min)-minReach)*raceBlend;
+      const maxLimited = maxReach + (Math.min(maxReach,armBounds.max)-maxReach)*raceBlend;
+      if (raceBlend > 0) {
+        // Banking moves the two shoulders to very different world heights.
+        // Solve the intersection of elbow reach and the grip-height envelope,
+        // not an unconstrained shoulder target followed by a second clamp.
+        const pelvisFromShoulder = pelvis.y - upperWorld.y;
+        const wrist = constrainRaceWrist(delta.x,delta.y,delta.z,minLimited,maxLimited,
+          pelvisFromShoulder - .095,pelvisFromShoulder + .165);
+        delta.lerp(delta.clone(),new pc.Vec3(wrist.x,wrist.y,wrist.z),raceBlend);
+        target.copy(upperWorld).add(delta);
+      }
+      const distance = bounded(delta.length(), minLimited, maxLimited);
       const direction = normalized(delta, new pc.Vec3(0, -1, 0));
       const wristGoal = upperWorld.clone().add(
         direction.clone().mulScalar(distance));
@@ -450,8 +480,9 @@ export class SuperGRacePoseDirector {
       const bend = Math.sqrt(Math.max(0, lenA * lenA - along * along));
       // Elbow pole stays laterally outside the body and slightly behind.
       // Its projection removes twist if the shoulder changes with the tuck.
-      const pole = yaw.transformVector(new pc.Vec3(
-        outward * .75, -.12 - .11 * tuck, -.50 + .15 * flight));
+      const elbowPole = new pc.Vec3(outward * .75, -.12 - .11 * tuck, -.50 + .15 * flight);
+      elbowPole.lerp(elbowPole.clone(), new pc.Vec3(raceArm.bendX,raceArm.bendY,raceArm.bendZ),raceBlend);
+      const pole = yaw.transformVector(elbowPole);
       pole.sub(direction.clone().mulScalar(pole.dot(direction)));
       const bendDirection = normalized(pole, new pc.Vec3(outward, 0, 0));
       const elbowGoal = upperWorld.clone().add(
@@ -548,7 +579,8 @@ export class SuperGRacePoseDirector {
       const trailing = bounded(arm.trailing, 0, 1);
       const terrainTip = wristWorld.clone().add(
         backward.clone().mulScalar(.43 + .28 * trailing));
-      terrainTip.x += side === "L" ? .055 : -.055;
+      const lateral = new pc.Vec3(Math.cos(headingRad),0,-Math.sin(headingRad));
+      terrainTip.add(lateral.clone().mulScalar(side === "L" ? .055 : -.055));
       if (pose.airborne > .05) {
         // Pole and wrist fly together: never pin a pole to the snow midair.
         terrainTip.y = wristWorld.y - (.22 + .11 * pose.airborne);
@@ -569,7 +601,7 @@ export class SuperGRacePoseDirector {
       // behind the skier, while snow remains the actual contact plane.
       const plantedTip = wristWorld.clone().add(
         backward.clone().mulScalar(Math.max(.27, PRO_POLE.shaftLength * .48)));
-      plantedTip.x += side === "L" ? -.045 : .045;
+      plantedTip.add(lateral.clone().mulScalar(side === "L" ? -.045 : .045));
       plantedTip.y = terrainHeight(plantedTip.x, plantedTip.z, c) + .018;
       if (pose.airborne > .05) {
         plantedTip.copy(terrainTip);
@@ -745,6 +777,16 @@ export class SuperGRacePoseDirector {
       boneScaleError = Math.max(boneScaleError, scale.distance(joint.getLocalScale()));
     }
     const xyz = (node: pc.GraphNode) => { const v = node.getPosition(); return [v.x, v.y, v.z]; };
+    const arm = (side:SkiSide) => {
+      const shoulder=this.actor.joints[side+"UpperArm"], elbow=this.actor.joints[side+"Elbow"], wrist=this.actor.joints[side+"Wrist"];
+      if(!shoulder||!elbow||!wrist) return {flex:undefined,forward:undefined,elbow:[]};
+      const upper=elbow.getPosition().clone().sub(shoulder.getPosition());
+      const lower=wrist.getPosition().clone().sub(elbow.getPosition());
+      const displacement=wrist.getPosition().clone().sub(shoulder.getPosition());
+      const h=p.headingDeg/RAD;
+      return {flex:angleDegrees(upper,lower),forward:displacement.x*Math.sin(h)+displacement.z*Math.cos(h),elbow:xyz(elbow)};
+    };
+    const armL=arm("L"), armR=arm("R");
     return {
       physiology: this.signals, segmentErrorM, boneScaleError, cuffFlexDeg: [...this.cuffFlex],
       leftKneeFlexionDeg: left.flex, rightKneeFlexionDeg: right.flex,
@@ -763,6 +805,9 @@ export class SuperGRacePoseDirector {
         ? xyz(this.actor.joints.LWrist) : [],
       rightWristWorld: this.actor.joints.RWrist
         ? xyz(this.actor.joints.RWrist) : [],
+      leftElbowFlexionDeg:armL.flex,rightElbowFlexionDeg:armR.flex,
+      leftHandForwardM:armL.forward,rightHandForwardM:armR.forward,
+      leftElbowWorld:armL.elbow,rightElbowWorld:armR.elbow,
       leftHumanHandTargetErrorM:this.humanHandError[0],
       rightHumanHandTargetErrorM:this.humanHandError[1],
       phase: p.phase,

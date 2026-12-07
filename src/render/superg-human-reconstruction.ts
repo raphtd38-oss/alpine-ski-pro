@@ -59,7 +59,13 @@ export class SuperGHumanReconstruction {
     const flight = sat(Math.max(raw.airborne, frame.height > .06 ? 1 : 0));
     const landing = sat(raw.landing);
     const release = raw.phase === "release" || raw.phase === "transition";
-    const crossover = release ? smoothstep(.06, .85, Math.abs(raw.edgeRate)) : 0;
+    // Do not drop extension abruptly at the instant the skis pass flat.
+    // Fade the crossover out as the new edge and support build, and suppress
+    // it in flight/start/finish where independent choreography owns motion.
+    const rateBlend = smoothstep(.12, 1.15, Math.abs(raw.edgeRate));
+    const nearFlat = 1 - smoothstep(.12,.48,Math.abs(raw.edge));
+    const unloading = 1 - smoothstep(.08,.38,Math.abs(raw.outsideLoadFraction-.5));
+    const crossover = equipped && !starting ? sat(rateBlend * Math.max(release?1:0,nearFlat*unloading) * (1-flight) * (1-raw.finishReach)) : release ? smoothstep(.06,.85,Math.abs(raw.edgeRate)) : 0;
     const grip = sat(raw.engagement) * (1 - .62 * sat(raw.skid));
     const outsideLoad = clamp(raw.outsideLoadFraction, .5, .93);
     const force = sat(raw.lateralG / 2.1);
@@ -71,7 +77,8 @@ export class SuperGHumanReconstruction {
     const extension = sat(crossover + .85 * raw.startExtension);
     const push = pushing ? sat(raw.startPoleImpulse) : 0;
     const brace = prestart ? sat(raw.startBrace) : 0;
-    const compression = sat(.55 * commitment + .36 * landing + .18 * tuck
+    const suspension = clamp(frame.suspension ?? 0, -.04, .20);
+    const compression = sat(.55 * commitment + .36 * landing + .18 * tuck + 1.6 * suspension
       + .24 * push - .42 * extension);
     const sideSign = Math.sign(raw.edge);
     // The rigid two skis establish a stable stance. We never fake the
@@ -79,14 +86,14 @@ export class SuperGHumanReconstruction {
     // A loaded carve moves the hips inside the ski supports. The force ratio
     // sets the desired inclination, and the two-leg IK enforces reach.
     const equilibriumRad = Math.atan2(raw.lateralG, Math.max(.45, frame.pressure ?? 1));
-    const supportedBank = starting || !equipped ? 0 : sideSign * equilibriumRad * 180 / Math.PI * commitment;
+    const supportedBank = starting || !equipped ? 0 : -sideSign * equilibriumRad * 180 / Math.PI * commitment * (1 - flight);
     const inwardShift = equipped ? Math.sin(equilibriumRad) * commitment * outsideBias : 0;
     const target: Channels = {
       bank: clamp(raw.bankDeg * (.53 + .11 * force) + .32 * supportedBank, -53, 53),
       height: clamp(
         .984 - .085 * tuck - .055 * commitment - .055 * landing
-          - .042 * brace - .045 * push + .066 * extension
-          + .035 * flight - .025 * raw.finishReach, .805, 1.045),
+          - .042 * brace - .045 * push + .066 * extension - (equipped ? .48 * suspension : 0)
+          - (equipped ? .030 : -.035) * flight - .025 * raw.finishReach, .805, 1.045),
       side: clamp(raw.pelvisShiftM * (.64 + .14 * outsideBias) - sideSign * inwardShift * .20, -.38, .38),
       fore: clamp(-.023 - .042 * tuck - .019 * commitment
         - .028 * raw.finishReach, -.115, .01),
@@ -96,9 +103,9 @@ export class SuperGHumanReconstruction {
       // Hip hinging is the major source of aero tuck, not a folded upper back.
       torsoPitch: 14 + 18 * tuck + 7 * brace + 5 * push
         + 2 * commitment + 6 * raw.finishReach,
-      torsoRoll: clamp(-sideSign * commitment * (11 + 5 * force), -17, 17),
+      torsoRoll: clamp(sideSign * commitment * (11 + 5 * force), -17, 17),
       chestPitch: 2 + 5 * tuck + 2 * commitment,
-      chestRoll: clamp(-sideSign * commitment * 7, -9, 9),
+      chestRoll: clamp(sideSign * commitment * 7, -9, 9),
       headPitch: -clamp(6 + 9 * tuck + 3 * brace, 4, 20),
     };
     if (!this.channels || !Number.isFinite(dt) || dt > .25) {
