@@ -78,6 +78,9 @@ export interface SkierState extends SkiContactTelemetry {
   lastTakeoffZ: number;
   /** Damped landing compression after touchdown. */
   landingShock: number;
+  /** Remaining normal impact velocity-equivalent for compliant-load proxy.
+   * Internal fixed-step state; optional for legacy state fixtures. */
+  landingImpulseRemaining?: number;
   fallen: number;
   /** Fixed-step seconds since the severe (>45%) banner collision; -1 inactive. */
   gateCrashElapsed: number;

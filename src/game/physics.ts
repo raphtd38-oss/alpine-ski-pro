@@ -9,6 +9,7 @@ import {
 } from "./types";
 import { gradient, terrainHeight, courseCenterX } from "./course";
 import { shouldLaunchAtCrest } from "./superg";
+import { landingNormalImpact, landingAbsorptionStep } from "./landing-absorption";
 import { DISCIPLINE_PHYSICS, dragArea, outsideLoadTarget, type PhysicsDiscipline } from "./discipline-physics";
 import {
   nextSkid,
@@ -49,6 +50,7 @@ export const initialState = (): SkierState => ({
   verticalSpeed: 0,
   lastTakeoffZ: -1000,
   landingShock: 0,
+  landingImpulseRemaining: 0,
   fallen: 0,
   gateCrashElapsed: -1,
   gateCrashSide: 0,
@@ -257,6 +259,7 @@ export function stepPhysics(
   }
   s.jumpHeld = input.jump;
   if (s.height > 0 || takeoff) {
+    s.landingImpulseRemaining = 0;
     s.lateralAcceleration = 0;
     s.pressure = 0;
     s.normalAcceleration = 0;
@@ -282,11 +285,27 @@ export function stepPhysics(
       s.height = 0;
       const newSlope = gradient(s.x, s.z, c);
       const surfaceVy = newSlope[0] * s.vx + newSlope[1] * s.vz;
-      s.landingShock = clamp(
-        Math.abs(s.verticalSpeed - surfaceVy) / 11, 0, 1,
-      );
+      // Only a closing normal velocity creates impact, not a separating
+      // velocity or the vertical component caused solely by the piste grade.
+      const normalImpact = landingNormalImpact(s.verticalSpeed,surfaceVy,newSlope[0],newSlope[1]);
+      s.landingShock = clamp(normalImpact / 11,0,1);
+      s.landingImpulseRemaining = Math.min(11,normalImpact);
+      // Restore resting support in the very tick of touchdown; before this
+      // fix the feet touched snow while both force sensors still read zero.
+      s.normalAcceleration = 9.81 / Math.hypot(1,...newSlope);
+      s.pressure = smooth(0,clamp(s.normalAcceleration/9.81,0,2.8),16,dt);
       s.verticalSpeed = 0;
     }
+  }
+  // Approximate the impulse distributed through compliant boots and legs.
+  // This is a bounded normal-load/animation model; the particle's vertical
+  // position is already constrained by touchdown, so do not apply it again
+  // as an acceleration to the world trajectory.
+  if(s.height===0 && (s.landingImpulseRemaining ?? 0)>0){
+    const absorption=landingAbsorptionStep(s.landingImpulseRemaining ?? 0,dt);
+    s.landingImpulseRemaining=absorption.remaining;
+    s.normalAcceleration+=absorption.extraAcceleration;
+    s.pressure=clamp(s.pressure+(1-Math.exp(-16*dt))*absorption.extraAcceleration/9.81,0,2.8);
   }
   // Damped leg suspension driven by support and impact, independent of FPS.
   // The bounded spring is a compliant-body approximation, not extra propulsion.
