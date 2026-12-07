@@ -9,7 +9,8 @@ import {
 } from "./types";
 import { gradient, terrainHeight, courseCenterX } from "./course";
 import { shouldLaunchAtCrest } from "./superg";
-import { beginMajorCrash, CRASH_MAX_SECONDS, CRASH_SETTLE_SECONDS } from "./crash";
+import { beginMajorCrash, secondaryImpact, CRASH_MAX_SECONDS, CRASH_SETTLE_SECONDS } from "./crash";
+import { slideVelocity,netVelocity } from "./crash-slide";
 import { gateLocal, gateWorld } from "./gate-frame";
 import { BANNER_PANEL_WIDTH_M } from "./banner-contact";
 import {
@@ -74,6 +75,8 @@ export function stepPhysics(
   if (s.crashCause) {
     // Body slide, no steering, ski edge force, jump or automatic recovery.
     s.gateCrashElapsed += dt;
+    s.crashSecondaryCooldown=Math.max(0,(s.crashSecondaryCooldown??0)-dt);
+    s.crashSecondaryShock=(s.crashSecondaryShock??0)*Math.exp(-5*dt);
     s.fallen = CRASH_SETTLE_SECONDS;
     s.balance = 0;
     s.edge = s.edgeLeft = s.edgeRight = 0;
@@ -87,19 +90,24 @@ export function stepPhysics(
     const h = terrainHeight(s.x,s.z,c);
     const [gx,gz] = gradient(s.x,s.z,c);
     if (s.height <= 0) {
-      // Kinetic friction plus speed-dependent dissipative drag. A resting
-      // athlete stays down; the crash cannot become a new skiing session.
-      // Surface tangential gravity opposed by body/snow friction. Reduce
-      // residual motion progressively near the gameplay settle limit, rather
-      // than abruptly resetting a moving body at the end of the animation.
-      const k = 1 + 4/Math.max(.5,speed);
-      if (speed > .5) {
-        const fade=clamp((s.gateCrashElapsed-4.5)/3.3,0,1);
-        s.vx += (-gx*4*(1-fade) - (k+fade*3)*s.vx)*dt;
-        s.vz = Math.max(0,s.vz + (-gz*4*(1-fade)-(k+fade*3)*s.vz)*dt);
-      } else s.vx = s.vz = 0;
+      const v=slideVelocity(s.vx,s.vz,gx,gz,ice,depth,s.gateCrashElapsed,dt);
+      s.vx=v.vx;s.vz=v.vz;
     }
+    // A fallen athlete may briefly rebound uphill: race scoring is already
+    // stopped, so the active skier's positive-Z constraint does not apply.
+    const oldX=s.x,oldZ=s.z;
     s.x += s.vx*dt; s.z += s.vz*dt;
+    // The racing branch used to bypass ALL safety nets after the first fall.
+    // Keep the sliding body within the same curved piste envelope.
+    const centre=courseCenterX(s.z,c),bound=Math.max(.5,c.width/2-.7);
+    if(Math.abs(s.x-centre)>bound){
+      const side=Math.sign(s.x-centre)||1;
+      const slope=(courseCenterX(s.z+.5,c)-courseCenterX(s.z-.5,c));
+      const v=netVelocity(s.vx,s.vz,side,slope);
+      s.x=centre+side*(bound-.025);
+      s.vx=v.vx;s.vz=v.vz;
+      secondaryImpact(s,side,v.normal/18);
+    }
     const barrier=s.crashBarrier;
     if(barrier){
       const {gate,side,entry}=barrier;
@@ -114,10 +122,12 @@ export function stepPhysics(
         s.vx=tangent.x-gate.x;s.vz=tangent.z-gate.z;
       }
     }
-    s.distance += Math.hypot(s.vx,s.vz)*dt;
+    s.distance += Math.hypot(s.x-oldX,s.z-oldZ);
     if (s.height > 0) {
       s.height = Math.max(0,h+s.height+s.verticalSpeed*dt-4.905*dt*dt-terrainHeight(s.x,s.z,c));
-      s.verticalSpeed = s.height > 0 ? s.verticalSpeed-9.81*dt : 0;
+      const impact=s.verticalSpeed-9.81*dt;
+      if(s.height<=0)secondaryImpact(s,s.gateCrashSide,Math.max(0,-impact)/20);
+      s.verticalSpeed = s.height > 0 ? impact : 0;
     }
     s.heading += s.yawRate*dt;
     s.yawRate *= Math.exp(-2.2*dt);

@@ -82,12 +82,12 @@ export function snowPlumeSource(
 }
 
 /** Broad lateral powder cloud when the racer slides after a fabric crash. */
-export function crashSnowEnergy(gateCrashElapsed: number, speed?:number, severity=1): number {
+export function crashSnowEnergy(gateCrashElapsed: number, speed?:number, severity=1, secondaryShock=0): number {
   if(speed!==undefined){
     if(gateCrashElapsed<0 || !Number.isFinite(gateCrashElapsed+speed+severity) || speed<.5) return 0;
     const impact=Math.exp(-gateCrashElapsed*2.4)*clamp(severity,0,1);
     const slide=clamp(speed/17,0,1.3);
-    return (1.45*impact+.65)*slide;
+    return (1.45*impact+.65+clamp(secondaryShock,0,1)*.9)*slide;
   }
   if (!Number.isFinite(gateCrashElapsed) ||
     gateCrashElapsed < 0 || gateCrashElapsed > 2.1) return 0;

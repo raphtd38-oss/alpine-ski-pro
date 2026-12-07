@@ -6,6 +6,8 @@ import { detectBannerContact,BANNER_PANEL_WIDTH_M } from "../src/game/banner-con
 import { gateWorld } from "../src/game/gate-frame";
 import { Race,replayAt } from "../src/game/race";
 import { gateCrashPose } from "../src/render/gate-crash-pose";
+import { slideVelocity,netVelocity } from "../src/game/crash-slide";
+import type { Frame } from "../src/game/types";
 import { beginMajorCrash,contactLevel,crashSettled,poleApproachSpeed } from "../src/game/crash";
 const controls={steer:0,tuck:false,brake:false,jump:false};
 const gate={id:0,x:0,z:10,width:7.6};
@@ -131,5 +133,53 @@ describe("V4 collision integration",()=>{
     expect(Math.hypot(last.vx??0,last.vz??0)).toBeLessThan(.6);
     expect(gateCrashPose(s.gateCrashElapsed,1,.8,"banner").bodyRollDeg).toBeGreaterThan(70);
     expect(gateCrashPose(1,1,.8,"landing").bodyPitchDeg).not.toBe(gateCrashPose(1,1,.8,"edge").bodyPitchDeg);
+  });
+});
+
+describe("V4 secondary contacts and body slide",()=>{
+  it("dissipates energy on flat snow, slides farther on ice, never reverses due to friction",()=>{
+    const run=(ice:number,depth:number)=>{
+      let v={vx:8,vz:20},dist=0;
+      for(let i=0;i<240;i++){
+        const old=Math.hypot(v.vx,v.vz);
+        v=slideVelocity(v.vx,v.vz,0,0,ice,depth,i*FIXED_DT,FIXED_DT);
+        expect(Math.hypot(v.vx,v.vz)).toBeLessThanOrEqual(old+1e-9);
+        expect(v.vx).toBeGreaterThanOrEqual(0);expect(v.vz).toBeGreaterThanOrEqual(0);
+        dist+=Math.hypot(v.vx,v.vz)*FIXED_DT;
+      }return dist;
+    };
+    expect(run(1,0)).toBeGreaterThan(run(0,0));
+    expect(run(0,.8)).toBeLessThan(run(0,0));
+    expect(netVelocity(18,9,1,0)).toMatchObject({vx:-1.8,vz:6.48,normal:18});
+  });
+  it("cannot cross the curved safety boundary after an edge fall",()=>{
+    const s={...initialState(),z:20,vx:25,vz:15};
+    s.x=courseCenterX(s.z,course)+course.width/2-.8;
+    beginMajorCrash(s,"edge",1,.8);
+    for(let i=0;i<120*8;i++){
+      stepPhysics(s,controls,EQUIPMENT.SG,course,FIXED_DT,1,.6,0);
+      expect(Math.abs(s.x-courseCenterX(s.z,course))).toBeLessThanOrEqual(course.width/2-.7+1e-8);
+    }
+    expect(s.crashSecondaryImpacts).toBeGreaterThan(0);
+    expect(s.crashCause).toBe("edge");expect(crashSettled(s)).toBe(true);
+  });
+  it("a fallen skier strikes an untouched banner without restarting the DNF",()=>{
+    const sim=new PoleSimulation(course);
+    const {a,b}=cross(4.4,18);
+    beginMajorCrash(a,"edge",1,.8);a.gateCrashElapsed=.7;
+    Object.assign(b,a,{z:11});
+    sim.update(a,b,FIXED_DT);
+    expect(sim.lastBannerHit).toBe(true);expect(sim.lastBannerCrash).toBe(false);
+    expect(b.crashCause).toBe("edge");expect(b.gateCrashElapsed).toBe(.7);
+    expect(b.crashSecondaryImpacts).toBe(1);expect(b.crashBarrier).toBeDefined();
+    expect(b.z).toBeLessThan(10);expect(Math.hypot(b.vx,b.vz)).toBeLessThan(18);
+  });
+  it("does not anticipate the crash animation before the recorded contact",()=>{
+    const a:Frame={t:1,x:0,z:1,heading:0,edge:0,height:0,tuck:0,fallen:0,gateCrashElapsed:-1};
+    const b:Frame={...a,t:1.04,fallen:3.15,crashCause:"edge",gateCrashElapsed:.001,crashSecondaryImpacts:0};
+    const pre=replayAt([a,b],1.02)!;
+    expect(pre.crashCause).toBeUndefined();expect(pre.gateCrashElapsed).toBe(-1);expect(pre.fallen).toBe(0);
+    const hit=replayAt([a,b],1.04)!;
+    expect(hit.crashCause).toBe("edge");expect(hit.fallen).toBe(3.15);
   });
 });

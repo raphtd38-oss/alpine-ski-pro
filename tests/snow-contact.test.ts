@@ -44,6 +44,7 @@ describe("competition ski-to-snow contact", () => {
     expect(crashSnowEnergy(0)).toBeGreaterThan(1.5);
     expect(crashSnowEnergy(.7)).toBeGreaterThan(crashSnowEnergy(1.4));
     expect(crashSnowEnergy(2.2)).toBe(0);
+    expect(crashSnowEnergy(2.5,10,.8,.9)).toBeGreaterThan(crashSnowEnergy(2.5,10,.8,0));
     expect(crashSnowEnergy(.2,0,.8)).toBe(0);
     expect(crashSnowEnergy(2.8,12,.8)).toBeGreaterThan(0);
     expect(crashSnowEnergy(.2,20,1)).toBeGreaterThan(crashSnowEnergy(.2,10,.5));

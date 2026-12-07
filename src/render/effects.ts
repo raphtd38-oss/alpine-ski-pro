@@ -179,7 +179,7 @@ export class SnowEffects {
       this.lastSample = current;
     }
 
-    const crashEnergy = s.crashCause ? crashSnowEnergy(s.gateCrashElapsed,speed,s.gateCrashSeverity) : crashSnowEnergy(s.gateCrashElapsed);
+    const crashEnergy = s.crashCause ? crashSnowEnergy(s.gateCrashElapsed,speed,s.gateCrashSeverity,s.crashSecondaryShock) : crashSnowEnergy(s.gateCrashElapsed);
     const snow = sampleSnowSurface(s.x, s.z, this.c);
     const plumeIntensity = Math.max(
       (s.crashCause ? 0 : snowPlumeIntensity(s, speed)) *

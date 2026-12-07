@@ -32,7 +32,7 @@ const ease = (a: number, b: number, v: number) => {
 };
 
 export function gateCrashPose(
-  elapsed: number, side: number, severity = 1, cause?: CrashCause,
+  elapsed: number, side: number, severity = 1, cause?: CrashCause, secondaryShock=0,
 ): GateCrashPose {
   if (!Number.isFinite(elapsed) || elapsed < 0 ||
       (!cause && elapsed >= GATE_CRASH_DURATION_S)) {
@@ -53,17 +53,18 @@ export function gateCrashPose(
   // A hard forward landing briefly curls, then releases into a lateral slide.
   // Keeping the initial forward somersault angle forever drove the head into snow.
   const landingRelease=cause==="landing"?ease(.25,.68,elapsed):0;
+  const jolt=clamp(secondaryShock,0,1)*w;
   return {
     active: true,
     weight: w,
     bodyRollDeg: sign * (76 + 16 * force) * w,
     bodyPitchDeg: (cause === "landing" ? 42*(1-landingRelease)+8*landingRelease : cause === "edge" ? -32 : -12 - 13 * force) * w,
-    bodyYawDeg: sign * (cause === "pole" ? 42 : cause === "boundary" ? 55 : 18) * slide,
+    bodyYawDeg: sign * ((cause === "pole" ? 42 : cause === "boundary" ? 55 : 18) * slide+8*jolt),
     torsoPitchDeg: (14 + 18 * force) * w * (1-.75*landingRelease),
     pelvisDropM: (cause ? .30 + .16*force : .16 + .12 * force) * w,
     cameraLiftM: (cause ? .08 : .24) * w,
     snowSpray: Math.max(0, 1 - elapsed / 1.75) * (0.5 + force * 0.5),
-    armBrace: brace,
+    armBrace: Math.max(brace,.55*jolt),
     skiSplayDeg: 18 * slide * force,
   };
 }

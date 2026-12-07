@@ -86,6 +86,10 @@ export interface SkierState extends SkiContactTelemetry {
   crashCause?: CrashCause;
   /** Travel direction at impact, kept stable even when the torso tumbles. */
   crashTravelHeading?: number;
+  crashSecondaryImpacts?: number;
+  crashSecondaryShock?: number;
+  /** Internal contact debounce in seconds (not persisted). */
+  crashSecondaryCooldown?: number;
   /** Collision constraint for the sliding body, not the race/replay score. */
   crashBarrier?: {gate: Gate; side: number; entry: number};
   gateCrashElapsed: number;
@@ -111,6 +115,8 @@ export interface Frame extends Partial<SkiContactTelemetry> {
   poleImpactSide?: number;
   crashCause?: CrashCause;
   crashTravelHeading?: number;
+  crashSecondaryImpacts?: number;
+  crashSecondaryShock?: number;
   gateCrashElapsed?: number;
   gateCrashSide?: number;
   gateCrashSeverity?: number;

@@ -2,7 +2,7 @@ import { gateWorld, gateLocal } from "./gate-frame";
 import type { Course, SkierState } from "./types";
 import { clamp } from "./types";
 import { detectBannerContact } from "./banner-contact";
-import { beginMajorCrash, contactLevel, poleApproachSpeed, type ContactLevel } from "./crash";
+import { beginMajorCrash, secondaryImpact, contactLevel, poleApproachSpeed, type ContactLevel } from "./crash";
 
 /**
  * AlpIne Ski Pro — portes de Super-G souples (simulation 120 Hz).
@@ -173,8 +173,8 @@ export class PoleSimulation {
     // Speed-gate textile is a collision surface, not a transparent visual.
     // Hit is evaluated at its plane with continuous (swept) crossing.
     // A shallow impact bends the shafts; critical depth is a gameplay parameter.
-    const isAlreadyFalling = current.gateCrashElapsed >= 0;
-    if (!isAlreadyFalling && speed > 1.5) {
+    const isAlreadyFalling = Boolean(current.crashCause);
+    if ((!isAlreadyFalling || (current.gateCrashElapsed>.15 && !current.crashBarrier)) && speed > 1.5) {
       for (const gate of this.course.gates) {
         if (gate.z < Math.min(previous.z, current.z) - gate.width/2-2 ||
             gate.z > Math.max(previous.z, current.z) + gate.width/2+2) continue;
@@ -182,7 +182,7 @@ export class PoleSimulation {
         if (!banner) continue;
         const key = `${banner.gateId}:${banner.side}`;
         const firstTouch = !this.touchedBanners.has(key);
-        if (!firstTouch && !banner.crash) continue;
+        if (!firstTouch && (!banner.crash || isAlreadyFalling)) continue;
         this.touchedBanners.add(key);
         const p = this.poles.find((pole) =>
           pole.gate === banner.gateId && pole.side === banner.side);
@@ -211,9 +211,13 @@ export class PoleSimulation {
         }
 
         if (banner.crash) {
-          this.lastBannerCrash = true;
-          beginMajorCrash(current, "banner", banner.side,
-            Math.max(banner.penetration, banner.normalSpeed / 40));
+          if(isAlreadyFalling){
+            secondaryImpact(current,banner.side,Math.max(banner.penetration*.6,banner.normalSpeed/35));
+          }else{
+            this.lastBannerCrash = true;
+            beginMajorCrash(current, "banner", banner.side,
+              Math.max(banner.penetration, banner.normalSpeed / 40));
+          }
           // Resolve against the entry face, remove most normal momentum,
           // retain tangential inertia. Subsequent motion is a body slide.
           const entry=gateLocal(gate,previous).z <= -.04 ? -1 : 1;
@@ -229,8 +233,9 @@ export class PoleSimulation {
           const tangent=escapeSide*Math.min(speed*.60,escape+Math.max(0,escapeSide*v.x)*.55);
           const impulse=gateWorld(gate,tangent,entry*Math.min(.5,Math.abs(v.z)*.04));
           current.x=stop.x;current.z=stop.z;
-          current.vx=impulse.x-gate.x;
-          current.vz=Math.max(0,impulse.z-gate.z);
+          const retention=isAlreadyFalling?.65:1;
+          current.vx=(impulse.x-gate.x)*retention;
+          current.vz=(impulse.z-gate.z)*retention;
           break;
         }
       }
@@ -311,6 +316,17 @@ export class PoleSimulation {
         current.vx-=p.side*1.3;current.vz*=.72;
         this.lastContactLevel="violent";this.lastImpactKind="shin";this.lastImpactStrength=1;
         this.lastImpacts=Math.max(1,this.lastImpacts);p.impactHeight=.63;
+      }
+      // A sliding body can hit an untouched post without restarting its fall.
+      if(isAlreadyFalling && !current.crashBarrier && contact && !p.contact && distance<.48 && height<.85 && speed>2){
+        const impulse=clamp(speed*.18,0,3.8);
+        p.omegaX+=Math.cos(p.heading??0)*current.vz/speed*impulse/INNER_INERTIA;
+        p.omegaZ-=Math.cos(p.heading??0)*current.vx/speed*impulse/INNER_INERTIA;
+        p.clothEnergy=Math.max(p.clothEnergy,.5);p.tipAmp=Math.max(p.tipAmp,.12);
+        p.impactHeight=.45;p.recoilArmed=true;p.recoilStrength=.55;p.impacts++;
+        current.vx*=.78;current.vz*=.78;
+        secondaryImpact(current,p.side,speed/24);
+        this.lastImpacts++;this.lastImpactKind="shin";this.lastImpactStrength=.55;
       }
       p.contact = contact;
 

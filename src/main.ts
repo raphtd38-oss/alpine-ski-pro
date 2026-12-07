@@ -100,6 +100,8 @@ async function boot() {
     poleImpactSide: state.poleImpactSide,
     crashCause: state.crashCause,
     crashTravelHeading: state.crashTravelHeading,
+    crashSecondaryImpacts:state.crashSecondaryImpacts,
+    crashSecondaryShock:state.crashSecondaryShock,
     gateCrashElapsed: state.gateCrashElapsed,
     gateCrashSide: state.gateCrashSide,
     gateCrashSeverity: state.gateCrashSeverity,
@@ -110,7 +112,7 @@ async function boot() {
       ? race.phase === "countdown" ? -Math.max(0.001, race.countdown) :
         race.phase === "ready" ? -11 : race.launchTime : undefined,
     startGateAngle: startGateAngle(race.course.id, state.z, state.x),
-    finishReach: race.course.id === "SG"
+    finishReach: !state.crashCause && race.course.id === "SG"
       ? race.phase === "racing"
         ? finishReachAmount("SG", state.z, race.course.length,
           Math.hypot(state.vx, state.vz), state.fallen)
@@ -473,6 +475,8 @@ async function boot() {
             poleImpactSide: f.poleImpactSide ?? 0,
             crashCause: f.crashCause,
             crashTravelHeading: f.crashTravelHeading,
+            crashSecondaryImpacts:f.crashSecondaryImpacts,
+            crashSecondaryShock:f.crashSecondaryShock,
             gateCrashElapsed: f.gateCrashElapsed ?? -1,
             gateCrashSide: f.gateCrashSide ?? 0,
             gateCrashSeverity: f.gateCrashSeverity ?? 0,

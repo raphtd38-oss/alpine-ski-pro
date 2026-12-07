@@ -157,6 +157,8 @@ export class Race {
         poleImpactSide: s.poleImpactSide,
         crashCause: s.crashCause,
         crashTravelHeading: s.crashTravelHeading,
+        crashSecondaryImpacts:s.crashSecondaryImpacts,
+        crashSecondaryShock:s.crashSecondaryShock,
         gateCrashElapsed: s.gateCrashElapsed,
         gateCrashSide: s.gateCrashSide,
         gateCrashSeverity: s.gateCrashSeverity,
@@ -217,6 +219,7 @@ export function replayAt(frames: Frame[], time: number): Frame | null {
   const b = frames[lo],
     a = frames[Math.max(0, lo - 1)];
   const u = Math.max(0, Math.min(1, (time - a.t) / Math.max(1e-9, b.t - a.t)));
+  const beforeMajorImpact=!a.crashCause&&!!b.crashCause&&u<1-1e-9;
   return {
     ...interpolateSkiTelemetry(a, b, u),
     t: time,
@@ -239,8 +242,10 @@ export function replayAt(frames: Frame[], time: number): Frame | null {
     poleImpact: (a.poleImpact ?? 0) + ((b.poleImpact ?? 0) - (a.poleImpact ?? 0)) * u,
     poleImpactSide: b.poleImpactSide ?? a.poleImpactSide ?? 0,
     crashCause: a.crashCause ?? (u >= 1-1e-9 ? b.crashCause : undefined),
-    crashTravelHeading: a.crashTravelHeading ?? b.crashTravelHeading,
-    gateCrashElapsed: (a.gateCrashElapsed ?? -1) >= 0 &&
+    crashTravelHeading: beforeMajorImpact?undefined:a.crashTravelHeading ?? b.crashTravelHeading,
+    crashSecondaryImpacts:beforeMajorImpact?undefined:(u>=1-1e-9?b.crashSecondaryImpacts:a.crashSecondaryImpacts),
+    crashSecondaryShock:beforeMajorImpact?undefined:(a.crashSecondaryShock===undefined&&b.crashSecondaryShock===undefined?undefined:(a.crashSecondaryShock??0)+((b.crashSecondaryShock??0)-(a.crashSecondaryShock??0))*u),
+    gateCrashElapsed: beforeMajorImpact ? -1 : (a.gateCrashElapsed ?? -1) >= 0 &&
       (b.gateCrashElapsed ?? -1) >= 0
       ? (a.gateCrashElapsed ?? -1) +
         ((b.gateCrashElapsed ?? -1) - (a.gateCrashElapsed ?? -1)) * u
@@ -262,7 +267,7 @@ export function replayAt(frames: Frame[], time: number): Frame | null {
     pressure: (a.pressure ?? 1) + ((b.pressure ?? 1) - (a.pressure ?? 1)) * u,
     height: a.height + (b.height - a.height) * u,
     tuck: a.tuck + (b.tuck - a.tuck) * u,
-    fallen: a.fallen,
+    fallen: u>=1-1e-9?b.fallen:a.fallen,
   };
 }
 /** Display elapsed hundredths without ever rounding a second into "60.00". */

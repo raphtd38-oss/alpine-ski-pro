@@ -32,6 +32,7 @@ export function contactLevel(speed: number, normalSpeed: number, penetration: nu
 export function beginMajorCrash(s: SkierState, cause: CrashCause, side: number, severity: number): void {
   if (s.crashCause) return;
   s.crashCause = cause;
+  s.crashSecondaryImpacts=0; s.crashSecondaryShock=0; s.crashSecondaryCooldown=0;
   s.gateCrashElapsed = .001;
   s.gateCrashSide = side < 0 ? -1 : 1;
   s.gateCrashSeverity = clamp(severity, .5, 1);
@@ -47,4 +48,15 @@ export function beginMajorCrash(s: SkierState, cause: CrashCause, side: number, 
 export function crashSettled(s: SkierState): boolean {
   return !!s.crashCause && s.gateCrashElapsed >= CRASH_SETTLE_SECONDS &&
     s.height <= .001 && Math.hypot(s.vx,s.vz) < .6;
+}
+
+/** Secondary impact must never replace the first DNF cause or restart its timer. */
+export function secondaryImpact(s:SkierState,side:number,strength:number):boolean {
+  if(!s.crashCause || (s.crashSecondaryCooldown??0)>0 || strength<.06)return false;
+  const shock=clamp(strength,0,1);
+  s.crashSecondaryImpacts=(s.crashSecondaryImpacts??0)+1;
+  s.crashSecondaryShock=Math.max(s.crashSecondaryShock??0,shock);
+  s.crashSecondaryCooldown=.18;
+  s.yawRate=clamp(s.yawRate+(side<0?-1:1)*shock*2.6,-4.5,4.5);
+  return true;
 }
