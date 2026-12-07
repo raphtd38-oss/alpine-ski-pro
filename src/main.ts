@@ -605,8 +605,15 @@ async function boot() {
           });
           return { translation: [translation.x, translation.y, translation.z], rotations, weights };
         },
-        inspectPose: (frame: Frame | null) => { inspection = frame; inspecting = !!frame; sceneryInspection = false; paused = true; },
-        inspectScenery: (frame: Frame) => { inspection = frame; inspecting = sceneryInspection = true; paused = true; },
+        inspectPose: (frame: Frame | null, reset = false) => {
+          if (frame && reset) renderer.athlete.resetCompetitionPose();
+          inspection = frame; inspecting = !!frame; sceneryInspection = false; paused = true;
+        },
+        inspectScenery: (frame: Frame | null) => {
+          inspection = frame;
+          inspecting = sceneryInspection = !!frame;
+          paused = !!frame;
+        },
         getSceneryMaterials: () => ({
           venetoSnow: !!renderer.world.root.findByName("Veneto native LiDAR terrain"),
           venetoDistant: !!renderer.world.root.findByName("Veneto distant snow mountains"),

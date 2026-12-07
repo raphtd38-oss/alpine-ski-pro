@@ -28,7 +28,9 @@ test("full-speed left and right ski carve silhouette A/B",async({page})=>{
         edgeLeft:edge,edgeRight:edge,
         skiYawLeft:edge*.16,skiYawRight:edge*.16,
       };
-      await page.evaluate(f=>(window as any).__ski.inspectPose(f),f);
+      // Each static image measures the settled carve, not the two frames
+      // immediately after swapping from the opposite turn mid-carve.
+      await page.evaluate(f=>(window as any).__ski.inspectPose(f,true),f);
       await waitForGameFrame(page);
       const p=await page.evaluate(()=>(window as any).__ski.getAthletePose().competitionPose);
       expect(p.humanMode).toBe(true);
