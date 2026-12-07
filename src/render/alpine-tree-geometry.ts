@@ -109,3 +109,72 @@ export function appendSnowSpruce(mesh:TreeMesh,x:number,y:number,z:number,
   // Needle sprays interrupt the regular whorl edge in the closest view.
   if(detail>=4)appendAlpineTree(mesh,x,y,z,height,random,detail===5?5:3,false,false);
 }
+
+/** Foreground conifer: tapering woody trunk, individually staggered boughs,
+ * secondary foliage sprays and small snow caps. Same world-space root as LOD1.
+ * No large stacked discs and no extra entity per tree. All vertices are original.
+ */
+export function appendNaturalConifer(mesh:TreeMesh,x:number,y:number,z:number,
+ height:number,random:()=>number,detail:number,larch=false,pine=false):void {
+ const {p,i,colors}=mesh;
+ const add=(a:number,b:number,c:number,rgb:readonly number[])=>{
+   const n=p.length/3;p.push(a,b,c);colors.push(rgb[0],rgb[1],rgb[2],1);return n;
+ };
+ const angle=random()*Math.PI*2,leanX=(random()-.5)*height*.045,leanZ=(random()-.5)*height*.045;
+ const bark=[.22,.16,.11],green=[.055+random()*.035,.135+random()*.055,.08+random()*.035];
+ const sides=6, rings=5, trunk=p.length/3;
+ for(let j=0;j<=rings;j++){
+   const h=j/rings, radius=height*.018*Math.pow(1-h,.8)+height*.0015;
+   for(let k=0;k<sides;k++){
+     const a=angle+k*Math.PI*2/sides;
+     add(x+leanX*h+Math.cos(a)*radius,y+h*height,z+leanZ*h+Math.sin(a)*radius,
+       bark.map(v=>v*(.83+.24*(k%2))));
+   }
+ }
+ for(let j=0;j<rings;j++)for(let k=0;k<sides;k++){
+   const a=trunk+j*sides+k,b=trunk+j*sides+(k+1)%sides;
+   i.push(a,a+sides,b,b,a+sides,b+sides);
+ }
+ // Closed tapered foliage plume, with independently shaded underside and snow crown.
+ const spray=(cx:number,cy:number,cz:number,a:number,len:number,width:number,thick:number,snow:number)=>{
+   const dx=Math.cos(a),dz=Math.sin(a),mx=cx+dx*len*.46,mz=cz+dz*len*.46;
+   const shade=.83+random()*.24,tint=green.map(v=>v*shade);
+   const upper=[add(cx,cy,cz,tint),add(mx-dz*width,cy-len*.11,mz+dx*width,tint),
+     add(cx+dx*len,cy-len*.14,cz+dz*len,tint),add(mx+dz*width,cy-len*.11,mz-dx*width,tint)];
+   const top=add(mx,cy+thick,mz,snow>.65?[.76,.81,.82]:tint.map(v=>v*1.25));
+   const bottom=add(mx,cy-len*.11-thick*.65,mz,tint.map(v=>v*.60));
+   for(let k=0;k<4;k++){const a=upper[k],b=upper[(k+1)%4];i.push(a,b,top,b,a,bottom);}
+ };
+ const tiers=detail===5?11:8, arms=detail===5?7:5;
+ for(let j=0;j<tiers;j++){
+   const f=(j+1)/(tiers+1), h=(pine?.26:.12)+f*(pine?.66:.81);
+   const cy=y+h*height,cx=x+leanX*h,cz=z+leanZ*h;
+   const envelope=height*(pine?.32:.27)*Math.pow(1-h,pine?.55:.88);
+   for(let k=0;k<arms;k++){
+     if(random()<.13)continue;
+     const a=angle+j*2.399963+k*Math.PI*2/arms+(random()-.5)*.45;
+     const dx=Math.cos(a),dz=Math.sin(a),len=envelope*(.73+random()*.48);
+     // A slender woody branch core is visible through separate needles.
+     if(larch){
+       const r=height*.0025, n=p.length/3;
+       add(cx-dz*r,cy,cz+dx*r,bark);add(cx+dz*r,cy,cz-dx*r,bark);
+       add(cx+dx*len,cy-len*.16,cz+dz*len,bark);
+       add(cx,cy+r*2,cz,bark);i.push(n,n+1,n+2,n+1,n,n+3,n+3,n,n+2,n+1,n+3,n+2);
+       if(detail===5)for(const side of [-1,1]){
+         const a2=a+side*.65,xx=cx+dx*len*.5,zz=cz+dz*len*.5;
+         const n=p.length/3;add(xx,cy-len*.08,zz,bark);
+         add(xx+Math.cos(a2)*len*.42,cy-len*.12,zz+Math.sin(a2)*len*.42,bark);
+         add(xx,cy-len*.08+r,zz,bark);i.push(n,n+1,n+2,n+2,n+1,n);
+       }
+       continue;
+     }
+     spray(cx,cy,cz,a,len,len*.085,height*.011,random());
+     // Smaller alternating needles give a feathered rather than triangular outline.
+     for(const side of [-1,1])for(let q=1;q<=(detail===5?3:2);q++){
+       const f=q*.23, a2=a+side*(.66+random()*.35);
+       const l=len*(.55-f*.36)*(.8+random()*.25);
+       spray(cx+dx*len*f,cy-len*f*.12,cz+dz*len*f,a2,l,l*.19,height*.009,random()*.93);
+     }
+   }
+ }
+}

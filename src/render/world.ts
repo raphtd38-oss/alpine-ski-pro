@@ -1,6 +1,6 @@
 import { raceSpline } from "../game/race-spline";
 import { gateWorld } from "../game/gate-frame";
-import { appendAlpineTree, appendSnowSpruce } from "./alpine-tree-geometry";
+import { appendAlpineTree, appendSnowSpruce, appendNaturalConifer } from "./alpine-tree-geometry";
 import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
@@ -10,7 +10,7 @@ import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
 import { snowTexel } from "./snow-texture";
-import { ENVIRONMENT_PROFILES, winterSurface, forestEcology, limestoneTint, rockExposure } from "./environment-profile";
+import { ENVIRONMENT_PROFILES, winterSurface, forestEcology, limestoneTint, rockExposure, forestBatchDistance, forestHighDetail } from "./environment-profile";
 import { graniteTexel } from "./studio-rock-texel";
 import { gatePoleCanvas, gateBannerCanvas } from "./gate-textures";
 import { gateFlagFlutter } from "../game/gates-visual";
@@ -60,6 +60,8 @@ export class World {
     total: number; active: number; shadows: number;
     closestDistanceM: number; spotlights: boolean;
   }) | null = null;
+  private forestBatches: { coarse:pc.Entity; fine:pc.Entity; bounds:[number,number,number,number] }[]=[];
+  private forestLastZ=Infinity;
   blueBorderDye = false;
   constructor(
     public app: pc.Application,
@@ -548,9 +550,12 @@ export class World {
       const farSpacing={low:32,medium:26,high:22,ultra:18}[this.quality];
       const reach=ENVIRONMENT_PROFILES[this.quality].forestReach;
       for(let station=-60;station<this.course.length+100;station+=120){
-        const p:number[]=[],idx:number[]=[],cols:number[]=[];
-        for(const side of [-1,1]) {
-          for(let offset=this.course.width/2+7;offset<reach;){
+        for(const side of [-1,1]) for(const band of [0,1]) {
+          const coarse={p:[] as number[],i:[] as number[],colors:[] as number[]};
+          const fine={p:[] as number[],i:[] as number[],colors:[] as number[]};
+          const bounds:[number,number,number,number]=[Infinity,Infinity,-Infinity,-Infinity];
+          const nearLimit=this.course.width/2+130;
+          for(let offset=band===0?this.course.width/2+7:nearLimit;offset<(band===0?nearLimit:reach);){
             const near=offset<this.course.width/2+130;
             const step=near?spacing:farSpacing;
             for(let zz=station;zz<station+120;zz+=step){
@@ -576,17 +581,32 @@ export class World {
               const species=random();
               const larch=species<eco.larch, pine=!larch&&species<eco.larch+eco.pine;
               const height=(7+random()*12)*(.62+.38*eco.treeline)*(pine?.72:1);
-              appendSnowSpruce({p,i:idx,colors:cols},x,y-.20,z,height,random,near?nearDetail:1,larch,pine);
+              const seed=Math.floor(random()*4294967296);
+              // Independent geometry seeds keep placements stable when detail changes.
+              appendSnowSpruce(coarse,x,y-.20,z,height,rng(seed),1,larch,pine);
+              if(band===0&&this.quality!=="low"){
+                appendNaturalConifer(fine,x,y-.20,z,height,rng(seed),Math.max(3,nearDetail),larch,pine);
+                bounds[0]=Math.min(bounds[0],x-5);bounds[1]=Math.min(bounds[1],z-5);
+                bounds[2]=Math.max(bounds[2],x+5);bounds[3]=Math.max(bounds[3],z+5);
+              }
             }
             offset+=step;
           }
-        }
-        if(idx.length){
-          const tree=meshEntity(this.app.graphicsDevice,this.root,
-            "Batched spruce forest",p,idx,mat,cols);
-          tree.render!.castShadows=this.quality!=="low";
+          if(coarse.i.length){
+            const tree=meshEntity(this.app.graphicsDevice,this.root,
+              "Batched spruce forest",coarse.p,coarse.i,mat,coarse.colors);
+            tree.render!.castShadows=false;
+            if(fine.i.length){
+              const nearTree=meshEntity(this.app.graphicsDevice,this.root,
+                "Foreground natural conifers",fine.p,fine.i,mat,fine.colors);
+              nearTree.enabled=false;
+              nearTree.render!.castShadows=this.quality==="high"||this.quality==="ultra";
+              this.forestBatches.push({coarse:tree,fine:nearTree,bounds});
+            }
+          }
         }
       }
+      this.updateForestLod(0);
       return;
     }
     const random = rng(406);
@@ -1596,7 +1616,19 @@ export class World {
       if (status[i] === "passed") g.tags.add("passed");
     });
   }
+  private updateForestLod(z:number) {
+    if(Math.abs(z-this.forestLastZ)<8)return;
+    this.forestLastZ=z;
+    const x=courseCenterX(z,this.course);
+    for(const batch of this.forestBatches){
+      const distance=forestBatchDistance(x,z,batch.bounds);
+      const detail=forestHighDetail(batch.fine.enabled,distance,this.quality);
+      batch.fine.enabled=detail;
+      batch.coarse.enabled=!detail;
+    }
+  }
   updateCortinaLights(skierZ: number) {
+    this.updateForestLod(skierZ);
     this.cortinaLightUpdate?.(skierZ);
   }
   getCortinaLightDiagnostics() {
@@ -1605,6 +1637,7 @@ export class World {
   destroy() {
     this.cortinaLightUpdate = null;
     this.cortinaLightDiagnostics = null;
+    this.forestBatches.length=0;
     this.realGateRigs.forEach((rig) => rig.destroy());
     this.root.destroy();
     this.resources.forEach((t) => t.destroy());

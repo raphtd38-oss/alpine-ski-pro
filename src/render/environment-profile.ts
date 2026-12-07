@@ -42,3 +42,13 @@ export function rockExposure(edgeM: number, slope: number, relativeHeight: numbe
   const v=clamp((slope-threshold+.12)/.24);
   return clamp((edgeM-18)/20)*v*v*(3-2*v);
 }
+
+/** Camera/racer proximity to the nearest point of a forest batch in XZ. */
+export function forestBatchDistance(x:number,z:number,bounds:readonly [number,number,number,number]) {
+ const [minX,minZ,maxX,maxZ]=bounds;
+ return Math.hypot(Math.max(minX-x,0,x-maxX),Math.max(minZ-z,0,z-maxZ));
+}
+export function forestHighDetail(visible:boolean,distance:number,quality:Quality) {
+ const range={low:0,medium:95,high:155,ultra:230}[quality];
+ return range>0 && distance < range+(visible?24:-12);
+}
