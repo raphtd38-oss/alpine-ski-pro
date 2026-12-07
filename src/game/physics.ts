@@ -80,6 +80,10 @@ export function stepPhysics(
     s.skid = 1;
     s.pressure = s.normalForceLeft = s.normalForceRight = 0;
     s.lateralAcceleration = 0;
+    s.normalAcceleration=0; s.turnRadius=1e6;
+    s.poleImpact=Math.max(0,s.poleImpact-dt*4.5);
+    s.landingShock=Math.max(0,s.landingShock-dt*3.4);
+    s.chatter=smooth(s.chatter,0,8,dt);
     const h = terrainHeight(s.x,s.z,c);
     const [gx,gz] = gradient(s.x,s.z,c);
     if (s.height <= 0) {
@@ -114,8 +118,8 @@ export function stepPhysics(
     s.heading += s.yawRate*dt;
     s.yawRate *= Math.exp(-2.2*dt);
     s.skiYawLeft = s.heading-.15; s.skiYawRight = s.heading+.15;
-    s.slip = Math.hypot(s.vx,s.vz);
     if (s.gateCrashElapsed >= CRASH_MAX_SECONDS && s.height <= 0) s.vx = s.vz = 0;
+    s.slip = Math.hypot(s.vx,s.vz);
     return;
   }
   const lengthFactor = Math.sqrt(e.length / 1.65);

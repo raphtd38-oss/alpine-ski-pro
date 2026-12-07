@@ -471,12 +471,14 @@ export class Renderer {
       const side = (f.gateCrashSide ?? 1) < 0 ? -1 : 1;
       const approach = Math.min(1, crashElapsed / 0.55);
       const lateral = side * (3.35 + 0.9 * approach);
-      const sideVecX = Math.cos(f.heading);
-      const sideVecZ = -Math.sin(f.heading);
+      // Chase direction follows retained travel rather than the tumbling torso.
+      const travelHeading = speed > 1.5 ? Math.atan2(s.vx,s.vz) : f.heading;
+      const sideVecX = Math.cos(travelHeading);
+      const sideVecZ = -Math.sin(travelHeading);
       eye = new pc.Vec3(
-        f.x + sideVecX * lateral - Math.sin(f.heading) * 3.1,
+        f.x + sideVecX * lateral - Math.sin(travelHeading) * 3.1,
         terrainHeight(f.x, f.z, this.course) + 2.0,
-        f.z + sideVecZ * lateral - Math.cos(f.heading) * 3.1,
+        f.z + sideVecZ * lateral - Math.cos(travelHeading) * 3.1,
       );
       look = new pc.Vec3(f.x, y + 0.75, f.z + 0.4);
     }

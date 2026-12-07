@@ -2,7 +2,9 @@ import { describe,it,expect } from "vitest";
 import { initialState,stepPhysics,FIXED_DT } from "../src/game/physics";
 import { COURSES,EQUIPMENT,courseCenterX } from "../src/game/course";
 import { PoleSimulation } from "../src/game/poles";
-import { Race } from "../src/game/race";
+import { detectBannerContact,BANNER_PANEL_WIDTH_M } from "../src/game/banner-contact";
+import { gateWorld } from "../src/game/gate-frame";
+import { Race,replayAt } from "../src/game/race";
 import { gateCrashPose } from "../src/render/gate-crash-pose";
 import { beginMajorCrash,contactLevel,crashSettled } from "../src/game/crash";
 const controls={steer:0,tuck:false,brake:false,jump:false};
@@ -45,6 +47,27 @@ describe("V4 collision integration",()=>{
     sim.update(b.a,b.b,FIXED_DT);
     expect(b.b.crashCause).toBe("pole");
   });
+  it("detects parallel and rotated swept fabric contacts without penalizing an exterior brush",()=>{
+    const g={...gate,heading:.65};
+    const a={...initialState(),...gateWorld(g,3.8-.5,-.05),vx:20,vz:3};
+    const b={...a,...gateWorld(g,3.8+.65,-.05)};
+    expect(detectBannerContact(a,b,g)?.crash).toBe(true);
+    const far=cross(3.8+BANNER_PANEL_WIDTH_M+.2);
+    expect(detectBannerContact(far.a,far.b,gate)?.crash).toBe(false);
+    const high=cross(4.4);high.a.height=high.b.height=3;
+    expect(detectBannerContact(high.a,high.b,gate)).toBeNull();
+  });
+  it("detects a shin strike after the arm-contact latch at 120 Hz",()=>{
+    const sim=new PoleSimulation(course);
+    let s={...initialState(),x:3.8,z:8.8,vz:32};
+    for(let i=0;i<8;i++){
+      const a={...s};s.z+=s.vz*FIXED_DT;
+      sim.update(a,s,FIXED_DT);
+      if(s.crashCause)break;
+    }
+    expect(s.crashCause).toBe("pole");
+    expect(sim.lastContactLevel).toBe("violent");
+  });
   it("loss of balance at speed triggers permanent edge loss",()=>{
     const s={...initialState(),z:20,vx:18,vz:24,balance:0,skid:1};
     stepPhysics(s,controls,EQUIPMENT.SG,course,FIXED_DT);
@@ -75,6 +98,11 @@ describe("V4 collision integration",()=>{
     expect(race.phase).toBe("finished");expect(race.result?.valid).toBe(false);
     expect(race.result?.retirement).toBe("banner");
     expect(race.frames.some(f=>f.crashCause==="banner")).toBe(true);
+    expect(race.competitionTime).toBe(race.result?.time);
+    const last=race.frames.at(-1)!;
+    expect(last.t).toBeGreaterThan(race.competitionTime);
+    expect(replayAt(race.frames,last.t)?.crashCause).toBe("banner");
+    expect(Math.hypot(last.vx??0,last.vz??0)).toBeLessThan(.6);
     expect(gateCrashPose(s.gateCrashElapsed,1,.8,"banner").bodyRollDeg).toBeGreaterThan(70);
     expect(gateCrashPose(1,1,.8,"landing").bodyPitchDeg).not.toBe(gateCrashPose(1,1,.8,"edge").bodyPitchDeg);
   });

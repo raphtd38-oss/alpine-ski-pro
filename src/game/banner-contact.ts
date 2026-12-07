@@ -54,27 +54,31 @@ export function detectBannerContact(
       Math.min(a.z, b.z) > planeZ + BANNER_CONTACT_HALF_DEPTH_M)
     return null;
 
-  const dz = b.z - a.z;
-  let t = 0;
-  if (Math.abs(dz) > 1e-8) {
-    t = clamp((planeZ - a.z) / dz, 0, 1);
-  } else {
-    // A skier who moves sideways at the banner plane may also hit the cloth.
-    if (Math.abs(b.z - planeZ) > BANNER_CONTACT_HALF_DEPTH_M) return null;
-    t = 0.5;
-  }
-  const x = a.x + (b.x - a.x) * t;
-  const world=gateWorld(gate,x,planeZ);
-  const height = before.height + (after.height - before.height) * t;
-  if (height > BANNER_MAX_SKIER_HEIGHT_M) return null;
-
+  // Clip the swept segment to the contact slab, height and lateral envelope.
+  // Sampling only the plane midpoint misses motion parallel to the banner.
+  const clip = (lo:number, hi:number, origin:number, delta:number, min:number, max:number): [number,number] | null => {
+    if (Math.abs(delta)<1e-9) return origin>=min && origin<=max ? [lo,hi] : null;
+    const t0=(min-origin)/delta, t1=(max-origin)/delta;
+    const start=Math.max(lo,Math.min(t0,t1)), end=Math.min(hi,Math.max(t0,t1));
+    return start<=end ? [start,end] : null;
+  };
+  const slab=clip(0,1,a.z,b.z-a.z,planeZ-BANNER_CONTACT_HALF_DEPTH_M,planeZ+BANNER_CONTACT_HALF_DEPTH_M);
+  if(!slab) return null;
+  const vertical=clip(slab[0],slab[1],before.height,after.height-before.height,-Infinity,BANNER_MAX_SKIER_HEIGHT_M);
+  if(!vertical) return null;
   let best: BannerContact | null = null;
   for (const side of [-1, 1] as const) {
-    const innerX = side * gate.width / 2;
-    const fabricDepth = side * (x - innerX);
-    if (fabricDepth < -BANNER_GRAZE_REACH_M ||
-        fabricDepth > BANNER_PANEL_WIDTH_M + BANNER_GRAZE_REACH_M) continue;
-    const penetration = clamp(fabricDepth / BANNER_PANEL_WIDTH_M, 0, 1);
+    const start=side*a.x-gate.width/2, delta=side*(b.x-a.x);
+    const overlap=clip(vertical[0],vertical[1],start,delta,-BANNER_GRAZE_REACH_M,BANNER_PANEL_WIDTH_M+BANNER_GRAZE_REACH_M);
+    if(!overlap) continue;
+    const centre=clip(overlap[0],overlap[1],start,delta,0,BANNER_PANEL_WIDTH_M);
+    // Outer-edge brushes are arm contact, not a fictional 100% traversal.
+    // If the centre sweeps through the fabric, use its deepest valid point.
+    const t=centre ? (delta>=0?centre[1]:centre[0]) : (overlap[0]+overlap[1])*.5;
+    const fabricDepth=start+delta*t;
+    const penetration=centre ? clamp(fabricDepth/BANNER_PANEL_WIDTH_M,0,1):0;
+    const x=a.x+(b.x-a.x)*t;
+    const world=gateWorld(gate,x,planeZ);
     const body: ContactBody = penetration > .12 ? "torso" : "arm";
     const heading = gate.heading ?? 0;
     const vx = after.vx ?? 0, vz = after.vz ?? 0;

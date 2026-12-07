@@ -367,7 +367,7 @@ async function boot() {
         replaying ? replayTime : race.time,
         race.missed,
       );
-    ui.text("time", formatTime(replaying ? replayTime : race.time));
+    ui.text("time", formatTime(replaying ? replayTime : race.competitionTime));
     ui.text("speed", String(Math.round(Math.hypot(state.vx, state.vz) * 3.6)));
     const surface = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     ui.text("surface-label", snowLabel(surface));
@@ -394,6 +394,7 @@ async function boot() {
       "race-status",
       replaying
         ? "REPLAY"
+        : state.crashCause ? "ABANDON · CHUTE"
         : race.missed
           ? race.training
             ? "ENTRAÎNEMENT"
@@ -743,6 +744,8 @@ async function boot() {
           ...state,
           phase: race.phase,
           time: race.time,
+          competitionTime: race.competitionTime,
+          lastContactLevel: poles.lastContactLevel,
           gate: race.nextGate,
           missed: race.missed,
           paused,

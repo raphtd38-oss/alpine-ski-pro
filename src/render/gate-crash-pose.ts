@@ -47,7 +47,7 @@ export function gateCrashPose(
   const hit = ease(0.04, 0.62, elapsed);
   const recover = cause ? 1 : 1 - ease(1.86, 3.12, elapsed);
   const w = hit * recover;
-  const brace = ease(0, 0.12, elapsed) * (1 - ease(2.25, 3.12, elapsed));
+  const brace = ease(0, 0.12, elapsed) * (1 - ease(cause ? .85 : 2.25, cause ? 2.2 : 3.12, elapsed));
   const slide = ease(0.45, 0.85, elapsed) *
     (cause ? 1-.35*ease(2,3.2,elapsed) : 1 - ease(1.75, 2.7, elapsed));
   return {
@@ -57,8 +57,8 @@ export function gateCrashPose(
     bodyPitchDeg: (cause === "landing" ? 42 : cause === "edge" ? -32 : -12 - 13 * force) * w,
     bodyYawDeg: sign * (cause === "pole" ? 42 : cause === "boundary" ? 55 : 18) * slide,
     torsoPitchDeg: (14 + 18 * force) * w,
-    pelvisDropM: (0.16 + 0.12 * force) * w,
-    cameraLiftM: 0.24 * w,
+    pelvisDropM: (cause ? .30 + .16*force : .16 + .12 * force) * w,
+    cameraLiftM: (cause ? .08 : .24) * w,
     snowSpray: Math.max(0, 1 - elapsed / 1.75) * (0.5 + force * 0.5),
     armBrace: brace,
     skiSplayDeg: 18 * slide * force,

@@ -34,6 +34,8 @@ export class Race {
   result: Result | null = null;
   recordTimer = 0;
   private retirementTime: number | null = null;
+  /** Keep replay time monotonic during sliding, but freeze the official race clock. */
+  get competitionTime(): number {return this.retirementTime ?? this.time;}
   /** First photoelectric beam interruption, before the skier has fully passed. */
   finishBeamTime: number | null = null;
   finishBeamTriggeredBy: "hand" | "body" | null = null;
@@ -135,7 +137,8 @@ export class Race {
     }
     }
     this.recordTimer += timedDt;
-    if (this.recordTimer >= 1 / 30 || this.frames.length === 0) {
+    if (this.recordTimer >= 1 / 30 || this.frames.length === 0 ||
+      (!previous.crashCause && s.crashCause) || crashSettled(s)) {
       this.frames.push({
         ...skiTelemetry(s),
         t: this.time,
@@ -234,7 +237,7 @@ export function replayAt(frames: Frame[], time: number): Frame | null {
     chatter: (a.chatter ?? 0) + ((b.chatter ?? 0) - (a.chatter ?? 0)) * u,
     poleImpact: (a.poleImpact ?? 0) + ((b.poleImpact ?? 0) - (a.poleImpact ?? 0)) * u,
     poleImpactSide: b.poleImpactSide ?? a.poleImpactSide ?? 0,
-    crashCause: a.crashCause ?? (u >= 1 ? b.crashCause : undefined),
+    crashCause: a.crashCause ?? (u >= 1-1e-9 ? b.crashCause : undefined),
     gateCrashElapsed: (a.gateCrashElapsed ?? -1) >= 0 &&
       (b.gateCrashElapsed ?? -1) >= 0
       ? (a.gateCrashElapsed ?? -1) +

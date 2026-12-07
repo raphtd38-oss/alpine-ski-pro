@@ -14,3 +14,9 @@ Dernier commit de code au moment de ce journal: 76bb4c3f3a236c23b2c583d33ac0b41e
 3. Ajouter tests de contacts multiples, différents angles et vitesses, piquets extérieurs, impacts SL normaux, chutes dans chaque sens, replay complet. Améliorer le réalisme des poses, glissade et neige, envisager ragdoll articulé si faisable. Vérifier intégration avec v4/athlete-physics et v4/athlete-model sans toucher leurs branches.
 4. Récupérer captures/vidéos réelles de GitHub Actions (browser-evidence), consigner SHA et liens de runs/artifacts. Ne jamais présenter des preuves inexistantes comme acquises.
 5. À chaque itération, committer des changements cohérents sur cette branche et actualiser ce journal dans la même opération: date, fichiers, tests, résultats, défauts connus, prochaine action. Aucun secret, aucune fusion main, aucun Work/Codex/achat de crédits. Si accès ou CI bloqués, documenter précisément et laisser la branche reprenable.
+
+## Itération 2 — collision continue et rendu
+- Correction du balayage parallèle/oblique au fanion, contact extérieur non assimilé à 100 %, et escalade bras→tibia à 120 Hz même si le contact est déjà actif.
+- DNF: horloge officielle figée et replay final conservé; vitesse et sévérité pilotent la neige du corps; écartement différentiel des jambes, maintien des bâtons en main et caméra fondée sur le mouvement. Toujours animation procédurale, pas ragdoll complet.
+- Tests de balayage, contact progressif, arrêt, replay et neige ajoutés. Le test vidéo rend désormais les étapes intermédiaires. Les tests complets existants superg.spec.ts et veneto-lidar.spec.ts imposent déjà une descente sans porte manquée (42/43 portes suivant terrain), à conserver.
+- Vérification CI du commit précédent: en cours à la génération Veneto. Pas de preuve de réussite ni de captures. Réseau du conteneur indisponible (GitHub DNS), modifications réalisées via connecteur; exécution déléguée à GitHub Actions existante.

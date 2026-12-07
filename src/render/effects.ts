@@ -142,7 +142,7 @@ export class SnowEffects {
     dt = Math.min(0.1, Math.max(0, dt));
     const speed = Math.hypot(s.vx, s.vz);
     const grounded = s.height <= 0.005;
-    if (!active || !grounded) {
+    if (!active || !grounded || s.crashCause) {
       // Do not connect tracks across a jump or a restart.
       this.lastSample = null;
     } else if (
@@ -179,10 +179,10 @@ export class SnowEffects {
       this.lastSample = current;
     }
 
-    const crashEnergy = crashSnowEnergy(s.gateCrashElapsed);
+    const crashEnergy = s.crashCause ? crashSnowEnergy(s.gateCrashElapsed,speed,s.gateCrashSeverity) : crashSnowEnergy(s.gateCrashElapsed);
     const snow = sampleSnowSurface(s.x, s.z, this.c);
     const plumeIntensity = Math.max(
-      snowPlumeIntensity(s, speed) *
+      (s.crashCause ? 0 : snowPlumeIntensity(s, speed)) *
         (0.82 + 0.34 * snow.depth + 0.14 * snow.ice),
       crashEnergy * 1.55,
     );
@@ -217,8 +217,8 @@ export class SnowEffects {
             v.y += crashEnergy * 0.85;
           }
           const lateral = source.xOffsetM + (this.random() - .5) * .09;
-          const contact = feet?.[source.skiSide < 0 ? "left" : "right"];
-          const spread = contact ? lateral - source.skiSide * .18 : lateral;
+          const contact = s.crashCause ? undefined : feet?.[source.skiSide < 0 ? "left" : "right"];
+          const spread = s.crashCause ? (this.random()-.5)*.8 : contact ? lateral - source.skiSide * .18 : lateral;
           const x = (contact?.x ?? s.x) + Math.cos(s.heading) * spread;
           const z = (contact?.z ?? s.z) - Math.sin(s.heading) * spread;
           this.particles.push({

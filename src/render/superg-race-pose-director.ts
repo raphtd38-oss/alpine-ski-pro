@@ -686,7 +686,7 @@ export class SuperGRacePoseDirector {
     this.setPoles(pose, dt, c);
     if (crash.active) {
       // 3-stage World-Cup-style fall with the EXISTING 25-bone racer, not a
-      // stand-in model: hands brace, hips drop, skis skid away, then recover.
+      // stand-in model: hands brace, hips drop, skis skid away; major falls stay down.
       // Resolve the normal IK first, then add only visual tumble transforms.
       root.setPosition(
         f.x, ground + flight + 0.015 + crash.cameraLiftM, f.z,
@@ -700,16 +700,29 @@ export class SuperGRacePoseDirector {
         crash.bodyPitchDeg * 0.34, 180 + crash.bodyYawDeg,
         crash.bodyRollDeg,
       );
-      this.pelvis.setLocalPosition(
-        pose.pelvisShiftM,
-        pose.pelvisHeightM - crash.pelvisDropM,
-        pose.pelvisForeAftM,
-      );
+      // The hips are already solved in world space above. Preserve bind translation
+      // conventions instead of replacing their local X/Z with inverse signs.
+      const fallenHips=this.pelvis.getPosition().clone();
+      fallenHips.y=Math.max(ground+flight+.16,fallenHips.y-crash.pelvisDropM);
+      this.pelvis.setPosition(fallenHips);
       this.spine.setLocalEulerAngles(
         -pose.spinePitchDeg - crash.torsoPitchDeg,
         -pose.chestYawDeg * 0.15,
         pose.spineRollDeg,
       );
+      // Add differential leg reaction, not just a single rigid-body tilt.
+      if(f.crashCause){
+        const sign=(f.gateCrashSide??1)<0?-1:1;
+        for(const [side,leg] of Object.entries(this.bones)){
+          const lateral=side==="L"?-1:1;
+          const hip=leg.hip.getLocalRotation().clone();
+          const knee=leg.knee.getLocalRotation().clone();
+          const spread=new pc.Quat().setFromEulerAngles(0,lateral*crash.skiSplayDeg*.45,lateral*crash.skiSplayDeg*.55);
+          const flex=new pc.Quat().setFromEulerAngles(crash.weight*(lateral===sign?14:5),0,0);
+          leg.hip.setLocalRotation(hip.mul(spread));
+          leg.knee.setLocalRotation(knee.mul(flex));
+        }
+      }
       const brace = crash.armBrace;
       const left = this.actor.joints.LShoulder;
       const right = this.actor.joints.RShoulder;
@@ -721,6 +734,8 @@ export class SuperGRacePoseDirector {
         -pose.rightArm.shoulderPitchDeg - 24 * brace,
         0, pose.rightArm.shoulderRollDeg + 26 * brace,
       );
+      // Pole meshes live under the root, so reposition grips after the fall transforms.
+      this.setPoles(pose,dt,c);
     }
     this.actor.visualBank = pose.bankDeg + crash.bodyRollDeg;
     this.actor.visualEdge = pose.edge;

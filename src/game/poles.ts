@@ -2,7 +2,7 @@ import { gateWorld, gateLocal } from "./gate-frame";
 import type { Course, SkierState } from "./types";
 import { clamp } from "./types";
 import { detectBannerContact } from "./banner-contact";
-import { beginMajorCrash, contactLevel } from "./crash";
+import { beginMajorCrash, contactLevel, type ContactLevel } from "./crash";
 
 /**
  * AlpIne Ski Pro — portes de Super-G souples (simulation 120 Hz).
@@ -109,12 +109,15 @@ export class PoleSimulation {
   lastBannerSide = 0;
   lastBannerGate = -1;
   lastBannerPenetration = 0;
+  lastContactLevel: ContactLevel | null = null;
+  private readonly gatesById: Map<number,Course["gates"][number]>;
   private readonly touchedBanners = new Set<string>();
   readonly mass = 0.38;
   readonly spring = INNER_STIFFNESS;
   readonly damping = INNER_DAMPING;
 
   constructor(private readonly course: Course) {
+    this.gatesById=new Map(course.gates.map(g=>[g.id,g]));
     for (const gate of course.gates) {
       for (const side of [-1, 1]) {
         this.poles.push({
@@ -159,6 +162,7 @@ export class PoleSimulation {
     this.lastBannerSide = 0;
     this.lastBannerGate = -1;
     this.lastBannerPenetration = 0;
+    this.lastContactLevel = null;
 
     const step = clamp(dt, 0, 1 / 60);
     const travelX = current.x - previous.x;
@@ -187,17 +191,18 @@ export class PoleSimulation {
         this.lastBannerSide = banner.side;
         this.lastBannerGate = banner.gateId;
         this.lastBannerPenetration = banner.penetration;
+        this.lastContactLevel = banner.level;
         p.flattenHold = Math.max(p.flattenHold, banner.level === "light" ? .48 : .57);
-        p.clothEnergy = 1;
+        p.clothEnergy = Math.max(p.clothEnergy,banner.level==="light"?.55:1);
         p.tipAmp = Math.max(p.tipAmp, 0.17);
         p.impactHeight = 1.34;
         p.recoilArmed = true;
-        p.recoilStrength = Math.max(p.recoilStrength, 0.8);
+        p.recoilStrength = Math.max(p.recoilStrength, banner.level==="light"?.45:.8);
         // The inner pole flexes downhill. The cloth gives a delayed tug
         // on its partner. Flatten animation makes the tip touch the snow.
         p.omegaX += Math.max(2.4, Math.min(8.4, speed * 0.25));
         p.partnerOmegaX += 0.65;
-        current.poleImpact = Math.max(current.poleImpact, 0.84);
+        current.poleImpact = Math.max(current.poleImpact, banner.level==="light"?.36:.84);
         current.poleImpactSide = banner.side;
         if (banner.level === "medium" && firstTouch) {
           current.vx *= .94; current.vz *= .94;
@@ -216,7 +221,7 @@ export class PoleSimulation {
           const stop=gateWorld(gate,local.x,-.04 + entry*.20);
           current.crashBarrier={gate,side:banner.side,entry};
           const v=gateLocal(gate,{x:gate.x+current.vx,z:gate.z+current.vz});
-          const impulse=gateWorld(gate,v.x*.75-banner.side*2.6,-entry*Math.min(.5,Math.abs(v.z)*.04)*-1);
+          const impulse=gateWorld(gate,v.x*.75-banner.side*2.6,entry*Math.min(.5,Math.abs(v.z)*.04));
           current.x=stop.x;current.z=stop.z;
           current.vx=impulse.x-gate.x;
           current.vz=Math.max(0,impulse.z-gate.z);
@@ -246,12 +251,16 @@ export class PoleSimulation {
       // a visible touch in real play, so gates stayed perfectly straight.
       // The middle of a 7.6m gate remains completely collision-free.
       const contact = distance < 0.86 && height < 1.85;
+      const slalom = this.gatesById.get(p.gate)?.gateKind === "slalom";
+      const normal = Math.abs(Math.sin(p.heading??0)*current.vx+Math.cos(p.heading??0)*current.vz);
+      const kind: ImpactKind = distance < .26 && height < .8 ? "shin" : "arm";
+      const level = contactLevel(speed,normal,1-distance/.86,kind,"pole",slalom);
 
       if (
         contact && !p.contact && !current.crashCause && speed > 1.5 &&
         Math.hypot(p.angleX, p.angleZ) < 1.15
       ) {
-        const kind: ImpactKind = distance < 0.26 ? "shin" : "arm";
+        if (!this.lastContactLevel || this.lastContactLevel==="light") this.lastContactLevel=level;
         // Soft contact still sends a clearly visible bending wave along the
         // entire fiberglass rod; direct shin impacts remain the strongest.
         const grazing = clamp(1 - distance / 1.26, 0.30, 1);
@@ -283,18 +292,19 @@ export class PoleSimulation {
         );
         current.poleImpact = Math.max(current.poleImpact, strength);
         current.poleImpactSide = p.side;
-        const gate = this.course.gates.find(g => g.id === p.gate);
-        const normal = Math.abs(Math.sin(p.heading??0)*current.vx + Math.cos(p.heading??0)*current.vz);
-        const level = contactLevel(speed, normal, 1-distance/.86, kind, "pole", gate?.gateKind === "slalom");
-        if (level === "violent") {
-          beginMajorCrash(current,"pole",p.side,Math.max(.5,normal/38));
-          current.vx -= p.side*1.3;
-          current.vz *= .72;
-        }
+
         if (strength >= this.lastImpactStrength) {
           this.lastImpactKind = kind;
           this.lastImpactStrength = strength;
         }
+      }
+      // A shoulder can enter reach several ticks BEFORE a ski/tibia reaches the base.
+      // Do not suppress a later severe impact merely because contact is already latched.
+      if(contact && !current.crashCause && level==="violent" && Math.hypot(p.angleX,p.angleZ)<1.15){
+        beginMajorCrash(current,"pole",p.side,Math.max(.5,normal/38));
+        current.vx-=p.side*1.3;current.vz*=.72;
+        this.lastContactLevel="violent";this.lastImpactKind="shin";this.lastImpactStrength=1;
+        this.lastImpacts=Math.max(1,this.lastImpacts);p.impactHeight=.63;
       }
       p.contact = contact;
 
@@ -318,7 +328,7 @@ export class PoleSimulation {
       );
       const outerHeight = previous.height +
         outerFraction * (current.height - previous.height);
-      const outerContact = this.course.gates.find(g=>g.id===p.gate)?.gateKind !== "slalom" && outerDistance < 0.80 && outerHeight < 1.85;
+      const outerContact = !slalom && outerDistance < 0.80 && outerHeight < 1.85;
       if (
         outerContact && !p.partnerContact && !current.crashCause && speed > 1.5 &&
         Math.hypot(p.partnerAngleX, p.partnerAngleZ) < 0.95
@@ -345,6 +355,13 @@ export class PoleSimulation {
           this.lastImpactKind = "arm";
           this.lastImpactStrength = strength;
         }
+      }
+      if(outerContact && !current.crashCause && outerHeight<.8 && Math.hypot(p.partnerAngleX,p.partnerAngleZ)<.95 &&
+        contactLevel(speed,normal,1-outerDistance/.80,"shin","pole")==="violent"){
+        beginMajorCrash(current,"pole",p.side,Math.max(.5,normal/38));
+        current.vx+=p.side*1.3;current.vz*=.72;
+        this.lastContactLevel="violent";this.lastImpactKind="shin";this.lastImpactStrength=1;
+        this.lastImpacts=Math.max(1,this.lastImpacts);p.impactHeight=.63;
       }
       p.partnerContact = outerContact;
 
