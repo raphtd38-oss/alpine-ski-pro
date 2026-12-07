@@ -75,7 +75,7 @@ export class Renderer {
     this.app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
     this.app.setCanvasResolution(pc.RESOLUTION_AUTO);
     device.maxPixelRatio = Math.min(window.devicePixelRatio, 1.5);
-    const lightingMode = cortinaLightingMode(window.location.search);
+    const lightingMode = cortinaLightingMode(window.location.search,!!activeVenetoTerrain());
     this.app.scene.ambientLight = color(
       lightingMode === "daylight" ? "#9eafbf" : "#65798f"
     );
