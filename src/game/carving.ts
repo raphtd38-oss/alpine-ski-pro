@@ -34,3 +34,26 @@ export const softSnowGripFactor = (depth: number): number =>
 
 export const softSnowDrag = (depth: number, speed: number): number =>
   clamp(depth, 0, 1) * (0.028 + 0.0009 * Math.max(0, speed));
+
+/** A passive horizontal contact approximation must not propel the athlete.
+ * Remove only the component that would do positive work on the velocity;
+ * resistive and perpendicular components remain intact. This is not a full
+ * 3D ski-snow constraint or a model of active athlete pumping. */
+export function passiveSnowReaction(vx:number,vz:number,ax:number,az:number):[number,number] {
+  const power=vx*ax+vz*az;
+  if(power<=0)return [ax,az];
+  const speed2=vx*vx+vz*vz;
+  if(speed2<1e-12)return [0,0];
+  const parallel=power/speed2;
+  return [ax-parallel*vx,az-parallel*vz];
+}
+
+/** Plan-view curvature radius in metres, from actual velocity and its change.
+ * Separate from the legacy ski-contact v²/|lateralReaction| proxy: gravity,
+ * heading/slip and other forces can also curve the trajectory. */
+export function horizontalPathRadius(vx:number,vz:number,ax:number,az:number):number {
+  const speed=Math.hypot(vx,vz);
+  if(speed<.1)return 1e6;
+  const cross=Math.abs(vz*ax-vx*az);
+  return cross<1e-8?1e6:Math.min(1e6,speed*speed*speed/cross);
+}

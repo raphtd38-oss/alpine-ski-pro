@@ -1,4 +1,5 @@
 import {describe,it,expect} from "vitest";
+import {horizontalPathRadius} from "../src/game/carving";
 import {DISCIPLINE_PHYSICS, outsideLoadTarget, dragArea} from "../src/game/discipline-physics";
 import {FIXED_DT, initialState, stepPhysics, SKIER_MASS_KG} from "../src/game/physics";
 import {COURSES,EQUIPMENT} from "../src/game/course";
@@ -39,7 +40,7 @@ describe("V4 force-driven athlete",()=>{
   it("runs the complete schematic Cortina course at 120 Hz and reports the measured simulation",()=>{
     const c=COURSES.SG,e=EQUIPMENT.SG,s=initialState();
     let gate=0,ticks=0,flightTicks=0,falls=0,peakSpeed=0,peakLateral=0,peakNormal=0,minRadius=1e6;
-    let peakLoad=.5, maxLoadError=0,peakAcceleration=0; let lastFallen=0;
+    let peakLoad=.5, maxLoadError=0,peakAcceleration=0,minimumPathRadius=1e6; let lastFallen=0;
     for(;ticks<120*240 && s.z<c.length;ticks++){
       while(gate<c.gates.length && s.z>c.gates[gate].z)gate++;
       const u=raceLineControls(s,c,gate), vx=s.vx,vz=s.vz;
@@ -47,6 +48,7 @@ describe("V4 force-driven athlete",()=>{
       const speed=Math.hypot(s.vx,s.vz);
       peakSpeed=Math.max(peakSpeed,speed);
       peakAcceleration=Math.max(peakAcceleration,Math.hypot(s.vx-vx,s.vz-vz)/FIXED_DT);
+      if(speed>10&&Math.hypot(vx,vz)>10&&!s.fallen&&s.height===0)minimumPathRadius=Math.min(minimumPathRadius,horizontalPathRadius(vx,vz,(s.vx-vx)/FIXED_DT,(s.vz-vz)/FIXED_DT));
       peakLateral=Math.max(peakLateral,Math.abs(s.lateralAcceleration));
       peakNormal=Math.max(peakNormal,s.normalAcceleration);
       if(s.height>0)flightTicks++;
@@ -60,10 +62,11 @@ describe("V4 force-driven athlete",()=>{
     }
     console.info("V4 Cortina diagnostic",JSON.stringify({seconds:ticks*FIXED_DT,finishZ:s.z,courseLength:c.length,
       peakSpeedKmh:peakSpeed*3.6,peakLateralMps2:peakLateral,peakNormalMps2:peakNormal,
-      peakHorizontalAccelerationMps2:peakAcceleration,minimumContactRadiusM:minRadius,
+      peakHorizontalAccelerationMps2:peakAcceleration,minimumContactRadiusM:minRadius,minimumPathRadiusM:minimumPathRadius,
       peakOutsideFraction:peakLoad,flightSeconds:flightTicks*FIXED_DT,fallEpisodes:falls,forceSplitErrorN:maxLoadError}));
     expect(s.z).toBeGreaterThanOrEqual(c.length);
     expect(peakSpeed).toBeGreaterThan(15);expect(peakSpeed).toBeLessThan(60);
     expect(peakLoad).toBeGreaterThan(.55);expect(maxLoadError).toBeLessThan(1e-8);
+    expect(minimumPathRadius).toBeGreaterThan(1);expect(minimumPathRadius).toBeLessThan(200);
   });
 });

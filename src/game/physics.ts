@@ -12,6 +12,7 @@ import { shouldLaunchAtCrest } from "./superg";
 import { DISCIPLINE_PHYSICS, dragArea, outsideLoadTarget, type PhysicsDiscipline } from "./discipline-physics";
 import {
   nextSkid,
+  passiveSnowReaction,
   pressureGripFactor,
   skidGripFactor,
   softSnowDrag,
@@ -189,10 +190,14 @@ export function stepPhysics(
       gripLimit,
     );
     const totalLateral = clamp(lateral + alignment, -gripLimit, gripLimit);
-    ax += nx * totalLateral * contact;
-    az += nz * totalLateral * contact;
+    // Prevent the steering reaction from injecting translational energy.
+    // Gravity and explicit start impulses can accelerate the athlete; passive
+    // snow cannot. Keep the existing grip budget and report the applied force.
+    const [snowAx,snowAz] = passiveSnowReaction(s.vx,s.vz,nx*totalLateral*contact,nz*totalLateral*contact);
+    ax += snowAx;
+    az += snowAz;
     s.lateralAcceleration = smooth(
-      s.lateralAcceleration, totalLateral * contact, 17, dt);
+      s.lateralAcceleration, snowAx*nx+snowAz*nz, 17, dt);
     // When edge demand exceeds grip, part of the intended carve becomes a
     // controlled lateral skid. It costs speed and is audible/visible to players.
     // The grip budget caps lateral force rather than rotating the velocity.
