@@ -58,8 +58,10 @@ test("measured course: descent, natural flight, landing and timed runout", async
       if(airborne&&s.height<=.005){airborne=false;landings++;}
     }
     const final=api.getState();
-    const timing=await import(/* @vite-ignore */ "/src/game/finish-timing.ts");
-    const terrain=await import(/* @vite-ignore */ "/src/game/course.ts");
+    const timingPath="/src/game/finish-timing.ts";
+    const timing=await import(/* @vite-ignore */ timingPath);
+    const coursePath="/src/game/course.ts";
+    const terrain=await import(/* @vite-ignore */ coursePath);
     const geometry=timing.finishGeometry(c);
     const finishDiagnostic={geometry,x:final.x,z:final.z,heading:final.heading,height:final.height,
       snow:terrain.terrainHeight(final.x,geometry.z,c),beamA:timing.beamY(c,final.x,"a"),

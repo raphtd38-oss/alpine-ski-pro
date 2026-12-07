@@ -40,3 +40,6 @@ Any new chat can read this document plus docs/v4-finish.md, PR #79 comments, bra
 
 ## Checkpoint: measured finish photocell clearance (integration QA)
 2026-12-07 | parent e993cd8e8d68a092532cdf6bbdf787bbcd14b00d | CI 47894180557: 256 unit tests pass; measured 43/43 gates, finishBeamTime null, 19 browser tests pass and 1 fails. Native crossfall may obstruct or vertically offset straight optical chord. Candidate raises both housings by measured maximum convex cross-section deviation, caches geometry, adds anatomically bounded shin/knee/hip contacts, extends padded posts, and logs measured finish geometry with the original failing assertion intact. No timing fallback is faked. New CI required; if actual cross-section cannot accommodate optical height, coordinate local grooming with course branch. No merge to main.
+
+## Checkpoint: restore browser diagnostic compilation
+2026-12-07 20:00 UTC | parent 14fc19587626c6358b8ba5d03d71638fa68e4cfd | CI 47903867687: 257/257 unit tests passed, build failed TS2307 in veneto-lidar.spec.ts lines 61–62 (browser-only absolute imports). Use variable dynamic imports, matching existing Playwright pattern; no assertions changed. Browser not executed on parent. Next: verify measured diagnostic and optical contact, then runout. No merge.
