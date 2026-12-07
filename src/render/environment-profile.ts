@@ -35,3 +35,10 @@ export function limestoneTint(x: number, y: number, z: number, broad: number, fi
   const stone = .46 + .19 * broad + .08 * fine + .10 * Math.sin(bed) - .13 * seam - .09 * fracture;
   return [clamp(stone * 1.03), clamp(stone * .96), clamp(stone * .88)] as const;
 }
+
+/** Soft visual exposure mask; the geometry and collision raster remain untouched. */
+export function rockExposure(edgeM: number, slope: number, relativeHeight: number, noise: number) {
+  const threshold = relativeHeight > -160 ? .47 + noise * .29 : .60 + noise * .32;
+  const v=clamp((slope-threshold+.12)/.24);
+  return clamp((edgeM-18)/20)*v*v*(3-2*v);
+}

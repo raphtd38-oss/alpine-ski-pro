@@ -21,3 +21,13 @@ describe("alpine spruce geometry",()=>{
     }
   });
 });
+it("varies pine and spruce crowns without invalid indices",()=>{
+  const spruce:TreeMesh={p:[],i:[],colors:[]},pine:TreeMesh={p:[],i:[],colors:[]};
+  appendSnowSpruce(spruce,0,0,0,12,sample(),4);
+  appendSnowSpruce(pine,0,0,0,12,sample(),4,false,true);
+  expect(pine.p).not.toEqual(spruce.p);
+  for(const tree of [spruce,pine]){
+    expect(tree.colors.length).toBe(tree.p.length/3*4);
+    expect(tree.i.every(i=>i>=0&&i<tree.p.length/3)).toBe(true);
+  }
+});

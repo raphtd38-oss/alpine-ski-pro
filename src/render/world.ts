@@ -10,7 +10,7 @@ import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
 import { snowTexel } from "./snow-texture";
-import { ENVIRONMENT_PROFILES, winterSurface, forestEcology, limestoneTint } from "./environment-profile";
+import { ENVIRONMENT_PROFILES, winterSurface, forestEcology, limestoneTint, rockExposure } from "./environment-profile";
 import { graniteTexel } from "./studio-rock-texel";
 import { gatePoleCanvas, gateBannerCanvas } from "./gate-textures";
 import { gateFlagFlutter } from "../game/gates-visual";
@@ -275,7 +275,7 @@ export class World {
       ice.useSkybox=this.quality!=="low";
       ice.update();
       // Preserve native 5 m geometry and refine distant mountains on high quality.
-      const farStep={low:12,medium:8,high:5,ultra:4}[this.quality];
+      const farStep={low:9,medium:6,high:5,ultra:4}[this.quality];
       const sun=measuredSun(cortinaLightingMode(window.location.search,true));
       // Cache shared edge vertices so adjacent chunks use identical shadows.
       const shadowCache=new Map<string,readonly [number,number,number]>();
@@ -297,7 +297,7 @@ export class World {
           const off=Math.max(0,Math.min(1,edge/24));
           const icy=sampleSnowSurface(x,z,this.course).ice*(1-off);
           edges.push(edge); iceField.push(icy);
-          const shade=.96-off*(.12+.22*broad)+n*.035;
+          const shade=.98-off*(.09+.13*broad)+n*.045;
           // Natural green-grey distant woodland tint; the racing lane and
           // its immediate shoulder remain groomed white snow.
           const elevation=y+measured.meta.startElevation;
@@ -306,26 +306,30 @@ export class World {
           const woodland=Math.max(0,Math.min(1,(edge-100)/120))*treeBand*
             Math.max(0,Math.min(1,(.94-slope)/.36))*
             Math.max(0,Math.min(1,(stand-.18)*1.55));
-          const snowR=shade-icy*.065-off*.035,snowG=shade-icy*.02,snowB=Math.min(1,shade+.025);
+          const snowR=shade-icy*.085-off*.025,snowG=shade-icy*.035,snowB=Math.min(1,shade+.012);
           const shadowKey=x.toFixed(3)+":"+z.toFixed(3);
           let tint=shadowCache.get(shadowKey);
           if(!tint){
             tint=terrainLightTint(mountainSunVisibility(measured,x,y,z,sun));
             shadowCache.set(shadowKey,tint);
           }
-          colors.push((snowR*(1-woodland)+.17*woodland)*tint[0],
-            (snowG*(1-woodland)+.28*woodland)*tint[1],
-            (snowB*(1-woodland)+.23*woodland)*tint[2],1);
+          const snow=[snowR*(1-woodland)+.28*woodland,
+            snowG*(1-woodland)+.35*woodland,snowB*(1-woodland)+.30*woodland];
           const stone=limestoneTint(x,y,z,broad,n);
-          rockColors.push(stone[0]*tint[0],stone[1]*tint[1],stone[2]*tint[2],1);
-          // Limestone exposure follows steep rock faces, not a single
-          // elevation threshold. No change to measured height or grip.
-          exposure.push(edge>18 && (slope>.60+n*.32 || (y>-160&&slope>.47+n*.29))?1:0);
+          const bare=rockExposure(edge,slope,y,n);
+          // Both material batches share a soft snow/stone colour transition.
+          // Keep the piste pristine; reduce visible triangular colour islands.
+          for(let channel=0;channel<3;channel++){
+            colors.push((snow[channel]*(1-bare*.30)+stone[channel]*bare*.30)*tint[channel]);
+            rockColors.push((snow[channel]*(1-bare)+stone[channel]*bare)*tint[channel]);
+          }
+          colors.push(1); rockColors.push(1);
+          exposure.push(bare>.5?1:0);
         }
         for(let i=0;i<chunk.indices.length;i+=3) {
           const a=chunk.indices[i],b=chunk.indices[i+1],c=chunk.indices[i+2];
           const kind=winterSurface((edges[a]+edges[b]+edges[c])/3,(iceField[a]+iceField[b]+iceField[c])/3,exposure[a]+exposure[b]+exposure[c]);
-          const target=kind==="rock"?rockIndices:kind==="ice"&&chunk.native?iceIndices:kind==="powder"?powderIndices:snowIndices;
+          const target=kind==="rock"?rockIndices:kind==="ice"&&chunk.native&&(this.quality==="high"||this.quality==="ultra")?iceIndices:kind==="powder"?powderIndices:snowIndices;
           target.push(a,b,c);
         }
         for(const [name,indices,mat,col] of [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENVIRONMENT_PROFILES, winterSurface, forestEcology, limestoneTint } from "../src/render/environment-profile";
+import { ENVIRONMENT_PROFILES, winterSurface, forestEcology, limestoneTint, rockExposure } from "../src/render/environment-profile";
 describe("V4 environment-only profiles",()=>{
   it("differentiates all four budgets monotonically",()=>{
     const p=Object.values(ENVIRONMENT_PROFILES);
@@ -23,4 +23,12 @@ describe("V4 environment-only profiles",()=>{
     expect(v.every(c=>c>=0&&c<=1)).toBe(true);
     expect(v).not.toEqual(limestoneTint(20,120,300,.5,.5));
   });
+});
+
+it("keeps a soft rock transition entirely outside the piste",()=>{
+  expect(rockExposure(-10,1.8,0,.4)).toBe(0);
+  expect(rockExposure(80,.1,0,.4)).toBe(0);
+  expect(rockExposure(80,1.8,0,.4)).toBe(1);
+  expect(rockExposure(80,.58,0,.4)).toBeGreaterThan(0);
+  expect(rockExposure(80,.58,0,.4)).toBeLessThan(1);
 });
