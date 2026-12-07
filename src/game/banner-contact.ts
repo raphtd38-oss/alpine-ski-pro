@@ -1,3 +1,4 @@
+import { gateLocal, gateWorld } from "./gate-frame";
 import type { Gate, SkierState } from "./types";
 import { clamp } from "./types";
 
@@ -41,27 +42,29 @@ export function detectBannerContact(
   if (!Number.isFinite(before.x + before.z + before.height +
     after.x + after.z + after.height + gate.x + gate.z + gate.width)) return null;
 
-  const planeZ = gate.z - 0.04;
-  if (Math.max(before.z, after.z) < planeZ - BANNER_CONTACT_HALF_DEPTH_M ||
-      Math.min(before.z, after.z) > planeZ + BANNER_CONTACT_HALF_DEPTH_M)
+  const a=gateLocal(gate,before),b=gateLocal(gate,after);
+  const planeZ = -0.04;
+  if (Math.max(a.z, b.z) < planeZ - BANNER_CONTACT_HALF_DEPTH_M ||
+      Math.min(a.z, b.z) > planeZ + BANNER_CONTACT_HALF_DEPTH_M)
     return null;
 
-  const dz = after.z - before.z;
+  const dz = b.z - a.z;
   let t = 0;
   if (Math.abs(dz) > 1e-8) {
-    t = clamp((planeZ - before.z) / dz, 0, 1);
+    t = clamp((planeZ - a.z) / dz, 0, 1);
   } else {
     // A skier who moves sideways at the banner plane may also hit the cloth.
-    if (Math.abs(after.z - planeZ) > BANNER_CONTACT_HALF_DEPTH_M) return null;
+    if (Math.abs(b.z - planeZ) > BANNER_CONTACT_HALF_DEPTH_M) return null;
     t = 0.5;
   }
-  const x = before.x + (after.x - before.x) * t;
+  const x = a.x + (b.x - a.x) * t;
+  const world=gateWorld(gate,x,planeZ);
   const height = before.height + (after.height - before.height) * t;
   if (height > BANNER_MAX_SKIER_HEIGHT_M) return null;
 
   let best: BannerContact | null = null;
   for (const side of [-1, 1] as const) {
-    const innerX = gate.x + side * gate.width / 2;
+    const innerX = side * gate.width / 2;
     const fabricDepth = side * (x - innerX);
     if (fabricDepth < -BANNER_GRAZE_REACH_M ||
         fabricDepth > BANNER_PANEL_WIDTH_M + BANNER_GRAZE_REACH_M) continue;
@@ -71,8 +74,8 @@ export function detectBannerContact(
       side,
       penetration,
       crash: penetration > BANNER_CRASH_THRESHOLD,
-      x,
-      z: planeZ,
+      x:world.x,
+      z:world.z,
       fabricDepth,
     };
     if (!best || hit.penetration > best.penetration) best = hit;

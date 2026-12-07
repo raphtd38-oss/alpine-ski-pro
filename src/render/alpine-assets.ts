@@ -2,6 +2,7 @@ import * as pc from "playcanvas";
 import pack from "../../scripts/alpine-pack.json";
 import type { Course, Quality } from "../game/types";
 import { terrainHeight, courseCenterX } from "../game/course";
+import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { superGSector } from "../game/superg";
 import { rng } from "./geometry";
 import { chooseDetailVisibility, detailRange } from "./scenery-lod";
@@ -127,9 +128,23 @@ export class AlpineAssets {
   ): void {
     const resource = this.models.get(key);
     if (!resource) return;
+    const measured=activeVenetoTerrain();
+    const isBuilding=key==="chalet"||key==="guesthouse";
+    let ground=terrainHeight(x,z,course);
+    if(measured) {
+      const radius=isBuilding?6*scale:Math.min(3,scale*1.3);
+      if(![-radius,radius].every(dx=>[-radius,radius].every(dz=>measured.contains(x+dx,z+dz)))) return;
+      const footprint=[-radius,0,radius].flatMap(dx=>[-radius,0,radius].map(dz=>terrainHeight(x+dx,z+dz,course)));
+      const span=Math.max(...footprint)-Math.min(...footprint);
+      // Do not place a flat-footed chalet across a steep slope. Small props
+      // are slightly embedded at the low side of their actual footprint.
+      if(isBuilding&&span>1.3) return;
+      if(!isBuilding&&span>radius*2.1) return;
+      ground=Math.min(ground,Math.min(...footprint));
+    }
     const entity = resource.instantiateRenderEntity();
     entity.name = "CC0 Alpine detail / " + key;
-    entity.setLocalPosition(x, terrainHeight(x, z, course) - 0.04, z);
+    entity.setLocalPosition(x, ground - 0.04, z);
     entity.setLocalScale(scale, scale, scale);
     entity.setLocalEulerAngles(0, heading, 0);
     parent.addChild(entity);
@@ -184,7 +199,7 @@ export class AlpineAssets {
     for (let i = 0; i < trees; i++) {
       const side = i % 2 ? 1 : -1;
       const z = 16 + random() * Math.max(50, course.length - 32);
-      const sector = course.id === "SG" ? superGSector(z) : "spruce";
+      const sector = course.id === "SG" ? superGSector(activeVenetoTerrain()?z*2105/course.length:z) : "spruce";
       if (sector === "glacier" && random() > 0.22) continue;
       const x = courseCenterX(z, course) +
         side * (edge + 10 + random() * 28);

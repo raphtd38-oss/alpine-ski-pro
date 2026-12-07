@@ -1,3 +1,5 @@
+import { raceSpline } from "../game/race-spline";
+import { gateWorld } from "../game/gate-frame";
 import { appendAlpineTree } from "./alpine-tree-geometry";
 import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
@@ -87,7 +89,7 @@ export class World {
       this.snow.diffuseDetailMode = pc.DETAILMODE_OVERLAY;
       this.snow.diffuseDetailMapTiling.set(.65, .65);
       this.snow.normalDetailMap = photoNormal;
-      this.snow.normalDetailMapBumpiness = .18;
+      this.snow.normalDetailMapBumpiness = activeVenetoTerrain() ? .32 : .18;
       this.snow.normalDetailMapTiling.set(1.5, 1.5);
       this.snow.update();
     }
@@ -100,9 +102,17 @@ export class World {
       // No synthetic cliffs, floating ridge groups, or schematic landmarks.
       // Keep race objects on the real surface until surveyed placements exist.
       this.buildTrainingGuide();
+      this.forest();
+      const atmosphere=createCortinaAtmosphere(this.app,this.root,this.course,this.quality);
+      this.materials.push(...atmosphere.materials);
+    this.resources.push(...atmosphere.textures);
+      this.cortinaLightUpdate=atmosphere.update;
+      this.cortinaLightDiagnostics=atmosphere.getDiagnostics;
       this.gates();
+      this.superGBlueDye();
       this.fences();
       this.finishArena();
+      this.alpineAssets?.populate(this.root,this.course,this.quality);
       return;
     }
     const shoulderSnow = addCortinaSnowShoulders(
@@ -151,6 +161,7 @@ export class World {
       this.app, this.root, this.course, this.quality,
     );
     this.materials.push(...atmosphere.materials);
+    this.resources.push(...atmosphere.textures);
     this.cortinaLightUpdate = atmosphere.update;
     this.cortinaLightDiagnostics = atmosphere.getDiagnostics;
     const highlights = createCortinaLightAccents(
@@ -237,17 +248,78 @@ export class World {
     this.snow.glossMapChannel = "r";
     this.snow.glossInvert = true;
     this.snow.gloss = 1;
-    this.snow.bumpiness = 0.32;
+    this.snow.bumpiness = activeVenetoTerrain() ? 0.52 : 0.32;
     this.snow.update();
   }
   terrain() {
     const measured=activeVenetoTerrain();
     if(measured) {
-      for(const chunk of measured.chunks()) {
-        const entity=meshEntity(this.app.graphicsDevice,this.root,
-          "Veneto native LiDAR terrain",chunk.positions,chunk.indices,this.snow,undefined,chunk.uvs);
-        entity.render!.receiveShadows=true;
-        entity.render!.castShadows=false;
+      // Same native triangles, distinct snow and exposed limestone materials.
+      // Vertex colours MUST be present when diffuseVertexColor is enabled.
+      const rock=this.mat("Veneto exposed limestone PBR","#b9aa97",0,.18);
+      rock.diffuseVertexColor=true;
+      if(!this.alpineAssets?.applyRockMaterial(rock)) this.studioRockPbr(rock);
+      rock.update();
+      // Preserve native 5 m geometry and refine distant mountains on high quality.
+      const farStep={low:12,medium:8,high:5,ultra:4}[this.quality];
+      for(const chunk of measured.chunks(64,farStep)) {
+        const colors:number[]=[], rockColors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
+        const exposure:number[]=[], surfaceNormals:number[]=[];
+        for(let i=0;i<chunk.positions.length;i+=3) {
+          const [x,y,z]=chunk.positions.slice(i,i+3);
+          const edge=Math.abs(x-measured.center(z))-this.course.width/2;
+          const dx=(measured.height(x+5,z)-measured.height(x-5,z))/10;
+          const dz=(measured.height(x,z+5)-measured.height(x,z-5))/10;
+          const slope=Math.hypot(dx,dz);
+          const length=Math.hypot(dx,1,dz);
+          // Continuous heightfield normals across materials and chunk edges.
+          surfaceNormals.push(-dx/length,1/length,-dz/length);
+          const broad=.5+.5*Math.sin(x*.027+z*.018)*Math.cos(x*.019-z*.031);
+          const n=.5+.5*Math.sin(x*.17+z*.09)*Math.cos(x*.07-z*.13);
+          const off=Math.max(0,Math.min(1,edge/24));
+          const icy=sampleSnowSurface(x,z,this.course).ice*(1-off);
+          const shade=.98-off*(.045+.16*broad)+n*.035;
+          colors.push(shade-icy*.065-off*.035,shade-icy*.02,Math.min(1,shade+.025),1);
+          const strata=.5+.5*Math.sin(y*.19+x*.034+z*.012+.8*Math.sin(x*.045));
+          const stone=.50+.19*broad+.13*n+.12*strata;
+          rockColors.push(stone,stone*.97,stone*.94,1);
+          exposure.push(edge>12 && (slope>.78+n*.40 || (y>-160&&slope>.54+n*.38))?1:0);
+        }
+        for(let i=0;i<chunk.indices.length;i+=3) {
+          const a=chunk.indices[i],b=chunk.indices[i+1],c=chunk.indices[i+2];
+          (exposure[a]+exposure[b]+exposure[c]>=2?rockIndices:snowIndices).push(a,b,c);
+        }
+        for(const [name,indices,mat,col] of [
+          [chunk.native?"Veneto native LiDAR terrain":"Veneto distant snow mountains",snowIndices,this.snow,colors],
+          [chunk.native?"Veneto measured limestone":"Veneto distant limestone",rockIndices,rock,rockColors],
+        ] as const) {
+          if(!indices.length) continue;
+          // Compact material submeshes to avoid degenerate normals/tangents
+          // from unused vertices, retaining shared surface normals.
+          const remap=new Map<number,number>();
+          const p:number[]=[], normals:number[]=[], uv:number[]=[], rgba:number[]=[], triangles:number[]=[];
+          for(const old of indices) {
+            let v=remap.get(old);
+            if(v===undefined) {
+              v=p.length/3; remap.set(old,v);
+              p.push(chunk.positions[old*3],chunk.positions[old*3+1],chunk.positions[old*3+2]);
+              normals.push(surfaceNormals[old*3],surfaceNormals[old*3+1],surfaceNormals[old*3+2]);
+              uv.push(chunk.uvs[old*2],chunk.uvs[old*2+1]);
+              rgba.push(col[old*4],col[old*4+1],col[old*4+2],col[old*4+3]);
+            }
+            triangles.push(v);
+          }
+          const mesh=new pc.Mesh(this.app.graphicsDevice);
+          mesh.setPositions(p); mesh.setNormals(normals); mesh.setUvs(0,uv);
+          mesh.setColors(rgba); mesh.setIndices(triangles);
+          mesh.setVertexStream(pc.SEMANTIC_TANGENT,pc.calculateTangents(p,normals,uv,triangles),4);
+          mesh.update(pc.PRIMITIVE_TRIANGLES);
+          const entity=new pc.Entity(name);
+          entity.addComponent("render",{meshInstances:[new pc.MeshInstance(mesh,mat)]});
+          this.root.addChild(entity);
+          entity.render!.receiveShadows=true;
+          entity.render!.castShadows=false;
+        }
       }
       return;
     }
@@ -417,6 +489,57 @@ export class World {
     }
   }
   forest() {
+    const measured=activeVenetoTerrain();
+    if(measured) {
+      // Grounded, irregular stands: dense lower forests, a thinning tree line
+      // and exposed upper slopes. Use native triangles for every trunk base.
+      const random=rng(406),mat=this.mat("Snow-laden spruce","#ffffff");
+      mat.diffuseVertexColor=true;mat.update();
+      const nearDetail={low:2,medium:3,high:4,ultra:5}[this.quality];
+      const spacing={low:15,medium:11,high:9,ultra:8}[this.quality];
+      const farSpacing={low:32,medium:26,high:22,ultra:18}[this.quality];
+      const reach={low:370,medium:510,high:720,ultra:850}[this.quality];
+      for(let station=-60;station<this.course.length+100;station+=120){
+        const p:number[]=[],idx:number[]=[],cols:number[]=[];
+        for(const side of [-1,1]) {
+          for(let offset=this.course.width/2+7;offset<reach;){
+            const near=offset<this.course.width/2+130;
+            const step=near?spacing:farSpacing;
+            for(let zz=station;zz<station+120;zz+=step){
+              const z=zz+(random()-.5)*step*.8;
+              const x=courseCenterX(z,this.course)+side*(offset+(random()-.5)*step*.8);
+              if(z< -60||z>this.course.length+100||!measured.contains(x,z))continue;
+              if(Math.abs(x-courseCenterX(z,this.course))<this.course.width/2+4)continue;
+              // Clear the race start/finish compounds, and avoid far LOD
+              // floating trees by restricting to the native raster window.
+              if((z<30||z>this.course.length-55)&&Math.abs(x-courseCenterX(z,this.course))<90)continue;
+              const y=measured.height(x,z);
+              const [east,north]=measured.unproject(x,z);
+              const m=measured.meta;
+              const u=(east-m.east)/5,v=(m.north-north)/5;
+              if(m.nativeWindow&&(u<m.nativeWindow[0]+1||u>m.nativeWindow[2]-1||v<m.nativeWindow[1]+1||v>m.nativeWindow[3]-1))continue;
+              const slope=Math.hypot((measured.height(x+3,z)-measured.height(x-3,z))/6,
+                (measured.height(x,z+3)-measured.height(x,z-3))/6);
+              if(slope>.92)continue;
+              const elevation=y+m.startElevation;
+              const treeline=Math.max(0,Math.min(1,(2230-elevation)/330));
+              const patch=.52+.26*Math.sin(x*.038+z*.017)+.22*Math.cos(x*.023-z*.031);
+              const density=treeline*Math.max(.12,Math.min(.96,.25+patch*.82))*(slope>.65?.55:1);
+              if(random()>density)continue;
+              const height=(5+random()*11)*(.55+.45*treeline);
+              appendAlpineTree({p,i:idx,colors:cols},x,y-.13,z,height,random,near?nearDetail:1,random()<.13);
+            }
+            offset+=step;
+          }
+        }
+        if(idx.length){
+          const tree=meshEntity(this.app.graphicsDevice,this.root,
+            "Batched spruce forest",p,idx,mat,cols);
+          tree.render!.castShadows=this.quality!=="low";
+        }
+      }
+      return;
+    }
     const random = rng(406);
     const p: number[] = [],
       idx: number[] = [],
@@ -424,12 +547,11 @@ export class World {
     const mat = this.mat("Snow-laden spruce", "#ffffff");
     mat.diffuseVertexColor = true;
     mat.update();
-    const count = { low: 130, medium: 250, high: 380, ultra: 600 }[
-      this.quality
-    ];
+    const count = (activeVenetoTerrain()?{low:420,medium:720,high:1100,ultra:1800}:{low:130,medium:250,high:380,ultra:600})[this.quality];
     for (let t = 0; t < count; t++) {
       const z = -50 + random() * (this.course.length + 140);
-      const section = this.course.id === "SG" ? superGSector(z) : "spruce";
+      const measured=activeVenetoTerrain();
+      const section = this.course.id === "SG" ? superGSector(measured?z*2105/this.course.length:z) : "spruce";
       // Evergreen woodland, exposed glacier, then steeper mixed forest.
       // The tree mesh stays fully batched and changes NO draw calls.
       const density = section === "glacier" ? 0.18 :
@@ -437,7 +559,10 @@ export class World {
       if (random() > density) continue;
       const x = courseCenterX(z, this.course) +
         (t % 2 ? 1 : -1) * (this.course.width / 2 +
-          (this.alpineAssets?.has("fir") ? 39 : 6) + random() * 75);
+          (this.alpineAssets?.has("fir") ? 39 : 6) + random() * (measured?180:75));
+      if(measured && (!measured.contains(x,z) || Math.hypot(
+        (measured.height(x+3,z)-measured.height(x-3,z))/6,
+        (measured.height(x,z+3)-measured.height(x,z-3))/6)>1.05)) continue;
       const y = terrainHeight(x, z, this.course);
       const h = (section === "glacier" ? 3 : 4) +
         random() * (section === "canyon" ? 12 : 8);
@@ -739,17 +864,38 @@ export class World {
       ];
       const n = p.length / 3;
       for (const [x, z] of corners)
-        p.push(x, terrainHeight(x, z, this.course) + 0.064, z);
+        p.push(x, terrainHeight(x, z, this.course) + (activeVenetoTerrain()?0.022:0.064), z);
       // Physical dye weave: 0.95m repeat, leaving fine atomized edges.
       uv.push(0, az / 0.95, 1, az / 0.95,
         0, az / 0.95 + distance / 0.95,
         1, az / 0.95 + distance / 0.95);
       indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
     };
+    // Continuous joined ribbon follows the actual gate-centre trajectory.
+    // Every cross section shares vertices with its neighbours, no gaps.
+    if(activeVenetoTerrain()) {
+      const steps=Math.ceil(this.course.length/.18);
+      let distance=0,previousX=0,previousZ=0;
+      for(let i=0;i<=steps;i++){
+        const z=this.course.length*i/steps;
+        const line=raceSpline(this.course.gates,this.course.length,z);
+        const length=Math.hypot(1,line.slope);
+        const half=.19+.035*Math.sin(z*.43)+.018*Math.sin(z*1.17);
+        if(i)distance+=Math.hypot(line.x-previousX,z-previousZ);
+        previousX=line.x;previousZ=z;
+        for(const side of [-1,1]){
+          const x=line.x+side*half/length,zz=z-side*half*line.slope/length;
+          p.push(x,terrainHeight(x,zz,this.course)+.025,zz);
+          uv.push(side<0?0:1,distance/.95);
+        }
+        if(i<steps){const a=i*2;indices.push(a,a+2,a+1,a+1,a+2,a+3);}
+      }
+    }
     // Two blue outlines follow the *curving* piste, with organic width
     // variations instead of mathematically-perfect fluorescent ribbons.
-    for (let z = 0; z < this.course.length; z += 2.3) {
-      const next = Math.min(this.course.length, z + 2.3);
+    const dyeStep=activeVenetoTerrain()?0.35:2.3;
+    for (let z = 0; z < this.course.length; z += dyeStep) {
+      const next = Math.min(this.course.length, z + dyeStep);
       for (const side of [-1, 1]) {
         const offset = side * (this.course.width / 2 - 2.0);
         const wobble = (value: number) =>
@@ -766,7 +912,7 @@ export class World {
     }
     // Blue transverse terrain-awareness strips before crest / compression
     // and immediately around the takeoff, never on an unrelated straight.
-    for (const roller of SUPER_G_ROLLERS) {
+    for (const roller of activeVenetoTerrain()?[]:SUPER_G_ROLLERS) {
       for (const shift of [-24, -10, 8, 23]) {
         const z = roller.z + shift, cx = courseCenterX(z, this.course);
         for (let i = 0; i < 24; i++) {
@@ -778,11 +924,11 @@ export class World {
     }
     // Parallel local guides on the outside of each gate, leading the
     // skier's eyes into a medium/long racing turn.
-    for (const gate of this.course.gates) {
+    for (const gate of activeVenetoTerrain()?[]:this.course.gates) {
       for (const side of [-1, 1]) {
-        const x = gate.x + side * (gate.width / 2 + 1.65);
-        addStroke(x + side * 0.08, gate.z - 5.5,
-          x - side * 0.08, gate.z + 3.5, 0.28);
+        const a=gateWorld(gate,side*(gate.width/2+1.73),-5.5);
+        const b=gateWorld(gate,side*(gate.width/2+1.57),3.5);
+        addStroke(a.x,a.z,b.x,b.z,.28);
       }
     }
     const source = document.createElement("canvas");
@@ -793,15 +939,15 @@ export class World {
     for (let y = 0; y < 128; y++)
       for (let x = 0; x < 128; x++) {
         const a = (y * 128 + x) * 4;
-        const edge = Math.min(1, Math.min(x, 127 - x) / 18);
+        const edge = Math.min(1, Math.max(0, (Math.min(x, 127-x)-2-4*Math.sin(y*.19)-3*Math.cos(y*.43)) / 30));
         const speckle = random();
         const intensity = 0.78 + speckle * 0.22;
-        img.data[a] = Math.round(37 * intensity);
-        img.data[a + 1] = Math.round(116 * intensity);
-        img.data[a + 2] = Math.round(194 * intensity);
+        img.data[a] = Math.round(30 * intensity);
+        img.data[a + 1] = Math.round(108 * intensity);
+        img.data[a + 2] = Math.round(183 * intensity);
         img.data[a + 3] = Math.round(
           (speckle < 0.065 ? 0.18 : 0.58 + speckle * 0.42) *
-          (0.14 + edge * 0.86) * 232,
+          (edge * edge) * 218,
         );
       }
     ctx.putImageData(img, 0, 0);
@@ -819,7 +965,7 @@ export class World {
     material.blendType = pc.BLEND_NORMAL;
     material.depthWrite = false;
     material.cull = pc.CULLFACE_NONE;
-    material.opacity = 0.91;
+    material.opacity = activeVenetoTerrain()?0.76:0.91;
     material.update();
     const mesh = meshEntity(this.app.graphicsDevice, this.root,
       "FIS inspired sprayed blue piste edges gate approaches and jump lines",
@@ -881,8 +1027,8 @@ export class World {
     const archRoot = new pc.Entity(finish ? "Finish arch" : "Start arch");
     this.root.addChild(archRoot);
     if (!finish) this.startArch = archRoot;
-    const w = finish ? 17 : 7,
-      h = terrainHeight(0, z, this.course);
+    const w = finish ? (activeVenetoTerrain()?30:17) : 7,
+      h = activeVenetoTerrain()&&finish?Math.max(...Array.from({length:13},(_,i)=>terrainHeight(-w/2+i*w/12,z,this.course))):terrainHeight(0, z, this.course);
     for (const x of [-w / 2, w / 2])
       shape(
         archRoot,
@@ -921,8 +1067,9 @@ export class World {
     }
   }
   fences() {
-    const mat = this.mat("Safety mesh", "#f47242");
-    mat.opacity = 0.57;
+    const measured=activeVenetoTerrain();
+    const mat = this.mat("Safety mesh", measured ? "#ec5428" : "#f47242");
+    mat.opacity = measured ? 0.83 : 0.57;
     mat.blendType = pc.BLEND_NORMAL;
     mat.cull = pc.CULLFACE_NONE;
     mat.update();
@@ -947,26 +1094,27 @@ export class World {
       );
       idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
     };
+    const segment=measured?2:6;
     for (const side of [-1, 1]) {
-      for (let z = 0; z < this.course.length + 30; z += 6) {
+      for (let z = 0; z < this.course.length + 30; z += segment) {
         const x = courseCenterX(z, this.course) +
           side * this.course.width / 2;
-        const nextX = courseCenterX(z + 6, this.course) +
+        const nextX = courseCenterX(z + segment, this.course) +
           side * this.course.width / 2;
         const a = terrainHeight(x, z, this.course);
-        const b = terrainHeight(nextX, z + 6, this.course);
-        for (let y = 0.25; y <= 1.25; y += 0.25)
-          quad([x, a + y, z], [nextX, b + y, z + 6], 0.025);
+        const b = terrainHeight(nextX, z + segment, this.course);
+        for (let y = 0.25; y <= 1.25; y += measured ? .125 : .25)
+          quad([x, a + y, z], [nextX, b + y, z + segment], measured ? .045 : .025);
         // Flexible safety net strands trace the serpentine piste, not x=const.
-        for (let dz = 0; dz < 6; dz += 0.75) {
+        for (let dz = 0; dz < segment; dz += measured ? 0.5 : 0.75) {
           const xx = courseCenterX(z + dz, this.course) +
             side * this.course.width / 2;
           const y = terrainHeight(xx, z + dz, this.course);
           const n = p.length / 3;
           p.push(xx, y + 0.2, z + dz,
             xx, y + 1.3, z + dz,
-            xx, y + 1.3, z + dz + 0.02,
-            xx, y + 0.2, z + dz + 0.02);
+            xx, y + 1.3, z + dz + (measured ? 0.045 : 0.02),
+            xx, y + 0.2, z + dz + (measured ? 0.045 : 0.02));
           idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
         }
         if (z % 24 === 0)
@@ -1122,8 +1270,8 @@ export class World {
       // Bend the finish fencing away from the beam so there is genuine
       // runout space. Each panel follows its own piece of sloped terrain.
       const railP: number[] = [], railI: number[] = [];
-      const laneEdge = (zz: number) => side * (8.5 +
-        Math.min(18, Math.abs(zz - z) * (zz < z ? .43 : .65)));
+      const laneEdge = (zz: number) => side * ((activeVenetoTerrain()?15:8.5) +
+        Math.min(activeVenetoTerrain()?24:18, Math.abs(zz - z) * (zz < z ? .43 : .65)));
       for (let zz = z - 38; zz < z + 94; zz += 4) {
         const x0 = laneEdge(zz), x1 = laneEdge(zz + 4);
         const y0 = terrainHeight(x0, zz, c), y1 = terrainHeight(x1, zz + 4, c);
@@ -1247,7 +1395,7 @@ export class World {
       roof.setEulerAngles(0, 45, 0);
     }
     // Ground-level crossed flags identify the exact timing beam.
-    for (const x of [-8.35, 8.35])
+    for (const x of activeVenetoTerrain()?[-14.85,14.85]:[-8.35, 8.35])
       shape(
         this.root,
         "box",
@@ -1270,7 +1418,7 @@ export class World {
       // nearly invisible light indication across the finish corridor.
       for (const side of [-1, 1])
         for (const dz of [0, 0.32]) {
-          const x = side * 8.15;
+          const x = side * (activeVenetoTerrain()?14.65:8.15);
           const y = terrainHeight(x, z + dz, c);
           shape(this.root, "box", "SG twin photoelectric finish sensor",
             [x, y + 0.38, z + dz],
@@ -1278,7 +1426,8 @@ export class World {
         }
       const positions: number[] = [], indices: number[] = [];
       for (let i = 0; i < 24; i++) {
-        const x = -8.15 + i * (16.3 / 24), next = x + 16.3 / 24;
+        const half=activeVenetoTerrain()?14.65:8.15;
+        const x = -half + i * (2*half / 24), next = x + 2*half / 24;
         const y0 = terrainHeight(x, z, c) + 0.38;
         const y1 = terrainHeight(next, z, c) + 0.38;
         const offset = positions.length / 3;
@@ -1420,13 +1569,14 @@ export function configureWeather(
 ) {
   const clear = weather === "clear";
   const lightingMode = cortinaLightingMode(
-    typeof window === "undefined" ? "" : window.location.search
+    typeof window === "undefined" ? "" : window.location.search,!!activeVenetoTerrain()
   );
   const sky = clear ? cortinaHorizonHex(lightingMode) :
     weather === "snow" ? "#bcccd6" : "#a8bbc9";
   camera.camera!.clearColor = color(sky);
   app.scene.fog.type = pc.FOG_LINEAR;
   app.scene.fog.color = color(sky);
-  app.scene.fog.start = clear ? 360 : 35;
-  app.scene.fog.end = clear ? 2400 : weather === "snow" ? 260 : 600;
+  const measured=!!activeVenetoTerrain();
+  app.scene.fog.start = clear ? (measured ? 1250 : 360) : 35;
+  app.scene.fog.end = clear ? (measured ? 7800 : 2400) : weather === "snow" ? 260 : 600;
 }
