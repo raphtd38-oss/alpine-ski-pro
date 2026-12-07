@@ -29,6 +29,12 @@ export function groomV4Raster(terrain:VenetoTerrain, original:Float32Array):Floa
   }
   return output;
 }
+/** Signed curvature of the circle through three plan-view points (1/m). */
+export function threePointCurvature(a:{x:number,z:number},b:{x:number,z:number},c:{x:number,z:number}):number{
+  const ab=Math.hypot(b.x-a.x,b.z-a.z),bc=Math.hypot(c.x-b.x,c.z-b.z),ac=Math.hypot(c.x-a.x,c.z-a.z);
+  const area2=(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
+  return 2*area2/Math.max(1e-9,ab*bc*ac);
+}
 export function turningPole(g:Gate) {
   return gateWorld(g,(g.id%2===0?1:-1)*g.width/2,0);
 }
@@ -112,17 +118,43 @@ export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"heig
     const p=coords(id,j);
     return {id,x:p.x,z:p.z,width:7+.5*Math.sin(id*.83),turning:!flow.has(id),estimated:true};
   });
-  // Relax alternating centre placements where a macro bend already provides
-  // a directional change. Preserve explicit turns on straight stretches.
-  const original=gates.map(g=>g.x);
-  for(let pass=0;pass<12;pass++){
-    for(let n=1;n<gates.length-1;n++){
-      const i=pass%2?n:gates.length-1-n;
-      const a=gates[i-1],g=gates[i],b=gates[i+1];
-      const line=a.x+(b.x-a.x)*(g.z-a.z)/(b.z-a.z);
-      const change=clamp((line-g.x)*.20,-2,2);
-      const allowed=flow.has(i)?6:4.5;
-      g.x=clamp(g.x+change,original[i]-allowed,original[i]+allowed);
+  // Optimize a physical line rather than a sequence of gate-centre zigzags.
+  // Reference 25 m/s (~90 km/h), lateral acceleration budget 8 m/s².
+  // These are tuning targets, not FIS requirements.
+  const nominalX=gates.map(g=>g.x);
+  const pts=()=>[{x:0,z:0},...gates,{x:0,z:end}];
+  const turnCost=(a:{x:number,z:number},b:{x:number,z:number},c:{x:number,z:number})=>{
+    const k=threePointCurvature(a,b,c);
+    const demand=25*25*Math.abs(k);
+    return 0.08*demand*demand+0.9*Math.max(0,demand-8)**2;
+  };
+  const localCost=(i:number)=>{
+    const p=pts(),j=i+1,g=gates[i];
+    let cost=.014*(g.x-nominalX[i])**2;
+    for(let k=Math.max(1,j-1);k<=Math.min(p.length-2,j+1);k++)
+      cost+=turnCost(p[k-1],p[k],p[k+1]);
+    for(const n of [i-1,i+1])if(n>=0&&n<gates.length){
+      const q=gates[n];
+      const gap=Math.hypot(g.x-q.x,g.z-q.z,terrain.height(g.x,g.z)-terrain.height(q.x,q.z));
+      cost+=.09*Math.max(0,45-gap)**2+.015*Math.max(0,gap-65)**2;
+    }
+    const cross=Math.abs(terrain.height(g.x-3,g.z)-terrain.height(g.x+3,g.z))/6;
+    cost+=cross*2;
+    return cost;
+  };
+  // Bounded coordinate descent: cut the tightest corners while staying
+  // inside the groomed core (pole extent leaves additional safety margin).
+  for(let pass=0;pass<20;pass++){
+    for(let n=0;n<gates.length;n++){
+      const i=pass%2?n:gates.length-1-n,g=gates[i],old=g.x;
+      let best=old,score=localCost(i);
+      for(const d of [-4,-2,-1,1,2,4]){
+        const x=old+d;
+        if(Math.abs(x-terrain.center(g.z))>25||Math.abs(x-nominalX[i])>19)continue;
+        g.x=x;const cost=localCost(i);
+        if(cost<score-1e-8){score=cost;best=x;}
+      }
+      g.x=best;
     }
   }
   const oriented=gates.map(g=>({...g,heading:Math.atan(raceSpline(gates,end,g.z).slope)}));

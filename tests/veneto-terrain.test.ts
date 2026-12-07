@@ -1,4 +1,4 @@
-import { buildV4Gates, gateSpacing } from "../src/game/course-v4";
+import { buildV4Gates, gateSpacing, threePointCurvature } from "../src/game/course-v4";
 import { raceSpline, measuredRacingTargets } from "../src/game/race-spline";
 import { gateCrossing, gateLocal, gateWorld } from "../src/game/gate-frame";
 import { detectBannerContact } from "../src/game/banner-contact";
@@ -96,6 +96,13 @@ describe("Native Veneto geometry",()=>{
     expect(()=>new VenetoTerrain(meta,new Float32Array(2))).toThrow();
     const bad=values.slice();bad[4]=NaN;
     expect(()=>new VenetoTerrain(meta,bad)).toThrow();
+  });
+  it("measures physical corner curvature and not station spacing alone",()=>{
+    expect(threePointCurvature({x:0,z:0},{x:0,z:50},{x:0,z:100})).toBe(0);
+    expect(Math.abs(threePointCurvature({x:50,z:0},{x:0,z:50},{x:-50,z:0}))).toBeCloseTo(1/50,10);
+    const mild=Math.abs(threePointCurvature({x:0,z:0},{x:5,z:50},{x:0,z:100}));
+    const tight=Math.abs(threePointCurvature({x:0,z:0},{x:20,z:50},{x:0,z:100}));
+    expect(tight).toBeGreaterThan(mild);
   });
   it("sets 43 oriented narrow gates on a schematic 2105m test corridor",()=>{
     const terrain={finishZ:2105,center:(z:number)=>40*Math.sin(z/2105*2*Math.PI),height:(x:number,z:number)=>-z*.30+x*.04};
