@@ -51,3 +51,42 @@ it("drives separate A250 local soft-tissue corrections and resets without moving
  expect(parent.getLocalPosition().length()).toBe(0);
  ctrl.reset();for(const n of nodes){expect(n.getLocalPosition().length()).toBe(0);expect(n.getLocalRotation().equals(new pc.Quat())).toBe(true);}
 });
+
+describe.each(["mobile","full"])("A250 donor motion preservation %s",lod=>{
+ it("preserves every original anchor weight and has no face influences on clothing",()=>{
+  const base="public/assets/racer/athlete-v4-",old=glb(base+lod+".glb"),next=glb(base+"a250-"+lod+".glb");
+  const report=JSON.parse(readFileSync(base+"a250-"+lod+".rig.json","utf8"));
+  expect(report.weighting).toBe("anchor-mass-preserving");
+  const read=(g:ReturnType<typeof glb>,id:number,i:number)=>{
+    const a=g.d.accessors[id],v=g.d.bufferViews[a.bufferView],s=({5121:1,5123:2,5126:4} as Record<number,number>)[a.componentType];
+    const off=g.offset(id)+i*(v.byteStride??4*s);
+    return Array.from({length:4},(_,k)=>{
+      const p=off+s*k,x=s===1?g.b.readUInt8(p):s===2?g.b.readUInt16LE(p):g.b.readFloatLE(p);
+      return a.normalized&&s!==4?x/(s===1?255:65535):x;
+    });
+  };
+  let max=0,affected=0;
+  for(const [mi,mesh] of old.d.meshes.entries())for(const [pi,p] of mesh.primitives.entries()){
+    const n=next.d.meshes[mi].primitives[pi],a=p.attributes,b=n.attributes;
+    if(a.JOINTS_0===undefined||a.JOINTS_0===b.JOINTS_0)continue;
+    for(let i=0;i<old.d.accessors[a.WEIGHTS_0].count;i++){
+      const oj=read(old,a.JOINTS_0,i),ow=read(old,a.WEIGHTS_0,i),nj=read(next,b.JOINTS_0,i),nw=read(next,b.WEIGHTS_0,i);
+      const oldMass=Array(25).fill(0),newMass=Array(25).fill(0),total=ow.reduce((s,x)=>s+x,0);
+      for(let k=0;k<4;k++){
+        if(ow[k]>0)oldMass[oj[k]]+=ow[k]/total;
+        if(nw[k]<=0)continue;
+        const j=nj[k],c=j>=25?report.controls[j-25]:null;
+        if(c){
+          affected++;
+          if(mesh.name!=="Visage de course"&&/_(cheek|lip|jaw|nasolabial|masseter|mouthcorner|chin|cheeklift)_/.test(c.name))throw Error("face deformer on "+mesh.name);
+        }
+        newMass[c?c.anchor:j]+=nw[k];
+      }
+      for(let k=0;k<25;k++)max=Math.max(max,Math.abs(oldMass[k]-newMass[k]));
+    }
+  }
+  expect(affected).toBeGreaterThan(100);
+  expect(max).toBeLessThan(1e-5);
+  console.log("A250 COVERAGE",lod,JSON.stringify({weighted:report.weighted,meaningful:report.meaningful,unweighted:report.unweighted,maxAnchorMassError:max}));
+ });
+});

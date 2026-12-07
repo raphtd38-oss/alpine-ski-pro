@@ -171,6 +171,53 @@ export function extend(source,advanced=false){
     for(let i=0;i<count;i++){
       const pos=read(a.POSITION,i),oldJ=read(a.JOINTS_0,i),oldW=read(a.WEIGHTS_0,i),weights=new Map();
       const push=(j,w)=>weights.set(j,(weights.get(j)??0)+w);
+      if(advanced){
+        // Keep the donor influence mass of EVERY original anchor exactly.
+        // Never drop a primary bone just to make space for a corrective.
+        const initial=new Map();
+        for(let k=0;k<4;k++)if(oldW[k]>0)initial.set(oldJ[k],(initial.get(oldJ[k])??0)+oldW[k]);
+        const meshName=d.meshes[mi].name??"";
+        const face=meshName==="Visage de course",glove=/protective glove phy/i.test(meshName);
+        const permitted=c=>{
+          const role=c.name.split("_")[2],side=c.name.split("_")[1];
+          if(side==="Left"&&pos[0]>.008||side==="Right"&&pos[0]<-.008)return false;
+          const facial=/^(cheek|lip|jaw|nasolabial|masseter|mouthcorner|chin|cheeklift)$/.test(role);
+          const digit=/^(finger[0-4]|palm|thenar|hypothenar)$/.test(role);
+          if(facial)return face;
+          if(digit)return glove||mi===0;
+          return !face&&!glove;
+        };
+        let spare=4-initial.size;
+        const proposals=[];
+        for(const [j,w] of initial){
+          push(j,w);
+          for(const c of groups.get(j)??[]){
+            if(!permitted(c))continue;
+            const delta=sub(pos,c.p),d2=dot(delta,delta)/(c.radius*c.radius);
+            if(d2>2.25)continue;
+            const influence=.42*Math.exp(-d2);
+            if(w*influence>.008)proposals.push({j,w,c,influence,score:w*influence});
+          }
+        }
+        proposals.sort((a,b)=>b.score-a.score);
+        const split=new Set();
+        for(const q of proposals){
+          if(spare<=0)break;
+          if(split.has(q.j))continue;
+          const transfer=q.w*q.influence;
+          weights.set(q.j,q.w-transfer);push(q.c.id,transfer);
+          split.add(q.j);spare--;
+        }
+        // Fully occupied vertices keep their original four influences unless a
+        // small secondary anchor can be substituted by its own direct child.
+        // This is exact at bind pose and leaves the dominant anchor unchanged.
+        if(initial.size===4){
+          const dominant=[...initial].sort((a,b)=>b[1]-a[1])[0][0];
+          const q=proposals.find(q=>q.j!==dominant&&q.w<=.22&&q.influence>.24&&
+            d.nodes[skin.joints[q.j]].children?.includes(skin.joints[q.c.id]));
+          if(q){weights.delete(q.j);push(q.c.id,q.w);}
+        }
+      }else{
       for(let k=0;k<4;k++){
         const j=oldJ[k],w=oldW[k];if(w<=0)continue;
         const list=[];
@@ -187,6 +234,7 @@ export function extend(source,advanced=false){
         push(j,w*(1-strength));
         if(total>1e-8)for(const x of list)push(x.c.id,w*strength*x.s/total);
       }
+      }
       const sorted=[...weights].filter(x=>x[1]>1e-7).sort((a,b)=>b[1]-a[1]).slice(0,4);
       const sum=sorted.reduce((s,x)=>s+x[1],0);
       if(!Number.isFinite(sum)||sum<=0)throw Error("invalid skin weights");
@@ -196,8 +244,8 @@ export function extend(source,advanced=false){
     a.JOINTS_0=acc(js,"VEC4",5123,34962);a.WEIGHTS_0=acc(ws,"VEC4",5126,34962);
   }
   if(skin.joints.length<100)throw Error("rig joint count below target");
-  const report={joints:skin.joints.length,original,weighted:controls.filter(c=>c.vertices>0).length,
-    controls:controls.map(({name,vertices,radius,mass,sampled})=>({name,vertices,radius,mass,sampled})),unweighted:controls.filter(c=>!c.vertices).map(c=>c.name)};
+  const report={joints:skin.joints.length,original,weighting:advanced?"anchor-mass-preserving":"legacy-a100",meaningful:controls.filter(c=>c.vertices>=4&&c.mass>=.10).length,weighted:controls.filter(c=>c.vertices>0).length,
+    controls:controls.map(({name,vertices,radius,mass,sampled,anchor})=>({name,vertices,radius,mass,sampled,anchor})),unweighted:controls.filter(c=>!c.vertices).map(c=>c.name)};
   d.asset.extras={...d.asset.extras,experimentalAnatomicalRig:report};
   d.buffers[0].byteLength=bin.length;
   const raw=Buffer.from(JSON.stringify(d)),json=Buffer.concat([raw,Buffer.alloc((4-raw.length%4)%4,32)]);
