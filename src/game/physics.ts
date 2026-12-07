@@ -9,6 +9,7 @@ import {
 } from "./types";
 import { gradient, terrainHeight, courseCenterX } from "./course";
 import { shouldLaunchAtCrest } from "./superg";
+import { solveDualSkiContact } from "./dual-ski-contact";
 import {
   nextSkid,
   pressureGripFactor,
@@ -79,8 +80,13 @@ export function stepPhysics(
   s.edgeRight = smooth(s.edgeRight, target * (target <= 0 ? 1 : 0.89), response, dt);
   s.edge = s.edgeLeft * s.load + s.edgeRight * (1 - s.load);
   const lateralG = Math.abs(s.lateralAcceleration) / 9.81;
-  const loadTarget = grounded ? 0.5 + Math.sign(s.edge) *
-    clamp(lateralG * 0.22, 0, 0.40) : 0.5;
+  // Release the old outside ski as the edge flattens; never instantly
+  // load the new outside ski with forces still pointing into the old turn.
+  const engagement = clamp(Math.abs(s.edge) / .40, 0, 1);
+  const supportedTurn = Math.sign(s.edge) === Math.sign(s.lateralAcceleration);
+  const loadTarget = grounded && s.fallen <= 0 && supportedTurn
+    ? 0.5 + Math.sign(s.edge) * engagement * clamp(lateralG * 0.22, 0, 0.40)
+    : 0.5;
   s.load = smooth(s.load, loadTarget, 8, dt);
   const outsideLoad = 0.5 + Math.abs(s.load - 0.5);
   // Fine hard-snow chatter is a filtered contact signal, not random physics:
@@ -103,7 +109,7 @@ export function stepPhysics(
   s.flex = smooth(
     s.flex,
     clamp(
-      (Math.abs(s.edge) * outsideLoad * ((speed * speed) / 180)) / e.stiffness,
+      (grounded ? Math.abs(s.edge) * outsideLoad * ((speed * speed) / 180) / e.stiffness : 0),
       0,
       1.4,
     ),
@@ -138,27 +144,28 @@ export function stepPhysics(
     s.skid = smooth(s.skid, 0, 4, dt);
     s.lateralAcceleration = smooth(s.lateralAcceleration, 0, 12, dt);
   } else {
-    const desiredCurvature =
-      (Math.sin(s.edge) *
-        (0.5 + e.stiffness * 0.5) *
-        (0.82 + outsideLoad * 0.22)) /
-      Math.max(4, (e.radius * Math.cos(s.edge)) / (1 + s.flex * 0.12));
     const baseGrip =
       (9.81 * 1.62 * e.grip * snowGrip * lengthFactor *
         (0.94 + outsideLoad * 0.095)) /
       Math.sqrt(1 + gx * gx + gz * gz);
-    const rawSidecutDemand = speed * speed * desiredCurvature;
-    const gripLimit = baseGrip *
+    const availableGrip = baseGrip *
       tiltGripFactor(s.edge) *
       skidGripFactor(s.skid) *
       pressureGripFactor(s.pressure) *
       softSnowGripFactor(depth);
-    // At race speed the effective radius grows with available snow grip.
-    // A full edge must not automatically create impossible 3-4g forces.
-    // Keep reserve grip for correcting the actual ski-heading slip angle.
-    const carveBudget = gripLimit * (0.82 + 0.13 *
-      Math.min(1, Math.abs(s.edge)));
-    const lateral = clamp(rawSidecutDemand, -carveBudget, carveBudget);
+    // Each ski contributes according to its own edge angle and load.
+    // Normal pressure tends to zero at a crest: so does the contact force.
+    const edgeGrip = (input.brake ? 0.5 : 1) * e.grip * snowGrip;
+    const contacts = {
+      speed, edgeLeft:s.edgeLeft, edgeRight:s.edgeRight, leftLoad:s.load,
+      normalPressure:s.normalAcceleration/9.81, stiffness:e.stiffness,
+      radius:e.radius, flex:s.flex, gripBudget:availableGrip,
+      alignmentGain:2.4*edgeGrip, grounded,
+    };
+    const carve = solveDualSkiContact({...contacts,sideVelocity:0});
+    const gripLimit = carve.limit;
+    const rawSidecutDemand = carve.demand;
+    const lateral = carve.carve;
     const contact = grounded ? 1 : 0;
     s.heading = clamp(
       s.heading + ((contact * lateral) / Math.max(3, speed)) * dt,
@@ -174,17 +181,11 @@ export function stepPhysics(
       Math.abs(rawSidecutDemand) / Math.max(1, gripLimit) - 1.65);
     // A clean pressured edge tracks. Skid follows actual lateral slip,
     // overload on ice and braking, not the unachievable sidecut estimate.
-    s.skid = nextSkid(s.skid,
+    s.skid = gripLimit > .05 ? nextSkid(s.skid,
       Math.abs(sideVelocity) * 2.1 + excessiveDemand * gripLimit * 0.26 +
       (input.brake ? gripLimit * 1.35 : 0),
-      gripLimit, dt);
-    const edgeGrip = (input.brake ? 0.5 : 1) * e.grip * snowGrip;
-    const alignment = clamp(
-      -sideVelocity * (2.4 * edgeGrip),
-      -gripLimit,
-      gripLimit,
-    );
-    const totalLateral = clamp(lateral + alignment, -gripLimit, gripLimit);
+      gripLimit, dt) : smooth(s.skid, 0, 10, dt);
+    const totalLateral = solveDualSkiContact({...contacts,sideVelocity}).lateral;
     ax += nx * totalLateral * contact;
     az += nz * totalLateral * contact;
     s.lateralAcceleration = smooth(
@@ -214,9 +215,9 @@ export function stepPhysics(
     ax -= s.vx * (drag + friction);
     az -= s.vz * (drag + friction);
     // Balance responds to actual lateral control loss, not raw geometry.
-    const stress = Math.max(0,
+    const stress = gripLimit > .05 ? Math.max(0,
       Math.abs(sideVelocity) * 2.4 * edgeGrip / Math.max(1, gripLimit) - 0.72) +
-      s.skid * 0.42;
+      s.skid * 0.42 : 0;
     s.balance = clamp(
       s.balance + (0.22 - stress * (1 - e.stability * 0.6) * 0.55) * dt,
       0,

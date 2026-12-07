@@ -51,7 +51,7 @@ export class SuperGHumanReconstruction {
     return {...this.diagnostics};
   }
 
-  sample(raw: SGPose, frame: SGSourceFrame, dt: number, equipped = false): SGPose {
+  sample(raw: SGPose, frame: SGSourceFrame, dt: number, _equipped = false): SGPose {
     const speed = Math.max(0, raw.speed);
     const starting = raw.startPhase < 2.1;
     const prestart = raw.startPhase < 0;
@@ -59,9 +59,15 @@ export class SuperGHumanReconstruction {
     const flight = sat(Math.max(raw.airborne, frame.height > .06 ? 1 : 0));
     const landing = sat(raw.landing);
     const release = raw.phase === "release" || raw.phase === "transition";
-    const crossover = release ? smoothstep(.06, .85, Math.abs(raw.edgeRate)) : 0;
-    const grip = sat(raw.engagement) * (1 - .62 * sat(raw.skid));
-    const outsideLoad = clamp(raw.outsideLoadFraction, .5, .93);
+    // Unweight through the flat ski even when the sampled phase skips a label.
+    const flatness = 1 - smoothstep(.05,.42,Math.abs(raw.edge));
+    const crossover = (release ? 1 : flatness) *
+      smoothstep(.06,.85,Math.abs(raw.edgeRate)) * (1-flight);
+    const grip = sat(raw.engagement) * (1 - .62 * sat(raw.skid)) * (1 - flight);
+    const measuredLoad=frame.load;
+    const outsideLoad = Number.isFinite(measuredLoad)
+      ? clamp(raw.edge >= 0 ? measuredLoad! : 1-measuredLoad!,.5,.93)
+      : clamp(raw.outsideLoadFraction, .5, .93);
     const force = sat(raw.lateralG / 2.1);
     const commitment = grip * (.68 + .32 * force) * (1 - .72 * crossover);
     const outsideBias = sat((outsideLoad - .5) / .43);
@@ -71,31 +77,37 @@ export class SuperGHumanReconstruction {
     const extension = sat(crossover + .85 * raw.startExtension);
     const push = pushing ? sat(raw.startPoleImpulse) : 0;
     const brace = prestart ? sat(raw.startBrace) : 0;
+    const terrainCompression=clamp(frame.suspension ?? 0,-.04,.20);
     const compression = sat(.55 * commitment + .36 * landing + .18 * tuck
-      + .24 * push - .42 * extension);
+      + .24 * push - .42 * extension + terrainCompression*2);
     const sideSign = Math.sign(raw.edge);
     // The rigid two skis establish a stable stance. We never fake the
     // deep two-leg crouch by translating both feet into the same hip.
     // A loaded carve moves the hips inside the ski supports. The force ratio
     // sets the desired inclination, and the two-leg IK enforces reach.
     const equilibriumRad = Math.atan2(raw.lateralG, Math.max(.45, frame.pressure ?? 1));
-    const supportedBank = starting || !equipped ? 0 : sideSign * equilibriumRad * 180 / Math.PI * commitment;
-    const inwardShift = equipped ? Math.sin(equilibriumRad) * commitment * outsideBias : 0;
+    // The race root banks with -edge sign (see SuperGCompetitionPose).
+    // Force-driven lean must reinforce that roll, not cancel it. A garment
+    // morph is optional artwork, not a prerequisite for athletic movement.
+    const supportedBank = starting ? 0 : -sideSign * equilibriumRad * 180 / Math.PI * commitment;
+    const inwardShift = starting ? 0 : Math.sin(equilibriumRad) * commitment * outsideBias;
     const target: Channels = {
-      bank: clamp(raw.bankDeg * (.53 + .11 * force) + .32 * supportedBank, -53, 53),
+      bank: clamp((raw.bankDeg * (.72 + .12 * force) + .34 * supportedBank) * (1 - .75 * flight), -42, 42),
       height: clamp(
-        .984 - .085 * tuck - .055 * commitment - .055 * landing
+        .984 - .085 * tuck - .090 * commitment - .055 * landing
           - .042 * brace - .045 * push + .066 * extension
-          + .035 * flight - .025 * raw.finishReach, .805, 1.045),
-      side: clamp(raw.pelvisShiftM * (.64 + .14 * outsideBias) - sideSign * inwardShift * .20, -.38, .38),
-      fore: clamp(-.023 - .042 * tuck - .019 * commitment
+          - .035 * flight - .025 * raw.finishReach
+          - .42 * terrainCompression, .805, 1.045),
+      side: clamp((raw.pelvisShiftM * (.76 + .14 * outsideBias) -
+        sideSign * inwardShift * .22) * (1-.9*flight), -.38, .38),
+      fore: clamp(-.023 - .042 * tuck - .035 * commitment
         - .028 * raw.finishReach, -.115, .01),
-      pelvisRoll: clamp(-sideSign * commitment * (2 + 5 * force), -8, 8),
+      pelvisRoll: clamp(-sideSign * commitment * (3 + 7 * force), -10, 10),
       // The source GLB is yawed 180°: local counterroll must oppose the physical root bank.
       // Bind-pose correction and downhill pitch are applied once by director.
       // Hip hinging is the major source of aero tuck, not a folded upper back.
-      torsoPitch: 14 + 18 * tuck + 7 * brace + 5 * push
-        + 2 * commitment + 6 * raw.finishReach,
+      torsoPitch: clamp(14 + 18 * tuck + 7 * brace + 5 * push
+        + 6 * commitment + 6 * raw.finishReach, 8, 35),
       torsoRoll: clamp(-sideSign * commitment * (11 + 5 * force), -17, 17),
       chestPitch: 2 + 5 * tuck + 2 * commitment,
       chestRoll: clamp(-sideSign * commitment * 7, -9, 9),
@@ -107,14 +119,18 @@ export class SuperGHumanReconstruction {
       // Contact-dependent acceleration of the entire chain makes the edge
       // switch readable without discontinuous pose snaps or fake keyframes.
       const seconds = clamp(dt, 0, .08);
-      const supportHz = 13;
+      const supportHz = landing > .1 ? 20 : 13;
       const trunkHz = 9;
       const filtered: Channels = {...this.channels};
       for (const key of Object.keys(target) as (keyof Channels)[]) {
         const rate = key === "height" || key === "side" || key === "bank"
           ? supportHz : trunkHz;
         const w = 1 - Math.exp(-rate * seconds);
-        filtered[key] += (target[key] - filtered[key]) * w;
+        const step = (target[key] - filtered[key]) * w;
+        // Bound visible angular velocity when contact disappears at a crest.
+        // This is a visual tuning limit, not measured athlete telemetry.
+        const maxStep = key === "bank" ? 220 * seconds : Infinity;
+        filtered[key] += Math.max(-maxStep, Math.min(maxStep, step));
       }
       this.channels = filtered;
     }

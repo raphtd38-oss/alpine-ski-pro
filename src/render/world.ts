@@ -1,3 +1,4 @@
+import { addCortinaTalus, cortinaShoulderTint } from "./cortina-course-dressing";
 import { raceSpline } from "../game/race-spline";
 import { gateWorld } from "../game/gate-frame";
 import { appendAlpineTree } from "./alpine-tree-geometry";
@@ -98,7 +99,12 @@ export class World {
     this.snow.useSkybox = this.quality !== "low";
     this.snow.update();
     this.terrain();
-    if(activeVenetoTerrain()) {
+    const measured = activeVenetoTerrain();
+    if(measured) {
+      const talus = addCortinaTalus(app, this.root, course, quality, measured, m => {
+        if (!this.alpineAssets?.applyRockMaterial(m)) this.studioRockPbr(m);
+      });
+      if (talus) this.materials.push(talus);
       // No synthetic cliffs, floating ridge groups, or schematic landmarks.
       // Keep race objects on the real surface until surveyed placements exist.
       this.buildTrainingGuide();
@@ -278,12 +284,21 @@ export class World {
           const n=.5+.5*Math.sin(x*.17+z*.09)*Math.cos(x*.07-z*.13);
           const off=Math.max(0,Math.min(1,edge/24));
           const icy=sampleSnowSurface(x,z,this.course).ice*(1-off);
-          const shade=.98-off*(.045+.16*broad)+n*.035;
-          colors.push(shade-icy*.065-off*.035,shade-icy*.02,Math.min(1,shade+.025),1);
+          // Subtle groomed wake along the race line. Organic patch contrast
+          // elsewhere makes the 82 m corridor read as snow, not a white wall.
+          const lane = Math.abs(x-measured.center(z) - 5*Math.sin(z*.03));
+          const pisteShoulder = Math.max(0,Math.min(1,(lane-9)/30));
+          const shade=.98-off*(.045+.16*broad)+n*.035-
+            pisteShoulder*(.04+Math.pow(broad,2)*.12);
+          const tint=cortinaShoulderTint(edge,y+measured.meta.startElevation,slope,broad,n);
+          colors.push((shade-icy*.065-off*.035)*tint[0],(shade-icy*.02)*tint[1],
+            Math.min(1,shade+.025)*tint[2],1);
           const strata=.5+.5*Math.sin(y*.19+x*.034+z*.012+.8*Math.sin(x*.045));
           const stone=.50+.19*broad+.13*n+.12*strata;
           rockColors.push(stone,stone*.97,stone*.94,1);
-          exposure.push(edge>12 && (slope>.78+n*.40 || (y>-160&&slope>.54+n*.38))?1:0);
+          const exposed = slope > .86 + n * .24 ||
+            (y > -215 && slope > .61 + .33 * n + .16 * (1 - broad));
+          exposure.push(edge > 16 && exposed ? 1 : 0);
         }
         for(let i=0;i<chunk.indices.length;i+=3) {
           const a=chunk.indices[i],b=chunk.indices[i+1],c=chunk.indices[i+2];
@@ -1027,7 +1042,8 @@ export class World {
     const archRoot = new pc.Entity(finish ? "Finish arch" : "Start arch");
     this.root.addChild(archRoot);
     if (!finish) this.startArch = archRoot;
-    const w = finish ? (activeVenetoTerrain()?30:17) : 7,
+    const rumerlo = finish && activeVenetoTerrain();
+    const w = finish ? (rumerlo?30:17) : 7,
       h = activeVenetoTerrain()&&finish?Math.max(...Array.from({length:13},(_,i)=>terrainHeight(-w/2+i*w/12,z,this.course))):terrainHeight(0, z, this.course);
     for (const x of [-w / 2, w / 2])
       shape(
@@ -1036,13 +1052,13 @@ export class World {
         "Arch tower",
         [x, (h + 4.2 + terrainHeight(x, z, this.course) - .16) / 2, z],
         [finish ? 1.2 : 0.35, h + 4.36 - terrainHeight(x, z, this.course), finish ? 1.1 : 0.5],
-        finish ? this.red : this.dark,
+        rumerlo ? this.blue : finish ? this.red : this.dark,
       );
     const sign = this.sign(
-      finish ? "CORTINA   /   ARRIVÉE" : `ALPINE  /  ${label}`,
+      rumerlo ? "RUMERLO   /   CORTINA" : finish ? "CORTINA   /   ARRIVÉE" : `ALPINE  /  ${label}`,
       w,
       1,
-      finish ? "#d82728" : "#152b3a",
+      rumerlo ? "#12629c" : finish ? "#d82728" : "#152b3a",
     );
     shape(
       archRoot,
@@ -1068,8 +1084,9 @@ export class World {
   }
   fences() {
     const measured=activeVenetoTerrain();
-    const mat = this.mat("Safety mesh", measured ? "#ec5428" : "#f47242");
-    mat.opacity = measured ? 0.83 : 0.57;
+    const mat = this.mat("Safety mesh", measured ? "#d92e45" : "#f47242");
+    mat.opacity = measured ? 0.94 : 0.57;
+    if (measured) { mat.emissive = color("#5f0615"); mat.emissiveIntensity = .37; }
     mat.blendType = pc.BLEND_NORMAL;
     mat.cull = pc.CULLFACE_NONE;
     mat.update();
@@ -1266,10 +1283,16 @@ export class World {
           }
         }
       }
-      const banner = this.mat("Deep red finish fencing fabric", "#b72739", 0, .28);
+      const measured = !!activeVenetoTerrain();
+      const banner = this.mat("Finish fencing fabric",
+        measured ? "#12658a" : "#b72739", 0, .28);
+      if (measured) {
+        banner.emissive = color("#0d5880");
+        banner.emissiveIntensity = .22;
+      }
       // Bend the finish fencing away from the beam so there is genuine
       // runout space. Each panel follows its own piece of sloped terrain.
-      const railP: number[] = [], railI: number[] = [];
+      const railP: number[] = [], railI: number[] = [], railColor: number[] = [];
       const laneEdge = (zz: number) => side * ((activeVenetoTerrain()?15:8.5) +
         Math.min(activeVenetoTerrain()?24:18, Math.abs(zz - z) * (zz < z ? .43 : .65)));
       for (let zz = z - 38; zz < z + 94; zz += 4) {
@@ -1279,13 +1302,20 @@ export class World {
         railP.push(x0, y0 - .06, zz, x1, y1 - .06, zz + 4,
           x0, y0 + 1.22, zz, x1, y1 + 1.22, zz + 4);
         railI.push(n, n+1, n+2, n+1, n+3, n+2);
+        // Alternating printed alpine-blue cloth panels, following the terrain.
+        const panel = Math.floor((zz - z + 38) / 4) % 7;
+        for (let k=0;k<4;k++) railColor.push(
+          panel < 2 ? .18 : .82, panel < 2 ? .55 : .95,
+          panel < 2 ? .91 : 1, 1);
         shape(this.root, "cylinder", "Finish fence support",
           [x0, y0 + .57, zz], [.085, 1.32, .085], steel);
       }
       banner.cull = pc.CULLFACE_NONE;
+      banner.diffuseVertexColor = measured;
       banner.update();
       meshEntity(this.app.graphicsDevice, this.root,
-        "Ground-following Rumerlo finish fencing", railP, railI, banner);
+        "Ground-following Rumerlo finish fencing", railP, railI, banner,
+        measured ? railColor : undefined);
       for (const zz of [z - 25, z + 25]) {
         const xx = side * (c.width / 2 + 4),
           h = terrainHeight(xx, zz, c);
@@ -1303,7 +1333,7 @@ export class World {
           "Vertical race banner",
           [xx + side * 0.5, h + 5, zz],
           [1.2, 3.2, 0.04],
-          this.red,
+          measured ? this.blue : this.red,
         );
       }
     }
