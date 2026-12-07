@@ -18,7 +18,7 @@ test("V4 course geometry and independent evidence",async ({page})=>{
       }))):null;
       const h=terrainHeight(g.x,g.z,course);
       const centerGap3D=p?Math.hypot(g.x-p.x,g.z-p.z,h-terrainHeight(p.x,p.z,course)):null;
-      return {id:i+1,x:g.x,z:g.z,elevation:2195+h,width:g.width,headingDeg:g.heading*180/Math.PI,minPoleGap:min,centerGap3D,turning:g.turning,
+      return {id:i+1,x:g.x,z:g.z,lateralOffset:g.x-courseCenterX(g.z,course),elevation:2195+h,width:g.width,headingDeg:g.heading*180/Math.PI,minPoleGap:min,centerGap3D,turning:g.turning,
         grade:(terrainHeight(g.x,g.z-5,course)-terrainHeight(g.x,g.z+5,course))*10,
         crossfall:(terrainHeight(g.x+3,g.z,course)-terrainHeight(g.x-3,g.z,course))*100/6};
     });
@@ -30,7 +30,7 @@ test("V4 course geometry and independent evidence",async ({page})=>{
   });
   const dir="test-results/v4-course";mkdirSync(dir,{recursive:true});
   writeFileSync(dir+"/geometry.json",JSON.stringify(data,null,2));
-  writeFileSync(dir+"/gates.csv",["id,x_m,z_m,elevation_m,width_m,heading_deg,min_pole_gap_m,center_gap_3d_m,turning,grade_pct,crossfall_pct",...data.rows.map((r:any)=>[r.id,r.x,r.z,r.elevation,r.width,r.headingDeg,r.minPoleGap??"",r.centerGap3D??"",r.turning,r.grade,r.crossfall].join(","))].join("\n"));
+  writeFileSync(dir+"/gates.csv",["id,x_m,z_m,lateral_offset_m,elevation_m,width_m,heading_deg,min_pole_gap_m,center_gap_3d_m,turning,grade_pct,crossfall_pct",...data.rows.map((r:any)=>[r.id,r.x,r.z,r.lateralOffset,r.elevation,r.width,r.headingDeg,r.minPoleGap??"",r.centerGap3D??"",r.turning,r.grade,r.crossfall].join(","))].join("\n"));
   const W=900,H=650;
   const minX=Math.min(...data.samples.map((p:any)=>p.x))-data.width/2-15;
   const maxX=Math.max(...data.samples.map((p:any)=>p.x))+data.width/2+15;
@@ -74,6 +74,9 @@ test("V4 course geometry and independent evidence",async ({page})=>{
   writeFileSync(dir+"/descents.json",JSON.stringify(results,null,2));
   await test.info().attach("V4 descent results",{body:JSON.stringify(results,null,2),contentType:"application/json"});
   expect(data.rows).toHaveLength(43);
+  expect(data.rows.filter((r:any)=>r.lateralOffset>=6).length).toBeGreaterThanOrEqual(8);
+  expect(data.rows.filter((r:any)=>r.lateralOffset<=-6).length).toBeGreaterThanOrEqual(8);
+  expect(data.rows.slice(1).filter((r:any,i:number)=>Math.abs(r.lateralOffset-data.rows[i].lateralOffset)>=12).length).toBeGreaterThanOrEqual(12);
   expect(data.rows.every((r:any)=>r.width>=6&&r.width<=8&&(r.minPoleGap===null||r.minPoleGap>=25))).toBe(true);
   expect(results.every((r:any)=>r.state.phase==="finished")).toBe(true);
   expect(results.some((r:any)=>r.state.missed===0)).toBe(true);

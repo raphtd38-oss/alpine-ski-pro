@@ -29,6 +29,14 @@ export function groomV4Raster(terrain:VenetoTerrain, original:Float32Array):Floa
   }
   return output;
 }
+/** Hand-set sector intentions, not official surveyed gate coordinates.
+ * Use larger arcs on the open lower piste; do not erase them to make a bot pass.
+ * Offsets are measured in metres from the smoothed piste axis. */
+export const V4_TURN_OFFSETS = [
+  0,-7,9,-10,11,-8,9,-5, -12,2,12,-8,6,0,
+  -9,10,-8,9, -12,-8,10,8,
+  -12,-7,13,5,-12,-7,0,12,-10,10,-12,9,-13,10,-12,8,-10,9,-8,5,0
+] as const;
 export function turningPole(g:Gate) {
   return gateWorld(g,(g.id%2===0?1:-1)*g.width/2,0);
 }
@@ -46,7 +54,7 @@ export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"heig
   const end=terrain.finishZ,first=55,last=end-38;
   if(last-first<42*33)throw new Error("Course too short for 43 safe SG gate groups");
   const flow=new Set([0,13,28,42]);
-  const offsets=[0,-3,5,-6,7,-6,5,-7,8,-7,6,-5,4,0,-6,7,-9,8,-7,9,-8,7,-6,7,-8,6,-5,4,0,-6,7,-6,8,-7,6,-5,6,-7,6,-5,4,-3,0];
+  const offsets=V4_TURN_OFFSETS;
   const axis=(z:number)=>{
     let sum=0,weight=0;
     for(let d=-24;d<=24;d+=4){
@@ -75,7 +83,7 @@ export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"heig
   const target=weights.map(w=>total*w/sum);
   const minArc=Math.min(42,mean*.86);
   const coords=(id:number,j:number)=>{
-    const z=samples[j].z,x=samples[j].x+offsets[id]*.65;
+    const z=samples[j].z,x=clamp(samples[j].x+offsets[id],terrain.center(z)-24,terrain.center(z)+24);
     return {x,z,h:terrain.height(x,z)};
   };
   const costs=Array.from({length:43},()=>new Float64Array(steps+1).fill(Infinity));
@@ -112,18 +120,24 @@ export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"heig
     const p=coords(id,j);
     return {id,x:p.x,z:p.z,width:7+.5*Math.sin(id*.83),turning:!flow.has(id),estimated:true};
   });
-  // Relax alternating centre placements where a macro bend already provides
-  // a directional change. Preserve explicit turns on straight stretches.
-  const original=gates.map(g=>g.x);
-  for(let pass=0;pass<12;pass++){
-    for(let n=1;n<gates.length-1;n++){
-      const i=pass%2?n:gates.length-1-n;
-      const a=gates[i-1],g=gates[i],b=gates[i+1];
-      const line=a.x+(b.x-a.x)*(g.z-a.z)/(b.z-a.z);
-      const change=clamp((line-g.x)*.20,-2,2);
-      const allowed=flow.has(i)?6:4.5;
-      g.x=clamp(g.x+change,original[i]-allowed,original[i]+allowed);
+  // Keep the intended turn amplitude. Previous unconstrained relaxation
+  // flattened entire sectors to the piste axis. Only a small site adjustment
+  // is permitted for steep crossfall; no minimizing the zigzag itself.
+  for(let i=1;i<gates.length-1;i++){
+    const g=gates[i],nominal=g.x;
+    let best=nominal,score=Infinity;
+    for(const d of [-2,-1,0,1,2]){
+      const x=nominal+d,relative=x-axis(g.z);
+      if(Math.abs(x-terrain.center(g.z))>25)continue;
+      if(Math.abs(offsets[i])>=7&&Math.sign(relative)!==Math.sign(offsets[i]))continue;
+      if(Math.abs(offsets[i])>=7&&Math.abs(relative)<Math.abs(offsets[i])-2)continue;
+      const cross=Math.abs(terrain.height(x-3,g.z)-terrain.height(x+3,g.z))/6;
+      const h=terrain.height(x,g.z);
+      const curvature=Math.abs(terrain.height(x,g.z-6)-2*h+terrain.height(x,g.z+6))/36;
+      const cost=.25*d*d+cross*2+curvature*80;
+      if(cost<score){score=cost;best=x;}
     }
+    g.x=best;
   }
   const oriented=gates.map(g=>({...g,heading:Math.atan(raceSpline(gates,end,g.z).slope)}));
   // A 33m station gap minus the two maximum half-openings is >25m

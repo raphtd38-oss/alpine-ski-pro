@@ -1,3 +1,4 @@
+import { raceSpline } from "../game/race-spline";
 import { appendAlpineTree, appendSnowSpruce } from "./alpine-tree-geometry";
 import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
@@ -898,15 +899,25 @@ export class World {
     for (let z = 0; z < this.course.length; z += dyeStep) {
       const next = Math.min(this.course.length, z + dyeStep);
       for (const side of [-1, 1]) {
-        const offset = side * (this.course.width / 2 - 2.0);
+        // Race markings border the actual set, not the distant safety net.
+        // On Veneto the visible corridor must turn with the gates. Never
+        // use this rendering-only path to constrain skier movement.
+        const measured=!!activeVenetoTerrain();
+        const edgeX=(station:number)=>{
+          const center=courseCenterX(station,this.course);
+          if(!measured)return center+side*(this.course.width/2-2);
+          const line=raceSpline(this.course.gates,this.course.length,station);
+          const offset=side*(11+2*Math.min(1,Math.abs(line.slope)));
+          return Math.max(center-this.course.width/2+3,Math.min(center+this.course.width/2-3,line.x+offset));
+        };
         const wobble = (value: number) =>
           0.065 * Math.sin(value * 0.31 + side * 1.2) +
           0.045 * Math.sin(value * 0.89 + side * 2.3);
-        const width = 0.24 +
-          0.07 * (1 + Math.sin(z * 0.29 + side)) / 2;
+        const width = 0.44 +
+          0.10 * (1 + Math.sin(z * 0.29 + side)) / 2;
         addStroke(
-          courseCenterX(z, this.course) + offset + wobble(z), z,
-          courseCenterX(next, this.course) + offset + wobble(next), next,
+          edgeX(z) + wobble(z), z,
+          edgeX(next) + wobble(next), next,
           width,
         );
       }
@@ -945,7 +956,7 @@ export class World {
     material.blendType = pc.BLEND_NORMAL;
     material.depthWrite = false;
     material.cull = pc.CULLFACE_NONE;
-    material.opacity = activeVenetoTerrain()?0.76:0.91;
+    material.opacity = activeVenetoTerrain()?0.94:0.91;
     material.update();
     const mesh = meshEntity(this.app.graphicsDevice, this.root,
       "FIS inspired sprayed blue piste edges",

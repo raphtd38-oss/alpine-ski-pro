@@ -111,6 +111,13 @@ describe("Native Veneto geometry",()=>{
     const gaps=gates.slice(1).map((g,i)=>Math.hypot(g.x-gates[i].x,g.z-gates[i].z,terrain.height(g.x,g.z)-terrain.height(gates[i].x,gates[i].z)));
     expect(Math.min(...gaps)).toBeGreaterThan(40);
     expect(gaps.reduce((a,b)=>a+b,0)/gaps.length).toBeGreaterThan(45);
+    // Prevent the regression: gate count alone doesn't prove a turning course.
+    const offsets=gates.map(g=>g.x-terrain.center(g.z));
+    expect(offsets.filter(x=>x>=7).length).toBeGreaterThanOrEqual(10);
+    expect(offsets.filter(x=>x<=-7).length).toBeGreaterThanOrEqual(10);
+    expect(offsets.slice(1).filter((x,i)=>Math.abs(x-offsets[i])>=15).length).toBeGreaterThanOrEqual(15);
+    const slopes=gates.slice(1).map((g,i)=>(g.x-gates[i].x)/(g.z-gates[i].z));
+    expect(slopes.slice(1).filter((x,i)=>x*slopes[i]<0&&Math.abs(x-slopes[i])>.2).length).toBeGreaterThanOrEqual(12);
   });
   it("rejects a course too short to fit 43 regulatory gate groups",()=>{
     const terrain=new VenetoTerrain(meta,values);
