@@ -1,7 +1,7 @@
 import { describe,it,expect } from "vitest";
 import { COURSES } from "../src/game/course";
 import { initialState } from "../src/game/physics";
-import { detectFinishBeam, finishGeometry, finishRunoutControls, finishPoseReach, sweptBeamSphere } from "../src/game/finish-timing";
+import { detectFinishBeam, finishGeometry, finishRunoutControls, finishPoseReach, sweptBeamSphere, beamClearanceLift } from "../src/game/finish-timing";
 import { Race } from "../src/game/race";
 const c=COURSES.SG,g=finishGeometry(c);
 describe("V4 finish geometry",()=>{
@@ -36,6 +36,16 @@ describe("V4 finish geometry",()=>{
     const jump={...a,x:g.x,height:2};
     expect(detectFinishBeam(jump,{...jump,z:g.z+1},c)).toBeNull();
     expect(finishPoseReach(jump,c)).toBe(0);
+  });
+  it("raises a straight finish ray above a convex crossfall, not a fictional curved beam",()=>{
+    const hill=(x:number)=>.13*x+Math.max(0,.55-.055*Math.abs(x));
+    const lift=beamClearanceLift(0,10,hill);
+    expect(lift).toBeCloseTo(.55,8);
+    for(let x=-10;x<=10;x+=.25){
+      const chord=hill(-10)+(hill(10)-hill(-10))*(x+10)/20;
+      expect(chord+.30+lift-hill(x)).toBeGreaterThanOrEqual(.299999);
+    }
+    expect(beamClearanceLift(0,10,x=>.13*x)).toBeCloseTo(0,8);
   });
   it("does not brake abruptly at the timing plane",()=>{
     const s={...initialState(),x:g.x,z:g.z,vz:30};

@@ -44,11 +44,35 @@ export function finishBeamFraction(
 
 /** Shared finish geometry. Two straight optical beams in a single plane.
  * Heights are game design values, not surveyed or FIS-certified installations. */
+const finishGeometryCache=new WeakMap<Course,{terrain:ReturnType<typeof activeVenetoTerrain>;length:number;value:{x:number;z:number;half:number;a:number;b:number;lift:number}}>();
 export function finishGeometry(course: Course) {
+  const terrain=activeVenetoTerrain();
+  const cached=finishGeometryCache.get(course);
+  if(cached && cached.terrain===terrain && cached.length===course.length) return cached.value;
   const z = course.length;
   const x = courseCenterX(z, course);
   const half = activeVenetoTerrain() ? 14.65 : 8.15;
-  return { x, z, half, a: 0.30, b: 0.42 };
+  // Native finish crossfall is not guaranteed planar. Keep the optical
+  // chord clear of the actual snow between its two posts.
+  const height = (lateral: number) => terrainHeight(lateral,z,course);
+  const lift = activeVenetoTerrain() ? beamClearanceLift(x,half,height) : 0;
+  const value={ x, z, half, a: 0.30+lift, b: 0.42+lift, lift };
+  finishGeometryCache.set(course,{terrain,length:course.length,value});
+  return value;
+}
+/** Maximum rise of snow above the post-to-post ground chord. Both emitters
+ * are raised by the same amount, preserving a single straight optical ray.
+ * Do not substitute a curved height-following beam or an invisible timer. */
+export function beamClearanceLift(center:number,half:number,height:(x:number)=>number):number {
+  const left=height(center-half), right=height(center+half);
+  const count=Math.max(2,Math.ceil(half*2/.25));
+  let lift=0;
+  for(let i=1;i<count;i++){
+    const t=i/count;
+    const ground=height(center-half+2*half*t);
+    lift=Math.max(lift,ground-(left+(right-left)*t));
+  }
+  return lift;
 }
 type Point = { x: number; y: number; z: number };
 type Contact = Point & { radius: number; kind: "hand" | "body" };
@@ -72,6 +96,11 @@ export function finishContacts(s: PoseState,c: Course): Contact[] {
   // Boot/shin volumes intersect the low beam even without a reaching hand.
   for(const side of [-.15,.15]) {
     result.push(point(side,.015,.29,.145,"body"));
+    // Overlapping shin/knee proxies cover the vertical leg volume, rather
+    // than pretending that a racer has a single 29cm-high contact sphere.
+    result.push(point(side,.005,.12,.105,"body"));
+    result.push(point(side,-.025,.47,.13,"body"));
+    result.push(point(side,-.055,.65,.14,"body"));
   }
   const hand=point(.22+reach*.08,.16+.49*reach,.96-.65*reach,.075,"hand");
   // A reaching glove tracks the snow in front of the boots, not the snow
@@ -80,6 +109,7 @@ export function finishContacts(s: PoseState,c: Course): Contact[] {
   result.push(hand);
   // Keep the contact indexing stable through a fall transition.
   result.push(point(0,.1,s.fallen>0?.24:1.04,.21,"body"));
+  result.push(point(0,-.045,s.fallen>0?.20:.83,.20,"body"));
   return result;
 }
 export function beamY(c:Course,x:number,channel:"a"|"b"="a"):number {

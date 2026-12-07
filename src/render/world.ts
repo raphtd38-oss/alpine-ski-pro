@@ -1433,7 +1433,8 @@ export class World {
     const glass=this.mat("Photocell lens","#75b5cf",.25,.25);
     for(const side of [-1,1]){
       const x=finish.x+side*finish.half, y=terrainHeight(x,z,c);
-      shape(this.root,"box","Padded timing post",[x,y+.38,z],[.35,.76,.35],this.red);
+      const postHeight=Math.max(.76,beamY(c,x,"b")-y+.23);
+      shape(this.root,"box","Padded timing post",[x,y+postHeight/2,z],[.35,postHeight,.35],this.red);
       for(const channel of ["a","b"] as const){
         shape(this.root,"box","Timing cell "+channel,[x,beamY(c,x,channel),z],[.20,.095,.16],this.dark);
         shape(this.root,"box","Photocell lens",[x-side*.11,beamY(c,x,channel),z],[.025,.055,.07],glass);
