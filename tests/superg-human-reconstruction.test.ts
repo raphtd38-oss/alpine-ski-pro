@@ -102,3 +102,30 @@ describe("force-driven Snowline-inspired carve regression",()=>{
     }
   });
 });
+
+describe("bounded athletic motion at the crest",()=>{
+  it("limits bank velocity during takeoff and returns toward neutral in flight",()=>{
+    for(const fps of [30,60,120,144]){
+      for(const edge of [-.95,.95]){
+        const {raw}=run(edge,29);
+        const human=new SuperGHumanReconstruction();
+        const strong={...raw,bankDeg:-Math.sign(edge)*45,edge,
+          lateralG:1.8,engagement:.95,skid:0,edgeRate:0,
+          airborne:0,startPhase:12};
+        const f:Frame={t:12,x:0,z:100,heading:edge*.23,vx:0,vz:29,
+          edge,height:0,fallen:0,tuck:.5,pressure:1.35,startPhase:12};
+        let previous=human.sample(strong,f,1/fps);
+        const groundBank=Math.abs(previous.bankDeg);
+        for(let i=0;i<fps;i++){
+          const next=human.sample({...strong,airborne:1,lateralG:0},
+            {...f,t:12+i/fps,height:.5,pressure:0},1/fps);
+          expect(Math.abs(next.bankDeg-previous.bankDeg)*fps).toBeLessThanOrEqual(220.000001);
+          expect(next.leftFoot).toBe(strong.leftFoot);
+          expect(next.rightFoot).toBe(strong.rightFoot);
+          previous=next;
+        }
+        expect(Math.abs(previous.bankDeg)).toBeLessThan(groundBank*.3);
+      }
+    }
+  });
+});
