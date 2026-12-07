@@ -11,7 +11,12 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
     expect(b.asset.extras.athleteVersion).toBe(4);
     expect(b.asset.extras.sourceSHA256).toBe(createHash("sha256").update(source).digest("hex"));
     expect(b.skins).toEqual(a.skins);
-    expect(b.nodes.slice(0,a.nodes.length)).toEqual(a.nodes);
+    const expectedNodes=a.nodes.map((n:any)=>{
+      if(!/^(Left|Right) SG reinforced knee pad$/.test(n.name))return n;
+      const {mesh,skin,...rest}=n;
+      return rest;
+    });
+    expect(b.nodes.slice(0,a.nodes.length)).toEqual(expectedNodes);
     expect(b.animations).toEqual(a.animations);
     expect(rig.joints).toHaveLength(25);
     expect(b.meshes[0].extras).toEqual(a.meshes[0].extras);
@@ -42,6 +47,37 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
       expect(b.bufferViews[image.bufferView].byteLength).toBeGreaterThan(100);
     }
     expect(candidate.readUInt32LE(8)).toBe(candidate.length);
+  });
+
+  it("integrates both knee protection panels into the actual deforming suit",()=>{
+    const old=a.meshes[0].primitives[0],next=b.meshes[0].primitives[0];
+    const read=(buffer:Buffer,doc:any,id:number,i:number)=>{
+      const ac=doc.accessors[id],view=doc.bufferViews[ac.bufferView];
+      const size=ac.type==="VEC4"?4:3;
+      const start=28+buffer.readUInt32LE(12)+(view.byteOffset??0)+(ac.byteOffset??0)+i*(view.byteStride??size*4);
+      return Array.from({length:size},(_,k)=>buffer.readFloatLE(start+k*4));
+    };
+    expect(next.attributes.JOINTS_0).toBe(old.attributes.JOINTS_0);
+    expect(next.attributes.WEIGHTS_0).toBe(old.attributes.WEIGHTS_0);
+    expect(next.targets).toEqual(old.targets);
+    const counts=[0,0];
+    for(let i=0;i<b.accessors[next.attributes.POSITION].count;i++){
+      const p=read(candidate,b,next.attributes.POSITION,i);
+      const c=read(candidate,b,next.attributes.COLOR_0,i),o=read(source,a,old.attributes.COLOR_0,i);
+      if(Math.abs(c[0]-o[0])+Math.abs(c[1]-o[1])+Math.abs(c[2]-o[2])>.015){
+        expect(Math.abs(p[0])).toBeLessThan(.27);
+        expect(p[1]).toBeGreaterThan(.45);
+        expect(p[1]).toBeLessThan(.68);
+        expect(p[2]).toBeLessThan(-.2);
+        counts[p[0]<0?0:1]++;
+      }
+      expect(c[3]).toBe(o[3]);
+    }
+    expect(counts[0]).toBeGreaterThan(20);expect(counts[1]).toBeGreaterThan(20);
+    for(const n of b.nodes.filter((n:any)=>/^(Left|Right) SG reinforced knee pad$/.test(n.name))){
+      expect(n.mesh).toBeUndefined();expect(n.skin).toBeUndefined();
+    }
+    expect(b.asset.extras.integratedKnees.vertices.every((n:number)=>n>=20)).toBe(true);
   });
 
   it("uses closed fitted gloves, blended cuffs, normalized normals and unchanged hand joints",()=>{

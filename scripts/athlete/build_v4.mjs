@@ -196,6 +196,33 @@ function generate(source,dest){
       return a.normalized&&size!==4?x/(size===2?65535:255):x;});
   };
   const skin=doc.skins[0],body=doc.meshes[0].primitives[0],bodyPos=accessor(body.attributes.POSITION);
+  // A speed suit has flexible sewn-in protection, not floating knee shells.
+  // Bake the reinforcement into the continuous donor surface, preserving
+  // its exact skinning, corrective morphs, UVs and geometric continuity.
+  const bodyNormal=accessor(body.attributes.NORMAL), kneeColors=[];
+  const kneeCounts=[0,0], kneeNodes=[];
+  const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+  for(let i=0;i<bodyPos.a.count;i++){
+    const [x,y,z]=bodyPos.read(i),n=bodyNormal.read(i);
+    const color=readVec4(body.attributes.COLOR_0,i);
+    const radius=Math.hypot((Math.abs(x)-.174)/.075,(y-.565)/.096);
+    const front=smooth(.15,.75,-n[2])*smooth(.20,.25,-z);
+    const panel=(1-smooth(.70,1.08,radius))*front;
+    const seam=gauss(radius,.88,.12)*front;
+    const factor=1-.29*panel-.14*seam;
+    if(panel>.5)kneeCounts[x<0?0:1]++;
+    kneeColors.push(color[0]*factor,color[1]*factor,color[2]*factor,color[3]);
+  }
+  if(kneeCounts.some(n=>n<20))throw Error("V4 knee panel did not cover actual donor surface");
+  body.attributes.COLOR_0=acc(kneeColors,"VEC4",5126,34962);
+  for(const node of doc.nodes){
+    if(node.mesh===undefined||!/^Left SG reinforced knee pad$|^Right SG reinforced knee pad$/.test(doc.meshes[node.mesh].name))continue;
+    if(doc.animations.some(a=>a.channels.some(c=>doc.nodes[c.target.node]===node)))throw Error("animated knee shell cannot be retired");
+    kneeNodes.push(node.name);
+    // Keep node indices/name and old mesh data for reproducibility; no draw call.
+    delete node.mesh;delete node.skin;
+  }
+  if(kneeNodes.length!==2)throw Error("missing legacy knee shells");
   const gloveMat=material("V4 fitted leather and impact-protection gloves",[1,1,1,1],0,.74);
   doc.materials[gloveMat].doubleSided=false;
   const gloveStats=[];
@@ -286,7 +313,7 @@ function generate(source,dest){
   doc.buffers[0].byteLength=bin.length;
   doc.asset.extras={...doc.asset.extras,athleteVersion:4,sourceSHA256:digest,
     changedVertices:changed,maxSurfaceDisplacementM:maximum,sourceTopology:"original continuous donor; anatomy surface revision, not scan",
-    bindForward:"-Z",units:"m",gloves:gloveStats,faceDetail:"HM08 landmark sculpt, neutral skin gradient and corrected expression normals",addedEquipment:["V4 helmet chin strap -1","V4 helmet chin strap 1","V4 chin strap adjuster"]};
+    bindForward:"-Z",units:"m",integratedKnees:{vertices:kneeCounts,retiredNodes:kneeNodes},gloves:gloveStats,faceDetail:"HM08 landmark sculpt, neutral skin gradient and corrected expression normals",addedEquipment:["V4 helmet chin strap -1","V4 helmet chin strap 1","V4 chin strap adjuster"]};
   doc.asset.generator="Alpine Ski Pro V4 compatible athlete model / surface and equipment candidate";
   const contract={sourceSHA256:digest,units:"metres",coordinateSystem:"glTF +Y up, -Z forward; game yaw 180 degrees",
     joints:doc.skins[0].joints.map((id)=>({name:doc.nodes[id].name,translation:doc.nodes[id].translation??[0,0,0],rotation:doc.nodes[id].rotation??[0,0,0,1]})),
