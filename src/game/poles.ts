@@ -221,7 +221,13 @@ export class PoleSimulation {
           const stop=gateWorld(gate,local.x,-.04 + entry*.20);
           current.crashBarrier={gate,side:banner.side,entry};
           const v=gateLocal(gate,{x:gate.x+current.vx,z:gate.z+current.vz});
-          const impulse=gateWorld(gate,v.x*.75-banner.side*2.6,entry*Math.min(.5,Math.abs(v.z)*.04));
+          // Redirect a bounded fraction of the incoming energy along the
+          // fabric, towards the nearest free edge. A direct hit must not
+          // stop the athlete before the body can clear the panel.
+          const escapeSide=banner.side*(banner.penetration<.5?-1:1);
+          const escape=Math.min(speed*.48,Math.max(1.5,Math.min(9,Math.abs(v.z)*.28)));
+          const tangent=escapeSide*Math.min(speed*.60,escape+Math.max(0,escapeSide*v.x)*.55);
+          const impulse=gateWorld(gate,tangent,entry*Math.min(.5,Math.abs(v.z)*.04));
           current.x=stop.x;current.z=stop.z;
           current.vx=impulse.x-gate.x;
           current.vz=Math.max(0,impulse.z-gate.z);

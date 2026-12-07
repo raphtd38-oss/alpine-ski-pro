@@ -418,7 +418,7 @@ async function boot() {
       "countdown",
       race.phase === "countdown"
         ? String(Math.ceil(race.countdown))
-        : race.time < 0.8 && race.phase === "racing"
+        : !replaying && !state.crashCause && state.z < 10 && race.time < 0.8 && race.phase === "racing"
           ? "GO"
           : "",
     );

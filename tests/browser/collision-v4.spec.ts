@@ -11,6 +11,8 @@ test("real WebGL banner impact, fall and persistent retirement",async({page},inf
   await waitForGameFrame(page);await page.screenshot({path:info.outputPath("01-approach.png")});
   for(let i=0;i<60;i++){await step(1);if((await read()).crashCause)break;}
   expect((await read()).crashCause).toBe("banner");
+  await waitForGameFrame(page);
+  await expect(page.locator("#countdown")).not.toHaveText("GO");
   for(const [name,n] of [["02-impact",12],["03-fall",60],["04-slide",100]] as const){
     // Each batch renders actual intermediate physics frames for the recorded video.
     for(let i=0;i<n;i+=4){await step(Math.min(4,n-i));await waitForGameFrame(page);}

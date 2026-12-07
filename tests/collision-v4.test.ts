@@ -36,6 +36,26 @@ describe("V4 collision integration",()=>{
       if(hard.b.crashBarrier) expect(hard.b.z).toBeLessThanOrEqual(9.77);
     }
   });
+  it("redirects severe banner impacts into a dissipative slide clear of either panel",()=>{
+    for(const side of [-1,1]) for(const penetration of [.4,.6]){
+      const sim=new PoleSimulation(course);
+      const {a,b}=cross(side*(gate.width/2+BANNER_PANEL_WIDTH_M*penetration),24);
+      sim.update(a,b,FIXED_DT);
+      expect(b.crashCause).toBe("banner");
+      const initialX=b.x;
+      const speed=Math.hypot(b.vx,b.vz);
+      expect(speed).toBeGreaterThan(4);
+      expect(speed).toBeLessThan(12);
+      for(let i=0;i<120;i++){
+        stepPhysics(b,controls,EQUIPMENT.SG,course,FIXED_DT);
+        if(b.crashBarrier) expect(b.z).toBeLessThanOrEqual(9.77);
+      }
+      expect(b.crashBarrier).toBeUndefined();
+      expect(Math.abs(b.x-initialX)).toBeGreaterThan(.6);
+      expect(b.crashCause).toBe("banner");
+      expect(b.edgeLeft).toBe(0);
+    }
+  });
   it("normal protected SL contact is light, direct fast shin impact is violent",()=>{
     expect(contactLevel(25,25,.6,"arm","pole",true)).toBe("light");
     expect(contactLevel(32,32,1,"shin","pole")).toBe("violent");
