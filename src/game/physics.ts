@@ -9,6 +9,7 @@ import {
 } from "./types";
 import { gradient, terrainHeight, courseCenterX } from "./course";
 import { shouldLaunchAtCrest } from "./superg";
+import { DISCIPLINE_PHYSICS, dragArea, outsideLoadTarget, type PhysicsDiscipline } from "./discipline-physics";
 import {
   nextSkid,
   pressureGripFactor,
@@ -66,22 +67,22 @@ export function stepPhysics(
   snowGrip = 1,
   ice = 0,
   depth = 0,
+  discipline: PhysicsDiscipline = c.id,
 ): void {
+  const profile = DISCIPLINE_PHYSICS[discipline];
   const speed = Math.hypot(s.vx, s.vz);
   const lengthFactor = Math.sqrt(e.length / 1.65);
   const grounded = s.height <= 0;
   const previousHeading = s.heading;
-  const target = input.steer * (input.brake ? 0.35 : 1.10);
-  const response = (e.response * (0.7 + e.stiffness * 0.3)) / lengthFactor;
+  const target = clamp(input.steer, -1, 1) * (input.brake ? 0.35 : profile.maxEdgeRad);
+  const response = (e.response * (0.7 + e.stiffness * 0.3)) / lengthFactor * profile.edgeResponse;
   // The two edges roll continuously through flat; the inside ski is lighter
   // and slightly flatter. These exact angles feed both forces and the rig.
   s.edgeLeft = smooth(s.edgeLeft, target * (target >= 0 ? 1 : 0.89), response, dt);
   s.edgeRight = smooth(s.edgeRight, target * (target <= 0 ? 1 : 0.89), response, dt);
   s.edge = s.edgeLeft * s.load + s.edgeRight * (1 - s.load);
-  const lateralG = Math.abs(s.lateralAcceleration) / 9.81;
-  const loadTarget = grounded ? 0.5 + Math.sign(s.edge) *
-    clamp(lateralG * 0.22, 0, 0.40) : 0.5;
-  s.load = smooth(s.load, loadTarget, 8, dt);
+  // Previous fixed-step load is used by the ski force model; the new
+  // load is solved after the current contact force and landing are known.
   const outsideLoad = 0.5 + Math.abs(s.load - 0.5);
   // Fine hard-snow chatter is a filtered contact signal, not random physics:
   // render FPS and playback cannot change the path taken through a gate.
@@ -103,7 +104,7 @@ export function stepPhysics(
   s.flex = smooth(
     s.flex,
     clamp(
-      (Math.abs(s.edge) * outsideLoad * ((speed * speed) / 180)) / e.stiffness,
+      (Math.abs(s.edge) * outsideLoad * ((speed * speed) / 180)) / e.stiffness * profile.flexScale * (grounded ? clamp(s.pressure, 0, 1.5) : 0),
       0,
       1.4,
     ),
@@ -144,7 +145,7 @@ export function stepPhysics(
         (0.82 + outsideLoad * 0.22)) /
       Math.max(4, (e.radius * Math.cos(s.edge)) / (1 + s.flex * 0.12));
     const baseGrip =
-      (9.81 * 1.62 * e.grip * snowGrip * lengthFactor *
+      (9.81 * 1.62 * e.grip * snowGrip * lengthFactor * profile.gripScale *
         (0.94 + outsideLoad * 0.095)) /
       Math.sqrt(1 + gx * gx + gz * gz);
     const rawSidecutDemand = speed * speed * desiredCurvature;
@@ -200,8 +201,7 @@ export function stepPhysics(
       s.skid * speed * 0.035 +
       (input.brake ? speed * 0.25 : 0);
     s.slip = smooth(s.slip, skidSpeed, 8, dt);
-    const dragArea = input.tuck ? 0.40 : 0.79; // Cd*A, m²
-    const drag = 0.5 * AIR_DENSITY * dragArea / SKIER_MASS_KG * speed;
+    const drag = 0.5 * AIR_DENSITY * dragArea(profile, input.tuck, s.edge, input.brake) / SKIER_MASS_KG * speed;
     // A clean carve preserves speed; excessive sideways scraping loses it.
     const edgeScrub = clamp(
       Math.abs(sideVelocity) * 0.0018 + gripOverflow * 0.0035,
@@ -252,7 +252,7 @@ export function stepPhysics(
     s.pressure = 0;
     s.normalAcceleration = 0;
     // No invisible snow-particle acceleration while airborne.
-    const airDrag = 0.5 * AIR_DENSITY * (input.tuck ? 0.40 : 0.79) /
+    const airDrag = 0.5 * AIR_DENSITY * dragArea(profile, input.tuck, 0, input.brake) /
       SKIER_MASS_KG * speed;
     ax = -s.vx * airDrag;
     az = -s.vz * airDrag;
@@ -284,11 +284,13 @@ export function stepPhysics(
   const suspensionTarget = s.height > 0 ? 0.07 : clamp(
     (s.pressure - 1) * 0.045 + Math.abs(s.lateralAcceleration) * 0.0025 +
     s.landingShock * 0.16, -0.035, 0.19);
-  const omega = 18;
+  const omega = profile.suspensionOmega;
   s.suspensionVelocity += (omega * omega * (suspensionTarget - s.suspension) -
     2 * omega * s.suspensionVelocity) * dt;
   s.suspension = clamp(s.suspension + s.suspensionVelocity * dt, -0.04, 0.20);
   const normalForce = s.height > 0 ? 0 : SKIER_MASS_KG * s.normalAcceleration;
+  const targetLoad = outsideLoadTarget(s.edge, s.lateralAcceleration, normalForce / SKIER_MASS_KG, s.skid, profile);
+  s.load = smooth(s.load, targetLoad, profile.loadResponse, dt);
   s.normalForceLeft = normalForce * s.load;
   s.normalForceRight = normalForce * (1 - s.load);
   s.yawRate = angleDiff(s.heading, previousHeading) / dt;

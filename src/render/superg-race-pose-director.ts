@@ -399,6 +399,8 @@ export class SuperGRacePoseDirector {
       const outward = side === "L" ? 1 : -1;
       const outside = pose.outsideSide === side ? 1 : 0;
       const inside = pose.outsideSide && !outside ? 1 : 0;
+      const foot = side === "L" ? pose.leftFoot : pose.rightFoot;
+      const supportBias = bounded((foot.visualLoad - .5) * 2, -1, 1) * (1 - flight);
       const push = pose.startPhase >= 0 && pose.startPhase < 2.1
         ? bounded(pose.startPoleImpulse, 0, 1) : 0;
       // The three departure pushes alternate arms: this is not the old
@@ -419,15 +421,15 @@ export class SuperGRacePoseDirector {
       const prestart=pose.startPhase<0;
       const lateral = outward * (prestart ? .175 : (
         .255 + .025 * load + .025 * landing - (this.garment ? .18 : .055) * tuck
-        + .015 * outside
+        + .015 * outside + .022 * supportBias * load
       ));
       const height = (prestart ? .205 : (
         .095 + (this.garment ? .155 : .064) * tuck - .025 * outside * load
-        + .025 * inside * release + .08 * stroke
+        + .025 * inside * release + .08 * stroke - .028 * supportBias * load
         + .095 * flight - .26 * finishHand
       )) + warmup.armOffsetY[i];
       const fore = (prestart ? .287 : (
-        .215 + .13 * tuck + .045 * outside * load
+        .215 + .13 * tuck + .045 * outside * load + .025 * supportBias * load
         + .045 * release - .16 * stroke + .11 * flight
         + .18 * finishHand
       )) + warmup.armForwardM[i];
