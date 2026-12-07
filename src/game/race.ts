@@ -10,7 +10,7 @@ import type {
 } from "./types";
 import { angleDiff } from "./types";
 import { startGateAngle } from "./start-gate";
-import { finishReachAmount, lowHandLead, finishBeamFraction } from "./finish-timing";
+import { finishPoseReach, detectFinishBeam, finishPassageValid } from "./finish-timing";
 /** Ten real seconds of PRESTART television coverage before GO on Super-G.
  * Keep the last 3 seconds as the actual starter countdown. The physics,
  * race timer and contact wand still begin at the normal GO boundary. */
@@ -34,6 +34,8 @@ export class Race {
   recordTimer = 0;
   /** First photoelectric beam interruption, before the skier has fully passed. */
   finishBeamTime: number | null = null;
+  finishBackupTime: number | null = null;
+  private crossedFinishInside = false;
   finishBeamTriggeredBy: "hand" | "body" | null = null;
   constructor(
     public course: Course,
@@ -91,19 +93,15 @@ export class Race {
     // The timing signal can precede the ski-boot reference by a small
     // geometric distance, but results are only validated after full crossing.
     if (this.finishBeamTime === null) {
-      const previousReach = finishReachAmount(this.course.id,
-        previous.z, this.course.length, Math.hypot(previous.vx, previous.vz),
-        previous.fallen);
-      const currentReach = finishReachAmount(this.course.id,
-        s.z, this.course.length, Math.hypot(s.vx, s.vz), s.fallen);
-      const a = lowHandLead(previousReach);
-      const b = lowHandLead(currentReach);
-      const f = finishBeamFraction(previous.z, s.z, a, b, this.course.length);
-      if (f !== null) {
-        this.finishBeamTime = startTime + timedDt * f;
-        this.finishBeamTriggeredBy = b > 0.05 ? "hand" : "body";
-      }
+      const hit=detectFinishBeam(previous,s,this.course);
+      if(hit){ this.finishBeamTime=startTime+timedDt*hit.fraction; this.finishBeamTriggeredBy=hit.kind; }
     }
+    if(this.finishBackupTime===null){
+      const backup=detectFinishBeam(previous,s,this.course,"b");
+      if(backup) this.finishBackupTime=startTime+timedDt*backup.fraction;
+    }
+    if(previous.z<this.course.length && s.z>=this.course.length)
+      this.crossedFinishInside=finishPassageValid(previous,s,this.course);
     while (this.nextGate < this.course.gates.length) {
       const g = this.course.gates[this.nextGate];
       const cross=gateCrossing(g,previous,s);
@@ -151,8 +149,7 @@ export class Race {
         gateCrashSide: s.gateCrashSide,
         gateCrashSeverity: s.gateCrashSeverity,
         landingShock: s.landingShock,
-        finishReach: finishReachAmount(this.course.id,
-          s.z, this.course.length, Math.hypot(s.vx, s.vz), s.fallen),
+        finishReach: finishPoseReach(s,this.course),
         startPush: this.course.id === "SG" ? Math.max(0, 1 - this.launchTime / 1.55) : 0,
         startPhase: this.course.id === "SG" ? this.launchTime : undefined,
         startGateAngle: startGateAngle(this.course.id, s.z, s.x),
@@ -164,10 +161,10 @@ export class Race {
       });
       this.recordTimer = 0;
     }
-    if (s.z >= this.course.length) {
-      this.time = this.finishBeamTime ?? (
+    if (s.z >= this.course.length + .35) {
+      this.time = this.finishBeamTime ?? this.finishBackupTime ?? (
         startTime +
-        (timedDt * (this.course.length - previous.z)) /
+        (timedDt * Math.max(0, this.course.length + .35 - previous.z)) /
           Math.max(1e-9, s.z - previous.z)
       );
       while(this.nextGate<this.course.gates.length){
@@ -176,7 +173,7 @@ export class Race {
       this.phase = "finished";
       this.result = {
         time: this.time,
-        valid: this.missed === 0,
+        valid: this.missed === 0 && this.crossedFinishInside && (this.finishBeamTime !== null || this.finishBackupTime !== null),
         missed: this.missed,
         splits: [...this.splits],
         course: this.course.id,

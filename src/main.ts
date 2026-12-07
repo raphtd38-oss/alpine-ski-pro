@@ -10,7 +10,7 @@ import "./ui/style.css";
 import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse } from "./game/course";
 import { startPushAcceleration } from "./game/superg";
 import { startGateImpulseFraction, startGateAngle, SUPER_G_START_STROKES, startDriveBlend } from "./game/start-gate";
-import { finishReachAmount } from "./game/finish-timing";
+import { finishPoseReach, finishRunoutControls, finishReachAmount } from "./game/finish-timing";
 import { sampleSnowSurface } from "./game/surface";
 import { snowLabel } from "./game/snow-model";
 import {
@@ -24,7 +24,7 @@ import { Race, replayAt, formatTime } from "./game/race";
 import { PoleSimulation } from "./game/poles";
 import { Input } from "./game/input";
 import { readSettings, writeSettings } from "./game/settings";
-import { Progress, useVenetoProgressNamespace } from "./game/storage";
+import { Progress, useVenetoProgressNamespace, useFinishTimingNamespace } from "./game/storage";
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
 import { AthleteInspection } from "./render/athlete-inspection";
@@ -41,6 +41,7 @@ async function boot() {
     await configureVenetoCourse(new URL("terrain/",new URL(import.meta.env.BASE_URL,document.baseURI)));
     useVenetoProgressNamespace();
   }
+  useFinishTimingNamespace();
   let inspecting = false;
   const settings = readSettings();
   const requestedQuality = new URLSearchParams(location.search).get("quality");
@@ -109,8 +110,7 @@ async function boot() {
     startGateAngle: startGateAngle(race.course.id, state.z, state.x),
     finishReach: race.course.id === "SG"
       ? race.phase === "racing"
-        ? finishReachAmount("SG", state.z, race.course.length,
-          Math.hypot(state.vx, state.vz), state.fallen)
+        ? finishPoseReach(state,race.course)
         : race.phase === "finished"
           ? Math.max(0, 1 - celebrationTime * 0.85) : 0
       : 0,
@@ -293,9 +293,7 @@ async function boot() {
     if (race.phase === "finished" && celebrationPending) {
       previous = { ...state };
       const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
-      const target = Math.atan2(-state.x, 23);
-      const steer = Math.max(-1, Math.min(1, (target - state.heading) * 2.8));
-      stepPhysics(state, { steer, tuck: false, brake: true, jump: false },
+      stepPhysics(state, finishRunoutControls(state,race.course,celebrationTime),
         EQUIPMENT[settings.equipment], race.course, dt, snow.grip, snow.ice, snow.depth);
       return;
     }
@@ -359,10 +357,10 @@ async function boot() {
   const display = () => {
     if (state.z > race.course.length - 110)
       renderer.world.updateTiming(
-        replaying ? replayTime : race.time,
-        race.missed,
+        replaying ? replayTime : (race.finishBeamTime ?? race.finishBackupTime ?? race.time),
+        race.missed + (race.result && !race.result.valid && !race.missed ? 1 : 0),
       );
-    ui.text("time", formatTime(replaying ? replayTime : race.time));
+    ui.text("time", formatTime(replaying ? replayTime : (race.finishBeamTime ?? race.finishBackupTime ?? race.time)));
     ui.text("speed", String(Math.round(Math.hypot(state.vx, state.vz) * 3.6)));
     const surface = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     ui.text("surface-label", snowLabel(surface));
@@ -506,8 +504,9 @@ async function boot() {
     }
     if (celebrationPending && !paused && !replaying) {
       celebrationTime += dt;
-      frame.finishReach = Math.max(0, 1 - celebrationTime * 0.85);
-      if (celebrationTime >= 2.25) {
+      frame.finishReach = Math.max(0, 1 - celebrationTime * 2.3);
+      frame.tuck *= Math.max(0,1-celebrationTime*1.6);
+      if (celebrationTime >= 6 || (celebrationTime>=3.5 && Math.hypot(state.vx,state.vz)<2.5)) {
         celebrationPending = false;
         ui.results(race.result!, best, race.training);
       }

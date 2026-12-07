@@ -4,6 +4,9 @@ const PROFILE_KEY = "alpine-ski-pro:cortina-2026:profil-v1";
 const VENETO_V1_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v1";
 const VENETO_V2_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v2";
 let KEY = PROFILE_KEY;
+let priorTimingKey: string | null = null;
+/** Separate timing physics records without modifying the original storage. */
+export function useFinishTimingNamespace() { if(priorTimingKey===null){priorTimingKey=KEY; KEY += ":finish-v4";} }
 export function useVenetoProgressNamespace() { KEY = VENETO_V2_KEY; }
 const PREVIOUS_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v3";
 const OLDER_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v2";
@@ -79,7 +82,7 @@ export class Progress {
     try {
       const raw = localStorage.getItem(KEY);
       const fromOldCourse = !raw;
-      const source = raw ?? (KEY !== PROFILE_KEY ? localStorage.getItem(VENETO_V1_KEY) ?? localStorage.getItem(PROFILE_KEY) : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ??
+      const source = raw ?? (priorTimingKey ? localStorage.getItem(priorTimingKey) : null) ?? (KEY !== PROFILE_KEY ? localStorage.getItem(VENETO_V1_KEY) ?? localStorage.getItem(PROFILE_KEY) : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ??
         localStorage.getItem(OLDER_LAYOUT_KEY) ?? localStorage.getItem(PREVIOUS_CORTINA_KEY) ?? localStorage.getItem(LEGACY_KEY);
       if (source) {
         const d = JSON.parse(source);
@@ -158,7 +161,7 @@ export class Progress {
   }
   previousLayoutBest(course: Discipline): number | undefined {
     try {
-      const raw = (KEY !== PROFILE_KEY ? localStorage.getItem(VENETO_V1_KEY) ?? localStorage.getItem(PROFILE_KEY) : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ?? localStorage.getItem(OLDER_LAYOUT_KEY);
+      const raw = (priorTimingKey ? localStorage.getItem(priorTimingKey) : null) ?? (KEY !== PROFILE_KEY ? localStorage.getItem(VENETO_V1_KEY) ?? localStorage.getItem(PROFILE_KEY) : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ?? localStorage.getItem(OLDER_LAYOUT_KEY);
       const rows = raw && JSON.parse(raw).records?.[course];
       if (Array.isArray(rows)) {
         const times = rows.filter(validResult).map(r => r.time);
