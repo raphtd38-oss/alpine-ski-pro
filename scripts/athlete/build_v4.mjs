@@ -2,7 +2,7 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {deflateSync} from "node:zlib";
-import {gloveBodyFit,faceShape,faceColor,gloveGeometry,armSculpt} from "./v4-detail.mjs";
+import {gloveBodyFit,faceShape,faceColor,gloveGeometry,armSculpt,helmetShape,collarShape} from "./v4-detail.mjs";
 const exp=Math.exp;
 // All values in metres, bind-pose coordinates (forward -Z).
 const gauss=(v,c,w)=>exp(-(((v-c)/w)**2));
@@ -75,8 +75,10 @@ function generate(source,dest){
   const done=new Set();
   for(const [index,mesh] of doc.meshes.entries()){
     const face=mesh.name==="Visage de course";
-    if(index!==0 && mesh.name!=="Race bib overlay front" && !face)continue;
-    const deform=face?faceShape:shape;
+    const helmet=["Professional streamlined racing helmet","Helmet protective lower rim","Helmet racing stripe"].includes(mesh.name);
+    const collar=mesh.name==="Col montant de la combinaison";
+    if(index!==0 && mesh.name!=="Race bib overlay front" && !face && !helmet && !collar)continue;
+    const deform=face?faceShape:helmet?helmetShape:collar?collarShape:shape;
     for(const primitive of mesh.primitives){
       const id=primitive.attributes.POSITION;
       if(done.has(id))continue;
@@ -305,7 +307,7 @@ function generate(source,dest){
   // SG helmet is hard-shell ear protection with exposed chin, NOT a motorcycle
   // full-face chin bar. Webbing follows cheeks beneath the helmet.
   for(const s of [-1,1]){
-    addRibbon("V4 helmet chin strap "+s,[[s*.116,1.659,-.229],[s*.087,1.637,-.269],
+    addRibbon("V4 helmet chin strap "+s,[helmetShape([s*.116,1.659,-.229]),[s*.087,1.637,-.269],
       [s*.057,1.613,-.308],[s*.033,1.596,-.338],[0,1.591,-.348]],.015,.0025,webbing);
   }
   addRibbon("V4 chin strap adjuster",[[.048,1.607,-.319],[.067,1.622,-.295]],.022,.005,alloy);
@@ -313,7 +315,7 @@ function generate(source,dest){
   doc.buffers[0].byteLength=bin.length;
   doc.asset.extras={...doc.asset.extras,athleteVersion:4,sourceSHA256:digest,
     changedVertices:changed,maxSurfaceDisplacementM:maximum,sourceTopology:"original continuous donor; anatomy surface revision, not scan",
-    bindForward:"-Z",units:"m",integratedKnees:{vertices:kneeCounts,retiredNodes:kneeNodes},gloves:gloveStats,faceDetail:"HM08 landmark sculpt, neutral skin gradient and corrected expression normals",addedEquipment:["V4 helmet chin strap -1","V4 helmet chin strap 1","V4 chin strap adjuster"]};
+    bindForward:"-Z",units:"m",integratedKnees:{vertices:kneeCounts,retiredNodes:kneeNodes},helmetFit:"lower shell and rim taper, sloped collar",gloves:gloveStats,faceDetail:"HM08 landmark sculpt, neutral skin gradient and corrected expression normals",addedEquipment:["V4 helmet chin strap -1","V4 helmet chin strap 1","V4 chin strap adjuster"]};
   doc.asset.generator="Alpine Ski Pro V4 compatible athlete model / surface and equipment candidate";
   const contract={sourceSHA256:digest,units:"metres",coordinateSystem:"glTF +Y up, -Z forward; game yaw 180 degrees",
     joints:doc.skins[0].joints.map((id)=>({name:doc.nodes[id].name,translation:doc.nodes[id].translation??[0,0,0],rotation:doc.nodes[id].rotation??[0,0,0,1]})),

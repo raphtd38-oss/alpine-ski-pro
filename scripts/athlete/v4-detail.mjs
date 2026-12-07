@@ -145,4 +145,21 @@ function armSculpt(p){
   return [x+side*delta[0],y+delta[1],z+delta[2]];
 }
 
-export {gloveBodyFit,faceShape,faceColor,gloveGeometry,armSculpt};
+// Shape the actual donor hard-shell ear coverage. The goggle interface
+// and crown are untouched; only the lower side/back flaps move inward.
+function helmetShape(p){
+  const [x,y,z]=p;
+  const lower=1-smooth(1.65,1.705,y);
+  const side=smooth(.065,.115,Math.abs(x));
+  const behind=smooth(-.32,-.25,z);
+  const w=lower*side*behind;
+  return [x*(1-.085*w),y+.005*w,z-.003*w];
+}
+// Turn the old uniform cylindrical collar into a softer, anatomically
+// sloped textile edge. Rear rises under the helmet, front stays low.
+function collarShape(p){
+  const [x,y,z]=p,top=smooth(1.54,1.582,y);
+  const rear=smooth(-.265,-.165,z);
+  return [x*(1-.055*top),y+top*(-.007+.018*rear),-.218+(z+.218)*(1-.035*top)];
+}
+export {gloveBodyFit,faceShape,faceColor,gloveGeometry,armSculpt,helmetShape,collarShape};

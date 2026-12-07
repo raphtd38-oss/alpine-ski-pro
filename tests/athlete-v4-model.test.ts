@@ -49,6 +49,33 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
     expect(candidate.readUInt32LE(8)).toBe(candidate.length);
   });
 
+  it("refines the lower helmet shell and textile collar without moving the goggle interface",()=>{
+    const read=(buffer:Buffer,doc:any,id:number,i:number)=>{
+      const ac=doc.accessors[id],view=doc.bufferViews[ac.bufferView];
+      const start=28+buffer.readUInt32LE(12)+(view.byteOffset??0)+(ac.byteOffset??0)+i*(view.byteStride??12);
+      return [0,1,2].map(k=>buffer.readFloatLE(start+k*4));
+    };
+    for(const name of ["Professional streamlined racing helmet","Helmet protective lower rim","Col montant de la combinaison","Mirrored SG wraparound goggles lens"]){
+      const o=a.meshes.find((m:any)=>m.name===name).primitives[0];
+      const n=b.meshes.find((m:any)=>m.name===name).primitives[0];
+      expect(n.attributes.JOINTS_0).toBe(o.attributes.JOINTS_0);
+      expect(n.attributes.WEIGHTS_0).toBe(o.attributes.WEIGHTS_0);
+      let changed=0,maximum=0;
+      for(let i=0;i<a.accessors[o.attributes.POSITION].count;i++){
+        const p=read(source,a,o.attributes.POSITION,i),q=read(candidate,b,n.attributes.POSITION,i);
+        const delta=Math.hypot(...p.map((v,k)=>v-q[k]));
+        if(delta>.0005)changed++;
+        maximum=Math.max(maximum,delta);
+        if(name.includes("helmet")||name.includes("rim")){
+          if(p[1]>=1.705)expect(delta).toBeLessThan(1e-6);
+        }
+        expect(Math.hypot(...read(candidate,b,n.attributes.NORMAL,i))).toBeCloseTo(1,4);
+      }
+      if(name.includes("goggles"))expect(maximum).toBe(0);
+      else {expect(changed).toBeGreaterThan(5);expect(maximum).toBeLessThan(.015);}
+    }
+  });
+
   it("integrates both knee protection panels into the actual deforming suit",()=>{
     const old=a.meshes[0].primitives[0],next=b.meshes[0].primitives[0];
     const read=(buffer:Buffer,doc:any,id:number,i:number)=>{
