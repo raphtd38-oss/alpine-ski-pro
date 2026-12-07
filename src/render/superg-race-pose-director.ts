@@ -106,6 +106,8 @@ export interface SGDirectorDiagnostics {
   rightWristWorld?: number[];
   leftHumanHandTargetErrorM?: number;
   rightHumanHandTargetErrorM?: number;
+  /** Measured post-pose clearance, not an actual body collision solver. */
+  crashClearance?: {bodyM:number; skiM:number; rootLiftM:number};
 }
 
 const clone = (v: pc.Vec3) => v.clone();
@@ -267,6 +269,7 @@ export class SuperGRacePoseDirector {
   private lastGripError: [number, number] = [0, 0];
   private lastBaseClearance: [number, number] = [0, 0];
   private lastDirectionError: [number, number] = [0, 0];
+  private lastCrashClearance?: SGDirectorDiagnostics["crashClearance"];
   private readonly targets = {
     L: { ankle: new pc.Vec3(), rotation: new pc.Quat() },
     R: { ankle: new pc.Vec3(), rotation: new pc.Quat() },
@@ -329,6 +332,7 @@ export class SuperGRacePoseDirector {
     this.poleWeights[0] = this.poleWeights[1] = 0;
     this.visualFall = 0;
     this.lastPose = null;
+    this.lastCrashClearance=undefined;
     this.lastWarmup = prestartWarmup(undefined);
     this.humanHandError = [0,0];
   }
@@ -609,6 +613,7 @@ export class SuperGRacePoseDirector {
       pose.headPitchDeg += warmup.headNodDeg;
     }
     this.lastPose = pose;
+    this.lastCrashClearance=undefined;
     const root = this.actor.root;
     const ground = terrainHeight(f.x, f.z, c);
     const [, grade] = gradient(f.x, f.z, c);
@@ -734,6 +739,7 @@ export class SuperGRacePoseDirector {
         -pose.rightArm.shoulderPitchDeg - 24 * brace,
         0, pose.rightArm.shoulderRollDeg + 26 * brace,
       );
+      if(f.crashCause && crash.weight>.05) this.resolveFallTerrain(c,crash.weight);
       // Pole meshes live under the root, so reposition grips after the fall transforms.
       this.setPoles(pose,dt,c);
     }
@@ -741,6 +747,41 @@ export class SuperGRacePoseDirector {
     this.actor.visualEdge = pose.edge;
     this.actor.visualCrouch = 1.01 - pose.pelvisHeightM;
     this.actor.visualTuck = pose.tuck;
+  }
+
+  /** Visual-only anti-clipping for a major fall. No change to body trajectory,
+   * score or skin weights. The skeleton still owns all attached equipment.
+   * Sample actual head, hips, limbs and rigid ski soles against the terrain. */
+  private resolveFallTerrain(c:Course,weight:number):void {
+    const body:[pc.GraphNode,number][]=[
+      [this.pelvis,.13],[this.chest,.12],[this.head,.10],
+      [this.bones.L.knee,.055],[this.bones.R.knee,.055],
+      [this.bones.L.ankle,.055],[this.bones.R.ankle,.055],
+    ];
+    for(const name of ["LElbow","RElbow","LWrist","RWrist"]){
+      const joint=this.actor.joints[name];if(joint)body.push([joint,.035]);
+    }
+    const bodyClearance=()=>Math.min(...body.map(([node,radius])=>{
+      const p=node.getPosition();return p.y-terrainHeight(p.x,p.z,c)-radius;
+    }));
+    const sole=(leg:LegBones)=>minimumSoleClearance(leg.foot.getPosition(),leg.foot.getRotation(),c);
+    // An attached ski may yaw and splay during the fall, but cannot rotate
+    // through the snow. Correct the ankle orientation only where needed.
+    for(const side of ["L","R"] as const){
+      const leg=this.bones[side];
+      if(sole(leg)<-.025){
+        const p=leg.foot.getPosition(),q=leg.foot.getRotation().clone();
+        const forward=q.transformVector(localSkiForward);
+        const flat=skiSurfaceRotation(Math.atan2(forward.x,forward.z),p.x,p.z,c,0);
+        leg.ankle.setRotation(new pc.Quat().slerp(q,flat,weight));
+      }
+    }
+    const root=this.actor.root;
+    const min=Math.min(bodyClearance(),sole(this.bones.L),sole(this.bones.R));
+    const lift=bounded(.006-min,0,.60);
+    if(lift>0){const p=root.getPosition().clone();p.y+=lift;root.setPosition(p);}
+    this.lastBaseClearance=[sole(this.bones.L),sole(this.bones.R)];
+    this.lastCrashClearance={bodyM:bodyClearance(),skiM:Math.min(...this.lastBaseClearance),rootLiftM:lift};
   }
 
   /** For the existing DEV-only window.__ski diagnostics and screenshot QA. */
@@ -762,6 +803,7 @@ export class SuperGRacePoseDirector {
     const xyz = (node: pc.GraphNode) => { const v = node.getPosition(); return [v.x, v.y, v.z]; };
     return {
       physiology: this.signals, segmentErrorM, boneScaleError, cuffFlexDeg: [...this.cuffFlex],
+      crashClearance:this.lastCrashClearance,
       leftKneeFlexionDeg: left.flex, rightKneeFlexionDeg: right.flex,
       leftLegLengthM: left.length, rightLegLengthM: right.length,
       pelvisWorld: xyz(this.pelvis), leftFootWorld: xyz(this.bones.L.foot),

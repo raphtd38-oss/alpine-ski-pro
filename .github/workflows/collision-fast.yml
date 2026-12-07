@@ -12,7 +12,8 @@ permissions:
   contents: read
 concurrency:
   group: collision-fast-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve earlier evidence jobs when a new fix is pushed.
+  cancel-in-progress: false
 jobs:
   focused:
     if: github.event_name == 'workflow_dispatch' || github.head_ref == 'v4/collisions'
@@ -29,7 +30,7 @@ jobs:
         run: npx tsc --noEmit
       - name: Run existing and V4 collision/physics/replay regressions
         if: always()
-        run: npx vitest run tests/collision-v4.test.ts tests/banner-collision.test.ts tests/poles.test.ts tests/gate-passage.test.ts tests/physics.test.ts tests/replay.test.ts tests/snow-contact.test.ts tests/force-contact.test.ts tests/collision-full-descent.test.ts tests/v16-integration.test.ts
+        run: npx vitest run tests/collision-v4.test.ts tests/banner-collision.test.ts tests/poles.test.ts tests/gate-passage.test.ts tests/physics.test.ts tests/replay.test.ts tests/snow-contact.test.ts tests/force-contact.test.ts tests/collision-full-descent.test.ts tests/v16-integration.test.ts tests/ultimate-biomechanics-lighting.test.ts tests/cortina-geology-v116.test.ts
   visual:
     if: github.event_name == 'workflow_dispatch' || github.head_ref == 'v4/collisions'
     runs-on: ubuntu-latest
