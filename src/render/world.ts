@@ -1,6 +1,6 @@
 import { raceSpline } from "../game/race-spline";
 import { gateWorld } from "../game/gate-frame";
-import { appendAlpineTree } from "./alpine-tree-geometry";
+import { appendAlpineTree, appendSnowSpruce } from "./alpine-tree-geometry";
 import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
@@ -28,6 +28,7 @@ import { createCortinaLightAccents } from "./cortina-light-accents";
 import type { Course, Quality, Weather } from "../game/types";
 import { material, meshEntity, shape, beam, rng, color } from "./geometry";
 import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
+import { measuredSun, mountainSunVisibility, terrainLightTint } from "./measured-light";
 export class World {
   root = new pc.Entity("Alpine world");
   gateEntities: pc.Entity[] = [];
@@ -262,6 +263,9 @@ export class World {
       rock.update();
       // Preserve native 5 m geometry and refine distant mountains on high quality.
       const farStep={low:12,medium:8,high:5,ultra:4}[this.quality];
+      const sun=measuredSun(cortinaLightingMode(window.location.search,true));
+      // Cache shared edge vertices so adjacent chunks use identical shadows.
+      const shadowCache=new Map<string,readonly [number,number,number]>();
       for(const chunk of measured.chunks(64,farStep)) {
         const colors:number[]=[], rockColors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
         const exposure:number[]=[], surfaceNormals:number[]=[];
@@ -278,12 +282,31 @@ export class World {
           const n=.5+.5*Math.sin(x*.17+z*.09)*Math.cos(x*.07-z*.13);
           const off=Math.max(0,Math.min(1,edge/24));
           const icy=sampleSnowSurface(x,z,this.course).ice*(1-off);
-          const shade=.98-off*(.045+.16*broad)+n*.035;
-          colors.push(shade-icy*.065-off*.035,shade-icy*.02,Math.min(1,shade+.025),1);
+          const shade=.96-off*(.12+.22*broad)+n*.035;
+          // Natural green-grey distant woodland tint; the racing lane and
+          // its immediate shoulder remain groomed white snow.
+          const elevation=y+measured.meta.startElevation;
+          const treeBand=Math.max(0,Math.min(1,(2250-elevation)/260));
+          const stand=.5+.24*Math.sin(x*.021+z*.017)+.26*Math.cos(x*.013-z*.025);
+          const woodland=Math.max(0,Math.min(1,(edge-100)/120))*treeBand*
+            Math.max(0,Math.min(1,(.94-slope)/.36))*
+            Math.max(0,Math.min(1,(stand-.18)*1.55));
+          const snowR=shade-icy*.065-off*.035,snowG=shade-icy*.02,snowB=Math.min(1,shade+.025);
+          const shadowKey=x.toFixed(3)+":"+z.toFixed(3);
+          let tint=shadowCache.get(shadowKey);
+          if(!tint){
+            tint=terrainLightTint(mountainSunVisibility(measured,x,y,z,sun));
+            shadowCache.set(shadowKey,tint);
+          }
+          colors.push((snowR*(1-woodland)+.17*woodland)*tint[0],
+            (snowG*(1-woodland)+.28*woodland)*tint[1],
+            (snowB*(1-woodland)+.23*woodland)*tint[2],1);
           const strata=.5+.5*Math.sin(y*.19+x*.034+z*.012+.8*Math.sin(x*.045));
-          const stone=.50+.19*broad+.13*n+.12*strata;
-          rockColors.push(stone,stone*.97,stone*.94,1);
-          exposure.push(edge>12 && (slope>.78+n*.40 || (y>-160&&slope>.54+n*.38))?1:0);
+          const stone=.31+.23*broad+.13*n+.16*strata;
+          rockColors.push(stone*tint[0],stone*.94*tint[1],stone*.89*tint[2],1);
+          // Limestone exposure follows steep rock faces, not a single
+          // elevation threshold. No change to measured height or grip.
+          exposure.push(edge>18 && (slope>.60+n*.32 || (y>-160&&slope>.47+n*.29))?1:0);
         }
         for(let i=0;i<chunk.indices.length;i+=3) {
           const a=chunk.indices[i],b=chunk.indices[i+1],c=chunk.indices[i+2];
@@ -496,7 +519,7 @@ export class World {
       const random=rng(406),mat=this.mat("Snow-laden spruce","#ffffff");
       mat.diffuseVertexColor=true;mat.update();
       const nearDetail={low:2,medium:3,high:4,ultra:5}[this.quality];
-      const spacing={low:15,medium:11,high:9,ultra:8}[this.quality];
+      const spacing={low:10,medium:8,high:7,ultra:6.5}[this.quality];
       const farSpacing={low:32,medium:26,high:22,ultra:18}[this.quality];
       const reach={low:370,medium:510,high:720,ultra:850}[this.quality];
       for(let station=-60;station<this.course.length+100;station+=120){
@@ -522,12 +545,12 @@ export class World {
                 (measured.height(x,z+3)-measured.height(x,z-3))/6);
               if(slope>.92)continue;
               const elevation=y+m.startElevation;
-              const treeline=Math.max(0,Math.min(1,(2230-elevation)/330));
+              const treeline=Math.max(0,Math.min(1,(2280-elevation)/240));
               const patch=.52+.26*Math.sin(x*.038+z*.017)+.22*Math.cos(x*.023-z*.031);
-              const density=treeline*Math.max(.12,Math.min(.96,.25+patch*.82))*(slope>.65?.55:1);
+              const density=treeline*Math.max(.20,Math.min(.98,.48+patch*.75))*(slope>.65?.67:1);
               if(random()>density)continue;
-              const height=(5+random()*11)*(.55+.45*treeline);
-              appendAlpineTree({p,i:idx,colors:cols},x,y-.13,z,height,random,near?nearDetail:1,random()<.13);
+              const height=(7+random()*12)*(.62+.38*treeline);
+              appendSnowSpruce({p,i:idx,colors:cols},x,y-.20,z,height,random,near?nearDetail:1,random()<.09);
             }
             offset+=step;
           }

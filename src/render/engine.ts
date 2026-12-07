@@ -17,6 +17,7 @@ import type {
 import { color } from "./geometry";
 import { createCortinaEnvironment } from "./cortina-environment-light";
 import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
+import { measuredSun } from "./measured-light";
 import { AdaptiveQuality } from "../game/performance";
 import { cameraShake, speedFov } from "../game/camera-rig";
 import { trainingLineX } from "../game/guide";
@@ -79,7 +80,7 @@ export class Renderer {
     this.app.scene.ambientLight = color(
       lightingMode === "daylight" ? "#9eafbf" : "#65798f"
     );
-    this.app.scene.exposure = 1.05;
+    this.app.scene.exposure = activeVenetoTerrain() ? .92 : 1.05;
     this.environmentAtlas = createCortinaEnvironment(this.app, lightingMode);
     // Atmospheric perspective softens the distant procedural cliffs and
     // creates photographic depth without blurring nearby race gates.
@@ -121,7 +122,8 @@ export class Renderer {
     });
     // Directional light altitude ~16 degrees at dusk. Warm direct light,
     // cooler ambient fill and the depth fog are kept separate.
-    this.sun.setEulerAngles(lightingMode === "daylight" ? 57 : 74, -54, 0);
+    const sun=measuredSun(lightingMode);
+    this.sun.setEulerAngles(sun.pitch,sun.yaw,0);
     this.app.root.addChild(this.sun);
     window.addEventListener("resize", () => this.app.resizeCanvas());
     this.app.resizeCanvas();
@@ -232,9 +234,15 @@ export class Renderer {
     this.baseShadowResolution =
       quality === "ultra" ? 4096 : quality === "high" ? 2048 : 1024;
     this.sun.light!.shadowResolution = this.baseShadowResolution;
-    const day = cortinaLightingMode(window.location.search) === "daylight";
+    const measured=!!activeVenetoTerrain();
+    const day = cortinaLightingMode(window.location.search,measured) === "daylight";
     this.sun.light!.intensity = weather === "clear"
-      ? (day ? 1.54 : 1.70) : 0.8;
+      ? (measured ? (day ? 1.32 : 1.55) : (day ? 1.54 : 1.70)) : 0.8;
+    if(measured) {
+      this.app.scene.ambientLight=color(day ? "#8298ae" : "#65798f");
+      this.app.scene.skyboxIntensity=.85;
+      this.app.scene.exposure=weather==="clear"?.92:1.02;
+    }
     this.sun.light!.color = color(weather === "clear"
       ? (day ? "#fff3db" : "#ffd5ad") : "#dce4f5");
     this.world = new World(this.app, c, quality, this.alpineAssets,

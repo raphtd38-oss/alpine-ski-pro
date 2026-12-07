@@ -1,0 +1,39 @@
+import type { CortinaLightMode } from "./cortina-sky-profile";
+
+export interface TerrainLightSurface {
+  contains(x:number,z:number):boolean;
+  height(x:number,z:number):number;
+}
+const clamp01=(n:number)=>Math.max(0,Math.min(1,n));
+/** Artistic solar position for the two lighting modes. Not an astronomical survey. */
+export function measuredSun(mode:CortinaLightMode) {
+  const pitch=mode==="daylight"?57:74, yaw=-54;
+  const p=pitch*Math.PI/180,a=yaw*Math.PI/180;
+  // PlayCanvas directional lights point along local -Y. This is the
+  // opposite vector, from the ground towards the light source.
+  return {pitch,yaw,x:Math.sin(a),z:Math.cos(a),
+    rise:Math.cos(p)/Math.sin(p)};
+}
+/** Precomputed soft mountain shadows from the actual heightfield.
+ * A fixed, logarithmically spaced horizon search runs only at mesh creation.
+ * It remains independent of the physics surface and costs no extra draw calls.
+ */
+export function mountainSunVisibility(surface:TerrainLightSurface,x:number,y:number,z:number,
+  sun:ReturnType<typeof measuredSun>):number {
+  let horizon=-Infinity;
+  for(const d of [12,25,48,90,160,280,480,800,1250]){
+    const xx=x+sun.x*d,zz=z+sun.z*d;
+    if(!surface.contains(xx,zz))break;
+    horizon=Math.max(horizon,(surface.height(xx,zz)-y-.35)/d);
+  }
+  const penumbra=.075;
+  const t=clamp01((sun.rise-horizon+penumbra)/(2*penumbra));
+  return t*t*(3-2*t);
+}
+/** Cool shadow retains readable snow; sunny limestone is warmer.
+ * Apply only to the material colour, never to the terrain or grip.
+ */
+export function terrainLightTint(visibility:number):readonly [number,number,number] {
+  const t=clamp01(visibility);
+  return [.65+.35*t,.73+.27*t,.84+.16*t];
+}

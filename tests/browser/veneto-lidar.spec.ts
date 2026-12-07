@@ -73,6 +73,26 @@ test("measured course: descent, natural flight, landing and timed runout", async
   expect(runout.z).toBeGreaterThan(result.state.z+1);
   expect(runout.vz).toBeLessThan(result.state.vz);
   expect(runout.finishBeamTime).toBe(result.state.finishBeamTime);
+  // Evidence from actual completed race telemetry, not invented artwork.
+  const shots=await page.evaluate(()=>{
+    const api=(window as any).__ski,frames=api.getRaceFrames(),end=api.getCourse().length;
+    const sections=[["upper-carve",.08,.32],["forest-carve",.38,.68],["lower-carve",.70,.96]] as const;
+    const out:{name:string;frame:any}[]=sections.flatMap(([name,a,b])=>{
+      const f=frames.filter((f:any)=>f.z>=end*a&&f.z<=end*b&&f.height<=.005&&!f.fallen)
+        .sort((a:any,b:any)=>Math.abs(b.edge)-Math.abs(a.edge))[0];
+      return f?[{name,frame:f}]:[];
+    });
+    const jump=frames.filter((f:any)=>f.height>.05).sort((a:any,b:any)=>b.height-a.height)[0];
+    if(jump)out.push({name:"natural-jump",frame:jump});
+    return out;
+  });
+  expect(shots).toHaveLength(4);
+  for(const shot of shots){
+    await page.evaluate((frame)=> (window as any).__ski.inspectScenery(frame),shot.frame);
+    await page.waitForTimeout(450);
+    await page.screenshot({path:"test-results/cortina-race-"+shot.name+".png"});
+  }
+  await page.evaluate(()=> (window as any).__ski.inspectScenery(null));
   expect(errors).toEqual([]);
 });
 

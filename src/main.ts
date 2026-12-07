@@ -569,9 +569,14 @@ async function boot() {
       renderer.camera.setPosition(inspection.x + 3.4, y + inspection.height + 2.0, inspection.z - 4.2);
       renderer.camera.lookAt(inspection.x, y + inspection.height + 0.7, inspection.z);
       if (sceneryInspection) {
-        const z = inspection.z, x = inspection.x;
-        renderer.camera.setPosition(x + 3, terrainHeight(x + 3, z - 12, race.course) + 4, z - 12);
-        renderer.camera.lookAt(x, terrainHeight(x, z + 45, race.course) + 5, z + 45);
+        const z=inspection.z,x=inspection.x,heading=inspection.heading;
+        const fx=Math.sin(heading),fz=Math.cos(heading);
+        const cx=x-fx*6+fz*.9,cz=z-fz*6-fx*.9;
+        // Recreate a close race camera, including true airborne height.
+        renderer.camera.setPosition(cx,Math.max(terrainHeight(cx,cz,race.course)+2.4,
+          y+Math.max(0,inspection.height)+2.2),cz);
+        renderer.camera.lookAt(x+fx*4,y+Math.max(0,inspection.height)+.65,z+fz*4);
+        document.getElementById("worldcup-tv-start-lowerthird")?.classList.remove("active");
         renderer.world.updateCortinaLights(z);
         renderer.world.updateGates(race.gateStatus, poles.poles, 0, z);
         renderer.alpineAssets.updateVisuals(.1, renderer.camera.getPosition(), renderer.quality);
