@@ -23,6 +23,8 @@ test("V4 athlete model: actual engine A/B turntable and race poses",async({page}
     ["carve-right",{edge:.94,edgeLeft:.94,edgeRight:.94,vz:29,load:.88,pressure:1.42,lateralAcceleration:17,flex:.7},{...whole,yaw:-20}],
     ["jump",{vz:30,height:.55,tuck:.65,pressure:0},{...whole,yaw:65}],
     ["landing",{vz:30,landingShock:.9,pressure:2.1,tuck:.5},{...whole,yaw:65}],
+    ["start",{t:.4,z:2,vz:3,startPhase:.4},{...whole,yaw:35}],
+    ["finish",{vz:30,finishReach:1,tuck:.7},{...whole,yaw:55}],
   ] as const;
   for(const model of ["legacy","v4"]){
     await page.goto("/?quality=low&racer=mobile&renderer=webgl2&model="+model);
@@ -34,14 +36,37 @@ test("V4 athlete model: actual engine A/B turntable and race poses",async({page}
       const data=await page.evaluate(async({frame,shot})=>{
         const url=performance.getEntriesByType("resource").find(r=>r.name.includes("/deps/playcanvas.js"))!.name;
         const pc=await import(/* @vite-ignore */ url) as typeof import("playcanvas");
-        const api=(window as any).__ski;api.inspectAthleteModel(frame,shot);
         const app=pc.Application.getApplication()!;
+        const api=(window as any).__ski;
+        // Real PlayCanvas rendering, but no redundant background frames while
+        // Playwright encodes PNGs. SwiftShader otherwise competes for the CPU
+        // with screenshot capture. Keep all scene layers, full LOD and shadows.
+        app.autoRender=false;
+        const start=performance.now();
+        api.inspectAthleteModel(frame,shot);
         for(let i=0;i<20;i++)app.fire("update",.1);
-        await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));
-        return api.athleteModelDetails();
+        const settled=performance.now();
+        await new Promise<void>(resolve=>{
+          app.once("postrender",()=>resolve());
+          app.renderNextFrame=true;
+        });
+        const rendered=performance.now();
+        const stats=app.stats as unknown as {
+          drawCalls?:{total?:number}; frame?:{triangles?:number}; vram?:{tex?:number};
+        };
+        return {...api.athleteModelDetails(),captureMetrics:{
+          settleMs:settled-start,renderWallMs:rendered-settled,
+          drawCalls:stats.drawCalls?.total??null,triangles:stats.frame?.triangles??null,
+          textureBytes:stats.vram?.tex??null,
+        }};
       },{frame:{...base,...overrides},shot});
+      const screenshotStart=Date.now();
       await page.screenshot({path:dir+"/"+model+"-"+name+".png"});
-      results[model+"-"+name]=data;
+      const metrics={...data.captureMetrics,screenshotMs:Date.now()-screenshotStart};
+      console.log("ATHLETE_CAPTURE",model,name,JSON.stringify(metrics));
+      results[model+"-"+name]={...data,captureMetrics:metrics};
+      // Persist per-shot timings even if a later capture times out.
+      writeFileSync(dir+"/diagnostics.json",JSON.stringify(results,null,2));
       expect.soft(data.v4).toBe(model==="v4");
       expect.soft(data.lod).toBe("mobile");
       expect.soft(data.rig).toContain("Head");
@@ -81,14 +106,37 @@ test("V4 full LOD: matched medium-quality close-ups with lighting and shadows",a
       const data=await page.evaluate(async({frame,shot})=>{
         const url=performance.getEntriesByType("resource").find(r=>r.name.includes("/deps/playcanvas.js"))!.name;
         const pc=await import(/* @vite-ignore */ url) as typeof import("playcanvas");
-        const api=(window as any).__ski;api.inspectAthleteModel(frame,shot);
         const app=pc.Application.getApplication()!;
+        const api=(window as any).__ski;
+        // Real PlayCanvas rendering, but no redundant background frames while
+        // Playwright encodes PNGs. SwiftShader otherwise competes for the CPU
+        // with screenshot capture. Keep all scene layers, full LOD and shadows.
+        app.autoRender=false;
+        const start=performance.now();
+        api.inspectAthleteModel(frame,shot);
         for(let i=0;i<20;i++)app.fire("update",.1);
-        await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));
-        return api.athleteModelDetails();
+        const settled=performance.now();
+        await new Promise<void>(resolve=>{
+          app.once("postrender",()=>resolve());
+          app.renderNextFrame=true;
+        });
+        const rendered=performance.now();
+        const stats=app.stats as unknown as {
+          drawCalls?:{total?:number}; frame?:{triangles?:number}; vram?:{tex?:number};
+        };
+        return {...api.athleteModelDetails(),captureMetrics:{
+          settleMs:settled-start,renderWallMs:rendered-settled,
+          drawCalls:stats.drawCalls?.total??null,triangles:stats.frame?.triangles??null,
+          textureBytes:stats.vram?.tex??null,
+        }};
       },{frame:{...frame,...overrides},shot});
+      const screenshotStart=Date.now();
       await page.screenshot({path:dir+"/"+model+"-"+name+".png"});
-      results[model+"-"+name]=data;
+      const metrics={...data.captureMetrics,screenshotMs:Date.now()-screenshotStart};
+      console.log("ATHLETE_CAPTURE",model,name,JSON.stringify(metrics));
+      results[model+"-"+name]={...data,captureMetrics:metrics};
+      // Persist per-shot timings even if a later capture times out.
+      writeFileSync(dir+"/diagnostics.json",JSON.stringify(results,null,2));
       expect.soft(data.lod).toBe("full");
       expect.soft(data.v4).toBe(model==="v4");
       expect.soft(data.pose?.leftHandGripErrorM).toBeLessThan(.015);

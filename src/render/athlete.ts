@@ -124,7 +124,9 @@ export class Athlete {
       0.65,
     );
 
-    if (!ghost) {
+    // The seamless model has its own textured skis and bindings. Do not
+    // allocate an unused procedural topsheet (including mipmaps) for it.
+    if (!ghost && !this.isSeamless) {
       const canvas = document.createElement("canvas");
       canvas.width = 128;
       canvas.height = 512;
@@ -181,6 +183,9 @@ export class Athlete {
       // LeftFoot/RightFoot. Keep legacy ski geometry only for the old rig.
       e.enabled = !this.isSeamless;
       this.skis.push(e);
+      // Preserve the public ski slots, but only allocate GPU geometry for
+      // the classic rig. The continuous rig uses its actual GLB foot sockets.
+      if (!this.isSeamless) {
       const p: number[] = [],
         indices: number[] = [],
         uv: number[] = [];
@@ -226,6 +231,7 @@ export class Athlete {
       );
       shape(e, "box", "Binding toe", [0, 0.1, 0.15], [0.09, 0.07, 0.1], base);
       e.setLocalPosition(side * 0.16, 0, 0.02);
+      }
       const pole = equipment.id === "SG"
         ? new pc.Entity("Super-G curved carbon pole")
         : shape(
