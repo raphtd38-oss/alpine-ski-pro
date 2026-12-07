@@ -46,6 +46,16 @@ test("full-speed left and right ski carve silhouette A/B",async({page})=>{
         expect(inner-outer).toBeGreaterThan(15);
         expect(p.leftHumanHandTargetErrorM).toBeLessThan(.12);
         expect(p.rightHumanHandTargetErrorM).toBeLessThan(.12);
+        for(const side of ["left","right"]){
+          const shoulder=p[side+"ShoulderWorld"], elbow=p[side+"ElbowWorld"],
+            hand=p[side+"WristWorld"];
+          expect(shoulder[1]-elbow[1]).toBeGreaterThan(.10);
+          expect(shoulder[1]-hand[1]).toBeGreaterThan(.12);
+          const forward=(hand[0]-shoulder[0])*Math.sin(f.heading)+
+            (hand[2]-shoulder[2])*Math.cos(f.heading);
+          expect(forward).toBeGreaterThan(.12);
+          expect(p[side+"HandGripErrorM"]).toBeLessThan(.015);
+        }
       }
       out[mode+"-"+turn]={
         pelvis:p.pelvisWorld,head:p.headWorld,
@@ -53,6 +63,9 @@ test("full-speed left and right ski carve silhouette A/B",async({page})=>{
         angle:[p.leftKneeFlexionDeg,p.rightKneeFlexionDeg],
         bank:p.bodyBankDeg,hip:p.pelvisHeightM,
         hands:[p.leftHumanHandTargetErrorM,p.rightHumanHandTargetErrorM],
+        shoulders:[p.leftShoulderWorld,p.rightShoulderWorld],
+        elbows:[p.leftElbowWorld,p.rightElbowWorld],
+        wrists:[p.leftWristWorld,p.rightWristWorld],
       };
       await page.screenshot({path:"test-results/reconstruction-29mps-"+mode+"-"+turn+".png"});
     }
