@@ -1,3 +1,4 @@
+import { buildV4Gates, gateSpacing } from "../src/game/course-v4";
 import { raceSpline, measuredRacingTargets } from "../src/game/race-spline";
 import { gateCrossing, gateLocal, gateWorld } from "../src/game/gate-frame";
 import { detectBannerContact } from "../src/game/banner-contact";
@@ -95,6 +96,18 @@ describe("Native Veneto geometry",()=>{
     expect(()=>new VenetoTerrain(meta,new Float32Array(2))).toThrow();
     const bad=values.slice();bad[4]=NaN;
     expect(()=>new VenetoTerrain(meta,bad)).toThrow();
+  });
+  it("sets 43 oriented narrow gates on a schematic 2105m test corridor",()=>{
+    const terrain={finishZ:2105,center:(z:number)=>40*Math.sin(z/2105*2*Math.PI),height:(x:number,z:number)=>-z*.30+x*.04};
+    const gates=buildV4Gates(terrain);
+    expect(gates).toHaveLength(43);
+    expect(gates.filter(g=>g.turning)).toHaveLength(39);
+    expect(gates.every(g=>g.width>=6&&g.width<=8&&Number.isFinite(g.heading))).toBe(true);
+    for(const [i,g] of gates.entries()){
+      expect(Math.abs(g.x-terrain.center(g.z))).toBeLessThan(25);
+      if(i)expect(g.z-gates[i-1].z).toBeGreaterThanOrEqual(33-1e-8);
+    }
+    expect(gateSpacing(gates).slice(1).every(g=>g.turningPoleDistanceM!>=25)).toBe(true);
   });
   it("rejects a course too short to fit 43 regulatory gate groups",()=>{
     const terrain=new VenetoTerrain(meta,values);

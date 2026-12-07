@@ -1,3 +1,4 @@
+import { gradient } from "./course";
 import { gateLocal } from "./gate-frame";
 import { raceSpline } from "./race-spline";
 import { clamp, type Controls, type Course, type SkierState } from "./types";
@@ -52,7 +53,23 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
       }
     }
   }
-  const steer = clamp(Math.atan(desiredAcceleration*36 / Math.max(36,speed*speed)) / 1.10, -.97, .97);
+  const narrow=gate?.heading!==undefined&&gate.width<=8;
+  if(narrow){
+    // Invert the horizontal acceleration onto the ski-normal axis and
+    // account for gravity across the piste. Only this test driver uses it.
+    const [gx,gz]=gradient(s.x,s.z,course);
+    const gravity=9.81/(1+gx*gx+gz*gz);
+    const lateralGravity=-gx*gravity;
+    const normalX=Math.max(.35,Math.cos(s.heading));
+    desiredAcceleration=(desiredAcceleration-lateralGravity)/normalX;
+    // Predict the existing edge response before the gate, instead of
+    // driving the skis fully across the piste with a last-second correction.
+    const targetHeading=Math.atan(line.slope);
+    const headingError=Math.atan2(Math.sin(targetHeading-s.heading),Math.cos(targetHeading-s.heading));
+    desiredAcceleration+=headingError*Math.hypot(s.vx,s.vz)*.9;
+  }
+  const effectiveSpeed=narrow?Math.max(3,Math.hypot(s.vx,s.vz)):speed;
+  const steer = clamp(Math.atan(desiredAcceleration*36 / Math.max(36,effectiveSpeed*effectiveSpeed)) / 1.10, -.97, .97);
   // Slow down in advance if the following gate asks for more grip than the snow supplies.
   const nextBend = courseLine(course, s.z + speed*1.8, nextGate);
   let cap = clamp(Math.sqrt(6.0 / Math.max(.001, Math.abs(nextBend.curvature), Math.abs(line.curvature))), 10, 30);

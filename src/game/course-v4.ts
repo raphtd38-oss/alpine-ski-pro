@@ -42,7 +42,7 @@ export function gateSpacing(gates:readonly Gate[]) {
 
 /** 43 groups, 39 directional, with independent sector offsets and
  * placement penalties for abrupt terrain curvature. No player autopilot. */
-export function buildV4Gates(terrain:VenetoTerrain):Gate[] {
+export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"height">):Gate[] {
   const end=terrain.finishZ,first=55,last=end-38;
   if(last-first<42*33)throw new Error("Course too short for 43 safe SG gate groups");
   const samples=[{z:first,s:0}];
@@ -60,6 +60,15 @@ export function buildV4Gates(terrain:VenetoTerrain):Gate[] {
   // Explicit course-setter rhythm: straighter start and finish, wider arcs
   // in the open middle, tighter but not slalom-like traverses.
   const offsets=[0,-3,5,-6,7,-6,5,-7,8,-7,6,-5,4,0,-6,7,-9,8,-7,9,-8,7,-6,7,-8,6,-5,4,0,-6,7,-6,8,-7,6,-5,6,-7,6,-5,4,-3,0];
+  // A local average filters sharp OSM polyline kinks, not the physical terrain.
+  const axis=(z:number)=>{
+    let sum=0,weight=0;
+    for(let d=-24;d<=24;d+=4){
+      const w=25-Math.abs(d);
+      sum+=terrain.center(clamp(z+d,0,end))*w;weight+=w;
+    }
+    return clamp(sum/weight,terrain.center(z)-12,terrain.center(z)+12);
+  };
   const gates:Gate[]=[];
   for(let id=0;id<43;id++){
     const nominal=at(total*id/42);
@@ -71,15 +80,28 @@ export function buildV4Gates(terrain:VenetoTerrain):Gate[] {
     for(let delta=-8;delta<=8;delta+=2){
       const zz=clamp(center+delta,lower,upper);
       if(id===0||id===42){z=id===0?first:last;break;}
-      const x=terrain.center(zz)+offsets[id];
+      const x=axis(zz)+offsets[id]*.65;
       const h=terrain.height(x,zz);
       const curvature=(terrain.height(x,zz-8)-2*h+terrain.height(x,zz+8))/64;
       const cross=Math.abs(terrain.height(x-3,zz)-terrain.height(x+3,zz))/6;
       const cost=Math.abs(curvature)*180+cross*1.5+Math.abs(delta)*.035;
       if(cost<best){best=cost;z=zz;}
     }
-    const x=id===0?terrain.center(z):terrain.center(z)+offsets[id];
+    const x=axis(z)+offsets[id]*.65;
     gates.push({id,x,z,width,turning:!flow.has(id),estimated:true});
+  }
+  // Relax alternating centre placements where a macro bend already provides
+  // a directional change. Preserve explicit turns on straight stretches.
+  const original=gates.map(g=>g.x);
+  for(let pass=0;pass<12;pass++){
+    for(let n=1;n<gates.length-1;n++){
+      const i=pass%2?n:gates.length-1-n;
+      const a=gates[i-1],g=gates[i],b=gates[i+1];
+      const line=a.x+(b.x-a.x)*(g.z-a.z)/(b.z-a.z);
+      const change=clamp((line-g.x)*.20,-2,2);
+      const allowed=flow.has(i)?6:4.5;
+      g.x=clamp(g.x+change,original[i]-allowed,original[i]+allowed);
+    }
   }
   const oriented=gates.map(g=>({...g,heading:Math.atan(raceSpline(gates,end,g.z).slope)}));
   // A 33m station gap minus the two maximum half-openings is >25m
