@@ -37,6 +37,16 @@ test("full-speed left and right ski carve silhouette A/B",async({page})=>{
       expect(p.leftAnkleTargetErrorM).toBeLessThan(.01);
       expect(p.rightAnkleTargetErrorM).toBeLessThan(.01);
       expect(p.headWorld[1]-p.pelvisWorld[1]).toBeGreaterThan(.35);
+      if(mode==="rebuild"){
+        // Strong angulation must be visible on the actual mesh in both turns.
+        expect(Math.sign(p.bodyBankDeg)).toBe(-Math.sign(edge));
+        expect(Math.abs(p.bodyBankDeg)).toBeGreaterThan(25);
+        const outer=edge>0?p.rightKneeFlexionDeg:p.leftKneeFlexionDeg;
+        const inner=edge>0?p.leftKneeFlexionDeg:p.rightKneeFlexionDeg;
+        expect(inner-outer).toBeGreaterThan(15);
+        expect(p.leftHumanHandTargetErrorM).toBeLessThan(.12);
+        expect(p.rightHumanHandTargetErrorM).toBeLessThan(.12);
+      }
       out[mode+"-"+turn]={
         pelvis:p.pelvisWorld,head:p.headWorld,
         knees:[p.leftKneeWorld,p.rightKneeWorld],
