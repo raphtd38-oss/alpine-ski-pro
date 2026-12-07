@@ -43,3 +43,6 @@ Any new chat can read this document plus docs/v4-finish.md, PR #79 comments, bra
 
 ## Checkpoint: restore browser diagnostic compilation
 2026-12-07 20:00 UTC | parent 14fc19587626c6358b8ba5d03d71638fa68e4cfd | CI 47903867687: 257/257 unit tests passed, build failed TS2307 in veneto-lidar.spec.ts lines 61–62 (browser-only absolute imports). Use variable dynamic imports, matching existing Playwright pattern; no assertions changed. Browser not executed on parent. Next: verify measured diagnostic and optical contact, then runout. No merge.
+
+## Checkpoint: native stop evidence and legacy replay compatibility
+2026-12-07 22:02 UTC | parent 6735fdb04c3dcf380edbed564acd26ce149181ca | CI https://github.com/raphtd38-oss/alpine-ski-pro/actions/runs/47906334807 completed success. Added native terrain full-stop assertions, lateral/longitudinal envelope checks, frozen beam time and actual braking/reaction screenshot capture plus telemetry attachment. Fixed replayAt masking old finishGesture with zero finishReach; regression test added. New CI pending; measured stop may fail and require runout grading/steering. No visual or FIS certification claimed. No merge or storage writes.

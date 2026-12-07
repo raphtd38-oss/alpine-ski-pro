@@ -86,6 +86,20 @@ test("measured course: descent, natural flight, landing and timed runout", async
   expect(runout.z).toBeGreaterThan(result.state.z+1);
   expect(runout.vz).toBeLessThan(result.state.vz);
   expect(runout.finishBeamTime).toBe(result.state.finishBeamTime);
+  // Do not mistake a reduction in speed for a complete stop on native terrain.
+  await page.screenshot({path:"test-results/veneto-finish-braking.png"});
+  await page.waitForFunction(()=> {
+    const s=(window as any).__ski.getState();
+    return s.finishStoppedFor>.7 || s.celebrationTime>=12;
+  },{}, {timeout:30000});
+  const stopped=await page.evaluate(()=> (window as any).__ski.getState());
+  await test.info().attach("native-runout-stop",{body:JSON.stringify({initial:result.state,braking:runout,stopped},null,2),contentType:"application/json"});
+  await page.screenshot({path:"test-results/veneto-finish-reaction.png"});
+  expect(stopped.finishBeamTime).toBe(result.state.finishBeamTime);
+  expect(stopped.finishStoppedFor,JSON.stringify(stopped)).toBeGreaterThan(.7);
+  expect(Math.hypot(stopped.vx,stopped.vz)).toBeLessThan(1.2);
+  expect(stopped.z-result.state.z).toBeLessThan(118);
+  expect(Math.abs(stopped.x-result.finishDiagnostic.geometry.x)).toBeLessThan(result.finishDiagnostic.geometry.half);
   // Evidence from actual completed race telemetry, not invented artwork.
   const shots=await page.evaluate(()=>{
     const api=(window as any).__ski,frames=api.getRaceFrames(),end=api.getCourse().length;

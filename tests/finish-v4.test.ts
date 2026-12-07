@@ -2,7 +2,7 @@ import { describe,it,expect } from "vitest";
 import { COURSES } from "../src/game/course";
 import { initialState } from "../src/game/physics";
 import { detectFinishBeam, finishGeometry, finishRunoutControls, finishPoseReach, sweptBeamSphere, beamClearanceLift } from "../src/game/finish-timing";
-import { Race } from "../src/game/race";
+import { Race, replayAt } from "../src/game/race";
 const c=COURSES.SG,g=finishGeometry(c);
 describe("V4 finish geometry",()=>{
   for(const speed of [12,24,36,45]) it("swept timing at "+speed+" m/s",()=>{
@@ -46,6 +46,14 @@ describe("V4 finish geometry",()=>{
       expect(chord+.30+lift-hill(x)).toBeGreaterThanOrEqual(.299999);
     }
     expect(beamClearanceLift(0,10,x=>.13*x)).toBeCloseTo(0,8);
+  });
+  it("preserves legacy finish gestures in replay interpolation",()=>{
+    const a={t:0,x:0,z:0,heading:0,edge:0,height:0,tuck:0,fallen:0,finishGesture:.2};
+    const b={...a,t:1,finishGesture:.8};
+    const f=replayAt([a,b],.5)!;
+    expect(f.finishReach).toBeUndefined();
+    expect(f.finishGesture).toBeCloseTo(.5);
+    expect(replayAt([a,{...b,finishReach:1}],.5)!.finishReach).toBeCloseTo(.6);
   });
   it("does not brake abruptly at the timing plane",()=>{
     const s={...initialState(),x:g.x,z:g.z,vz:30};

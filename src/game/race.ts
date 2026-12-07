@@ -233,7 +233,9 @@ export function replayAt(frames: Frame[], time: number): Frame | null {
     startGateAngle: (a.startGateAngle ?? 0) +
       ((b.startGateAngle ?? 0) - (a.startGateAngle ?? 0)) * u,
     finishGesture: (a.finishGesture ?? 0) + ((b.finishGesture ?? 0) - (a.finishGesture ?? 0)) * u,
-    finishReach: (a.finishReach ?? 0) + ((b.finishReach ?? 0) - (a.finishReach ?? 0)) * u,
+    finishReach: a.finishReach === undefined && b.finishReach === undefined ? undefined :
+      (a.finishReach ?? a.finishGesture ?? 0) +
+      ((b.finishReach ?? b.finishGesture ?? 0) - (a.finishReach ?? a.finishGesture ?? 0)) * u,
     skid: (a.skid ?? 0) + ((b.skid ?? 0) - (a.skid ?? 0)) * u,
     pressure: (a.pressure ?? 1) + ((b.pressure ?? 1) - (a.pressure ?? 1)) * u,
     height: a.height + (b.height - a.height) * u,
