@@ -29,4 +29,26 @@ jobs:
         run: npx tsc --noEmit
       - name: Run existing and V4 collision/physics/replay regressions
         if: always()
-        run: npx vitest run tests/collision-v4.test.ts tests/banner-collision.test.ts tests/poles.test.ts tests/gate-passage.test.ts tests/physics.test.ts tests/replay.test.ts tests/snow-contact.test.ts tests/force-contact.test.ts
+        run: npx vitest run tests/collision-v4.test.ts tests/banner-collision.test.ts tests/poles.test.ts tests/gate-passage.test.ts tests/physics.test.ts tests/replay.test.ts tests/snow-contact.test.ts tests/force-contact.test.ts tests/collision-full-descent.test.ts tests/v16-integration.test.ts
+  visual:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'v4/collisions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run assets
+      - run: npm run assets:alpine
+      - run: npx playwright install --with-deps chromium
+      - name: Real engine collision and fall sequences (schematic terrain)
+        run: npx playwright test tests/browser/collision-v4.spec.ts --workers=1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: collision-v4-render-evidence
+          path: test-results/
+          retention-days: 14

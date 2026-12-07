@@ -7,7 +7,7 @@ import "@fontsource/barlow-condensed/latin-500.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
-import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse } from "./game/course";
+import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse, courseCenterX, gradient } from "./game/course";
 import { startPushAcceleration } from "./game/superg";
 import { startGateImpulseFraction, startGateAngle, SUPER_G_START_STROKES, startDriveBlend } from "./game/start-gate";
 import { finishReachAmount } from "./game/finish-timing";
@@ -34,7 +34,7 @@ import { PRO_POLE } from "./render/equipment-specs";
 import { minimumSoleClearance } from "./render/ski-contact-frame";
 import { LAYERID_SKYBOX, Quat, Vec3, type Entity } from "playcanvas";
 import { UI, type Settings } from "./ui/ui";
-import type { Frame, Controls } from "./game/types";
+import type { Frame, Controls, CrashCause } from "./game/types";
 
 async function boot() {
   const terrainMode=new URLSearchParams(location.search).get("terrain");
@@ -845,6 +845,26 @@ async function boot() {
           const h=gate.heading??0;
           state={...initialState(),...pos,vx:Math.sin(h)*speed,vz:Math.cos(h)*speed,heading:h};
           previous={...state}; poles=new PoleSimulation(race.course);
+          race.phase="racing"; race.startGateOpened=true; race.launchTime=2;
+        },
+        prepareCrashScenario: (cause: Exclude<CrashCause,"banner">) => {
+          // No direct call to beginMajorCrash, no precomputed fall/pose or result.
+          const c=race.course;
+          const z=20, x=courseCenterX(z,c);
+          state={...initialState(),x,z,vz:25};
+          if(cause==="pole"){
+            const g=c.gates[0],h=g.heading??0,speed=32;
+            const p=gateWorld(g,g.width/2,-1.7);
+            state={...state,...p,vx:Math.sin(h)*speed,vz:Math.cos(h)*speed,heading:h};
+          }else if(cause==="edge"){
+            Object.assign(state,{vx:18,vz:24,balance:0,skid:1});
+          }else if(cause==="landing"){
+            const [gx,gz]=gradient(x,z,c);
+            Object.assign(state,{height:.30,verticalSpeed:gx*state.vx+gz*state.vz-12.5,balance:.15,skid:.95});
+          }else if(cause==="boundary"){
+            Object.assign(state,{x:x+c.width/2-.72,vx:30,vz:25});
+          }
+          previous={...state}; poles=new PoleSimulation(c);
           race.phase="racing"; race.startGateOpened=true; race.launchTime=2;
         },
         getCourse: () => race.course,
