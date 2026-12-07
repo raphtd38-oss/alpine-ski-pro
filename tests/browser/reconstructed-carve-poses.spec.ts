@@ -37,12 +37,23 @@ test("full-speed left and right ski carve silhouette A/B",async({page})=>{
       expect(p.leftAnkleTargetErrorM).toBeLessThan(.01);
       expect(p.rightAnkleTargetErrorM).toBeLessThan(.01);
       expect(p.headWorld[1]-p.pelvisWorld[1]).toBeGreaterThan(.35);
+      if(mode==="rebuild"){
+        expect(p.leftElbowFlexionDeg).toBeGreaterThan(29);
+        expect(p.rightElbowFlexionDeg).toBeGreaterThan(29);
+        expect(p.leftElbowFlexionDeg).toBeLessThan(136);
+        expect(p.rightElbowFlexionDeg).toBeLessThan(136);
+        expect(p.leftHandForwardM).toBeGreaterThan(.15);
+        expect(p.rightHandForwardM).toBeGreaterThan(.15);
+      }
       out[mode+"-"+turn]={
         pelvis:p.pelvisWorld,head:p.headWorld,
         knees:[p.leftKneeWorld,p.rightKneeWorld],
         angle:[p.leftKneeFlexionDeg,p.rightKneeFlexionDeg],
         bank:p.bodyBankDeg,hip:p.pelvisHeightM,
         hands:[p.leftHumanHandTargetErrorM,p.rightHumanHandTargetErrorM],
+        elbowFlex:[p.leftElbowFlexionDeg,p.rightElbowFlexionDeg],
+        handForward:[p.leftHandForwardM,p.rightHandForwardM],
+        elbowWorld:[p.leftElbowWorld,p.rightElbowWorld],
       };
       await page.screenshot({path:"test-results/reconstruction-29mps-"+mode+"-"+turn+".png"});
     }

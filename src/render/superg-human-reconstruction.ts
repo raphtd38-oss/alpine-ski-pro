@@ -87,7 +87,7 @@ export class SuperGHumanReconstruction {
       height: clamp(
         .984 - .085 * tuck - .055 * commitment - .055 * landing
           - .042 * brace - .045 * push + .066 * extension - (equipped ? .48 * suspension : 0)
-          + .035 * flight - .025 * raw.finishReach, .805, 1.045),
+          - (equipped ? .030 : -.035) * flight - .025 * raw.finishReach, .805, 1.045),
       side: clamp(raw.pelvisShiftM * (.64 + .14 * outsideBias) - sideSign * inwardShift * .20, -.38, .38),
       fore: clamp(-.023 - .042 * tuck - .019 * commitment
         - .028 * raw.finishReach, -.115, .01),
