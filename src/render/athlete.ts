@@ -402,6 +402,11 @@ export class Athlete {
     const finishReach = Math.max(0, Math.min(1,
       f.finishReach ?? f.finishGesture ?? 0));
     const finishPose = superGFinishGesture(finishReach);
+    const reaction=Math.max(0,Math.min(1,f.finishReaction??0))*(f.fallen>0?0:1);
+    const leader=f.finishMood==="leader"?reaction:0;
+    const satisfied=f.finishMood==="satisfied"?reaction:0;
+    const disappointed=f.finishMood==="disappointed"?reaction:0;
+    const boardLook=(f.finishLookYaw??0)*reaction;
     const landing = Math.max(0, Math.min(1, f.landingShock ?? 0));
     const airborne = Math.max(0, Math.min(1, f.height * 1.4));
     const carvePose = superGEdgePose(edge, load, f.skid ?? 0, airborne);
@@ -475,7 +480,7 @@ export class Athlete {
     const pushCycle = launchExtension * (1 - Math.min(1, Math.abs(edge)));
     j.Spine?.setLocalEulerAngles(
       pitchSign * (10 + tuck * 27 + startPush * 23 + startBrace * 11 -
-        airborne * 7 + finishReach * 23),
+        airborne * 7 + finishReach * 23 - leader*6 + disappointed*12),
       edge * -4 + this.visualImpact * 6,
       -edge * (18 + outsidePressure * 8) -
         Math.sign(edge) * carvePose.pelvicAngle * 0.40,
@@ -485,13 +490,13 @@ export class Athlete {
     j.Chest?.setLocalEulerAngles(
       pitchSign * (5 + tuck * 12 + this.visualImpact * 5 +
         finishReach * 10),
-      this.visualUpperBody, edge * (12 - load * 2) +
+      this.visualUpperBody + boardLook*.22, edge * (12 - load * 2) +
         Math.sign(edge) * carvePose.pelvicAngle * 0.18 + shake * 90,
     );
     j.Head?.setLocalEulerAngles(
       pitchSign * (-12 - tuck * 23 + this.visualImpact * 3 -
-        startPush * 12 + finishReach * 9),
-      edge * 7 - this.visualImpact * 3,
+        startPush * 12 + finishReach * 9 + disappointed*16 - leader*7),
+      edge * 7 - this.visualImpact * 3 + boardLook*.78,
       edge * 3 - Math.sign(edge) * carvePose.headCounterAngle - shake * 80,
     );
     j.Pelvis?.setLocalEulerAngles(0, edge * 2,
@@ -561,11 +566,11 @@ export class Athlete {
         pitchSign * (-tuck * 15 +
           Math.sin(f.t * 2.3 + i) * Math.abs(edge) * 2 -
           activePlant * 8 + shoulderWrap + pushStroke -
-          (i === 1 ? 35 : 6) * finishPose.armReach),
+          (i === 1 ? 35 : 6) * finishPose.armReach - leader*(i===1?73:25) - satisfied*(i===1?28:4)),
         -edge * 3,
         (i === 0 ? -1 : 1) *
           (6 + Math.abs(edge) * 8 + (f.skid ?? 0) * 5 - tuck * 2 +
-            (i === 0 ? 10 : 0) * finishPose.armReach),
+            (i === 0 ? 10 : 0) * finishPose.armReach + leader*(i===1?35:18)),
       );
       j[side + "UpperArm"]?.setLocalEulerAngles(
         pitchSign * (-tuck * 20 -
@@ -576,7 +581,7 @@ export class Athlete {
       );
       j[side + "Elbow"]?.setLocalEulerAngles(
         pitchSign * (-tuck * 36 - activePlant * 7 +
-          startPush * (21 + pushCycle * 26) + reachingHand * 56),
+          startPush * (21 + pushCycle * 26) + reachingHand * 56 - leader*22 - satisfied*12),
         0, 0,
       );
       j[side + "Wrist"]?.setLocalEulerAngles(

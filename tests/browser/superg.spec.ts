@@ -141,6 +141,12 @@ test("World-Cup-style Super-G start house, four-pole flags and terrain crest", a
   await page.screenshot({ path: "test-results/superg-finish-reach.png" });
   await page.waitForFunction(() => (window as any).__ski.getState().celebrationTime > 2.5);
   await page.screenshot({ path: "test-results/v4-finish-braking.png" });
+  await page.waitForFunction(() => (window as any).__ski.getState().finishStoppedFor > .7,{}, {timeout:14000});
+  const stopped=await page.evaluate(() => (window as any).__ski.getState());
+  expect(Math.hypot(stopped.vx,stopped.vz)).toBeLessThan(1.2);
+  expect(stopped.finishBeamTime).toBe(finish.finishBeamTime);
+  expect(stopped.finishRank).toBe(1);
+  await page.screenshot({path:"test-results/v4-finish-leader-reaction.png"});
   await expect(page.locator("#modal")).toBeVisible({ timeout: 15000 });
   // Preserve the SG records and replay workflow after removing other courses.
   if (finish.missed === 0) {

@@ -1488,11 +1488,13 @@ export class World {
       previous = top;
     }
   }
-  updateTiming(time: number, missed: number) {
+  updateTiming(time: number, missed: number, rank=0) {
     if (!this.timingSign) return;
     const text = formatTime(time) + (missed ? "  DSQ" : "");
-    if (text === this.timingLabel) return;
-    this.timingLabel = text;
+    const title=rank>0 ? `ALPINE SKI PRO / CLASSEMENT LOCAL · P${rank}` : "ALPINE SKI PRO  /  LIVE TIMING";
+    const key=text+"|"+title;
+    if (key === this.timingLabel) return;
+    this.timingLabel = key;
     const { canvas, texture } = this.timingSign,
       ctx = canvas.getContext("2d")!;
     ctx.fillStyle = "#102634";
@@ -1500,7 +1502,7 @@ export class World {
     ctx.textAlign = "center";
     ctx.fillStyle = "#f37955";
     ctx.font = "24px sans-serif";
-    ctx.fillText("ALPINE SKI PRO  /  LIVE TIMING", 512, 38);
+    ctx.fillText(title, 512, 38);
     ctx.font = "bold 108px monospace";
     ctx.fillStyle = missed ? "#ff9e89" : "#e5fff5";
     ctx.fillText(text, 512, 151);
