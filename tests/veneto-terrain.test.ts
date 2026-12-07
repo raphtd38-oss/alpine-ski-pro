@@ -1,4 +1,4 @@
-import { raceSpline } from "../src/game/race-spline";
+import { raceSpline, measuredRacingTargets } from "../src/game/race-spline";
 import { gateCrossing, gateLocal, gateWorld } from "../src/game/gate-frame";
 import { detectBannerContact } from "../src/game/banner-contact";
 import { describe, expect, it } from "vitest";
@@ -68,6 +68,28 @@ describe("Native Veneto geometry",()=>{
     expect(hit?.crash).toBe(true);
     expect(raceSpline(gates,200,50).x).toBeCloseTo(g.x,8);
     expect(raceSpline(gates,200,50-.0001).slope).toBeCloseTo(raceSpline(gates,200,50+.0001).slope,4);
+  });
+  it("smooths the racing line without moving oriented gates or using their pole margins",()=>{
+    const centres=[{id:0,x:12,z:45,width:18},{id:1,x:-13,z:90,width:19},
+      {id:2,x:14,z:140,width:18},{id:3,x:-12,z:185,width:20}];
+    const gates=centres.map(g=>({...g,estimated:true,heading:Math.atan(raceSpline(centres,230,g.z).slope)}));
+    const original=JSON.stringify(gates);
+    const points=measuredRacingTargets(gates,230);
+    expect(points).toHaveLength(gates.length+2);
+    expect(JSON.stringify(gates)).toBe(original);
+    expect(points.every((p,i)=>!i||p.z>points[i-1].z)).toBe(true);
+    for(const [i,g] of gates.entries()){
+      const point=points[i+1], local=gateLocal(g,point);
+      expect(local.z).toBeCloseTo(0,8);
+      expect(Math.abs(local.x)).toBeLessThanOrEqual(g.width*.34+1e-8);
+      expect(raceSpline(gates,230,point.z).x).toBeCloseTo(point.x,8);
+      const a={x:raceSpline(gates,230,point.z-.05).x,z:point.z-.05};
+      const b={x:raceSpline(gates,230,point.z+.05).x,z:point.z+.05};
+      expect(gateCrossing(g,a,b)?.valid).toBe(true);
+    }
+    const before=centres.reduce((sum,g)=>sum+Math.abs(g.x),0);
+    const after=points.reduce((sum,p)=>sum+Math.abs(p.x),0);
+    expect(after).toBeLessThan(before);
   });
   it("rejects malformed or incomplete grids",()=>{
     expect(()=>new VenetoTerrain(meta,new Float32Array(2))).toThrow();
