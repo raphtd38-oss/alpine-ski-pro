@@ -201,8 +201,9 @@ function generate(source,dest){
   const gloveStats=[];
   for(const [side,name] of [[-1,"Left"],[1,"Right"]]){
     const hand=skin.joints.findIndex(n=>doc.nodes[n].name===name+"Hand");
+    const forearm=skin.joints.findIndex(n=>doc.nodes[n].name===name+"ForeArm");
     const mesh=doc.meshes.find(m=>m.name===name+" protective glove physical overlay");
-    if(hand<0||!mesh)throw Error("missing donor hand or glove "+name);
+    if(hand<0||forearm<0||!mesh)throw Error("missing donor hand, forearm or glove "+name);
     const points=[];
     for(let i=0;i<bodyPos.a.count;i++){
       const p=bodyPos.read(i);
@@ -213,7 +214,15 @@ function generate(source,dest){
     const g=gloveGeometry(side,points,dest.includes("mobile"));
     if(g.sampleCount<30||g.maxFitError>1e-6||!Number.isFinite(g.meshFitMinClearanceM)||g.meshFitMinClearanceM<-.0002)throw Error("unfitted glove "+name+" "+g.meshFitMinClearanceM);
     const joints=[],weights=[];
-    for(let i=0;i<g.pos.length/3;i++){joints.push(hand,0,0,0);weights.push(1,0,0,0);}
+    // Match the donor sleeve/hand transition rather than rotating the cuff as
+    // a rigid hand shell. The palm and grip remain entirely Hand-weighted.
+    // Measured mobile donor: forearm fraction ~.04 at z=-.515, .12 at
+    // -.495, .37 at -.465 and .54 at -.445 (both sides, bind metres).
+    for(let i=0;i<g.pos.length/3;i++){
+      const t=clamp((g.pos[3*i+2]+.535)/.105,0,1);
+      const f=.76*t*t*(2-t);
+      joints.push(hand,forearm,0,0);weights.push(1-f,f,0,0);
+    }
     mesh.primitives=[{attributes:{POSITION:acc(g.pos,"VEC3",5126,34962,true),
       NORMAL:acc(g.normal,"VEC3",5126,34962),COLOR_0:acc(g.colors,"VEC4",5126,34962),
       JOINTS_0:acc(joints,"VEC4",5121,34962),WEIGHTS_0:acc(weights,"VEC4",5126,34962)},
@@ -229,6 +238,8 @@ function generate(source,dest){
   face.attributes.COLOR_0=acc(faceColors,"VEC4",5126,34962);
   const webbing=material("V4 woven helmet retention webbing",[.026,.032,.041,1],0,.87);
   const alloy=material("V4 anodized retention buckle",[.18,.21,.23,1],.72,.38);
+  doc.materials[webbing].doubleSided=false;
+  doc.materials[alloy].doubleSided=false;
   const head=doc.skins[0].joints.findIndex(n=>doc.nodes[n].name==="Head");
   if(head<0)throw Error("Head joint not found");
   const addRibbon=(name,points,width,depth,mat)=>{
@@ -244,7 +255,8 @@ function generate(source,dest){
           p.push(...add(points[i],add(mul(u,c[0]*width/2),mul(v,c[1]*depth/2))));
           n.push(...normal);j.push(head,0,0,0);w.push(1,0,0,0);
         }
-        if(i){const a=(i-1)*8+k*2,b=i*8+k*2;ix.push(a,b,a+1,a+1,b,b+1);}
+        if(i){const a=(i-1)*8+k*2,b=i*8+k*2;// The ring is CCW along the tangent; wind side faces outward.
+          ix.push(a,a+1,b,a+1,b+1,b);}
       }
     }
     // Seal both ends with independent flat-normal cap vertices.

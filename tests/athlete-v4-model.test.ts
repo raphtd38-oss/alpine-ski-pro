@@ -44,7 +44,7 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
     expect(candidate.readUInt32LE(8)).toBe(candidate.length);
   });
 
-  it("uses closed fitted glove surfaces, normalized normals and unchanged hand joints",()=>{
+  it("uses closed fitted gloves, blended cuffs, normalized normals and unchanged hand joints",()=>{
     const read=(id:number,i:number)=>{
       const ac=b.accessors[id],view=b.bufferViews[ac.bufferView];
       const count=({SCALAR:1,VEC3:3,VEC4:4} as Record<string,number>)[ac.type];
@@ -59,11 +59,22 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
       const count=b.accessors[at.POSITION].count;
       expect(count).toBe(lod==="mobile"?842:1850);
       const hand=b.skins[0].joints.findIndex((n:number)=>b.nodes[n].name===side+"Hand");
+      const forearm=b.skins[0].joints.findIndex((n:number)=>b.nodes[n].name===side+"ForeArm");
+      let grip=0,cuff=0;
       for(let i=0;i<count;i++){
         expect(Math.hypot(...read(at.NORMAL,i))).toBeCloseTo(1,5);
-        expect(read(at.JOINTS_0,i)).toEqual([hand,0,0,0]);
-        expect(read(at.WEIGHTS_0,i)).toEqual([1,0,0,0]);
+        expect(read(at.JOINTS_0,i)).toEqual([hand,forearm,0,0]);
+        const [h,f,z,w]=read(at.WEIGHTS_0,i);
+        expect(h+f).toBeCloseTo(1,6);
+        expect(h).toBeGreaterThanOrEqual(.24-1e-6);
+        expect(f).toBeGreaterThanOrEqual(0);
+        expect([z,w]).toEqual([0,0]);
+        const position=read(at.POSITION,i);
+        if(position[2]<-.54){expect(f).toBe(0);grip++;}
+        if(position[2]>-.49){expect(f).toBeGreaterThan(.18);cuff++;}
       }
+      expect(grip).toBeGreaterThan(30);
+      expect(cuff).toBeGreaterThan(10);
       const edges=new Map<string,number>();
       const indexCount=b.accessors[p.indices].count;
       for(let i=0;i<indexCount;i+=3){
@@ -81,6 +92,23 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
       expect(stats.analyticFitErrorM).toBeLessThan(.001);
       expect(stats.meshFitMinClearanceM).toBeGreaterThanOrEqual(-.0002);
       expect(b.materials[p.material].name).toMatch(/fitted leather/);
+    }
+    // Real triangle winding, including both caps, must agree with the
+    // stored outward normals; double-sided rendering used to mask this.
+    const sub=(p:number[],q:number[])=>p.map((x,i)=>x-q[i]);
+    const cross=(p:number[],q:number[])=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]];
+    const dot=(p:number[],q:number[])=>p.reduce((s,x,i)=>s+x*q[i],0);
+    for(const name of ["V4 helmet chin strap -1","V4 helmet chin strap 1","V4 chin strap adjuster"]){
+      const m=b.meshes.find((m:any)=>m.name===name),p=m.primitives[0],at=p.attributes;
+      expect(b.materials[p.material].doubleSided).toBe(false);
+      for(let i=0;i<b.accessors[p.indices].count;i+=3){
+        const ids=[0,1,2].map(k=>read(p.indices,i+k)[0]);
+        const [a0,a1,a2]=ids.map(id=>read(at.POSITION,id));
+        const geometric=cross(sub(a1,a0),sub(a2,a0));
+        expect(Math.hypot(...geometric)).toBeGreaterThan(1e-9);
+        const averaged=[0,1,2].map(k=>ids.reduce((sum,id)=>sum+read(at.NORMAL,id)[k],0)/3);
+        expect(dot(geometric,averaged)).toBeGreaterThan(0);
+      }
     }
     const oldFace=a.meshes.find((m:any)=>m.name==="Visage de course");
     const face=b.meshes.find((m:any)=>m.name==="Visage de course");
