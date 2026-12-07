@@ -213,7 +213,7 @@ function generate(source,dest){
       if(joints.some((j,k)=>j===hand&&weights[k]>.65))points.push(p);
     }
     const g=gloveGeometry(side,points,dest.includes("mobile"));
-    if(g.sampleCount<30||g.maxFitError>1e-6)throw Error("unfitted glove "+name);
+    if(g.sampleCount<30||g.maxFitError>1e-6||!Number.isFinite(g.meshFitMinClearanceM)||g.meshFitMinClearanceM<-.0002)throw Error("unfitted glove "+name+" "+g.meshFitMinClearanceM);
     const joints=[],weights=[];
     for(let i=0;i<g.pos.length/3;i++){joints.push(hand,0,0,0);weights.push(1,0,0,0);}
     mesh.primitives=[{attributes:{POSITION:acc(g.pos,"VEC3",5126,34962,true),
@@ -221,7 +221,7 @@ function generate(source,dest){
       JOINTS_0:acc(joints,"VEC4",5121,34962),WEIGHTS_0:acc(weights,"VEC4",5126,34962)},
       indices:acc(g.idx,"SCALAR",5123,34963),material:gloveMat}];
     gloveStats.push({side:name,vertices:g.pos.length/3,triangles:g.idx.length/3,
-      donorSamples:g.sampleCount,analyticFitErrorM:g.maxFitError});
+      donorSamples:g.sampleCount,analyticFitErrorM:g.maxFitError,meshFitMinClearanceM:g.meshFitMinClearanceM});
   }
   // Existing HM08 face topology, with independently shaded anatomical regions.
   // Leave the original skin and animation channel indices intact.

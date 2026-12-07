@@ -79,6 +79,7 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
       const stats=b.asset.extras.gloves.find((g:any)=>g.side===side);
       expect(stats.donorSamples).toBeGreaterThan(30);
       expect(stats.analyticFitErrorM).toBeLessThan(.001);
+      expect(stats.meshFitMinClearanceM).toBeGreaterThanOrEqual(-.0002);
       expect(b.materials[p.material].name).toMatch(/fitted leather/);
     }
     const oldFace=a.meshes.find((m:any)=>m.name==="Visage de course");

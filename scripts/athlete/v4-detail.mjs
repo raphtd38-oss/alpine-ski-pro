@@ -93,6 +93,29 @@ function gloveGeometry(side,points,mobile){
   }
   for(let i=0;i<normal.length;i+=3)normal.splice(i,3,...norm(normal.slice(i,i+3)));
   const maxFitError=Math.max(0,...samples.map(s=>(s.r-radius(s.d))*Math.max(...radii)));
-  return {pos,normal,colors,idx,maxFitError,sampleCount:samples.length};
+  // Test the generated triangle shell itself, not just the continuous envelope.
+  // Ray direction is the original point minus the glove centre; t=1 is skin.
+  const triangles=[];
+  for(let i=0;i<idx.length;i+=3){
+    const [a,b,c]=idx.slice(i,i+3).map(k=>pos.slice(k*3,k*3+3));
+    triangles.push({e1:sub(b,a),e2:sub(c,a),s:sub(center,a)});
+  }
+  let meshFitMinClearanceM=Infinity;
+  for(const p of points){
+    const d=sub(p,center);
+    if(Math.hypot(...d)<1e-8)continue;
+    let outer=-1;
+    for(const {e1,e2,s} of triangles){
+      const h=cross(d,e2),det=dot(e1,h);
+      if(Math.abs(det)<1e-10)continue;
+      const inv=1/det,u=dot(s,h)*inv;
+      if(u< -1e-8||u>1+1e-8)continue;
+      const q=cross(s,e1),v=dot(d,q)*inv;
+      if(v< -1e-8||u+v>1+1e-8)continue;
+      outer=Math.max(outer,dot(e2,q)*inv);
+    }
+    meshFitMinClearanceM=Math.min(meshFitMinClearanceM,(outer-1)*Math.hypot(...d));
+  }
+  return {pos,normal,colors,idx,maxFitError,meshFitMinClearanceM,sampleCount:samples.length};
 }
 export {gloveBodyFit,faceShape,faceColor,gloveGeometry};
