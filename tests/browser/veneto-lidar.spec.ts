@@ -45,7 +45,8 @@ test("V4 course geometry and independent evidence",async ({page})=>{
   writeFileSync(dir+"/profile.svg",svg("Profil altimétrique V4 — altitude en mètres / station projetée",Array.from({length:7},(_,i)=>{const h=2195-i*100;return '<line x1="60" x2="850" y1="'+py(h)+'" y2="'+py(h)+'" stroke="#ccd4de"/><text x="8" y="'+(py(h)+4)+'" font-size="12">'+h+'</text>';}).join("")+
     '<polyline points="'+data.samples.map((p:any)=>px(p.z)+","+py(p.h)).join(" ")+'" fill="none" stroke="#196f9f" stroke-width="3"/>'+data.rows.map((r:any)=>'<circle cx="'+px(r.z)+'" cy="'+py(r.elevation)+'" r="2" fill="#c33232"/>').join("")));
   await page.evaluate(()=> (window as any).__ski.start());
-  for(const [name,index] of [["start",0],["schuss",4],["delta",13],["curvone",19],["scarpadon",23],["rumerlo",35],["finish",42]] as const){
+  for(const [name,fraction] of [["start",0],["schuss",.10],["delta",.31],["curvone",.45],["scarpadon",.55],["rumerlo",.83],["finish",1]] as const){
+    const index=Math.round(fraction*(data.rows.length-1));
     await page.evaluate(i=>{const api=(window as any).__ski,g=api.getCourse().gates[i];api.inspectScenery({...api.getState(),x:g.x,z:g.z,t:0,heading:g.heading,edge:0,height:0,tuck:0,fallen:0});},index);
     await page.waitForTimeout(300);
     await page.screenshot({path:dir+"/"+name+".png"});
@@ -73,12 +74,14 @@ test("V4 course geometry and independent evidence",async ({page})=>{
   });
   writeFileSync(dir+"/descents.json",JSON.stringify(results,null,2));
   await test.info().attach("V4 descent results",{body:JSON.stringify(results,null,2),contentType:"application/json"});
-  expect(data.rows).toHaveLength(43);
+  expect(data.rows.length).toBeGreaterThanOrEqual(26);
+  expect(data.rows.length).toBeLessThanOrEqual(34);
+  expect(data.rows.slice(1).every((r:any,i:number)=>r.z-data.rows[i].z>=43-1e-8)).toBe(true);
   expect(data.rows.filter((r:any)=>r.lateralOffset>=6).length).toBeGreaterThanOrEqual(8);
   expect(data.rows.filter((r:any)=>r.lateralOffset<=-6).length).toBeGreaterThanOrEqual(8);
   expect(data.rows.slice(1).filter((r:any,i:number)=>Math.abs(r.lateralOffset-data.rows[i].lateralOffset)>=12).length).toBeGreaterThanOrEqual(12);
   expect(data.rows.every((r:any)=>r.width>=6&&r.width<=8&&(r.minPoleGap===null||r.minPoleGap>=25))).toBe(true);
-  expect(results.every((r:any)=>r.state.phase==="finished")).toBe(true);
+  expect(results.every((r:any)=>r.state.phase==="finished"&&r.state.gate===data.rows.length)).toBe(true);
   expect(results.some((r:any)=>r.state.missed===0)).toBe(true);
 });
 
@@ -88,7 +91,8 @@ test("measured course: descent, natural flight, landing and timed runout", async
   await page.goto("/?terrain=veneto&quality=low&renderer=webgl2");
   await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
   const course=await page.evaluate(()=> (window as any).__ski.getCourse());
-  expect(course.gates).toHaveLength(43);
+  expect(course.gates.length).toBeGreaterThanOrEqual(26);
+  expect(course.gates.length).toBeLessThanOrEqual(34);
   expect(course.width).toBe(76);
   expect(course.gates.every((g:any)=>g.width>=6&&g.width<=8&&Number.isFinite(g.heading))).toBe(true);
   for(let i=1;i<course.gates.length;i++){
@@ -105,12 +109,13 @@ test("measured course: descent, natural flight, landing and timed runout", async
   const state=await page.evaluate(()=> (window as any).__ski.getState());
   expect(state.blueBorderDye).toBe(true);
   expect(state.sprayedBlueDye).toBe(true);
-  expect(course.gates.filter((g:any)=>g.turning)).toHaveLength(39);
+  expect(course.gates.filter((g:any)=>g.turning)).toHaveLength(course.gates.length-4);
   await page.screenshot({path:"test-results/veneto-start.png"});
   // Remove the menu before capturing actual race scenery (then restart for the full descent).
   await page.evaluate(()=> (window as any).__ski.start());
   // Render real course views, not just menu/UI or an isolated terrain mesh.
-  for(const [name,index] of [["schuss",4],["middle",21],["rumerlo",40]] as const) {
+  for(const [name,fraction] of [["schuss",.10],["middle",.50],["rumerlo",.95]] as const) {
+    const index=Math.round(fraction*(course.gates.length-1));
     await page.evaluate((i)=>{
       const api=(window as any).__ski,c=api.getCourse(),g=c.gates[i];
       api.inspectScenery({...api.getState(),x:g.x,z:g.z,t:0,heading:0,edge:0,height:0,tuck:0,fallen:0});
@@ -148,7 +153,7 @@ test("measured course: descent, natural flight, landing and timed runout", async
   await test.info().attach("descent-diagnostics",{body:JSON.stringify(result,null,2),contentType:"application/json"});
   await page.screenshot({path:"test-results/veneto-finish.png"});
   expect(result.state.phase,JSON.stringify(result)).toBe("finished");
-  expect(result.state.gate).toBe(43);
+  expect(result.state.gate).toBe(course.gates.length);
   expect(result.state.missed,JSON.stringify(result.gateDiagnostics.filter(g=>g.missed))).toBe(0);
   expect(result.flight).toBeGreaterThan(0);
   expect(result.landings).toBeGreaterThan(0);

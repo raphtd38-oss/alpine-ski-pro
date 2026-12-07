@@ -29,14 +29,21 @@ export function groomV4Raster(terrain:VenetoTerrain, original:Float32Array):Floa
   }
   return output;
 }
-/** Hand-set sector intentions, not official surveyed gate coordinates.
- * Use larger arcs on the open lower piste; do not erase them to make a bot pass.
- * Offsets are measured in metres from the smoothed piste axis. */
-export const V4_TURN_OFFSETS = [
-  0,-7,9,-10,11,-8,9,-5, -12,2,12,-8,6,0,
-  -9,10,-8,9, -12,-8,10,8,
-  -12,-7,13,5,-12,-7,0,12,-10,10,-12,9,-13,10,-12,8,-10,9,-8,5,0
-] as const;
+/** Game-specific course-setting targets, not a homologated FIS set.
+ * Fewer gates than the Olympic 43 allow longer arcs without straightening
+ * the race line. Preserve the measured terrain and actual gate openings. */
+export const V4_GATE_TARGET = {min:26,max:34,intervalM:64,minStationM:43,minArcM:51} as const;
+export function v4TurnOffset(id:number,count:number):number{
+  const f=id/(count-1);
+  if(id===0||id===count-1)return 0;
+  // Open the steep start, increase the traverse in the middle/lower piste,
+  // then progressively unwind towards the finish. Alternation is retained.
+  const amplitude=f<.18?8:f<.39?10:f<.76?12: f<.9?11:7;
+  const variation=[0,1,-1,0,2,-1][id%6];
+  if(id===Math.round((count-1)*.34)||id===Math.round((count-1)*.67))
+    return (id%2? -1:1)*3;
+  return (id%2?-1:1)*(amplitude+variation);
+}
 export function turningPole(g:Gate) {
   return gateWorld(g,(g.id%2===0?1:-1)*g.width/2,0);
 }
@@ -48,13 +55,12 @@ export function gateSpacing(gates:readonly Gate[]) {
   });
 }
 
-/** 43 groups, 39 directional, with independent sector offsets and
+/** Adaptive SG gate count with independent sector offsets and
  * placement penalties for abrupt terrain curvature. No player autopilot. */
 export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"height">):Gate[] {
   const end=terrain.finishZ,first=55,last=end-38;
-  if(last-first<42*33)throw new Error("Course too short for 43 safe SG gate groups");
-  const flow=new Set([0,13,28,42]);
-  const offsets=V4_TURN_OFFSETS;
+  if(last-first<(V4_GATE_TARGET.min-1)*V4_GATE_TARGET.minStationM)
+    throw new Error("Course too short for a safe V4 Super-G set");
   const axis=(z:number)=>{
     let sum=0,weight=0;
     for(let d=-24;d<=24;d+=4){
@@ -74,29 +80,35 @@ export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"heig
     const a=samples[i-1],b=samples[i];
     b.s=a.s+Math.hypot(b.x-a.x,b.z-a.z,b.h-a.h);
   }
-  const total=samples[steps].s, mean=total/42;
-  // 45–60m is our design target, NOT a FIS minimum.
-  // Distribute all 42 intervals globally; independent +/-8m tweaks can
-  // create a short interval right next to a long one.
-  const weights=Array.from({length:42},(_,i)=>1+.08*Math.sin(i*.72)+.06*Math.sin(i*1.63));
+  const total=samples[steps].s;
+  const preferred=Math.min(V4_GATE_TARGET.max,
+    Math.round(total/V4_GATE_TARGET.intervalM)+1,
+    Math.floor((last-first)/V4_GATE_TARGET.minStationM)+1);
+  const solve=(count:number):Gate[]|null=>{
+  const intervals=count-1,mean=total/intervals;
+  const offsets=Array.from({length:count},(_,i)=>v4TurnOffset(i,count));
+  const flow=new Set([0,Math.round(intervals*.34),Math.round(intervals*.67),intervals]);
+  // Global 3D placement with a spacing target near 64m, NOT a FIS minimum.
+  // Never squeeze the gates in just to reach an externally imposed count.
+  const weights=Array.from({length:intervals},(_,i)=>1+.08*Math.sin(i*.72)+.06*Math.sin(i*1.63));
   const sum=weights.reduce((a,b)=>a+b,0);
   const target=weights.map(w=>total*w/sum);
-  const minArc=Math.min(42,mean*.86);
+  const minArc=Math.max(V4_GATE_TARGET.minArcM,mean*.79);
   const coords=(id:number,j:number)=>{
     const z=samples[j].z,x=clamp(samples[j].x+offsets[id],terrain.center(z)-24,terrain.center(z)+24);
     return {x,z,h:terrain.height(x,z)};
   };
-  const costs=Array.from({length:43},()=>new Float64Array(steps+1).fill(Infinity));
-  const parents=Array.from({length:43},()=>new Int32Array(steps+1).fill(-1));
+  const costs=Array.from({length:count},()=>new Float64Array(steps+1).fill(Infinity));
+  const parents=Array.from({length:count},()=>new Int32Array(steps+1).fill(-1));
   costs[0][0]=0;
   let cumulative=0;
-  for(let id=1;id<43;id++){
+  for(let id=1;id<count;id++){
     cumulative+=target[id-1];
     const current=samples.map((_,j)=>coords(id,j));
     const previous=samples.map((_,j)=>coords(id-1,j));
     for(let j=1;j<=steps;j++){
-      if(id===42&&j!==steps)continue;
-      if(id!==42&&Math.abs(samples[j].s-cumulative)>85)continue;
+      if(id===intervals&&j!==steps)continue;
+      if(id!==intervals&&Math.abs(samples[j].s-cumulative)>85)continue;
       const p=current[j];
       const curvature=(terrain.height(p.x,p.z-8)-2*p.h+terrain.height(p.x,p.z+8))/64;
       const cross=Math.abs(terrain.height(p.x-3,p.z)-terrain.height(p.x+3,p.z))/6;
@@ -104,18 +116,18 @@ export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"heig
       for(let k=j-1;k>=0;k--){
         const gap=samples[j].s-samples[k].s;
         if(gap>Math.max(100,mean*2.2))break;
-        if(gap<minArc||p.z-previous[k].z<33||!Number.isFinite(costs[id-1][k]))continue;
+        if(gap<minArc||p.z-previous[k].z<V4_GATE_TARGET.minStationM||!Number.isFinite(costs[id-1][k]))continue;
         const q=previous[k],chord=Math.hypot(p.x-q.x,p.z-q.z,p.h-q.h);
-        const short=Math.max(0,45-chord);
+        const short=Math.max(0,56-chord);
         const cost=costs[id-1][k]+site+((gap-target[id-1])/7)**2+(short/4)**2;
         if(cost<costs[id][j]){costs[id][j]=cost;parents[id][j]=k;}
       }
     }
   }
-  if(!Number.isFinite(costs[42][steps]))throw new Error("43 SG gates cannot meet the measured spacing constraints");
-  const stations=new Array<number>(43);
+  if(!Number.isFinite(costs[intervals][steps]))return null;
+  const stations=new Array<number>(count);
   let index=steps;
-  for(let id=42;id>=0;id--){stations[id]=index;if(id)index=parents[id][index];}
+  for(let id=intervals;id>=0;id--){stations[id]=index;if(id)index=parents[id][index];}
   const gates:Gate[]=stations.map((j,id)=>{
     const p=coords(id,j);
     return {id,x:p.x,z:p.z,width:7+.5*Math.sin(id*.83),turning:!flow.has(id),estimated:true};
@@ -140,9 +152,17 @@ export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"heig
     g.x=best;
   }
   const oriented=gates.map(g=>({...g,heading:Math.atan(raceSpline(gates,end,g.z).slope)}));
-  // A 33m station gap minus the two maximum half-openings is >25m
+  // The station gap minus the two maximum half-openings exceeds 25m
   // even when the gate planes rotate; check the actual pole positions too.
   if(gateSpacing(oriented).some(g=>g.turningPoleDistanceM!==null&&g.turningPoleDistanceM<25))
-    throw new Error("V4 gate spacing violates the 25m turning-pole limit");
+    return null;
   return oriented;
+  };
+  // If a safe set cannot fit the relief, try fewer gates rather than
+  // weakening the spacing constraints or removing the turning amplitude.
+  for(let count=preferred;count>=V4_GATE_TARGET.min;count--){
+    const gates=solve(count);
+    if(gates)return gates;
+  }
+  throw new Error("Course too short or unsuitable for a safe V4 Super-G set");
 }
