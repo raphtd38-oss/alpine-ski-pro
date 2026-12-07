@@ -77,3 +77,16 @@ export function snowPlumeIntensity(
   return clamp((carve + skid) * (0.67 + normal * 0.33) *
     adhesion + impact, 0, 4.5);
 }
+
+/** Wide displaced-snow trace behind a fallen athlete, following actual travel
+ * rather than torso yaw or the skier's two carving edges. */
+export function bodySlideQuad(previous:TrackSample,current:TrackSample,halfWidth:number,heightAt:HeightAt):number[]{
+  const dx=current.x-previous.x,dz=current.z-previous.z;
+  const length=Math.hypot(dx,dz);
+  if(length<1e-6)return [];
+  const nx=dz/length,nz=-dx/length;
+  const w=clamp(halfWidth,.14,.48);
+  return [[previous.x-nx*w,previous.z-nz*w],[previous.x+nx*w,previous.z+nz*w],
+    [current.x+nx*w,current.z+nz*w],[current.x-nx*w,current.z-nz*w]]
+    .flatMap(([x,z])=>[x,heightAt(x,z)+.024,z]);
+}

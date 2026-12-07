@@ -2,8 +2,8 @@ import * as pc from "playcanvas";
 import type { Course, SkierState, Quality } from "../game/types";
 import { terrainHeight } from "../game/course";
 import { activeVenetoTerrain } from "../game/veneto-terrain";
-import { skiTrackQuad, snowSprayVelocity, snowPlumeIntensity, type TrackSample, type SkiContactPoints } from "../game/snow";
-import { skiSnowMark, snowPlumeSource, crashSnowEnergy } from "../game/snow-contact";
+import { bodySlideQuad, skiTrackQuad, snowSprayVelocity, snowPlumeIntensity, type TrackSample, type SkiContactPoints } from "../game/snow";
+import { skiSnowMark, snowPlumeSource, crashSnowEnergy, bodySnowVelocity } from "../game/snow-contact";
 import { sampleSnowSurface } from "../game/surface";
 import { material, meshEntity, rng } from "./geometry";
 
@@ -29,6 +29,8 @@ export class SnowEffects {
   indices: number[];
   cursor = 0;
   lastSample: TrackSample | null = null;
+  lastBodySample: TrackSample | null = null;
+  bodyTrackSegments=0;
   particles: Crystal[] = [];
   random = rng(20261116);
   emissionTime = 0;
@@ -179,6 +181,32 @@ export class SnowEffects {
       this.lastSample = current;
     }
 
+    // Do not join the last ski mark to the first body trace, or leave tracks
+    // while airborne or stationary. Reuse bounded ribbon buffers.
+    if(!active||!grounded||!s.crashCause||speed<.7){this.lastBodySample=null;}
+    else{
+      const current:TrackSample={x:s.x,z:s.z,heading:s.heading};
+      const prev=this.lastBodySample;
+      if(!prev)this.lastBodySample=current;
+      else{
+        const distance=Math.hypot(current.x-prev.x,current.z-prev.z);
+        if(distance>5){this.lastBodySample=current;}
+        else if(distance>.28){
+          const width=.19+.12*Math.min(1,s.gateCrashElapsed/.6);
+          const cut=bodySlideQuad(prev,current,width,(x,z)=>terrainHeight(x,z,this.c));
+          if(cut.length===12){
+            const offset=this.cursor*12;
+            for(let k=0;k<12;k++){this.positions[offset+k]=cut[k];this.ridgePositions[offset+k]=k%3===1?-1000:cut[k];}
+            this.cursor=(this.cursor+1)%(this.positions.length/12);
+            const groove=this.trail.render!.meshInstances[0].mesh!;groove.setPositions(this.positions);groove.update();
+            const ridge=this.ridges.render!.meshInstances[0].mesh!;ridge.setPositions(this.ridgePositions);ridge.update();
+            this.bodyTrackSegments++;
+          }
+          this.lastBodySample=current;
+        }
+      }
+    }
+
     const crashEnergy = s.crashCause ? crashSnowEnergy(s.gateCrashElapsed,speed,s.gateCrashSeverity,s.crashSecondaryShock) : crashSnowEnergy(s.gateCrashElapsed);
     const snow = sampleSnowSurface(s.x, s.z, this.c);
     const plumeIntensity = Math.max(
@@ -210,7 +238,10 @@ export class SnowEffects {
           v.y = (v.y * 0.43 + source.liftMps) *
             (0.62 + source.strength * .46) +
             s.landingShock * (0.7 + this.random() * 1.6);
-          if (crashEnergy > 0) {
+          if(s.crashCause){
+            // Direction follows translation, not the tumbling torso.
+            Object.assign(v,bodySnowVelocity(s.vx,s.vz,this.random(),this.random(),crashEnergy));
+          } else if (crashEnergy > 0) {
             // A body/ski slide throws a much lower, wider fan of crystals.
             v.x += (this.random() - .5) * 6.4 * crashEnergy;
             v.z += (this.random() - .5) * 3.8 * crashEnergy;
@@ -316,6 +347,7 @@ export class SnowEffects {
     }
     this.cursor = 0;
     this.lastSample = null;
+    this.lastBodySample=null;this.bodyTrackSegments=0;
     this.particles = [];
     this.emissionTime = 0;
     this.sprayDrawTime = 0;

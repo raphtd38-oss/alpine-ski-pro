@@ -150,7 +150,8 @@ describe("V4 secondary contacts and body slide",()=>{
     };
     expect(run(1,0)).toBeGreaterThan(run(0,0));
     expect(run(0,.8)).toBeLessThan(run(0,0));
-    expect(netVelocity(18,9,1,0)).toMatchObject({vx:-1.8,vz:6.48,normal:18});
+    const rebound=netVelocity(18,9,1,0);
+    expect(rebound.vx).toBeCloseTo(-1.8,10);expect(rebound.vz).toBeCloseTo(6.48,10);expect(rebound.normal).toBe(18);
   });
   it("cannot cross the curved safety boundary after an edge fall",()=>{
     const s={...initialState(),z:20,vx:25,vz:15};
