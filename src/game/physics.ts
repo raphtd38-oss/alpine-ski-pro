@@ -149,7 +149,10 @@ export function stepPhysics(
         (0.94 + outsideLoad * 0.095)) /
       Math.sqrt(1 + gx * gx + gz * gz);
     const rawSidecutDemand = speed * speed * desiredCurvature;
-    const gripLimit = baseGrip *
+    // A ski cannot generate lateral reaction without support. Preserve the
+    // tuned full-contact cap, but taper it to zero as the crest unloads.
+    const contactSupport = clamp(support / Math.max(.1,9.81 / normalScale),0,1);
+    const gripLimit = baseGrip * contactSupport *
       tiltGripFactor(s.edge) *
       skidGripFactor(s.skid) *
       pressureGripFactor(s.pressure) *
@@ -160,12 +163,12 @@ export function stepPhysics(
     const carveBudget = gripLimit * (0.82 + 0.13 *
       Math.min(1, Math.abs(s.edge)));
     const lateral = clamp(rawSidecutDemand, -carveBudget, carveBudget);
-    const contact = grounded ? 1 : 0;
-    s.heading = clamp(
+    const contact = grounded && support > .01 ? 1 : 0;
+    s.heading = contact ? clamp(
       s.heading + ((contact * lateral) / Math.max(3, speed)) * dt,
       -1.28,
       1.28,
-    );
+    ) : s.heading;
     s.heading += contact *
       angleDiff(Math.atan2(s.vx, Math.max(0.01, s.vz)), s.heading) * 0.22 * dt;
     const nx = Math.cos(s.heading),
@@ -175,10 +178,10 @@ export function stepPhysics(
       Math.abs(rawSidecutDemand) / Math.max(1, gripLimit) - 1.65);
     // A clean pressured edge tracks. Skid follows actual lateral slip,
     // overload on ice and braking, not the unachievable sidecut estimate.
-    s.skid = nextSkid(s.skid,
+    s.skid = grounded ? nextSkid(s.skid,
       Math.abs(sideVelocity) * 2.1 + excessiveDemand * gripLimit * 0.26 +
       (input.brake ? gripLimit * 1.35 : 0),
-      gripLimit, dt);
+      gripLimit, dt) : smooth(s.skid,0,6,dt);
     const edgeGrip = (input.brake ? 0.5 : 1) * e.grip * snowGrip;
     const alignment = clamp(
       -sideVelocity * (2.4 * edgeGrip),
@@ -200,7 +203,7 @@ export function stepPhysics(
       Math.min(12, gripOverflow * speed * 0.13) +
       s.skid * speed * 0.035 +
       (input.brake ? speed * 0.25 : 0);
-    s.slip = smooth(s.slip, skidSpeed, 8, dt);
+    s.slip = smooth(s.slip, grounded ? skidSpeed : 0, 8, dt);
     const drag = 0.5 * AIR_DENSITY * dragArea(profile, input.tuck, s.edge, input.brake) / SKIER_MASS_KG * speed;
     // A clean carve preserves speed; excessive sideways scraping loses it.
     const edgeScrub = clamp(
@@ -218,7 +221,8 @@ export function stepPhysics(
       Math.abs(sideVelocity) * 2.4 * edgeGrip / Math.max(1, gripLimit) - 0.72) +
       s.skid * 0.42;
     s.balance = clamp(
-      s.balance + (0.22 - stress * (1 - e.stability * 0.6) * 0.55) * dt,
+      // Snow slip cannot destabilise a skier who is not touching snow.
+      s.balance + (grounded ? (0.22 - stress * (1 - e.stability * 0.6) * 0.55) : 0) * dt,
       0,
       1,
     );
