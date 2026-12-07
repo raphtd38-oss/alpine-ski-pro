@@ -107,7 +107,7 @@ export interface SGDirectorDiagnostics {
   leftHumanHandTargetErrorM?: number;
   rightHumanHandTargetErrorM?: number;
   /** Measured post-pose clearance, not an actual body collision solver. */
-  crashClearance?: {bodyM:number; skiM:number; rootLiftM:number};
+  crashClearance?: {bodyM:number; skiM:number; rootLiftM:number; lowestBodyJoint:string};
 }
 
 const clone = (v: pc.Vec3) => v.clone();
@@ -708,7 +708,7 @@ export class SuperGRacePoseDirector {
       // The hips are already solved in world space above. Preserve bind translation
       // conventions instead of replacing their local X/Z with inverse signs.
       const fallenHips=this.pelvis.getPosition().clone();
-      fallenHips.y=Math.max(ground+flight+.16,fallenHips.y-crash.pelvisDropM);
+      fallenHips.y=Math.max(terrainHeight(fallenHips.x,fallenHips.z,c)+flight+.16,fallenHips.y-crash.pelvisDropM);
       this.pelvis.setPosition(fallenHips);
       this.spine.setLocalEulerAngles(
         -pose.spinePitchDeg - crash.torsoPitchDeg,
@@ -761,9 +761,39 @@ export class SuperGRacePoseDirector {
     for(const name of ["LElbow","RElbow","LWrist","RWrist"]){
       const joint=this.actor.joints[name];if(joint)body.push([joint,.035]);
     }
-    const bodyClearance=()=>Math.min(...body.map(([node,radius])=>{
-      const p=node.getPosition();return p.y-terrainHeight(p.x,p.z,c)-radius;
-    }));
+    const bodySamples=()=>body.map(([node,radius])=>{
+      const p=node.getPosition();return {name:node.name,clearance:p.y-terrainHeight(p.x,p.z,c)-radius};
+    });
+    const bodyClearance=()=>Math.min(...bodySamples().map(p=>p.clearance));
+
+    // Project the head and limb endpoints out of snow by rotating their
+    // existing parent joints. No translations, scale changes or detached skis.
+    // Two passes account for the terrain-height change after rotating a bone.
+    const raiseChild=(joint:pc.GraphNode|undefined|null,child:pc.GraphNode|undefined|null,radius:number,maxDeg:number)=>{
+      if(!joint||!child)return;
+      const a=joint.getPosition(),b=child.getPosition();
+      const depth=terrainHeight(b.x,b.z,c)+radius-b.y;
+      if(depth<=0)return;
+      const direction=b.clone().sub(a);
+      if(direction.length()<.02)return;
+      const target=direction.clone();target.y+=depth+.02;
+      if(target.length()<.02)return;
+      direction.normalize();target.normalize();
+      const angle=Math.acos(bounded(direction.dot(target),-1,1))*RAD;
+      const delta=new pc.Quat().setFromDirections(direction,target);
+      const q=new pc.Quat().slerp(new pc.Quat(),delta,Math.min(1,maxDeg/Math.max(.001,angle)));
+      joint.setRotation(q.mul(joint.getRotation().clone()));
+    };
+    for(let i=0;i<2;i++){
+      raiseChild(this.spine,this.chest,.12,36);
+      raiseChild(this.chest,this.head,.10,32);
+      for(const side of ["L","R"] as const){
+        raiseChild(this.actor.joints[side+"UpperArm"],this.actor.joints[side+"Elbow"],.035,32);
+        raiseChild(this.actor.joints[side+"Elbow"],this.actor.joints[side+"Wrist"],.035,32);
+        raiseChild(this.bones[side].hip,this.bones[side].knee,.055,24);
+        raiseChild(this.bones[side].knee,this.bones[side].ankle,.055,24);
+      }
+    }
     const sole=(leg:LegBones)=>minimumSoleClearance(leg.foot.getPosition(),leg.foot.getRotation(),c);
     // An attached ski may yaw and splay during the fall, but cannot rotate
     // through the snow. Correct the ankle orientation only where needed.
@@ -781,7 +811,8 @@ export class SuperGRacePoseDirector {
     const lift=bounded(.006-min,0,.60);
     if(lift>0){const p=root.getPosition().clone();p.y+=lift;root.setPosition(p);}
     this.lastBaseClearance=[sole(this.bones.L),sole(this.bones.R)];
-    this.lastCrashClearance={bodyM:bodyClearance(),skiM:Math.min(...this.lastBaseClearance),rootLiftM:lift};
+    const lowest=bodySamples().sort((a,b)=>a.clearance-b.clearance)[0];
+    this.lastCrashClearance={bodyM:lowest.clearance,skiM:Math.min(...this.lastBaseClearance),rootLiftM:lift,lowestBodyJoint:lowest.name};
   }
 
   /** For the existing DEV-only window.__ski diagnostics and screenshot QA. */

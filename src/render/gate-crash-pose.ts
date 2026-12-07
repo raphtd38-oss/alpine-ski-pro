@@ -50,13 +50,16 @@ export function gateCrashPose(
   const brace = ease(0, 0.12, elapsed) * (1 - ease(cause ? .85 : 2.25, cause ? 2.2 : 3.12, elapsed));
   const slide = ease(0.45, 0.85, elapsed) *
     (cause ? 1-.35*ease(2,3.2,elapsed) : 1 - ease(1.75, 2.7, elapsed));
+  // A hard forward landing briefly curls, then releases into a lateral slide.
+  // Keeping the initial forward somersault angle forever drove the head into snow.
+  const landingRelease=cause==="landing"?ease(.25,.68,elapsed):0;
   return {
     active: true,
     weight: w,
     bodyRollDeg: sign * (76 + 16 * force) * w,
-    bodyPitchDeg: (cause === "landing" ? 42 : cause === "edge" ? -32 : -12 - 13 * force) * w,
+    bodyPitchDeg: (cause === "landing" ? 42*(1-landingRelease)+8*landingRelease : cause === "edge" ? -32 : -12 - 13 * force) * w,
     bodyYawDeg: sign * (cause === "pole" ? 42 : cause === "boundary" ? 55 : 18) * slide,
-    torsoPitchDeg: (14 + 18 * force) * w,
+    torsoPitchDeg: (14 + 18 * force) * w * (1-.75*landingRelease),
     pelvisDropM: (cause ? .30 + .16*force : .16 + .12 * force) * w,
     cameraLiftM: (cause ? .08 : .24) * w,
     snowSpray: Math.max(0, 1 - elapsed / 1.75) * (0.5 + force * 0.5),
