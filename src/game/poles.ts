@@ -1,3 +1,4 @@
+import { gateWorld, gateLocal } from "./gate-frame";
 import type { Course, SkierState } from "./types";
 import { clamp } from "./types";
 import { detectBannerContact } from "./banner-contact";
@@ -17,6 +18,7 @@ export interface PoleState {
   z: number;
   gate: number;
   side: number;
+  heading?: number;
   angleX: number;
   angleZ: number;
   omegaX: number;
@@ -115,8 +117,8 @@ export class PoleSimulation {
     for (const gate of course.gates) {
       for (const side of [-1, 1]) {
         this.poles.push({
-          x: gate.x + (side * gate.width) / 2,
-          z: gate.z,
+          ...gateWorld(gate,side*gate.width/2,0),
+          heading:gate.heading,
           gate: gate.id,
           side,
           angleX: 0,
@@ -169,8 +171,8 @@ export class PoleSimulation {
     const isAlreadyFalling = current.gateCrashElapsed >= 0;
     if (!isAlreadyFalling && speed > 1.5) {
       for (const gate of this.course.gates) {
-        if (gate.z < Math.min(previous.z, current.z) - 0.25 ||
-            gate.z > Math.max(previous.z, current.z) + 0.25) continue;
+        if (gate.z < Math.min(previous.z, current.z) - gate.width/2-2 ||
+            gate.z > Math.max(previous.z, current.z) + gate.width/2+2) continue;
         const banner = detectBannerContact(previous, current, gate);
         if (!banner) continue;
         const key = `${banner.gateId}:${banner.side}`;
@@ -206,7 +208,9 @@ export class PoleSimulation {
           current.edge = 0;
           // Heavy cloth contact cannot be ghosted through: the skier stops
           // on the entry side and then slides away with damped momentum.
-          current.z = Math.min(current.z, gate.z - 0.16);
+          const local=gateLocal(gate,current);
+          const stop=gateWorld(gate,local.x,Math.min(local.z,-.16));
+          current.x=stop.x;current.z=stop.z;
           current.vz = Math.max(0, current.vz * 0.24);
           current.vx = current.vx * 0.25 - banner.side * 1.2;
           break;
@@ -251,8 +255,8 @@ export class PoleSimulation {
 
         // Les angles sont des degrés de liberté du piquet, PAS une rotation
         // rigide du fanion. Le mesh calcule une courbe le long de la tige.
-        p.omegaX += (vz * impulse * 1.08) / INNER_INERTIA;
-        p.omegaZ -= (vx * impulse * 1.08) / INNER_INERTIA;
+        p.omegaX += ((Math.sin(p.heading??0)*vx+Math.cos(p.heading??0)*vz) * impulse * 1.08) / INNER_INERTIA;
+        p.omegaZ -= ((Math.cos(p.heading??0)*vx-Math.sin(p.heading??0)*vz) * impulse * 1.08) / INNER_INERTIA;
         p.impactHeight = kind === "shin" ? 0.63 : 1.34;
         const strength = clamp(impulse / 5.4, 0, 1);
         p.clothEnergy = Math.max(p.clothEnergy, 0.20 + 0.80 * strength);
@@ -281,8 +285,9 @@ export class PoleSimulation {
 
       // Le piquet extérieur peut lui aussi être directement touché, par
       // exemple si le joueur skie hors du corridor. On ne le rend pas rigide.
-      const outerX = p.x + p.side * 1.03;
-      const outerZ = p.z - 0.08;
+      const cos=Math.cos(p.heading??0),sin=Math.sin(p.heading??0);
+      const outerX = p.x + cos*p.side*1.03-sin*.08;
+      const outerZ = p.z - sin*p.side*1.03-cos*.08;
       const outerFraction = travelSq < 1e-10
         ? 0
         : clamp(
@@ -307,8 +312,8 @@ export class PoleSimulation {
           clamp(1 - outerDistance / 1.20, 0.30, 1), 0, 4.0);
         const vx = current.vx / speed;
         const vz = current.vz / speed;
-        p.partnerOmegaX += vz * impulse / OUTER_INERTIA;
-        p.partnerOmegaZ -= vx * impulse / OUTER_INERTIA;
+        p.partnerOmegaX += (sin*vx+cos*vz)*impulse/OUTER_INERTIA;
+        p.partnerOmegaZ -= (cos*vx-sin*vz)*impulse/OUTER_INERTIA;
         p.impactHeight = 1.22;
         const strength = clamp(impulse / 4.0, 0, 1);
         p.clothEnergy = Math.max(p.clothEnergy, 0.16 + 0.84 * strength);

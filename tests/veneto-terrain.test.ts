@@ -1,3 +1,6 @@
+import { raceSpline, measuredRacingTargets } from "../src/game/race-spline";
+import { gateCrossing, gateLocal, gateWorld } from "../src/game/gate-frame";
+import { detectBannerContact } from "../src/game/banner-contact";
 import { describe, expect, it } from "vitest";
 import { VenetoTerrain, estimatedVenetoGates, type VenetoMeta } from "../src/game/veneto-terrain";
 
@@ -28,6 +31,66 @@ describe("Native Veneto geometry",()=>{
       expect((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])).toBeGreaterThan(0);
     }
   });
+  it("keeps measured near triangles and continuous outer strips",()=>{
+    const large:VenetoMeta={...meta,columns:9,rows:9,north:40,start:[0,40],nativeWindow:[0,0,4,4]};
+    const raster=new Float32Array(81);
+    for(let j=0;j<9;j++)for(let i=0;i<9;i++)raster[j*9+i]=2195-i*317.5+j*3;
+    // Keep every sample above the loader's 1000 m threshold.
+    for(let j=0;j<9;j++)for(let i=3;i<9;i++)raster[j*9+i]=1560-(i-2)*12+j*3;
+    const terrain=new VenetoTerrain(large,raster);
+    const chunks=[...terrain.chunks(64,3)];
+    expect(chunks.filter(c=>c.native)).toHaveLength(1);
+    expect(chunks.some(c=>!c.native)).toBe(true);
+    for(const chunk of chunks) for(let i=0;i<chunk.positions.length;i+=3) {
+      const [x,y,z]=chunk.positions.slice(i,i+3);
+      expect(terrain.height(x,z)).toBeCloseTo(y,7);
+    }
+    const near=chunks.find(c=>c.native)!;
+    const far=chunks.filter(c=>!c.native);
+    // Shared vertical seam contains every native vertex (no T junctions).
+    for(let row=0;row<=4;row++) {
+      const [x,z]=terrain.project(20,40-row*5);
+      expect(near.positions.some((v,i)=>i%3===0&&v===x&&near.positions[i+2]===z)).toBe(true);
+      expect(far.some(c=>c.positions.some((v,i)=>i%3===0&&v===x&&c.positions[i+2]===z))).toBe(true);
+    }
+  });
+  it("aligns the gate plane, scoring, banner contact and spline",()=>{
+    const gates=[{id:0,x:12,z:50,width:20},{id:1,x:-9,z:100,width:20},{id:2,x:14,z:150,width:20}];
+    const g={...gates[0],heading:Math.atan(raceSpline(gates,200,50).slope)};
+    const a=gateWorld(g,0,-2),b=gateWorld(g,0,2);
+    expect(gateCrossing(g,a,b)?.valid).toBe(true);
+    expect(gateCrossing(g,b,a)).toBeNull();
+    expect(gateCrossing(g,gateWorld(g,12,-2),gateWorld(g,12,2))?.valid).toBe(false);
+    const local=gateLocal(g,gateWorld(g,10,0));
+    expect(local.x).toBeCloseTo(10,8);expect(local.z).toBeCloseTo(0,8);
+    expect(detectBannerContact({...a,height:0},{...b,height:0},g)).toBeNull();
+    const hit=detectBannerContact({...gateWorld(g,10.7,-2),height:0},{...gateWorld(g,10.7,2),height:0},g);
+    expect(hit?.crash).toBe(true);
+    expect(raceSpline(gates,200,50).x).toBeCloseTo(g.x,8);
+    expect(raceSpline(gates,200,50-.0001).slope).toBeCloseTo(raceSpline(gates,200,50+.0001).slope,4);
+  });
+  it("smooths the racing line without moving oriented gates or using their pole margins",()=>{
+    const centres=[{id:0,x:12,z:45,width:18},{id:1,x:-13,z:90,width:19},
+      {id:2,x:14,z:140,width:18},{id:3,x:-12,z:185,width:20}];
+    const gates=centres.map(g=>({...g,estimated:true,heading:Math.atan(raceSpline(centres,230,g.z).slope)}));
+    const original=JSON.stringify(gates);
+    const points=measuredRacingTargets(gates,230);
+    expect(points).toHaveLength(gates.length+2);
+    expect(JSON.stringify(gates)).toBe(original);
+    expect(points.every((p,i)=>!i||p.z>points[i-1].z)).toBe(true);
+    for(const [i,g] of gates.entries()){
+      const point=points[i+1], local=gateLocal(g,point);
+      expect(local.z).toBeCloseTo(0,8);
+      expect(Math.abs(local.x)).toBeLessThanOrEqual(g.width*.34+1e-8);
+      expect(raceSpline(gates,230,point.z).x).toBeCloseTo(point.x,8);
+      const a={x:raceSpline(gates,230,point.z-.05).x,z:point.z-.05};
+      const b={x:raceSpline(gates,230,point.z+.05).x,z:point.z+.05};
+      expect(gateCrossing(g,a,b)?.valid).toBe(true);
+    }
+    const before=centres.reduce((sum,g)=>sum+Math.abs(g.x),0);
+    const after=points.reduce((sum,p)=>sum+Math.abs(p.x),0);
+    expect(after).toBeLessThan(before);
+  });
   it("rejects malformed or incomplete grids",()=>{
     expect(()=>new VenetoTerrain(meta,new Float32Array(2))).toThrow();
     const bad=values.slice();bad[4]=NaN;
@@ -38,6 +101,7 @@ describe("Native Veneto geometry",()=>{
     expect(gates).toHaveLength(43);
     expect(gates.filter(g=>g.turning)).toHaveLength(39);
     expect(gates.every(g=>g.estimated)).toBe(true);
+    expect(gates.every(g=>g.width>=18&&g.width<=27)).toBe(true);
     expect(gates.every((g,i)=>!i||g.z>gates[i-1].z)).toBe(true);
     expect(gates.filter(g=>g.turning).every(g=>Math.abs(g.x-terrain.center(g.z))>g.width/2)).toBe(true);
   });
