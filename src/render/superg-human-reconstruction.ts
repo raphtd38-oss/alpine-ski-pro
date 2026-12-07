@@ -98,15 +98,16 @@ export class SuperGHumanReconstruction {
           - .042 * brace - .045 * push + .066 * extension
           - .035 * flight - .025 * raw.finishReach
           - .42 * terrainCompression, .805, 1.045),
-      side: clamp(raw.pelvisShiftM * (.76 + .14 * outsideBias) - sideSign * inwardShift * .22, -.38, .38),
-      fore: clamp(-.023 - .042 * tuck - .019 * commitment
+      side: clamp((raw.pelvisShiftM * (.76 + .14 * outsideBias) -
+        sideSign * inwardShift * .22) * (1-.9*flight), -.38, .38),
+      fore: clamp(-.023 - .042 * tuck - .035 * commitment
         - .028 * raw.finishReach, -.115, .01),
       pelvisRoll: clamp(-sideSign * commitment * (3 + 7 * force), -10, 10),
       // The source GLB is yawed 180°: local counterroll must oppose the physical root bank.
       // Bind-pose correction and downhill pitch are applied once by director.
       // Hip hinging is the major source of aero tuck, not a folded upper back.
-      torsoPitch: 14 + 18 * tuck + 7 * brace + 5 * push
-        + 2 * commitment + 6 * raw.finishReach,
+      torsoPitch: clamp(14 + 18 * tuck + 7 * brace + 5 * push
+        + 6 * commitment + 6 * raw.finishReach, 8, 35),
       torsoRoll: clamp(-sideSign * commitment * (11 + 5 * force), -17, 17),
       chestPitch: 2 + 5 * tuck + 2 * commitment,
       chestRoll: clamp(-sideSign * commitment * 7, -9, 9),
