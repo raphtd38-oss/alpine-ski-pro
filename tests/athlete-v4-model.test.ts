@@ -47,11 +47,14 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
   it("uses closed fitted gloves, blended cuffs, normalized normals and unchanged hand joints",()=>{
     const read=(id:number,i:number)=>{
       const ac=b.accessors[id],view=b.bufferViews[ac.bufferView];
-      const count=({SCALAR:1,VEC3:3,VEC4:4} as Record<string,number>)[ac.type];
+      const count=({SCALAR:1,VEC3:3,VEC4:4,MAT4:16} as Record<string,number>)[ac.type];
       const size=({5121:1,5123:2,5126:4} as Record<number,number>)[ac.componentType];
       const start=28+candidate.readUInt32LE(12)+(view.byteOffset??0)+(ac.byteOffset??0)+i*(view.byteStride??count*size);
-      return Array.from({length:count},(_,k)=>size===4?candidate.readFloatLE(start+k*size):
-        size===2?candidate.readUInt16LE(start+k*size):candidate.readUInt8(start+k*size));
+      return Array.from({length:count},(_,k)=>{
+        const x=size===4?candidate.readFloatLE(start+k*size):
+          size===2?candidate.readUInt16LE(start+k*size):candidate.readUInt8(start+k*size);
+        return ac.normalized&&size!==4?x/(size===2?65535:255):x;
+      });
     };
     for(const side of ["Left","Right"]){
       const mesh=b.meshes.find((m:any)=>m.name===side+" protective glove physical overlay");
@@ -98,6 +101,60 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
     const sub=(p:number[],q:number[])=>p.map((x,i)=>x-q[i]);
     const cross=(p:number[],q:number[])=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]];
     const dot=(p:number[],q:number[])=>p.reduce((s,x,i)=>s+x*q[i],0);
+    // Verify a relative wrist rotation on the generated mobile mesh itself:
+    // same linear-blend skinning weights and actual inverse-bind pivot.
+    if(lod==="mobile"){
+      const body=b.meshes[0].primitives[0].attributes;
+      let totalSamples=0,minClearance=Infinity;
+      for(const [side,name] of [[-1,"Left"],[1,"Right"]] as const){
+        const hand=b.skins[0].joints.findIndex((n:number)=>b.nodes[n].name===name+"Hand");
+        const forearm=b.skins[0].joints.findIndex((n:number)=>b.nodes[n].name===name+"ForeArm");
+        const ib=read(b.skins[0].inverseBindMatrices,hand);
+        const pivot=[0,1,2].map(k=>-dot(ib.slice(k*4,k*4+3),ib.slice(12,15)));
+        const centre=[side*.263,1.176,-.533];
+        const gp=b.meshes.find((m:any)=>m.name===name+" protective glove physical overlay").primitives[0];
+        const at=gp.attributes,verts=Array.from({length:b.accessors[at.POSITION].count},(_,i)=>read(at.POSITION,i));
+        const weights=verts.map((_,i)=>read(at.WEIGHTS_0,i)[0]);
+        const indices=Array.from({length:b.accessors[gp.indices].count},(_,i)=>read(gp.indices,i)[0]);
+        const samples:{p:number[],w:number}[]=[];
+        for(let i=0;i<b.accessors[body.POSITION].count;i++){
+          const p=read(body.POSITION,i),j=read(body.JOINTS_0,i),w=read(body.WEIGHTS_0,i);
+          const hw=w[j.indexOf(hand)]??0,fw=w[j.indexOf(forearm)]??0;
+          if(p[2]<-.48&&hw>.65&&hw+fw>.98)samples.push({p,w:hw});
+        }
+        expect(samples.length).toBeGreaterThan(100);
+        totalSamples+=samples.length;
+        for(const axis of [0,1])for(const deg of [-30,-15,15,30]){
+          const angle=deg*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+          const move=(p:number[],w:number)=>{
+            const q=sub(p,pivot),v=axis===0?[q[0],c*q[1]-s*q[2],s*q[1]+c*q[2]]:
+              [c*q[0]+s*q[2],q[1],-s*q[0]+c*q[2]];
+            return p.map((a,i)=>a+w*(v[i]-q[i]));
+          };
+          const origin=move(centre,1),posed=verts.map((v,i)=>move(v,weights[i]));
+          const triangles=[];
+          for(let i=0;i<indices.length;i+=3){
+            const [a0,a1,a2]=indices.slice(i,i+3).map(k=>posed[k]);
+            triangles.push({e1:sub(a1,a0),e2:sub(a2,a0),s:sub(origin,a0)});
+          }
+          for(const sample of samples){
+            const d=sub(move(sample.p,sample.w),origin);let outer=-1;
+            for(const tri of triangles){
+              const h=cross(d,tri.e2),det=dot(tri.e1,h);
+              if(Math.abs(det)<1e-10)continue;
+              const inv=1/det,u=dot(tri.s,h)*inv;
+              if(u< -1e-8||u>1+1e-8)continue;
+              const q=cross(tri.s,tri.e1),v=dot(d,q)*inv;
+              if(v< -1e-8||u+v>1+1e-8)continue;
+              outer=Math.max(outer,dot(tri.e2,q)*inv);
+            }
+            minClearance=Math.min(minClearance,(outer-1)*Math.hypot(...d));
+          }
+        }
+      }
+      expect(totalSamples).toBeGreaterThan(200);
+      expect(minClearance).toBeGreaterThan(-.0002);
+    }
     for(const name of ["V4 helmet chin strap -1","V4 helmet chin strap 1","V4 chin strap adjuster"]){
       const m=b.meshes.find((m:any)=>m.name===name),p=m.primitives[0],at=p.attributes;
       expect(b.materials[p.material].doubleSided).toBe(false);

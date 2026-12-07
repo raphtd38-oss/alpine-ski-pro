@@ -59,7 +59,10 @@ function gloveGeometry(side,points,mobile){
     const t=details(d);
     let r=.98+.065*t.knuckles+.11*t.thumb-.09*t.cuff;
     for(const s of samples)r=Math.max(r,s.r+.065-4*(1-dot(s.d,d)));
-    return r;
+    // Local rear clearance for wrist articulation, not extra palm bulk.
+    // Measured mobile LBS sweep: 3 mm radial allowance avoids penetration
+    // in the tested +/-15 and +/-30 degree relative wrist rotations.
+    return r+.003/.055*smooth(-.10,.55,d[2]);
   }
   const pos=[],colors=[],idx=[],normal=[],rings=mobile?22:34,slices=mobile?40:56;
   function vertex(d){
