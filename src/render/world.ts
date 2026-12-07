@@ -1569,7 +1569,7 @@ export function configureWeather(
 ) {
   const clear = weather === "clear";
   const lightingMode = cortinaLightingMode(
-    typeof window === "undefined" ? "" : window.location.search
+    typeof window === "undefined" ? "" : window.location.search,!!activeVenetoTerrain()
   );
   const sky = clear ? cortinaHorizonHex(lightingMode) :
     weather === "snow" ? "#bcccd6" : "#a8bbc9";
