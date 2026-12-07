@@ -472,7 +472,7 @@ export class Renderer {
       const approach = Math.min(1, crashElapsed / 0.55);
       const lateral = side * (3.35 + 0.9 * approach);
       // Chase direction follows retained travel rather than the tumbling torso.
-      const travelHeading = speed > 1.5 ? Math.atan2(s.vx,s.vz) : f.heading;
+      const travelHeading = f.crashTravelHeading ?? (speed > 1.5 ? Math.atan2(s.vx,s.vz) : f.heading);
       const sideVecX = Math.cos(travelHeading);
       const sideVecZ = -Math.sin(travelHeading);
       eye = new pc.Vec3(

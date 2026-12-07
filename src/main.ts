@@ -99,6 +99,7 @@ async function boot() {
     poleImpact: state.poleImpact,
     poleImpactSide: state.poleImpactSide,
     crashCause: state.crashCause,
+    crashTravelHeading: state.crashTravelHeading,
     gateCrashElapsed: state.gateCrashElapsed,
     gateCrashSide: state.gateCrashSide,
     gateCrashSeverity: state.gateCrashSeverity,
@@ -471,6 +472,7 @@ async function boot() {
             poleImpact: f.poleImpact ?? 0,
             poleImpactSide: f.poleImpactSide ?? 0,
             crashCause: f.crashCause,
+            crashTravelHeading: f.crashTravelHeading,
             gateCrashElapsed: f.gateCrashElapsed ?? -1,
             gateCrashSide: f.gateCrashSide ?? 0,
             gateCrashSeverity: f.gateCrashSeverity ?? 0,
@@ -479,8 +481,8 @@ async function boot() {
             pressure: f.pressure ?? 1,
             height: f.height,
             fallen: f.fallen,
-            vz: Math.max(0, Math.min(70, (f.z - prevZ) / elapsed)),
-            vx: Math.max(-40, Math.min(40, (f.x - prevX) / elapsed)),
+            vz: f.vz ?? Math.max(0, Math.min(70, (f.z - prevZ) / elapsed)),
+            vx: f.vx ?? Math.max(-40, Math.min(40, (f.x - prevX) / elapsed)),
           };
           ui.updateReplayTime(replayTime, lastFrames[lastFrames.length - 1].t);
         }

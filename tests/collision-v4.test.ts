@@ -6,7 +6,7 @@ import { detectBannerContact,BANNER_PANEL_WIDTH_M } from "../src/game/banner-con
 import { gateWorld } from "../src/game/gate-frame";
 import { Race,replayAt } from "../src/game/race";
 import { gateCrashPose } from "../src/render/gate-crash-pose";
-import { beginMajorCrash,contactLevel,crashSettled } from "../src/game/crash";
+import { beginMajorCrash,contactLevel,crashSettled,poleApproachSpeed } from "../src/game/crash";
 const controls={steer:0,tuck:false,brake:false,jump:false};
 const gate={id:0,x:0,z:10,width:7.6};
 const course={...COURSES.SG,gates:[gate],length:100};
@@ -46,6 +46,11 @@ describe("V4 collision integration",()=>{
     const sim=new PoleSimulation(course),b=cross(3.8,30);
     sim.update(b.a,b.b,FIXED_DT);
     expect(b.b.crashCause).toBe("pole");
+  });
+  it("uses the pole approach angle rather than the gate plane normal",()=>{
+    expect(poleApproachSpeed(28,0,2,0)).toBeCloseTo(28);
+    expect(poleApproachSpeed(28,0,2,.26)).toBeCloseTo(0);
+    expect(poleApproachSpeed(0,28,.13,2)).toBeCloseTo(28*Math.sqrt(.75));
   });
   it("detects parallel and rotated swept fabric contacts without penalizing an exterior brush",()=>{
     const g={...gate,heading:.65};
@@ -102,6 +107,7 @@ describe("V4 collision integration",()=>{
     const last=race.frames.at(-1)!;
     expect(last.t).toBeGreaterThan(race.competitionTime);
     expect(replayAt(race.frames,last.t)?.crashCause).toBe("banner");
+    expect(replayAt(race.frames,last.t)?.crashTravelHeading).toBeCloseTo(Math.atan2(a.vx,a.vz));
     expect(Math.hypot(last.vx??0,last.vz??0)).toBeLessThan(.6);
     expect(gateCrashPose(s.gateCrashElapsed,1,.8,"banner").bodyRollDeg).toBeGreaterThan(70);
     expect(gateCrashPose(1,1,.8,"landing").bodyPitchDeg).not.toBe(gateCrashPose(1,1,.8,"edge").bodyPitchDeg);

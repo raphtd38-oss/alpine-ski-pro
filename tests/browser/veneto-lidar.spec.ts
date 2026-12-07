@@ -64,6 +64,7 @@ test("measured course: descent, natural flight, landing and timed runout", async
   expect(result.state.phase,JSON.stringify(result)).toBe("finished");
   expect(result.state.gate).toBe(43);
   expect(result.state.missed,JSON.stringify(result.gateDiagnostics.filter(g=>g.missed))).toBe(0);
+  expect(result.state.crashCause,JSON.stringify(result.state)).toBeUndefined();
   expect(result.flight).toBeGreaterThan(0);
   expect(result.landings).toBeGreaterThan(0);
   expect(result.state.finishBeamTime).not.toBeNull();

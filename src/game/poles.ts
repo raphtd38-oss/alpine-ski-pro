@@ -2,7 +2,7 @@ import { gateWorld, gateLocal } from "./gate-frame";
 import type { Course, SkierState } from "./types";
 import { clamp } from "./types";
 import { detectBannerContact } from "./banner-contact";
-import { beginMajorCrash, contactLevel, type ContactLevel } from "./crash";
+import { beginMajorCrash, contactLevel, poleApproachSpeed, type ContactLevel } from "./crash";
 
 /**
  * AlpIne Ski Pro — portes de Super-G souples (simulation 120 Hz).
@@ -252,7 +252,7 @@ export class PoleSimulation {
       // The middle of a 7.6m gate remains completely collision-free.
       const contact = distance < 0.86 && height < 1.85;
       const slalom = this.gatesById.get(p.gate)?.gateKind === "slalom";
-      const normal = Math.abs(Math.sin(p.heading??0)*current.vx+Math.cos(p.heading??0)*current.vz);
+      const normal = poleApproachSpeed(current.vx,current.vz,p.x-previous.x,p.z-previous.z);
       const kind: ImpactKind = distance < .26 && height < .8 ? "shin" : "arm";
       const level = contactLevel(speed,normal,1-distance/.86,kind,"pole",slalom);
 
@@ -356,9 +356,10 @@ export class PoleSimulation {
           this.lastImpactStrength = strength;
         }
       }
+      const outerNormal=poleApproachSpeed(current.vx,current.vz,outerX-previous.x,outerZ-previous.z);
       if(outerContact && !current.crashCause && outerHeight<.8 && Math.hypot(p.partnerAngleX,p.partnerAngleZ)<.95 &&
-        contactLevel(speed,normal,1-outerDistance/.80,"shin","pole")==="violent"){
-        beginMajorCrash(current,"pole",p.side,Math.max(.5,normal/38));
+        contactLevel(speed,outerNormal,1-outerDistance/.80,"shin","pole")==="violent"){
+        beginMajorCrash(current,"pole",p.side,Math.max(.5,outerNormal/38));
         current.vx+=p.side*1.3;current.vz*=.72;
         this.lastContactLevel="violent";this.lastImpactKind="shin";this.lastImpactStrength=1;
         this.lastImpacts=Math.max(1,this.lastImpacts);p.impactHeight=.63;

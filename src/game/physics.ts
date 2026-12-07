@@ -89,10 +89,14 @@ export function stepPhysics(
     if (s.height <= 0) {
       // Kinetic friction plus speed-dependent dissipative drag. A resting
       // athlete stays down; the crash cannot become a new skiing session.
+      // Surface tangential gravity opposed by body/snow friction. Reduce
+      // residual motion progressively near the gameplay settle limit, rather
+      // than abruptly resetting a moving body at the end of the animation.
       const k = 1 + 4/Math.max(.5,speed);
       if (speed > .5) {
-        s.vx += (-gx*4 - k*s.vx)*dt;
-        s.vz = Math.max(0,s.vz + (-gz*4-k*s.vz)*dt);
+        const fade=clamp((s.gateCrashElapsed-4.5)/3.3,0,1);
+        s.vx += (-gx*4*(1-fade) - (k+fade*3)*s.vx)*dt;
+        s.vz = Math.max(0,s.vz + (-gz*4*(1-fade)-(k+fade*3)*s.vz)*dt);
       } else s.vx = s.vz = 0;
     }
     s.x += s.vx*dt; s.z += s.vz*dt;

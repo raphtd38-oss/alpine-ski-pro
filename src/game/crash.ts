@@ -6,6 +6,15 @@ export type ContactBody = "arm" | "shin" | "torso";
 export const BANNER_CRITICAL_DEPTH = .30;
 export const CRASH_SETTLE_SECONDS = 3.15;
 export const CRASH_MAX_SECONDS = 8;
+
+/** Normal component at a circular pole envelope. Unlike textile normal,
+ * this depends on the approach to the post itself, not the gate orientation. */
+export function poleApproachSpeed(vx:number,vz:number,dx:number,dz:number,radius=.26):number {
+  const speed=Math.hypot(vx,vz);
+  if(speed<1e-6 || radius<=0) return 0;
+  const miss=Math.abs(vx*dz-vz*dx)/speed;
+  return speed*Math.sqrt(Math.max(0,1-(miss/radius)**2));
+}
 export function contactLevel(speed: number, normalSpeed: number, penetration: number,
   body: ContactBody, kind: "banner" | "pole", slalom = false): ContactLevel {
   const normal = Math.abs(normalSpeed);
@@ -26,6 +35,7 @@ export function beginMajorCrash(s: SkierState, cause: CrashCause, side: number, 
   s.gateCrashElapsed = .001;
   s.gateCrashSide = side < 0 ? -1 : 1;
   s.gateCrashSeverity = clamp(severity, .5, 1);
+  s.crashTravelHeading=Math.hypot(s.vx,s.vz)>.1 ? Math.atan2(s.vx,s.vz) : s.heading;
   s.fallen = CRASH_SETTLE_SECONDS;
   s.balance = 0;
   s.edge = s.edgeLeft = s.edgeRight = 0;

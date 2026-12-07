@@ -1,0 +1,32 @@
+name: Collision V4 fast checks
+on:
+  pull_request:
+    paths:
+      - 'src/game/**'
+      - 'src/render/**'
+      - 'src/main.ts'
+      - 'tests/**'
+      - '.github/workflows/collision-fast.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: collision-fast-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'v4/collisions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Type-check entire project
+        run: npx tsc --noEmit
+      - name: Run existing and V4 collision/physics/replay regressions
+        if: always()
+        run: npx vitest run tests/collision-v4.test.ts tests/banner-collision.test.ts tests/poles.test.ts tests/gate-passage.test.ts tests/physics.test.ts tests/replay.test.ts tests/snow-contact.test.ts tests/force-contact.test.ts

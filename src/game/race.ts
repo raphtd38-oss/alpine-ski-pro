@@ -156,6 +156,7 @@ export class Race {
         poleImpact: s.poleImpact,
         poleImpactSide: s.poleImpactSide,
         crashCause: s.crashCause,
+        crashTravelHeading: s.crashTravelHeading,
         gateCrashElapsed: s.gateCrashElapsed,
         gateCrashSide: s.gateCrashSide,
         gateCrashSeverity: s.gateCrashSeverity,
@@ -238,6 +239,7 @@ export function replayAt(frames: Frame[], time: number): Frame | null {
     poleImpact: (a.poleImpact ?? 0) + ((b.poleImpact ?? 0) - (a.poleImpact ?? 0)) * u,
     poleImpactSide: b.poleImpactSide ?? a.poleImpactSide ?? 0,
     crashCause: a.crashCause ?? (u >= 1-1e-9 ? b.crashCause : undefined),
+    crashTravelHeading: a.crashTravelHeading ?? b.crashTravelHeading,
     gateCrashElapsed: (a.gateCrashElapsed ?? -1) >= 0 &&
       (b.gateCrashElapsed ?? -1) >= 0
       ? (a.gateCrashElapsed ?? -1) +
