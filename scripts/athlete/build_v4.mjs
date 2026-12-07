@@ -166,13 +166,45 @@ function generate(source,dest){
     header[8]=8;header[9]=2;
     return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunkPNG("IHDR",header),
       chunkPNG("IDAT",deflateSync(rows,{level:9})),chunkPNG("IEND",Buffer.alloc(0))]);};
-  const textileTexture=(name,normal)=>{
-    const imageIndex=doc.images.length;doc.images.push({name,mimeType:"image/png",bufferView:append(png(normal))});
-    const sampler=doc.textures[doc.materials.find(m=>m.name==="One-piece anatomically joined PBR speed suit").pbrMetallicRoughness.baseColorTexture.index].sampler;
-    doc.textures.push({name,source:imageIndex,...(sampler!==undefined?{sampler}:{})});return doc.textures.length-1;};
+  // Reuse obsolete image slots when no other mesh material needs them.
+  // Full donor also has White snow racing textile, used by zero primitives.
   const fabric=doc.materials.find(m=>m.name==="One-piece anatomically joined PBR speed suit");
-  const albedo=textileTexture("V4 fine low contrast woven stretch textile albedo",false);
-  const normalMap=textileTexture("V4 fine low relief stretch textile normal",true);
+  const usedMaterials=new Set(doc.meshes.flatMap(m=>m.primitives.map(p=>p.material)));
+  const textureInfo=(value,index)=>{
+    if(!value||typeof value!=="object")return false;
+    return Object.entries(value).some(([k,v])=>
+      (k.endsWith("Texture")&&v?.index===index)||textureInfo(v,index));
+  };
+  const countViewRefs=(value,index)=>{
+    if(!value||typeof value!=="object")return 0;
+    return Object.entries(value).reduce((n,[k,v])=>n+
+      (k==="bufferView"&&v===index?1:0)+countViewRefs(v,index),0);
+  };
+  const canRepack=!(doc.extensionsUsed?.length)&&doc.buffers.length===1&&
+    !doc.buffers[0].uri&&doc.bufferViews.every(v=>v.buffer===0&&!v.extensions);
+  let replacedOriginalTextureBytes=0,replacedOriginalTextures=0;
+  const textileTexture=(name,normal,oldIndex)=>{
+    const data=png(normal),oldTexture=doc.textures[oldIndex];
+    const oldImage=doc.images[oldTexture.source],oldView=oldImage?.bufferView;
+    const shared=doc.materials.some((m,i)=>m!==fabric&&usedMaterials.has(i)&&textureInfo(m,oldIndex));
+    const uniqueImage=doc.textures.filter(t=>t.source===oldTexture.source).length===1;
+    if(canRepack&&!shared&&uniqueImage&&oldView!==undefined&&countViewRefs(doc,oldView)===1){
+      replacedOriginalTextureBytes+=doc.bufferViews[oldView].byteLength;
+      replacedOriginalTextures++;
+      const appended=append(data);
+      if(appended!==doc.bufferViews.length-1)throw Error("unexpected texture buffer allocation");
+      doc.bufferViews[oldView]=doc.bufferViews.pop();
+      doc.images[oldTexture.source]={name,mimeType:"image/png",bufferView:oldView};
+      oldTexture.name=name;
+      return oldIndex;
+    }
+    const imageIndex=doc.images.length;
+    doc.images.push({name,mimeType:"image/png",bufferView:append(data)});
+    doc.textures.push({name,source:imageIndex,...(oldTexture.sampler!==undefined?{sampler:oldTexture.sampler}:{})});
+    return doc.textures.length-1;
+  };
+  const albedo=textileTexture("V4 fine low contrast woven stretch textile albedo",false,fabric.pbrMetallicRoughness.baseColorTexture.index);
+  const normalMap=textileTexture("V4 fine low relief stretch textile normal",true,fabric.normalTexture.index);
   fabric.pbrMetallicRoughness.baseColorTexture={index:albedo};
   fabric.normalTexture={index:normalMap,scale:.42};
   const acc=(values,type,componentType,target,bounds=false)=>{
@@ -311,11 +343,31 @@ function generate(source,dest){
       [s*.057,1.613,-.308],[s*.033,1.596,-.338],[0,1.591,-.348]],.015,.0025,webbing);
   }
   addRibbon("V4 chin strap adjuster",[[.048,1.607,-.319],[.067,1.622,-.295]],.022,.005,alloy);
+  // Repack each view byte-for-byte; view indices and local accessor offsets
+  // (including sparse morphs, animations and inverse binds) remain unchanged.
+  const uncompressedBinaryBytes=bin.length;
+  if(canRepack&&replacedOriginalTextures>0){
+    const chunks=[],offsets=[];let offset=0;
+    for(const view of doc.bufferViews){
+      const start=view.byteOffset??0,end=start+view.byteLength;
+      if(start<0||end>bin.length)throw Error("V4 buffer view outside source binary");
+      const padding=(4-offset%4)%4;
+      if(padding)chunks.push(Buffer.alloc(padding));
+      offset+=padding;offsets.push(offset);
+      chunks.push(bin.subarray(start,end));offset+=view.byteLength;
+    }
+    if(offset>=bin.length)throw Error("V4 resource repack failed to reduce binary size");
+    bin=Buffer.concat(chunks,offset);
+    doc.bufferViews.forEach((v,i)=>{v.byteOffset=offsets[i];});
+  }
   bin=Buffer.concat([bin,Buffer.alloc((4-bin.length%4)%4)]);
   doc.buffers[0].byteLength=bin.length;
+  const resourceCompaction={replacedOriginalTextures,replacedOriginalTextureBytes,
+    beforeBinaryBytes:uncompressedBinaryBytes,afterBinaryBytes:bin.length,
+    savedBinaryBytes:uncompressedBinaryBytes-bin.length};
   doc.asset.extras={...doc.asset.extras,athleteVersion:4,sourceSHA256:digest,
     changedVertices:changed,maxSurfaceDisplacementM:maximum,sourceTopology:"original continuous donor; anatomy surface revision, not scan",
-    bindForward:"-Z",units:"m",integratedKnees:{vertices:kneeCounts,retiredNodes:kneeNodes},helmetFit:"lower shell and rim taper, sloped collar",gloves:gloveStats,faceDetail:"HM08 landmark sculpt, neutral skin gradient and corrected expression normals",addedEquipment:["V4 helmet chin strap -1","V4 helmet chin strap 1","V4 chin strap adjuster"]};
+    bindForward:"-Z",units:"m",resourceCompaction,integratedKnees:{vertices:kneeCounts,retiredNodes:kneeNodes},helmetFit:"lower shell and rim taper, sloped collar",gloves:gloveStats,faceDetail:"HM08 landmark sculpt, neutral skin gradient and corrected expression normals",addedEquipment:["V4 helmet chin strap -1","V4 helmet chin strap 1","V4 chin strap adjuster"]};
   doc.asset.generator="Alpine Ski Pro V4 compatible athlete model / surface and equipment candidate";
   const contract={sourceSHA256:digest,units:"metres",coordinateSystem:"glTF +Y up, -Z forward; game yaw 180 degrees",
     joints:doc.skins[0].joints.map((id)=>({name:doc.nodes[id].name,translation:doc.nodes[id].translation??[0,0,0],rotation:doc.nodes[id].rotation??[0,0,0,1]})),
@@ -330,6 +382,6 @@ function generate(source,dest){
   header.writeUInt32LE(json.length,12);header.writeUInt32LE(0x4e4f534a,16);
   chunk.writeUInt32LE(bin.length,0);chunk.writeUInt32LE(0x004e4942,4);
   writeFileSync(dest,Buffer.concat([header,json,chunk,bin]));
-  console.log("ATHLETE_V4",dest,changed,maximum,digest);
+  console.log("ATHLETE_V4",dest,changed,maximum,digest,JSON.stringify(resourceCompaction));
 }
 for(const lod of ["mobile","full"])generate("public/assets/racer/athlete-"+lod+".glb","public/assets/racer/athlete-v4-"+lod+".glb");

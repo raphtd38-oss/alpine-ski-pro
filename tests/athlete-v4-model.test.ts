@@ -21,6 +21,36 @@ describe.each(["mobile","full"])("V4 athlete model %s",lod=>{
     expect(rig.joints).toHaveLength(25);
     expect(b.meshes[0].extras).toEqual(a.meshes[0].extras);
   });
+  it("removes superseded textile PNG payloads without altering other image or rig bytes",()=>{
+    const comp=b.asset.extras.resourceCompaction;
+    expect(comp.replacedOriginalTextures).toBe(2);
+    expect(comp.replacedOriginalTextureBytes).toBe(2759734);
+    expect(comp.savedBinaryBytes).toBeGreaterThan(2700000);
+    expect(comp.afterBinaryBytes).toBe(b.buffers[0].byteLength);
+    expect(b.images.length).toBe(a.images.length);
+    expect(b.textures.length).toBe(a.textures.length);
+    const raw=(buf:Buffer,doc:any,index:number)=>{
+      const v=doc.bufferViews[index],start=28+buf.readUInt32LE(12)+(v.byteOffset??0);
+      return buf.subarray(start,start+v.byteLength);
+    };
+    for(let i=0;i<a.images.length;i++){
+      const old=a.images[i],next=b.images[i];
+      if(next.name.startsWith("V4 fine"))continue;
+      expect(next.name).toBe(old.name);
+      expect(raw(candidate,b,next.bufferView).equals(raw(source,a,old.bufferView))).toBe(true);
+    }
+    const bind=a.skins[0].inverseBindMatrices;
+    expect(raw(candidate,b,b.accessors[bind].bufferView).equals(raw(source,a,a.accessors[bind].bufferView))).toBe(true);
+    for(const anim of a.animations)for(const sampler of anim.samplers)
+      for(const id of [sampler.input,sampler.output]){
+        const v=a.accessors[id].bufferView;
+        if(v!==undefined)expect(raw(candidate,b,b.accessors[id].bufferView).equals(raw(source,a,v))).toBe(true);
+      }
+    for(const v of b.bufferViews){
+      expect(v.byteOffset%4).toBe(0);
+      expect(v.byteOffset+v.byteLength).toBeLessThanOrEqual(b.buffers[0].byteLength);
+    }
+  });
   it("actually modifies vertices and creates skinned helmet hardware",()=>{
     expect(b.asset.extras.changedVertices).toBeGreaterThan(100);
     expect(b.asset.extras.maxSurfaceDisplacementM).toBeGreaterThan(.005);

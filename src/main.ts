@@ -564,8 +564,11 @@ async function boot() {
     let sceneryInspection = false;
     type ModelShot = { yaw:number; distance:number; lift:number; target:"body"|"head"|"boots"|"glove" };
     let modelShot: ModelShot | null = null;
+    // Freeze settled photographic poses independently of render frequency.
+    let modelShotSteps = 0;
     renderer.app.on("update", () => {
-      if (!inspection) return;
+      if (!inspection || (modelShot && modelShotSteps >= 20)) return;
+      if (modelShot) modelShotSteps++;
       renderer.athlete.update(inspection, race.course, 0.1);
       const y = terrainHeight(inspection.x, inspection.z, race.course);
       renderer.camera.setPosition(inspection.x + 3.4, y + inspection.height + 2.0, inspection.z - 4.2);
@@ -627,13 +630,17 @@ async function boot() {
         inspectPose: (frame: Frame | null) => { modelShot = null; inspection = frame; inspecting = !!frame; sceneryInspection = false; paused = true; },
         inspectAthleteModel: (frame: Frame, shot: ModelShot) => {
           renderer.athlete.resetCompetitionPose();
+          modelShotSteps=0;
           modelShot=shot; inspection=frame; inspecting=true; sceneryInspection=false; paused=true;
         },
         athleteModelDetails: () => ({
           v4: !!renderer.athlete.rig.findByName("V4 helmet chin strap 1"),
           lod: renderer.racerVariant,
           rig: Object.keys(renderer.athlete.joints),
-          pose: renderer.athlete.getCompetitionDiagnostics()
+          pose: renderer.athlete.getCompetitionDiagnostics(),
+          inspectionSteps: modelShotSteps,
+          skiContacts: renderer.athlete.getSkiContacts(),
+          proceduralSkiSurfaces: renderer.athlete.skiSurfaces.length
         }),
         inspectScenery: (frame: Frame | null) => {
           modelShot = null;

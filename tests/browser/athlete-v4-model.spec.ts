@@ -25,6 +25,7 @@ test("V4 athlete model: actual engine A/B turntable and race poses",async({page}
     ["landing",{vz:30,landingShock:.9,pressure:2.1,tuck:.5},{...whole,yaw:65}],
     ["start",{t:.4,z:2,vz:3,startPhase:.4},{...whole,yaw:35}],
     ["finish",{vz:30,finishReach:1,tuck:.7},{...whole,yaw:55}],
+    ["fall",{vz:18,fallen:1,gateCrashElapsed:.45,gateCrashSide:1,gateCrashSeverity:.9},{...whole,yaw:45}],
   ] as const;
   for(const model of ["legacy","v4"]){
     await page.goto("/?quality=low&racer=mobile&renderer=webgl2&model="+model);
@@ -67,6 +68,11 @@ test("V4 athlete model: actual engine A/B turntable and race poses",async({page}
       results[model+"-"+name]={...data,captureMetrics:metrics};
       // Persist per-shot timings even if a later capture times out.
       writeFileSync(dir+"/diagnostics.json",JSON.stringify(results,null,2));
+      expect.soft(data.inspectionSteps).toBe(20);
+      expect.soft(data.proceduralSkiSurfaces).toBe(0);
+      for(const contact of [data.skiContacts?.left,data.skiContacts?.right]){
+        expect.soft(!!contact&&[contact.x,contact.y,contact.z].every(Number.isFinite)).toBe(true);
+      }
       expect.soft(data.v4).toBe(model==="v4");
       expect.soft(data.lod).toBe("mobile");
       expect.soft(data.rig).toContain("Head");
@@ -138,6 +144,11 @@ test("V4 full LOD: matched medium-quality close-ups with lighting and shadows",a
       // Persist per-shot timings even if a later capture times out.
       writeFileSync(dir+"/diagnostics.json",JSON.stringify(results,null,2));
       expect.soft(data.lod).toBe("full");
+      expect.soft(data.inspectionSteps).toBe(20);
+      expect.soft(data.proceduralSkiSurfaces).toBe(0);
+      for(const contact of [data.skiContacts?.left,data.skiContacts?.right]){
+        expect.soft(!!contact&&[contact.x,contact.y,contact.z].every(Number.isFinite)).toBe(true);
+      }
       expect.soft(data.v4).toBe(model==="v4");
       expect.soft(data.pose?.leftHandGripErrorM).toBeLessThan(.015);
       expect.soft(data.pose?.rightHandGripErrorM).toBeLessThan(.015);
