@@ -158,6 +158,46 @@ export function extend(source,advanced=false){
     }
     if(skin.joints.length!==250)throw Error("A250 count "+skin.joints.length);
   }
+  // Refit legacy surface correctives to the actual donor mesh. Keep finger
+  // chains untouched: their hierarchical bind transforms must stay coherent.
+  if(advanced){
+    const clouds=new Map();
+    for(const [mi,mesh] of d.meshes.entries()){
+      if(mi!==0&&!/Race bib overlay front|Col montant de la combinaison/i.test(mesh.name??""))continue;
+      for(const prim of mesh.primitives){
+        const a=prim.attributes;if(a.JOINTS_0===undefined||a.WEIGHTS_0===undefined)continue;
+        for(let i=0;i<d.accessors[a.POSITION].count;i++){
+          const p=read(a.POSITION,i),js=read(a.JOINTS_0,i),ws=read(a.WEIGHTS_0,i);
+          const occupied=ws.filter(w=>w>0).length;
+          for(let k=0;k<4;k++){
+            if(ws[k]<.08)continue;
+            if(occupied===4&&(ws[k]>.22||ws[k]===Math.max(...ws)))continue;
+            if(!clouds.has(js[k]))clouds.set(js[k],[]);
+            clouds.get(js[k]).push({p,w:ws[k]});
+          }
+        }
+      }
+    }
+    const selected=new Map();
+    for(const c of controls){
+      const [,side,role]=c.name.split("_");
+      if(!/^(upper|forearm|thigh|calf|shoulder|hip|lumbar|thorax|cervical|quadriceps|hamstrings|gastrocnemius|tibialis|patella|anklecloth|deltoid|scapula|biceps|triceps|flexors|extensors|gluteal)$/.test(role))continue;
+      const prev=selected.get(c.anchor)??[];
+      let best=null,score=Infinity;
+      for(const v of clouds.get(c.anchor)??[]){
+        if(side==="Left"&&v.p[0]>.008||side==="Right"&&v.p[0]<-.008)continue;
+        if(prev.some(p=>Math.hypot(...sub(p,v.p))<Math.min(.018,c.radius*.35)))continue;
+        const delta=sub(v.p,c.p),cost=dot(delta,delta)/(.2+v.w);
+        if(cost<score){score=cost;best=v.p;}
+      }
+      if(!best)continue;
+      prev.push(best);selected.set(c.anchor,prev);
+      const m=matrices[c.anchor],local=point(m,best),inverse=[...m];
+      for(let k=0;k<3;k++)inverse[12+k]-=local[k];
+      d.nodes[skin.joints[c.id]].translation=local;
+      matrices[c.id]=inverse;c.p=best;c.sampled=true;
+    }
+  }
   skin.inverseBindMatrices=acc(matrices.flat(),"MAT4",5126);
   // Only cloth, skin and glove shells may deform. Hardware stays rigid.
   // Transfer from existing parent weights; use nearest bounded support, retain

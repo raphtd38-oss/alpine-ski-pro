@@ -4,3 +4,6 @@ Use ?model=a250&racer=full or ?model=a250&racer=mobile on this branch build. V4 
 
 ## Validation indépendant du terrain
 Le skin A250 conserve maintenant exactement la masse de chaque influence du rig d'origine, avec maximum quatre influences par sommet. Les contrôles faciaux ne peuvent pas déformer la combinaison. Le rapport distingue les os pondérés et les contrôles significatifs (au moins quatre sommets et masse cumulée >= 0.10). Le seuil est un indicateur de couverture, pas une preuve de qualité visuelle. Le workflow `Athlete rig validation` teste le personnage sans téléchargement Veneto ; le workflow de production reste obligatoire avant publication.
+
+## Surface refit — 7 December 2026
+Baseline 4cae75e: 94 mobile / 95 full meaningful secondary controls; 102 / 101 weighted; 20 targeted tests passed; production workflow cancelled. This revision refits direct-child body correctives onto distinct donor vertices eligible for weight transfer, including legacy spine, shoulders and limb controls. Finger chains are deliberately unchanged. Bind matrices are rebuilt with the new pivots. Coverage and visual quality remain to be measured; no publication. Previous workflow produced coverage reports, not visual evidence.
