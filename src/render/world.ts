@@ -28,6 +28,7 @@ import { createCortinaLightAccents } from "./cortina-light-accents";
 import type { Course, Quality, Weather } from "../game/types";
 import { material, meshEntity, shape, beam, rng, color } from "./geometry";
 import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
+import { measuredSun, mountainSunVisibility, terrainLightTint } from "./measured-light";
 export class World {
   root = new pc.Entity("Alpine world");
   gateEntities: pc.Entity[] = [];
@@ -262,6 +263,9 @@ export class World {
       rock.update();
       // Preserve native 5 m geometry and refine distant mountains on high quality.
       const farStep={low:12,medium:8,high:5,ultra:4}[this.quality];
+      const sun=measuredSun(cortinaLightingMode(window.location.search,true));
+      // Cache shared edge vertices so adjacent chunks use identical shadows.
+      const shadowCache=new Map<string,readonly [number,number,number]>();
       for(const chunk of measured.chunks(64,farStep)) {
         const colors:number[]=[], rockColors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
         const exposure:number[]=[], surfaceNormals:number[]=[];
@@ -288,12 +292,18 @@ export class World {
             Math.max(0,Math.min(1,(.94-slope)/.36))*
             Math.max(0,Math.min(1,(stand-.18)*1.55));
           const snowR=shade-icy*.065-off*.035,snowG=shade-icy*.02,snowB=Math.min(1,shade+.025);
-          colors.push(snowR*(1-woodland)+.17*woodland,
-            snowG*(1-woodland)+.28*woodland,
-            snowB*(1-woodland)+.23*woodland,1);
+          const shadowKey=x.toFixed(3)+":"+z.toFixed(3);
+          let tint=shadowCache.get(shadowKey);
+          if(!tint){
+            tint=terrainLightTint(mountainSunVisibility(measured,x,y,z,sun));
+            shadowCache.set(shadowKey,tint);
+          }
+          colors.push((snowR*(1-woodland)+.17*woodland)*tint[0],
+            (snowG*(1-woodland)+.28*woodland)*tint[1],
+            (snowB*(1-woodland)+.23*woodland)*tint[2],1);
           const strata=.5+.5*Math.sin(y*.19+x*.034+z*.012+.8*Math.sin(x*.045));
           const stone=.31+.23*broad+.13*n+.16*strata;
-          rockColors.push(stone,stone*.94,stone*.89,1);
+          rockColors.push(stone*tint[0],stone*.94*tint[1],stone*.89*tint[2],1);
           // Limestone exposure follows steep rock faces, not a single
           // elevation threshold. No change to measured height or grip.
           exposure.push(edge>18 && (slope>.60+n*.32 || (y>-160&&slope>.47+n*.29))?1:0);
