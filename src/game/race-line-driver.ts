@@ -1,3 +1,4 @@
+import { gradient } from "./course";
 import { raceSpline } from "./race-spline";
 import { clamp, type Controls, type Course, type SkierState } from "./types";
 
@@ -30,7 +31,13 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   const line = courseLine(course, s.z + speed*lead, nextGate);
   const desiredAcceleration = speed*speed*line.curvature +
     3.5*(line.x - s.x - s.vx*lead) + 2.0*(speed*line.slope - s.vx);
-  const steer = clamp(Math.atan(desiredAcceleration*36 / Math.max(36,speed*speed)) / 1.10, -.97, .97);
+  const measured=course.gates[0]?.heading!==undefined;
+  const [gx,gz]=measured?gradient(s.x,s.z,course):[0,0];
+  const gravityX=-9.81*gx/(1+gx*gx+gz*gz);
+  const gravityZ=-9.81*gz/(1+gx*gx+gz*gz);
+  // Track x(z), including acceleration along the fall line and crossfall.
+  const correction=measured?clamp(line.slope*gravityZ-gravityX,-4,4):0;
+  const steer = clamp(Math.atan((desiredAcceleration+correction)*36 / Math.max(36,speed*speed)) / 1.10, -.97, .97);
   // Slow down in advance if the following gate asks for more grip than the snow supplies.
   const nextBend = courseLine(course, s.z + speed*1.8, nextGate);
   let cap = clamp(Math.sqrt(6.0 / Math.max(.001, Math.abs(nextBend.curvature), Math.abs(line.curvature))), 10, 30);
@@ -39,9 +46,9 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   if (course.gates[0]?.heading !== undefined) {
     for (let d=3; d<=Math.max(30,speed*2.5); d+=3) {
       const bend=courseLine(course,s.z+d,nextGate);
-      const limit=clamp(Math.sqrt(6/Math.max(.001,Math.abs(bend.curvature))),10,30);
-      cap=Math.min(cap,Math.sqrt(limit*limit+2*3.5*d));
+      const limit=clamp(Math.sqrt(6/Math.max(.001,Math.abs(bend.curvature))),7,30);
+      cap=Math.min(cap,Math.sqrt(limit*limit+2*2.0*d));
     }
   }
-  return { steer, tuck: speed < cap && Math.abs(steer) < .65, brake: speed > cap + .6 && Math.abs(steer) < .8, jump: false };
+  return { steer, tuck: speed < cap && Math.abs(steer) < .65, brake: speed > cap + .6 && (Math.abs(steer) < .8 || (measured && speed > cap + 3)), jump: false };
 }
