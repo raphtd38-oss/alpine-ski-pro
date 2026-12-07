@@ -9,6 +9,7 @@ import {
 } from "./types";
 import { gradient, terrainHeight, courseCenterX } from "./course";
 import { shouldLaunchAtCrest } from "./superg";
+import { beginMajorCrash, CRASH_MAX_SECONDS, CRASH_SETTLE_SECONDS } from "./crash";
 import {
   nextSkid,
   pressureGripFactor,
@@ -68,6 +69,39 @@ export function stepPhysics(
   depth = 0,
 ): void {
   const speed = Math.hypot(s.vx, s.vz);
+  if (s.crashCause) {
+    // Body slide, no steering, ski edge force, jump or automatic recovery.
+    s.gateCrashElapsed += dt;
+    s.fallen = CRASH_SETTLE_SECONDS;
+    s.balance = 0;
+    s.edge = s.edgeLeft = s.edgeRight = 0;
+    s.skid = 1;
+    s.pressure = s.normalForceLeft = s.normalForceRight = 0;
+    s.lateralAcceleration = 0;
+    const h = terrainHeight(s.x,s.z,c);
+    const [gx,gz] = gradient(s.x,s.z,c);
+    if (s.height <= 0) {
+      // Kinetic friction plus speed-dependent dissipative drag. A resting
+      // athlete stays down; the crash cannot become a new skiing session.
+      const k = 1 + 4/Math.max(.5,speed);
+      if (speed > .5) {
+        s.vx += (-gx*4 - k*s.vx)*dt;
+        s.vz = Math.max(0,s.vz + (-gz*4-k*s.vz)*dt);
+      } else s.vx = s.vz = 0;
+    }
+    s.x += s.vx*dt; s.z += s.vz*dt;
+    s.distance += Math.hypot(s.vx,s.vz)*dt;
+    if (s.height > 0) {
+      s.height = Math.max(0,h+s.height+s.verticalSpeed*dt-4.905*dt*dt-terrainHeight(s.x,s.z,c));
+      s.verticalSpeed = s.height > 0 ? s.verticalSpeed-9.81*dt : 0;
+    }
+    s.heading += s.yawRate*dt;
+    s.yawRate *= Math.exp(-2.2*dt);
+    s.skiYawLeft = s.heading-.15; s.skiYawRight = s.heading+.15;
+    s.slip = Math.hypot(s.vx,s.vz);
+    if (s.gateCrashElapsed >= CRASH_MAX_SECONDS && s.height <= 0) s.vx = s.vz = 0;
+    return;
+  }
   const lengthFactor = Math.sqrt(e.length / 1.65);
   const grounded = s.height <= 0;
   const previousHeading = s.heading;
@@ -222,7 +256,10 @@ export function stepPhysics(
       0,
       1,
     );
-    if (s.balance <= 0) s.fallen = 2.5;
+    if (s.balance <= 0) {
+      if (speed > 12) beginMajorCrash(s,"edge",Math.sign(sideVelocity)||1,.7);
+      else s.fallen = 2.5;
+    }
   }
   // Flight uses WORLD vertical velocity. A convex crest can outrun the
   // normal force at SG speed: the terrain falls away under the skis.
@@ -277,6 +314,8 @@ export function stepPhysics(
         Math.abs(s.verticalSpeed - surfaceVy) / 11, 0, 1,
       );
       s.verticalSpeed = 0;
+      if (speed > 12 && s.landingShock >= .85 && (s.balance < .55 || s.skid > .70))
+        beginMajorCrash(s,"landing",Math.sign(s.edge)||Math.sign(s.vx)||1,s.landingShock);
     }
   }
   // Damped leg suspension driven by support and impact, independent of FPS.
@@ -312,6 +351,8 @@ export function stepPhysics(
       s.vz = Math.max(6, s.vz * 0.86);
       s.fallen = Math.max(s.fallen, 0.3);
       s.balance = Math.max(s.balance, 0.65);
+      if (speed > 18 && side * (dx*speed) > 12)
+        beginMajorCrash(s,"boundary",side,Math.min(1,speed/36));
     } else {
       s.x = centre + clamp(s.x - centre, -bound, bound);
       s.vx *= -0.15;
@@ -319,6 +360,11 @@ export function stepPhysics(
       s.fallen = 1.5;
       s.balance = 0.5;
     }
+  }
+  if (s.crashCause) {
+    s.edge = s.edgeLeft = s.edgeRight = 0;
+    s.normalForceLeft = s.normalForceRight = 0;
+    s.balance = 0; s.skid = 1;
   }
   if (!Number.isFinite(s.z) || s.z < oldZ)
     throw new Error("État physique invalide");

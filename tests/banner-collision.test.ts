@@ -17,14 +17,14 @@ const crossing = (x: number, height = 0) => ({
   after: { ...initialState(), x, z: 11, height, vx: 0, vz: 24 },
 });
 
-describe("Banner contact / passability at 45% depth", () => {
+describe("Banner contact / passability at 30% depth", () => {
   it("retains a fully OPEN racing corridor", () => {
     const {before,after} = crossing(0);
     expect(detectBannerContact(before,after,gate)).toBeNull();
   });
 
-  it("bends a near-pole brush and a 44% fabric intrusion, but no fall", () => {
-    for(const x of [poleX - 0.25, poleX + BANNER_PANEL_WIDTH_M * 0.44]) {
+  it("bends a near-pole brush and a 29% fabric intrusion, but no fall", () => {
+    for(const x of [poleX - 0.25, poleX + BANNER_PANEL_WIDTH_M * 0.29]) {
       const {before,after}=crossing(x);
       const hit=detectBannerContact(before,after,gate);
       expect(hit).not.toBeNull();
@@ -32,11 +32,11 @@ describe("Banner contact / passability at 45% depth", () => {
     }
   });
 
-  it("requires a crash above 45% intrusion on EITHER side", () => {
-    expect(BANNER_CRASH_THRESHOLD).toBe(0.45);
+  it("requires a crash above 30% intrusion on EITHER side", () => {
+    expect(BANNER_CRASH_THRESHOLD).toBe(0.30);
     for (const side of [-1,1]) {
-      const shallow = crossing(side * (poleX + BANNER_PANEL_WIDTH_M * 0.45));
-      const deep = crossing(side * (poleX + BANNER_PANEL_WIDTH_M * 0.51));
+      const shallow = crossing(side * (poleX + BANNER_PANEL_WIDTH_M * 0.30));
+      const deep = crossing(side * (poleX + BANNER_PANEL_WIDTH_M * 0.31));
       expect(detectBannerContact(shallow.before,shallow.after,gate)?.crash).toBe(false);
       expect(detectBannerContact(deep.before,deep.after,gate)?.crash).toBe(true);
     }
@@ -80,6 +80,7 @@ describe("Banner contact / passability at 45% depth", () => {
     expect(after.z).toBeLessThan(gate.z);
     expect(after.fallen).toBeGreaterThan(2.8);
     expect(after.gateCrashElapsed).toBeGreaterThanOrEqual(0);
+    expect(after.crashCause).toBe("banner");
     race.registerBannerCrash(sim.lastBannerGate);
     race.update(before,after,FIXED_DT,false);
     expect(race.gateStatus).toEqual(["missed"]);

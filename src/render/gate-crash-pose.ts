@@ -1,4 +1,4 @@
-import { clamp } from "../game/types";
+import { clamp, type CrashCause } from "../game/types";
 import { GATE_CRASH_DURATION_S } from "../game/banner-contact";
 
 /**
@@ -32,10 +32,10 @@ const ease = (a: number, b: number, v: number) => {
 };
 
 export function gateCrashPose(
-  elapsed: number, side: number, severity = 1,
+  elapsed: number, side: number, severity = 1, cause?: CrashCause,
 ): GateCrashPose {
   if (!Number.isFinite(elapsed) || elapsed < 0 ||
-      elapsed >= GATE_CRASH_DURATION_S) {
+      (!cause && elapsed >= GATE_CRASH_DURATION_S)) {
     return {
       active: false, weight: 0, bodyRollDeg: 0, bodyPitchDeg: 0,
       bodyYawDeg: 0, torsoPitchDeg: 0, pelvisDropM: 0,
@@ -45,17 +45,17 @@ export function gateCrashPose(
   const sign = side < 0 ? -1 : 1;
   const force = clamp(severity, 0.45, 1);
   const hit = ease(0.04, 0.62, elapsed);
-  const recover = 1 - ease(1.86, 3.12, elapsed);
+  const recover = cause ? 1 : 1 - ease(1.86, 3.12, elapsed);
   const w = hit * recover;
   const brace = ease(0, 0.12, elapsed) * (1 - ease(2.25, 3.12, elapsed));
   const slide = ease(0.45, 0.85, elapsed) *
-    (1 - ease(1.75, 2.7, elapsed));
+    (cause ? 1-.35*ease(2,3.2,elapsed) : 1 - ease(1.75, 2.7, elapsed));
   return {
     active: true,
     weight: w,
     bodyRollDeg: sign * (76 + 16 * force) * w,
-    bodyPitchDeg: (-12 - 13 * force) * w,
-    bodyYawDeg: sign * 18 * slide,
+    bodyPitchDeg: (cause === "landing" ? 42 : cause === "edge" ? -32 : -12 - 13 * force) * w,
+    bodyYawDeg: sign * (cause === "pole" ? 42 : cause === "boundary" ? 55 : 18) * slide,
     torsoPitchDeg: (14 + 18 * force) * w,
     pelvisDropM: (0.16 + 0.12 * force) * w,
     cameraLiftM: 0.24 * w,

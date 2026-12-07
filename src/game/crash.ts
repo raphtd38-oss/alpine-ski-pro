@@ -1,0 +1,39 @@
+import { clamp, type CrashCause, type SkierState } from "./types";
+
+/** Gameplay tuning, not measured injury thresholds or FIS rules. */
+export type ContactLevel = "light" | "medium" | "violent";
+export type ContactBody = "arm" | "shin" | "torso";
+export const CRASH_SETTLE_SECONDS = 3.15;
+export const CRASH_MAX_SECONDS = 8;
+export function contactLevel(speed: number, normalSpeed: number, penetration: number,
+  body: ContactBody, kind: "banner" | "pole", slalom = false): ContactLevel {
+  const normal = Math.abs(normalSpeed);
+  const p = clamp(penetration, 0, 1);
+  if (kind === "banner") {
+    if (p > .30 || (body === "torso" && normal > 25 && p > .20)) return "violent";
+    return p > .08 || (p > 0 && normal > 12) ? "medium" : "light";
+  }
+  // Protected arm blocks in SL are routine. Direct high-speed shin hits are not.
+  if (body === "shin" && p > .85 && normal > (slalom ? 30 : 23)) return "violent";
+  return body === "arm" && slalom ? "light" : p * speed > 8 ? "medium" : "light";
+}
+
+/** One-way latch: only an explicit new run resets a major crash. */
+export function beginMajorCrash(s: SkierState, cause: CrashCause, side: number, severity: number): void {
+  if (s.crashCause) return;
+  s.crashCause = cause;
+  s.gateCrashElapsed = .001;
+  s.gateCrashSide = side < 0 ? -1 : 1;
+  s.gateCrashSeverity = clamp(severity, .5, 1);
+  s.fallen = CRASH_SETTLE_SECONDS;
+  s.balance = 0;
+  s.edge = s.edgeLeft = s.edgeRight = 0;
+  s.normalForceLeft = s.normalForceRight = 0;
+  s.lateralAcceleration = 0;
+  s.skid = 1;
+  s.yawRate = s.gateCrashSide * (1.2 + 2 * s.gateCrashSeverity);
+}
+export function crashSettled(s: SkierState): boolean {
+  return !!s.crashCause && s.gateCrashElapsed >= CRASH_SETTLE_SECONDS &&
+    s.height <= .001 && Math.hypot(s.vx,s.vz) < .6;
+}

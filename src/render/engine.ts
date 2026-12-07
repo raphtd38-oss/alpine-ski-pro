@@ -466,7 +466,7 @@ export class Renderer {
     // Dedicated side-on crash cinematography, automatically restored after
     // the racer gets back to their skis. Works even if first-person was active.
     const crashElapsed = f.gateCrashElapsed ?? -1;
-    const crashCam = crashElapsed >= 0 && crashElapsed < 2.75 && !this.menu;
+    const crashCam = crashElapsed >= 0 && (Boolean(f.crashCause) || crashElapsed < 2.75) && !this.menu;
     if (crashCam) {
       const side = (f.gateCrashSide ?? 1) < 0 ? -1 : 1;
       const approach = Math.min(1, crashElapsed / 0.55);

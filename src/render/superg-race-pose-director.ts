@@ -630,7 +630,7 @@ export class SuperGRacePoseDirector {
 
     const crash = gateCrashPose(
       f.gateCrashElapsed ?? -1, f.gateCrashSide ?? 1,
-      f.gateCrashSeverity ?? 1,
+      f.gateCrashSeverity ?? 1, f.crashCause,
     );
     // Separate dedicated banner crash from the existing generic tumble.
     const fallGoal = f.fallen > 0 && !crash.active ? 1 : 0;

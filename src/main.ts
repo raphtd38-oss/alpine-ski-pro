@@ -22,6 +22,7 @@ import {
 import { skiTelemetry } from "./game/ski-telemetry";
 import { Race, replayAt, formatTime } from "./game/race";
 import { PoleSimulation } from "./game/poles";
+import { gateWorld } from "./game/gate-frame";
 import { Input } from "./game/input";
 import { readSettings, writeSettings } from "./game/settings";
 import { Progress, useVenetoProgressNamespace } from "./game/storage";
@@ -97,6 +98,7 @@ async function boot() {
     chatter: state.chatter,
     poleImpact: state.poleImpact,
     poleImpactSide: state.poleImpactSide,
+    crashCause: state.crashCause,
     gateCrashElapsed: state.gateCrashElapsed,
     gateCrashSide: state.gateCrashSide,
     gateCrashSeverity: state.gateCrashSeverity,
@@ -317,7 +319,7 @@ async function boot() {
     // fixed-step clock with the 18-bone animation and snow-contact sound.
     const launchBefore = race.launchTime;
     if (race.course.id === "SG") race.launchTime += dt;
-    state.vz += startPushAcceleration(race.course.id, launchBefore) * dt;
+    if (!state.crashCause) state.vz += startPushAcceleration(race.course.id, launchBefore) * dt;
     if (race.course.id === "SG") {
       for (const stroke of SUPER_G_START_STROKES) {
         if (launchBefore < stroke.centre && race.launchTime >= stroke.centre)
@@ -336,6 +338,9 @@ async function boot() {
       race.registerBannerCrash(poles.lastBannerGate);
       ui.toast("CHUTE ! Contact trop profond avec la banderole");
       audio.tone(150, 0.25);
+    }
+    if (!previous.crashCause && state.crashCause && !poles.lastBannerCrash) {
+      ui.toast("CHUTE · Manche abandonnée"); audio.tone(150,.25);
     }
     if (poles.lastRebounds)
       audio.rebound(poles.lastReboundSide, poles.lastReboundStrength);
@@ -464,6 +469,7 @@ async function boot() {
             chatter: f.chatter ?? 0,
             poleImpact: f.poleImpact ?? 0,
             poleImpactSide: f.poleImpactSide ?? 0,
+            crashCause: f.crashCause,
             gateCrashElapsed: f.gateCrashElapsed ?? -1,
             gateCrashSide: f.gateCrashSide ?? 0,
             gateCrashSeverity: f.gateCrashSeverity ?? 0,
@@ -497,8 +503,8 @@ async function boot() {
       lastFrames = [...race.frames];
       lastResult = race.result;
       best = !anatomy && !race.training && progress.record(race.result!, race.frames);
-      audio.tone(1100, 0.5);
-      if (race.course.id === "SG") {
+      audio.tone(race.result?.retirement ? 150 : 1100, 0.5);
+      if (race.course.id === "SG" && !race.result?.retirement) {
         // Hold the photofinish reach and low hand briefly after crossing.
         celebrationPending = true;
         celebrationTime = 0;
@@ -826,6 +832,16 @@ async function boot() {
         },
         // DEV only: frame-perfect photographic inspection without advancing wall-clock physics.
         freezeSimulation: (frozen: boolean) => { paused = frozen; clock.reset(); },
+        // DEV fixture sets initial conditions only; the fixed-step solver creates every impact.
+        prepareCollisionScenario: (depth: number, speed=24) => {
+          const gate=race.course.gates[0];
+          if (!gate) throw new Error("Missing gate");
+          const pos=gateWorld(gate,gate.width/2+depth*1.03,-1.7);
+          const h=gate.heading??0;
+          state={...initialState(),...pos,vx:Math.sin(h)*speed,vz:Math.cos(h)*speed,heading:h};
+          previous={...state}; poles=new PoleSimulation(race.course);
+          race.phase="racing"; race.startGateOpened=true; race.launchTime=2;
+        },
         getCourse: () => race.course,
         getResult: () => lastResult,
       },

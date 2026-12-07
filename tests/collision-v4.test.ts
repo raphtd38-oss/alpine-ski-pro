@@ -1,0 +1,77 @@
+import { describe,it,expect } from "vitest";
+import { initialState,stepPhysics,FIXED_DT } from "../src/game/physics";
+import { COURSES,EQUIPMENT,courseCenterX } from "../src/game/course";
+import { PoleSimulation } from "../src/game/poles";
+import { Race } from "../src/game/race";
+import { gateCrashPose } from "../src/render/gate-crash-pose";
+import { beginMajorCrash,contactLevel,crashSettled } from "../src/game/crash";
+const controls={steer:0,tuck:false,brake:false,jump:false};
+const gate={id:0,x:0,z:10,width:7.6};
+const course={...COURSES.SG,gates:[gate],length:100};
+const cross=(x:number,vz=26)=>{const a={...initialState(),x,z:9,vz};return {a,b:{...a,z:11}}};
+describe("V4 collision integration",()=>{
+  it("clean corridor remains open, including all 42 gate centres",()=>{
+    const sim=new PoleSimulation(COURSES.SG);
+    for(const g of COURSES.SG.gates){
+      const h=g.heading??0;
+      const a={...initialState(),x:g.x-Math.sin(h),z:g.z-Math.cos(h),vx:26*Math.sin(h),vz:26*Math.cos(h)};
+      const b={...a,x:g.x+Math.sin(h),z:g.z+Math.cos(h)};
+      sim.update(a,b,FIXED_DT);
+      expect(sim.lastBannerHit).toBe(false);expect(b.crashCause).toBeUndefined();
+    }
+  });
+  it("upgrades an earlier light touch to a critical intrusion",()=>{
+    const sim=new PoleSimulation(course);
+    const light=cross(3.65);
+    sim.update(light.a,light.b,FIXED_DT);
+    expect(light.b.crashCause).toBeUndefined();
+    const hard=cross(4.19);
+    sim.update(hard.a,hard.b,FIXED_DT);
+    expect(hard.b.crashCause).toBe("banner");
+    expect(hard.b.z).toBeLessThan(10);
+  });
+  it("normal protected SL contact is light, direct fast shin impact is violent",()=>{
+    expect(contactLevel(25,25,.6,"arm","pole",true)).toBe("light");
+    expect(contactLevel(32,32,1,"shin","pole")).toBe("violent");
+    const sl={...course,gates:[{...gate,gateKind:"slalom" as const}]};
+    const s=new PoleSimulation(sl),a=cross(3.45,24);
+    s.update(a.a,a.b,FIXED_DT);
+    expect(s.lastBannerHit).toBe(false);expect(a.b.crashCause).toBeUndefined();
+    const sim=new PoleSimulation(course),b=cross(3.8,30);
+    sim.update(b.a,b.b,FIXED_DT);
+    expect(b.b.crashCause).toBe("pole");
+  });
+  it("loss of balance at speed triggers permanent edge loss",()=>{
+    const s={...initialState(),z:20,vx:18,vz:24,balance:0,skid:1};
+    stepPhysics(s,controls,EQUIPMENT.SG,course,FIXED_DT);
+    expect(s.crashCause).toBe("edge");
+  });
+  it("unbalanced high-energy landing triggers major crash",()=>{
+    const s={...initialState(),z:20,vz:25,height:.01,verticalSpeed:-22,balance:.15,skid:.95};
+    stepPhysics(s,controls,EQUIPMENT.SG,course,FIXED_DT);
+    expect(s.crashCause).toBe("landing");
+  });
+  it("high outward speed at safety net retires the athlete",()=>{
+    const s={...initialState(),z:20,vx:30,vz:25};
+    s.x=courseCenterX(s.z,course)+course.width/2-.72;
+    stepPhysics(s,controls,EQUIPMENT.SG,course,FIXED_DT);
+    expect(s.crashCause).toBe("boundary");
+  });
+  it("slides, ignores controls, cannot finish valid or stand up, records replay",()=>{
+    const a={...initialState(),z:20,vz:22,vx:4};
+    const s={...a},race=new Race(course,"SG");race.phase="racing";
+    beginMajorCrash(s,"banner",1,.8);
+    for(let i=0;i<120*9;i++){
+      const before={...s};
+      stepPhysics(s,{steer:1,tuck:true,brake:false,jump:true},EQUIPMENT.SG,course,FIXED_DT);
+      race.update(before,s,FIXED_DT,false);
+      expect(s.edgeLeft).toBe(0);expect(s.balance).toBe(0);
+    }
+    expect(s.z).toBeGreaterThan(a.z);expect(crashSettled(s)).toBe(true);
+    expect(race.phase).toBe("finished");expect(race.result?.valid).toBe(false);
+    expect(race.result?.retirement).toBe("banner");
+    expect(race.frames.some(f=>f.crashCause==="banner")).toBe(true);
+    expect(gateCrashPose(s.gateCrashElapsed,1,.8,"banner").bodyRollDeg).toBeGreaterThan(70);
+    expect(gateCrashPose(1,1,.8,"landing").bodyPitchDeg).not.toBe(gateCrashPose(1,1,.8,"edge").bodyPitchDeg);
+  });
+});
