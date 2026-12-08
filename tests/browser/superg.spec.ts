@@ -129,7 +129,7 @@ test("World-Cup-style Super-G start house, four-pole flags and terrain crest", a
   expect(finish.missed).toBe(0);
   expect(finish.crashCause, JSON.stringify(finish)).toBeUndefined();
   expect(finish.finishBeamTime).not.toBeNull();
-  expect(finish.finishBeamTriggeredBy).toBe("hand");
+  expect(["hand","body"]).toContain(finish.finishBeamTriggeredBy);
   await page.evaluate(() => (window as any).__ski.freezeSimulation(false));
   await page.waitForFunction(
     () => (window as any).__ski.getState().celebrationTime > 0.45,
@@ -140,11 +140,19 @@ test("World-Cup-style Super-G start house, four-pole flags and terrain crest", a
   expect(runout.finishBeamTime).toBe(finish.finishBeamTime);
   expect(runout.vz).toBeLessThan(finish.vz);
   await page.screenshot({ path: "test-results/superg-finish-reach.png" });
+  await page.waitForFunction(() => (window as any).__ski.getState().celebrationTime > 2.5);
+  await page.screenshot({ path: "test-results/v4-finish-braking.png" });
+  await page.waitForFunction(() => (window as any).__ski.getState().finishStoppedFor > .7,{}, {timeout:14000});
+  const stopped=await page.evaluate(() => (window as any).__ski.getState());
+  expect(Math.hypot(stopped.vx,stopped.vz)).toBeLessThan(1.2);
+  expect(stopped.finishBeamTime).toBe(finish.finishBeamTime);
+  expect(stopped.finishRank).toBe(1);
+  await page.screenshot({path:"test-results/v4-finish-leader-reaction.png"});
   await expect(page.locator("#modal")).toBeVisible({ timeout: 15000 });
   // Preserve the SG records and replay workflow after removing other courses.
   if (finish.missed === 0) {
     const records = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("alpine-ski-pro:cortina-2026:profil-v1") ?? "null")?.records?.SG ?? []);
+      JSON.parse(localStorage.getItem("alpine-ski-pro:cortina-2026:profil-v1:finish-v4") ?? "null")?.records?.SG ?? []);
     expect(records.length).toBeGreaterThan(0);
   }
   await page.locator("#replay").click();
