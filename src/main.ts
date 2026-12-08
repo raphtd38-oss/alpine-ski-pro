@@ -841,7 +841,7 @@ async function boot() {
           raceBibTextureCount: renderer.athlete.isSeamless
             ? new Set(renderer.athlete.rig.findComponents("render").flatMap(c =>
                 (c as import("playcanvas").RenderComponent).meshInstances
-                  .filter(mi => /Original ALPINE SKI PRO race bib/i.test(mi.material?.name ?? ""))
+                  .filter(mi => /Original ALPINE SKI PRO race bib|Official-sized skinned ASP race-bib/i.test(mi.material?.name ?? ""))
                   .map(mi => (mi.material as import("playcanvas").StandardMaterial).diffuseMap)
                   .filter(Boolean))).size
             : renderer.athlete.ownedTextures.filter(t => t.name.includes("race bib")).length,
