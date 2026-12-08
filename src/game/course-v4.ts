@@ -44,6 +44,20 @@ export function v4TurnOffset(id:number,count:number):number{
     return (id%2? -1:1)*3;
   return (id%2?-1:1)*(amplitude+variation);
 }
+/** Course-setting relief for very sharp reversals on a steep face.
+ * Shift the apex slightly toward the chord, without changing station or width.
+ * Unlike a control/scoring tolerance this changes the real visible gate.
+ * Retain its side of the piste and at least 4m of lateral offset. */
+export function steepApexRelief(a:Gate,g:Gate,b:Gate,center:number,grade:number):number{
+  const incoming=Math.atan2(g.x-a.x,g.z-a.z);
+  const outgoing=Math.atan2(b.x-g.x,b.z-g.z);
+  const reversal=Math.abs(Math.atan2(Math.sin(incoming-outgoing),Math.cos(incoming-outgoing)));
+  if(grade<.25 || reversal<80*Math.PI/180) return g.x;
+  const chord=a.x+(b.x-a.x)*(g.z-a.z)/(b.z-a.z);
+  const offset=g.x-center;
+  if(Math.abs(offset)<=4 || (chord-g.x)*offset>=0) return g.x;
+  return g.x+Math.sign(chord-g.x)*Math.min(2,Math.abs(chord-g.x),Math.abs(offset)-4);
+}
 export function turningPole(g:Gate) {
   return gateWorld(g,(g.id%2===0?1:-1)*g.width/2,0);
 }
@@ -150,6 +164,21 @@ export function buildV4Gates(terrain:Pick<VenetoTerrain,"finishZ"|"center"|"heig
       if(cost<score){score=cost;best=x;}
     }
     g.x=best;
+  }
+  // Evaluate the final course-setting angles, not the test skier's result.
+  // Read an unchanged snapshot so adjacent adjustments do not cascade.
+  const snapshot=gates.map(g=>({...g}));
+  for(let i=1;i<gates.length-1;i++){
+    const g=snapshot[i];
+    const grade=(terrain.height(g.x,g.z-5)-terrain.height(g.x,g.z+5))/10;
+    gates[i].x=steepApexRelief(snapshot[i-1],g,snapshot[i+1],terrain.center(g.z),grade);
+  }
+  // Reject an adjustment that sacrifices the real 3D gate spacing.
+  for(let i=1;i<gates.length;i++){
+    const a=gates[i-1],b=gates[i];
+    if(Math.hypot(b.x-a.x,b.z-a.z,terrain.height(b.x,b.z)-terrain.height(a.x,a.z))<50){
+      gates[i-1].x=snapshot[i-1].x;gates[i].x=snapshot[i].x;
+    }
   }
   const oriented=gates.map(g=>({...g,heading:Math.atan(raceSpline(gates,end,g.z).slope)}));
   // The station gap minus the two maximum half-openings exceeds 25m

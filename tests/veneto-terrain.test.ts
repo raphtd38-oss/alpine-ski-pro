@@ -1,4 +1,4 @@
-import { buildV4Gates, gateSpacing } from "../src/game/course-v4";
+import { buildV4Gates, gateSpacing, steepApexRelief } from "../src/game/course-v4";
 import { raceSpline, measuredRacingTargets } from "../src/game/race-spline";
 import { gateCrossing, gateLocal, gateWorld } from "../src/game/gate-frame";
 import { detectBannerContact } from "../src/game/banner-contact";
@@ -118,6 +118,15 @@ describe("Native Veneto geometry",()=>{
     expect(offsets.slice(1).filter((x,i)=>Math.abs(x-offsets[i])>=15).length).toBeGreaterThanOrEqual(15);
     const slopes=gates.slice(1).map((g,i)=>(g.x-gates[i].x)/(g.z-gates[i].z));
     expect(slopes.slice(1).filter((x,i)=>x*slopes[i]<0&&Math.abs(x-slopes[i])>.2).length).toBeGreaterThanOrEqual(12);
+  });
+  it("relieves a steep near-right-angle apex without widening or eliminating the turn",()=>{
+    const a={id:7,x:-18.65,z:420.81,width:6.77};
+    const g={id:8,x:60.24,z:464.78,width:7.17};
+    const b={id:9,x:33.67,z:512.76,width:7.46};
+    expect(steepApexRelief(a,g,b,54.12,.385)).toBeCloseTo(58.24,8);
+    expect(steepApexRelief(a,g,b,54.12,.034)).toBe(g.x);
+    expect(g.width).toBe(7.17);
+    expect(steepApexRelief(a,g,{...b,x:120},54.12,.385)).toBe(g.x);
   });
   it("reduces gate count on a shorter corridor without sacrificing turn rhythm",()=>{
     const terrain={finishZ:1754,center:(z:number)=>35*Math.sin(z/1754*2*Math.PI),height:(x:number,z:number)=>-z*.36+x*.04};
