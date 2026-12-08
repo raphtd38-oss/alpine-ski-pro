@@ -26,7 +26,7 @@ import { PoleSimulation } from "./game/poles";
 import { gateWorld } from "./game/gate-frame";
 import { Input } from "./game/input";
 import { readSettings, writeSettings } from "./game/settings";
-import { Progress, useVenetoProgressNamespace } from "./game/storage";
+import { Progress, useVenetoProgressNamespace, useFinishTimingNamespace } from "./game/storage";
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
 import { AthleteInspection } from "./render/athlete-inspection";
@@ -43,6 +43,7 @@ async function boot() {
     await configureVenetoCourse(new URL("terrain/",new URL(import.meta.env.BASE_URL,document.baseURI)));
     useVenetoProgressNamespace("v4");
   }
+  useFinishTimingNamespace();
   let inspecting = false;
   const settings = readSettings();
   const requestedQuality = new URLSearchParams(location.search).get("quality");
@@ -386,7 +387,7 @@ async function boot() {
   const display = () => {
     if (state.z > race.course.length - 110)
       renderer.world.updateTiming(
-        replaying ? replayTime : (race.finishBeamTime ?? race.finishBackupTime ?? race.time),
+        replaying ? replayTime : race.competitionTime,
         race.missed + (race.result && !race.result.valid && !race.missed ? 1 : 0),
         replaying ? 0 : finishRank,
       );
