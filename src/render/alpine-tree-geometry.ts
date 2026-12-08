@@ -145,7 +145,9 @@ export function appendNaturalConifer(mesh:TreeMesh,x:number,y:number,z:number,
    const bottom=add(mx,cy-len*.11-thick*.65,mz,tint.map(v=>v*.60));
    for(let k=0;k<4;k++){const a=upper[k],b=upper[(k+1)%4];i.push(a,b,top,b,a,bottom);}
  };
- const tiers=detail===5?11:8, arms=detail===5?7:5;
+ // Bound foreground geometry: preserve the staggered crown, but avoid
+ // six secondary plumes on every Ultra bough.
+ const tiers=detail===5?10:8, arms=detail===5?6:5;
  for(let j=0;j<tiers;j++){
    const f=(j+1)/(tiers+1), h=(pine?.26:.12)+f*(pine?.66:.81);
    const cy=y+h*height,cx=x+leanX*h,cz=z+leanZ*h;
@@ -168,12 +170,12 @@ export function appendNaturalConifer(mesh:TreeMesh,x:number,y:number,z:number,
        }
        continue;
      }
-     spray(cx,cy,cz,a,len,len*.085,height*.011,random());
+     spray(cx,cy,cz,a,len,len*.115,height*.013,random());
      // Smaller alternating needles give a feathered rather than triangular outline.
-     for(const side of [-1,1])for(let q=1;q<=(detail===5?3:2);q++){
+     for(const side of [-1,1])for(let q=1;q<=2;q++){
        const f=q*.23, a2=a+side*(.66+random()*.35);
        const l=len*(.55-f*.36)*(.8+random()*.25);
-       spray(cx+dx*len*f,cy-len*f*.12,cz+dz*len*f,a2,l,l*.19,height*.009,random()*.93);
+       spray(cx+dx*len*f,cy-len*f*.12,cz+dz*len*f,a2,l,l*.23,height*.011,random()*.93);
      }
    }
  }

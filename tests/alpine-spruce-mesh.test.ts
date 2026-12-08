@@ -45,3 +45,12 @@ it("creates bounded repeatable foreground conifers for all three species",()=>{
   expect(a.i.length/3).toBeLessThan(4000);
  }
 });
+
+it("bounds foreground Ultra triangle cost even with every bough present",()=>{
+ for(const pine of [false,true]){
+  const m:TreeMesh={p:[],i:[],colors:[]};
+  appendNaturalConifer(m,0,0,0,12,()=>.5,5,false,pine);
+  expect(m.i.length/3).toBeLessThanOrEqual(2460);
+  expect(m.i.length/3).toBeGreaterThan(2000);
+ }
+});
