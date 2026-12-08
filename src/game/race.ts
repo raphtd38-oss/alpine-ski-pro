@@ -9,6 +9,7 @@ import type {
   SkierState,
 } from "./types";
 import { angleDiff } from "./types";
+import { crashSettled } from "./crash";
 import { startGateAngle } from "./start-gate";
 import { finishReachAmount, lowHandLead, finishBeamFraction } from "./finish-timing";
 /** Ten real seconds of PRESTART television coverage before GO on Super-G.
@@ -32,6 +33,9 @@ export class Race {
   frames: Frame[] = [];
   result: Result | null = null;
   recordTimer = 0;
+  private retirementTime: number | null = null;
+  /** Keep replay time monotonic during sliding, but freeze the official race clock. */
+  get competitionTime(): number {return this.retirementTime ?? this.time;}
   /** First photoelectric beam interruption, before the skier has fully passed. */
   finishBeamTime: number | null = null;
   finishBeamTriggeredBy: "hand" | "body" | null = null;
@@ -61,7 +65,7 @@ export class Race {
     this.startGateStepRemainder = Math.max(0, Math.min(1, 1 - fractionIntoTick));
   }
   /**
-   * Banner collisions deeper than 45% are missed gates. Do not count the
+   * Critical banner collisions are missed gates in this gameplay model. Do not count the
    * same collision again when the fallen athlete slides past the gate plane.
    */
   registerBannerCrash(gateId: number): void {
@@ -82,11 +86,13 @@ export class Race {
   }
   update(previous: SkierState, s: SkierState, dt: number, tuck: boolean) {
     if (this.phase !== "racing") return;
-    if (!this.startGateOpened) return;
+    if (!this.startGateOpened && !s.crashCause) return;
     const timedDt = dt * this.startGateStepRemainder;
     this.startGateStepRemainder = 1;
     const startTime = this.time;
     this.time += timedDt;
+    if (s.crashCause && this.retirementTime === null) this.retirementTime = startTime;
+    if (!s.crashCause) {
     // SG reaches forward and DOWN into the low photocell beam near the line.
     // The timing signal can precede the ski-boot reference by a small
     // geometric distance, but results are only validated after full crossing.
@@ -129,8 +135,10 @@ export class Race {
       if ((this.nextGate + 1) % 5 === 0) this.splits.push(startTime + dt * f);
       this.nextGate++;
     }
+    }
     this.recordTimer += timedDt;
-    if (this.recordTimer >= 1 / 30 || this.frames.length === 0) {
+    if (this.recordTimer >= 1 / 30 || this.frames.length === 0 ||
+      (!previous.crashCause && s.crashCause) || crashSettled(s)) {
       this.frames.push({
         ...skiTelemetry(s),
         t: this.time,
@@ -147,6 +155,10 @@ export class Race {
         chatter: s.chatter,
         poleImpact: s.poleImpact,
         poleImpactSide: s.poleImpactSide,
+        crashCause: s.crashCause,
+        crashTravelHeading: s.crashTravelHeading,
+        crashSecondaryImpacts:s.crashSecondaryImpacts,
+        crashSecondaryShock:s.crashSecondaryShock,
         gateCrashElapsed: s.gateCrashElapsed,
         gateCrashSide: s.gateCrashSide,
         gateCrashSeverity: s.gateCrashSeverity,
@@ -163,6 +175,15 @@ export class Race {
         fallen: s.fallen,
       });
       this.recordTimer = 0;
+    }
+    if (s.crashCause) {
+      if (crashSettled(s)) {
+        this.phase = "finished";
+        this.result = {time:this.retirementTime ?? this.time,valid:false,missed:this.missed,
+          passed:this.gateStatus.filter(v=>v==="passed").length,retirement:s.crashCause,
+          splits:[...this.splits],course:this.course.id,equipment:this.equipment,date:new Date().toISOString()};
+      }
+      return;
     }
     if (s.z >= this.course.length) {
       this.time = this.finishBeamTime ?? (
@@ -198,6 +219,7 @@ export function replayAt(frames: Frame[], time: number): Frame | null {
   const b = frames[lo],
     a = frames[Math.max(0, lo - 1)];
   const u = Math.max(0, Math.min(1, (time - a.t) / Math.max(1e-9, b.t - a.t)));
+  const beforeMajorImpact=!a.crashCause&&!!b.crashCause&&u<1-1e-9;
   return {
     ...interpolateSkiTelemetry(a, b, u),
     t: time,
@@ -219,7 +241,11 @@ export function replayAt(frames: Frame[], time: number): Frame | null {
     chatter: (a.chatter ?? 0) + ((b.chatter ?? 0) - (a.chatter ?? 0)) * u,
     poleImpact: (a.poleImpact ?? 0) + ((b.poleImpact ?? 0) - (a.poleImpact ?? 0)) * u,
     poleImpactSide: b.poleImpactSide ?? a.poleImpactSide ?? 0,
-    gateCrashElapsed: (a.gateCrashElapsed ?? -1) >= 0 &&
+    crashCause: a.crashCause ?? (u >= 1-1e-9 ? b.crashCause : undefined),
+    crashTravelHeading: beforeMajorImpact?undefined:a.crashTravelHeading ?? b.crashTravelHeading,
+    crashSecondaryImpacts:beforeMajorImpact?undefined:(u>=1-1e-9?b.crashSecondaryImpacts:a.crashSecondaryImpacts),
+    crashSecondaryShock:beforeMajorImpact?undefined:(a.crashSecondaryShock===undefined&&b.crashSecondaryShock===undefined?undefined:(a.crashSecondaryShock??0)+((b.crashSecondaryShock??0)-(a.crashSecondaryShock??0))*u),
+    gateCrashElapsed: beforeMajorImpact ? -1 : (a.gateCrashElapsed ?? -1) >= 0 &&
       (b.gateCrashElapsed ?? -1) >= 0
       ? (a.gateCrashElapsed ?? -1) +
         ((b.gateCrashElapsed ?? -1) - (a.gateCrashElapsed ?? -1)) * u
@@ -241,7 +267,7 @@ export function replayAt(frames: Frame[], time: number): Frame | null {
     pressure: (a.pressure ?? 1) + ((b.pressure ?? 1) - (a.pressure ?? 1)) * u,
     height: a.height + (b.height - a.height) * u,
     tuck: a.tuck + (b.tuck - a.tuck) * u,
-    fallen: a.fallen,
+    fallen: u>=1-1e-9?b.fallen:a.fallen,
   };
 }
 /** Display elapsed hundredths without ever rounding a second into "60.00". */

@@ -106,6 +106,8 @@ export interface SGDirectorDiagnostics {
   rightWristWorld?: number[];
   leftHumanHandTargetErrorM?: number;
   rightHumanHandTargetErrorM?: number;
+  /** Measured post-pose clearance, not an actual body collision solver. */
+  crashClearance?: {bodyM:number; skiM:number; rootLiftM:number; lowestBodyJoint:string};
 }
 
 const clone = (v: pc.Vec3) => v.clone();
@@ -267,6 +269,7 @@ export class SuperGRacePoseDirector {
   private lastGripError: [number, number] = [0, 0];
   private lastBaseClearance: [number, number] = [0, 0];
   private lastDirectionError: [number, number] = [0, 0];
+  private lastCrashClearance?: SGDirectorDiagnostics["crashClearance"];
   private readonly targets = {
     L: { ankle: new pc.Vec3(), rotation: new pc.Quat() },
     R: { ankle: new pc.Vec3(), rotation: new pc.Quat() },
@@ -329,6 +332,7 @@ export class SuperGRacePoseDirector {
     this.poleWeights[0] = this.poleWeights[1] = 0;
     this.visualFall = 0;
     this.lastPose = null;
+    this.lastCrashClearance=undefined;
     this.lastWarmup = prestartWarmup(undefined);
     this.humanHandError = [0,0];
   }
@@ -610,6 +614,7 @@ export class SuperGRacePoseDirector {
       pose.headPitchDeg += warmup.headNodDeg;
     }
     this.lastPose = pose;
+    this.lastCrashClearance=undefined;
     const root = this.actor.root;
     const ground = terrainHeight(f.x, f.z, c);
     const [, grade] = gradient(f.x, f.z, c);
@@ -631,7 +636,7 @@ export class SuperGRacePoseDirector {
 
     const crash = gateCrashPose(
       f.gateCrashElapsed ?? -1, f.gateCrashSide ?? 1,
-      f.gateCrashSeverity ?? 1,
+      f.gateCrashSeverity ?? 1, f.crashCause, f.crashSecondaryShock ?? 0,
     );
     // Separate dedicated banner crash from the existing generic tumble.
     const fallGoal = f.fallen > 0 && !crash.active ? 1 : 0;
@@ -687,7 +692,7 @@ export class SuperGRacePoseDirector {
     this.setPoles(pose, dt, c);
     if (crash.active) {
       // 3-stage World-Cup-style fall with the EXISTING 25-bone racer, not a
-      // stand-in model: hands brace, hips drop, skis skid away, then recover.
+      // stand-in model: hands brace, hips drop, skis skid away; major falls stay down.
       // Resolve the normal IK first, then add only visual tumble transforms.
       root.setPosition(
         f.x, ground + flight + 0.015 + crash.cameraLiftM, f.z,
@@ -701,16 +706,29 @@ export class SuperGRacePoseDirector {
         crash.bodyPitchDeg * 0.34, 180 + crash.bodyYawDeg,
         crash.bodyRollDeg,
       );
-      this.pelvis.setLocalPosition(
-        pose.pelvisShiftM,
-        pose.pelvisHeightM - crash.pelvisDropM,
-        pose.pelvisForeAftM,
-      );
+      // The hips are already solved in world space above. Preserve bind translation
+      // conventions instead of replacing their local X/Z with inverse signs.
+      const fallenHips=this.pelvis.getPosition().clone();
+      fallenHips.y=Math.max(terrainHeight(fallenHips.x,fallenHips.z,c)+flight+.16,fallenHips.y-crash.pelvisDropM);
+      this.pelvis.setPosition(fallenHips);
       this.spine.setLocalEulerAngles(
         -pose.spinePitchDeg - crash.torsoPitchDeg,
         -pose.chestYawDeg * 0.15,
         pose.spineRollDeg,
       );
+      // Add differential leg reaction, not just a single rigid-body tilt.
+      if(f.crashCause){
+        const sign=(f.gateCrashSide??1)<0?-1:1;
+        for(const [side,leg] of Object.entries(this.bones)){
+          const lateral=side==="L"?-1:1;
+          const hip=leg.hip.getLocalRotation().clone();
+          const knee=leg.knee.getLocalRotation().clone();
+          const spread=new pc.Quat().setFromEulerAngles(0,lateral*crash.skiSplayDeg*.45,lateral*crash.skiSplayDeg*.55);
+          const flex=new pc.Quat().setFromEulerAngles(crash.weight*(lateral===sign?14:5),0,0);
+          leg.hip.setLocalRotation(hip.mul(spread));
+          leg.knee.setLocalRotation(knee.mul(flex));
+        }
+      }
       const brace = crash.armBrace;
       const left = this.actor.joints.LShoulder;
       const right = this.actor.joints.RShoulder;
@@ -722,11 +740,80 @@ export class SuperGRacePoseDirector {
         -pose.rightArm.shoulderPitchDeg - 24 * brace,
         0, pose.rightArm.shoulderRollDeg + 26 * brace,
       );
+      if(f.crashCause && crash.weight>.05) this.resolveFallTerrain(c,crash.weight);
+      // Pole meshes live under the root, so reposition grips after the fall transforms.
+      this.setPoles(pose,dt,c);
     }
     this.actor.visualBank = pose.bankDeg + crash.bodyRollDeg;
     this.actor.visualEdge = pose.edge;
     this.actor.visualCrouch = 1.01 - pose.pelvisHeightM;
     this.actor.visualTuck = pose.tuck;
+  }
+
+  /** Visual-only anti-clipping for a major fall. No change to body trajectory,
+   * score or skin weights. The skeleton still owns all attached equipment.
+   * Sample actual head, hips, limbs and rigid ski soles against the terrain. */
+  private resolveFallTerrain(c:Course,weight:number):void {
+    const body:[pc.GraphNode,number][]=[
+      [this.pelvis,.13],[this.chest,.12],[this.head,.10],
+      [this.bones.L.knee,.055],[this.bones.R.knee,.055],
+      [this.bones.L.ankle,.055],[this.bones.R.ankle,.055],
+    ];
+    for(const name of ["LElbow","RElbow","LWrist","RWrist"]){
+      const joint=this.actor.joints[name];if(joint)body.push([joint,.035]);
+    }
+    const bodySamples=()=>body.map(([node,radius])=>{
+      const p=node.getPosition();return {name:node.name,clearance:p.y-terrainHeight(p.x,p.z,c)-radius};
+    });
+    const bodyClearance=()=>Math.min(...bodySamples().map(p=>p.clearance));
+
+    // Project the head and limb endpoints out of snow by rotating their
+    // existing parent joints. No translations, scale changes or detached skis.
+    // Two passes account for the terrain-height change after rotating a bone.
+    const raiseChild=(joint:pc.GraphNode|undefined|null,child:pc.GraphNode|undefined|null,radius:number,maxDeg:number)=>{
+      if(!joint||!child)return;
+      const a=joint.getPosition(),b=child.getPosition();
+      const depth=terrainHeight(b.x,b.z,c)+radius-b.y;
+      if(depth<=0)return;
+      const direction=b.clone().sub(a);
+      if(direction.length()<.02)return;
+      const target=direction.clone();target.y+=depth+.02;
+      if(target.length()<.02)return;
+      direction.normalize();target.normalize();
+      const angle=Math.acos(bounded(direction.dot(target),-1,1))*RAD;
+      const delta=new pc.Quat().setFromDirections(direction,target);
+      const q=new pc.Quat().slerp(new pc.Quat(),delta,Math.min(1,maxDeg/Math.max(.001,angle)));
+      joint.setRotation(q.mul(joint.getRotation().clone()));
+    };
+    for(let i=0;i<2;i++){
+      raiseChild(this.spine,this.chest,.12,36);
+      raiseChild(this.chest,this.head,.10,32);
+      for(const side of ["L","R"] as const){
+        raiseChild(this.actor.joints[side+"UpperArm"],this.actor.joints[side+"Elbow"],.035,32);
+        raiseChild(this.actor.joints[side+"Elbow"],this.actor.joints[side+"Wrist"],.035,32);
+        raiseChild(this.bones[side].hip,this.bones[side].knee,.055,24);
+        raiseChild(this.bones[side].knee,this.bones[side].ankle,.055,24);
+      }
+    }
+    const sole=(leg:LegBones)=>minimumSoleClearance(leg.foot.getPosition(),leg.foot.getRotation(),c);
+    // An attached ski may yaw and splay during the fall, but cannot rotate
+    // through the snow. Correct the ankle orientation only where needed.
+    for(const side of ["L","R"] as const){
+      const leg=this.bones[side];
+      if(sole(leg)<-.025){
+        const p=leg.foot.getPosition(),q=leg.foot.getRotation().clone();
+        const forward=q.transformVector(localSkiForward);
+        const flat=skiSurfaceRotation(Math.atan2(forward.x,forward.z),p.x,p.z,c,0);
+        leg.ankle.setRotation(new pc.Quat().slerp(q,flat,weight));
+      }
+    }
+    const root=this.actor.root;
+    const min=Math.min(bodyClearance(),sole(this.bones.L),sole(this.bones.R));
+    const lift=bounded(.006-min,0,.60);
+    if(lift>0){const p=root.getPosition().clone();p.y+=lift;root.setPosition(p);}
+    this.lastBaseClearance=[sole(this.bones.L),sole(this.bones.R)];
+    const lowest=bodySamples().sort((a,b)=>a.clearance-b.clearance)[0];
+    this.lastCrashClearance={bodyM:lowest.clearance,skiM:Math.min(...this.lastBaseClearance),rootLiftM:lift,lowestBodyJoint:lowest.name};
   }
 
   /** For the existing DEV-only window.__ski diagnostics and screenshot QA. */
@@ -748,6 +835,7 @@ export class SuperGRacePoseDirector {
     const xyz = (node: pc.GraphNode) => { const v = node.getPosition(); return [v.x, v.y, v.z]; };
     return {
       physiology: this.signals, segmentErrorM, boneScaleError, cuffFlexDeg: [...this.cuffFlex],
+      crashClearance:this.lastCrashClearance,
       leftKneeFlexionDeg: left.flex, rightKneeFlexionDeg: right.flex,
       leftLegLengthM: left.length, rightLegLengthM: right.length,
       pelvisWorld: xyz(this.pelvis), leftFootWorld: xyz(this.bones.L.foot),

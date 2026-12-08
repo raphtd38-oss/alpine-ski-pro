@@ -1,7 +1,10 @@
 export type Discipline = "SG";
 export type Quality = "low" | "medium" | "high" | "ultra";
 export type Weather = "clear" | "overcast" | "snow";
+export type CrashCause = "banner" | "pole" | "edge" | "landing" | "boundary";
 export interface Gate {
+  /** Optional future single-pole course; existing SG gates default to speed. */
+  gateKind?: "speed" | "slalom";
   id: number;
   x: number;
   z: number;
@@ -79,7 +82,16 @@ export interface SkierState extends SkiContactTelemetry {
   /** Damped landing compression after touchdown. */
   landingShock: number;
   fallen: number;
-  /** Fixed-step seconds since the severe (>45%) banner collision; -1 inactive. */
+  /** Fixed-step seconds since a major crash; -1 inactive. */
+  crashCause?: CrashCause;
+  /** Travel direction at impact, kept stable even when the torso tumbles. */
+  crashTravelHeading?: number;
+  crashSecondaryImpacts?: number;
+  crashSecondaryShock?: number;
+  /** Internal contact debounce in seconds (not persisted). */
+  crashSecondaryCooldown?: number;
+  /** Collision constraint for the sliding body, not the race/replay score. */
+  crashBarrier?: {gate: Gate; side: number; entry: number};
   gateCrashElapsed: number;
   gateCrashSide: number;
   gateCrashSeverity: number;
@@ -101,6 +113,10 @@ export interface Frame extends Partial<SkiContactTelemetry> {
   chatter?: number;
   poleImpact?: number;
   poleImpactSide?: number;
+  crashCause?: CrashCause;
+  crashTravelHeading?: number;
+  crashSecondaryImpacts?: number;
+  crashSecondaryShock?: number;
   gateCrashElapsed?: number;
   gateCrashSide?: number;
   gateCrashSeverity?: number;
@@ -128,6 +144,8 @@ export type RacePhase = "ready" | "countdown" | "racing" | "finished";
 export interface Result {
   time: number;
   valid: boolean;
+  retirement?: CrashCause;
+  passed?: number;
   missed: number;
   splits: number[];
   course: Discipline;

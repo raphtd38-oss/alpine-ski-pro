@@ -7,7 +7,7 @@ import "@fontsource/barlow-condensed/latin-500.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
-import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse } from "./game/course";
+import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse, courseCenterX, gradient } from "./game/course";
 import { startPushAcceleration } from "./game/superg";
 import { startGateImpulseFraction, startGateAngle, SUPER_G_START_STROKES, startDriveBlend } from "./game/start-gate";
 import { finishReachAmount } from "./game/finish-timing";
@@ -22,6 +22,7 @@ import {
 import { skiTelemetry } from "./game/ski-telemetry";
 import { Race, replayAt, formatTime } from "./game/race";
 import { PoleSimulation } from "./game/poles";
+import { gateWorld } from "./game/gate-frame";
 import { Input } from "./game/input";
 import { readSettings, writeSettings } from "./game/settings";
 import { Progress, useVenetoProgressNamespace } from "./game/storage";
@@ -33,7 +34,7 @@ import { PRO_POLE } from "./render/equipment-specs";
 import { minimumSoleClearance } from "./render/ski-contact-frame";
 import { LAYERID_SKYBOX, Quat, Vec3, type Entity } from "playcanvas";
 import { UI, type Settings } from "./ui/ui";
-import type { Frame, Controls } from "./game/types";
+import type { Frame, Controls, CrashCause } from "./game/types";
 
 async function boot() {
   const terrainMode=new URLSearchParams(location.search).get("terrain");
@@ -97,6 +98,10 @@ async function boot() {
     chatter: state.chatter,
     poleImpact: state.poleImpact,
     poleImpactSide: state.poleImpactSide,
+    crashCause: state.crashCause,
+    crashTravelHeading: state.crashTravelHeading,
+    crashSecondaryImpacts:state.crashSecondaryImpacts,
+    crashSecondaryShock:state.crashSecondaryShock,
     gateCrashElapsed: state.gateCrashElapsed,
     gateCrashSide: state.gateCrashSide,
     gateCrashSeverity: state.gateCrashSeverity,
@@ -107,7 +112,7 @@ async function boot() {
       ? race.phase === "countdown" ? -Math.max(0.001, race.countdown) :
         race.phase === "ready" ? -11 : race.launchTime : undefined,
     startGateAngle: startGateAngle(race.course.id, state.z, state.x),
-    finishReach: race.course.id === "SG"
+    finishReach: !state.crashCause && race.course.id === "SG"
       ? race.phase === "racing"
         ? finishReachAmount("SG", state.z, race.course.length,
           Math.hypot(state.vx, state.vz), state.fallen)
@@ -322,7 +327,7 @@ async function boot() {
     // fixed-step clock with the 18-bone animation and snow-contact sound.
     const launchBefore = race.launchTime;
     if (race.course.id === "SG") race.launchTime += dt;
-    state.vz += startPushAcceleration(race.course.id, launchBefore) * dt;
+    if (!state.crashCause) state.vz += startPushAcceleration(race.course.id, launchBefore) * dt;
     if (race.course.id === "SG") {
       for (const stroke of SUPER_G_START_STROKES) {
         if (launchBefore < stroke.centre && race.launchTime >= stroke.centre)
@@ -341,6 +346,9 @@ async function boot() {
       race.registerBannerCrash(poles.lastBannerGate);
       ui.toast("CHUTE ! Contact trop profond avec la banderole");
       audio.tone(150, 0.25);
+    }
+    if (!previous.crashCause && state.crashCause && !poles.lastBannerCrash) {
+      ui.toast("CHUTE · Manche abandonnée"); audio.tone(150,.25);
     }
     if (poles.lastRebounds)
       audio.rebound(poles.lastReboundSide, poles.lastReboundStrength);
@@ -367,7 +375,7 @@ async function boot() {
         replaying ? replayTime : race.time,
         race.missed,
       );
-    ui.text("time", formatTime(replaying ? replayTime : race.time));
+    ui.text("time", formatTime(replaying ? replayTime : race.competitionTime));
     ui.text("speed", String(Math.round(Math.hypot(state.vx, state.vz) * 3.6)));
     const surface = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     ui.text("surface-label", snowLabel(surface));
@@ -394,6 +402,7 @@ async function boot() {
       "race-status",
       replaying
         ? "REPLAY"
+        : state.crashCause ? "ABANDON · CHUTE"
         : race.missed
           ? race.training
             ? "ENTRAÎNEMENT"
@@ -416,7 +425,7 @@ async function boot() {
       "countdown",
       race.phase === "countdown"
         ? String(Math.ceil(race.countdown))
-        : race.time < 0.8 && race.phase === "racing"
+        : !replaying && !state.crashCause && state.z < 10 && race.time < 0.8 && race.phase === "racing"
           ? "GO"
           : "",
     );
@@ -469,6 +478,10 @@ async function boot() {
             chatter: f.chatter ?? 0,
             poleImpact: f.poleImpact ?? 0,
             poleImpactSide: f.poleImpactSide ?? 0,
+            crashCause: f.crashCause,
+            crashTravelHeading: f.crashTravelHeading,
+            crashSecondaryImpacts:f.crashSecondaryImpacts,
+            crashSecondaryShock:f.crashSecondaryShock,
             gateCrashElapsed: f.gateCrashElapsed ?? -1,
             gateCrashSide: f.gateCrashSide ?? 0,
             gateCrashSeverity: f.gateCrashSeverity ?? 0,
@@ -477,8 +490,8 @@ async function boot() {
             pressure: f.pressure ?? 1,
             height: f.height,
             fallen: f.fallen,
-            vz: Math.max(0, Math.min(70, (f.z - prevZ) / elapsed)),
-            vx: Math.max(-40, Math.min(40, (f.x - prevX) / elapsed)),
+            vz: f.vz ?? Math.max(0, Math.min(70, (f.z - prevZ) / elapsed)),
+            vx: f.vx ?? Math.max(-40, Math.min(40, (f.x - prevX) / elapsed)),
           };
           ui.updateReplayTime(replayTime, lastFrames[lastFrames.length - 1].t);
         }
@@ -502,8 +515,8 @@ async function boot() {
       lastFrames = [...race.frames];
       lastResult = race.result;
       best = !anatomy && !race.training && progress.record(race.result!, race.frames);
-      audio.tone(1100, 0.5);
-      if (race.course.id === "SG") {
+      audio.tone(race.result?.retirement ? 150 : 1100, 0.5);
+      if (race.course.id === "SG" && !race.result?.retirement) {
         // Hold the photofinish reach and low hand briefly after crossing.
         celebrationPending = true;
         celebrationTime = 0;
@@ -745,6 +758,8 @@ async function boot() {
           countdown: race.countdown,
           skipStartFilm: renderer.skipStartFilm,
           time: race.time,
+          competitionTime: race.competitionTime,
+          lastContactLevel: poles.lastContactLevel,
           gate: race.nextGate,
           missed: race.missed,
           paused,
@@ -834,6 +849,36 @@ async function boot() {
         },
         // DEV only: frame-perfect photographic inspection without advancing wall-clock physics.
         freezeSimulation: (frozen: boolean) => { paused = frozen; clock.reset(); },
+        // DEV fixture sets initial conditions only; the fixed-step solver creates every impact.
+        prepareCollisionScenario: (depth: number, speed=24) => {
+          const gate=race.course.gates[0];
+          if (!gate) throw new Error("Missing gate");
+          const pos=gateWorld(gate,gate.width/2+depth*1.03,-1.7);
+          const h=gate.heading??0;
+          state={...initialState(),...pos,vx:Math.sin(h)*speed,vz:Math.cos(h)*speed,heading:h};
+          previous={...state}; poles=new PoleSimulation(race.course);
+          race.phase="racing"; race.startGateOpened=true; race.launchTime=2;
+        },
+        prepareCrashScenario: (cause: Exclude<CrashCause,"banner">) => {
+          // No direct call to beginMajorCrash, no precomputed fall/pose or result.
+          const c=race.course;
+          const z=20, x=courseCenterX(z,c);
+          state={...initialState(),x,z,vz:25};
+          if(cause==="pole"){
+            const g=c.gates[0],h=g.heading??0,speed=32;
+            const p=gateWorld(g,g.width/2,-1.7);
+            state={...state,...p,vx:Math.sin(h)*speed,vz:Math.cos(h)*speed,heading:h};
+          }else if(cause==="edge"){
+            Object.assign(state,{vx:18,vz:24,balance:0,skid:1});
+          }else if(cause==="landing"){
+            const [gx,gz]=gradient(x,z,c);
+            Object.assign(state,{height:.30,verticalSpeed:gx*state.vx+gz*state.vz-12.5,balance:.15,skid:.95});
+          }else if(cause==="boundary"){
+            Object.assign(state,{x:x+c.width/2-.72,vx:30,vz:25});
+          }
+          previous={...state}; poles=new PoleSimulation(c);
+          race.phase="racing"; race.startGateOpened=true; race.launchTime=2;
+        },
         getCourse: () => race.course,
         getResult: () => lastResult,
       },

@@ -127,6 +127,7 @@ test("World-Cup-style Super-G start house, four-pole flags and terrain crest", a
   expect(finish.phase).toBe("finished");
   expect(finish.gate).toBe(42);
   expect(finish.missed).toBe(0);
+  expect(finish.crashCause, JSON.stringify(finish)).toBeUndefined();
   expect(finish.finishBeamTime).not.toBeNull();
   expect(finish.finishBeamTriggeredBy).toBe("hand");
   await page.evaluate(() => (window as any).__ski.freezeSimulation(false));

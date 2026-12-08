@@ -469,17 +469,19 @@ export class Renderer {
     // Dedicated side-on crash cinematography, automatically restored after
     // the racer gets back to their skis. Works even if first-person was active.
     const crashElapsed = f.gateCrashElapsed ?? -1;
-    const crashCam = crashElapsed >= 0 && crashElapsed < 2.75 && !this.menu;
+    const crashCam = crashElapsed >= 0 && (Boolean(f.crashCause) || crashElapsed < 2.75) && !this.menu;
     if (crashCam) {
       const side = (f.gateCrashSide ?? 1) < 0 ? -1 : 1;
       const approach = Math.min(1, crashElapsed / 0.55);
       const lateral = side * (3.35 + 0.9 * approach);
-      const sideVecX = Math.cos(f.heading);
-      const sideVecZ = -Math.sin(f.heading);
+      // Chase direction follows retained travel rather than the tumbling torso.
+      const travelHeading = f.crashTravelHeading ?? (speed > 1.5 ? Math.atan2(s.vx,s.vz) : f.heading);
+      const sideVecX = Math.cos(travelHeading);
+      const sideVecZ = -Math.sin(travelHeading);
       eye = new pc.Vec3(
-        f.x + sideVecX * lateral - Math.sin(f.heading) * 3.1,
+        f.x + sideVecX * lateral - Math.sin(travelHeading) * 3.1,
         terrainHeight(f.x, f.z, this.course) + 2.0,
-        f.z + sideVecZ * lateral - Math.cos(f.heading) * 3.1,
+        f.z + sideVecZ * lateral - Math.cos(travelHeading) * 3.1,
       );
       look = new pc.Vec3(f.x, y + 0.75, f.z + 0.4);
     }
