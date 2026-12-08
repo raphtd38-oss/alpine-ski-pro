@@ -50,7 +50,7 @@ export function buildPlanai(run: Run): SlGate[] {
     const turning = { x, z: station };
     gates.push({ id: gates.length, color: gates.length % 2 ? "blue" : "red",
       figure, group, turning, width, changesDirection,
-      outside: { x: x - side * width * Math.cos(angle), z: station + width * Math.sin(angle) } });
+      outside: { x: x + side * width * Math.cos(angle), z: station + width * Math.sin(angle) } });
     previous = turning;
   };
   for (let i = 0; i < 62; i++) {
@@ -61,8 +61,9 @@ export function buildPlanai(run: Run): SlGate[] {
     const group = inVertical ? verticalStart : hairpinStart ?? i;
     const insideCombo = (inVertical || inHairpin) && i > group;
     const delayed = includes(pattern.delayed, i);
-    const rhythm = [7.6, 8.8, 8.1, 9.2, 7.4, 8.4, 9.0, 7.9][(i + run * 3) % 8];
-    const amplitude = [2.4, 3.2, 3.8, 2.8, 3.5, 2.2][(i * 5 + run) % 6];
+    const sector = i < 13 ? 0 : i < 30 ? 1 : i < 47 ? 2 : 3;
+    const rhythm = [8.4, 7.7, 9.1, 8.0][sector] + .65 * Math.sin(i * 2.39 + run) + .35 * Math.cos(i * .83);
+    const amplitude = [1.65, 2.05, 2.65, 1.9][sector] + .42 * Math.sin(i * 1.71 + run * 2);
     if (i > 0) z += insideCombo ? .90 : delayed ? 13.6 : rhythm;
     const x = insideCombo && previous ? previous.x : planaiCenter(z) + side * amplitude;
     if (delayed && previous) {
