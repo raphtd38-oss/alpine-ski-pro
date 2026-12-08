@@ -82,9 +82,28 @@ export function snowPlumeSource(
 }
 
 /** Broad lateral powder cloud when the racer slides after a fabric crash. */
-export function crashSnowEnergy(gateCrashElapsed: number): number {
+export function crashSnowEnergy(gateCrashElapsed: number, speed?:number, severity=1, secondaryShock=0): number {
+  if(speed!==undefined){
+    if(gateCrashElapsed<0 || !Number.isFinite(gateCrashElapsed+speed+severity) || speed<.5) return 0;
+    const impact=Math.exp(-gateCrashElapsed*2.4)*clamp(severity,0,1);
+    const slide=clamp(speed/17,0,1.3);
+    return (1.45*impact+.65+clamp(secondaryShock,0,1)*.9)*slide;
+  }
   if (!Number.isFinite(gateCrashElapsed) ||
     gateCrashElapsed < 0 || gateCrashElapsed > 2.1) return 0;
   const phase = 1 - gateCrashElapsed / 2.1;
   return 1.5 * phase * phase + 0.3 * phase;
+}
+
+/** Snow displaced by the body, aligned with the actual slide velocity.
+ * random inputs remain deterministic with the renderer's seeded RNG. */
+export function bodySnowVelocity(vx:number,vz:number,r:number,lift:number,energy:number){
+  const speed=Math.hypot(vx,vz);
+  if(speed<.5)return {x:0,y:0,z:0};
+  const forwardX=vx/speed,forwardZ=vz/speed;
+  const spread=(clamp(r,0,1)-.5)*(2.2+Math.min(3,energy*2));
+  const trail=Math.min(5,.7+speed*.14);
+  return {x:-forwardX*trail+forwardZ*spread,
+    y:.45+clamp(lift,0,1)*1.3+Math.min(.9,energy*.45),
+    z:-forwardZ*trail-forwardX*spread};
 }

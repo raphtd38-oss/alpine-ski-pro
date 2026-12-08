@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import { loadAmmoPhysics, AmmoGateSensors } from "./ammo-physics";
 import { Athlete } from "./athlete";
 import { World, configureWeather } from "./world";
@@ -45,8 +46,10 @@ export class Renderer {
   course!: Course;
   cameraMode = 0;
   cameraReady = false;
+  skipStartFilm = false;
   private lastBroadcastShotId = -1;
   private lastTVStartShotId = -1;
+  private finishShot = -1;
   private readonly startTVOverlay: HTMLDivElement;
   private readonly startTVSubject = document.createElement("strong");
   private readonly startTVClock = document.createElement("span");
@@ -140,7 +143,11 @@ export class Renderer {
     });
     this.alpineAssets = new AlpineAssets(this.app);
     await this.alpineAssets.load();
-    const requested = new URLSearchParams(location.search).get("racer");
+    const params = new URLSearchParams(location.search);
+    const requested = params.get("racer");
+    const v4Model = params.get("model") !== "legacy";
+    const anatomical = params.get("model") === "anatomical";
+    const anatomical250 = params.get("model") === "a250";
     const mobile = requested === "mobile" ||
       (requested !== "full" && (quality === "low" || quality === "medium" ||
         window.matchMedia("(pointer: coarse)").matches ||
@@ -149,7 +156,7 @@ export class Renderer {
       const variant = mobile ? "mobile" : "full";
       const racer = new pc.Asset("Original seamless Super-G racer " + variant, "container", {
         url: import.meta.env.BASE_URL + "assets/racer/" +
-          (requested === "seamless" ? "seamless-" : "athlete-") + variant + ".glb",
+          (requested === "seamless" ? "seamless-" : anatomical250 ? "athlete-v4-a250-" : anatomical ? "athlete-v4-a100-" : v4Model ? "athlete-v4-" : "athlete-") + variant + ".glb",
       });
       try {
         await new Promise<void>((resolve, reject) => {
@@ -234,6 +241,7 @@ export class Renderer {
     this.baseShadowResolution =
       quality === "ultra" ? 4096 : quality === "high" ? 2048 : 1024;
     this.sun.light!.shadowResolution = this.baseShadowResolution;
+    this.sun.light!.shadowDistance = ENVIRONMENT_PROFILES[quality].shadowDistance;
     const measured=!!activeVenetoTerrain();
     const day = cortinaLightingMode(window.location.search,measured) === "daylight";
     this.sun.light!.intensity = weather === "clear"
@@ -319,7 +327,7 @@ export class Renderer {
     let eye: pc.Vec3, look: pc.Vec3;
     let broadcastFov = 42;
     let broadcastCut = false;
-    const tvStart = !this.menu && this.cameraMode !== 2 &&
+    const tvStart = !this.menu && !this.skipStartFilm && this.cameraMode !== 2 &&
       this.course.id === "SG" && f.fallen <= 0
       ? planStartBroadcast(f.startPhase, f.z) : null;
     const previousStartShot = this.lastTVStartShotId;
@@ -338,7 +346,7 @@ export class Renderer {
       if (this.startTVClock.textContent !== timerText) this.startTVClock.textContent = timerText;
     } else {
       this.lastTVStartShotId = -1;
-      if (previousStartShot >= 0) broadcastCut = true;
+      if (previousStartShot >= 0 && previousStartShot !== 5) broadcastCut = true;
       this.startTVOverlay.classList.remove("active");
     }
     if (this.menu) {
@@ -368,7 +376,7 @@ export class Renderer {
       // navy side wall; widen this shot WITHOUT moving the player or physics.
       const portrait = window.innerHeight > window.innerWidth * 1.16;
       if (portrait) {
-        if (tvStart.name === "establishing") {
+        if (tvStart.id === 0) {
           // Straight-on camera like the owner's reference wide shot.
           // Do not use the oblique broadcast angle on portrait viewports:
           // even an extreme zoom-out framed only the booth's right wall.
@@ -466,20 +474,38 @@ export class Renderer {
     // Dedicated side-on crash cinematography, automatically restored after
     // the racer gets back to their skis. Works even if first-person was active.
     const crashElapsed = f.gateCrashElapsed ?? -1;
-    const crashCam = crashElapsed >= 0 && crashElapsed < 2.75 && !this.menu;
+    const crashCam = crashElapsed >= 0 && (Boolean(f.crashCause) || crashElapsed < 2.75) && !this.menu;
     if (crashCam) {
       const side = (f.gateCrashSide ?? 1) < 0 ? -1 : 1;
       const approach = Math.min(1, crashElapsed / 0.55);
       const lateral = side * (3.35 + 0.9 * approach);
-      const sideVecX = Math.cos(f.heading);
-      const sideVecZ = -Math.sin(f.heading);
+      // Chase direction follows retained travel rather than the tumbling torso.
+      const travelHeading = f.crashTravelHeading ?? (speed > 1.5 ? Math.atan2(s.vx,s.vz) : f.heading);
+      const sideVecX = Math.cos(travelHeading);
+      const sideVecZ = -Math.sin(travelHeading);
       eye = new pc.Vec3(
-        f.x + sideVecX * lateral - Math.sin(f.heading) * 3.1,
+        f.x + sideVecX * lateral - Math.sin(travelHeading) * 3.1,
         terrainHeight(f.x, f.z, this.course) + 2.0,
-        f.z + sideVecZ * lateral - Math.cos(f.heading) * 3.1,
+        f.z + sideVecZ * lateral - Math.cos(travelHeading) * 3.1,
       );
       look = new pc.Vec3(f.x, y + 0.75, f.z + 0.4);
     }
+    const remaining=this.course.length-f.z;
+    // Do not steal the player's steering view before timing. The side-on
+    // shot is restricted to TV mode, post-finish coverage to all third-person modes.
+    const tvFinish=!this.menu && !crashCam && this.cameraMode!==2 &&
+      (remaining<=0 || (this.cameraMode===3 && remaining<24)) && remaining>-125;
+    if(tvFinish){
+      const shot=remaining>3?0:remaining> -7?1:speed>5?2:3;
+      broadcastCut ||= shot!==this.finishShot;
+      this.finishShot=shot;
+      const side= f.x<0?-1:1;
+      const offset=shot===0?13:shot===1?10:shot===2?7:3.4;
+      const longitudinal=shot===0?14:shot===1?0:shot===2?-6:4;
+      eye=new pc.Vec3(f.x+side*offset, y+(shot===0?4:shot===3?2.2:3), f.z+longitudinal);
+      look=new pc.Vec3(f.x,y+(shot===3?1.25:.85),f.z);
+      broadcastFov=shot===0?53:shot===1?43:shot===2?49:38;
+    } else this.finishShot=-1;
     eye.y = Math.max(eye.y, terrainHeight(eye.x, eye.z, this.course) + 0.7);
     // Smooth both camera position and focal target. A moving target without
     // focus damping looks jittery even when the skier's position is interpolated.
@@ -487,9 +513,9 @@ export class Renderer {
     // deterministic physics ticks at once, the camera must cut to the racer
     // rather than smoothing across hundreds of metres for several seconds.
     // In normal 60Hz gameplay the position delta is only a few centimetres.
-    const tracking = this.course.id === "SG" && !this.menu && !tvStart && !crashCam && this.cameraMode < 2;
+    const tracking = this.course.id === "SG" && !this.menu && !tvStart && !tvFinish && !crashCam && this.cameraMode < 2;
     const travel = tracking && this.chaseAnchor ? target.clone().sub(this.chaseAnchor) : null;
-    const cutTracking = tracking && (!travel || travel.lengthSq() > 12 * 12);
+    const cutTracking = tracking && ((!travel && previousStartShot !== 5) || (travel !== null && travel.lengthSq() > 12 * 12));
     this.chaseAnchor = tracking ? target : null;
     const current = this.cleanCameraPos ?? this.camera.getPosition();
     const snap = !this.cameraReady ||
@@ -522,7 +548,7 @@ export class Renderer {
     // Reapply contact clearance after smoothing, before camera shake.
     if (this.course.id === "SG" && (this.cameraMode !== 2 || crashCam) && !this.menu) {
       const pos = this.camera.getPosition().clone();
-      const floor = terrainHeight(pos.x, pos.z, this.course) + 1.9;
+      const floor = terrainHeight(pos.x, pos.z, this.course) + (tvStart ? .75 : 1.9);
       if (pos.y < floor) {
         pos.y = floor;
         this.camera.setPosition(pos);
@@ -531,7 +557,7 @@ export class Renderer {
     // Preserve the corrected, unshaken position for the next chase frame.
     this.cleanCameraPos = this.camera.getPosition().clone();
     this.camera.lookAt(this.smoothedLook!);
-    if (!this.menu && active && !tvStart) {
+    if (!this.menu && active && !tvStart && !tvFinish) {
       // Live TV tripod and dolly shots stay stable: snow chatter belongs
       // to the skier chase cameras, not to fixed broadcast lenses.
       const jitter = cameraShake(s.chatter, s.pressure, speed, f.t);
@@ -539,7 +565,7 @@ export class Renderer {
     }
     const targetFov = this.menu ? 62 : this.cameraMode === 2
       ? (crashCam ? 56 : 76) :
-      crashCam ? 54 : (tvStart || this.cameraMode === 3)
+      crashCam ? 54 : (tvStart || tvFinish || this.cameraMode === 3)
         ? broadcastFov : speedFov(this.cameraMode === 0 ? 51 : 55, speed);
     const lens = this.camera.camera!;
     lens.fov = tvStart && broadcastCut ? targetFov :

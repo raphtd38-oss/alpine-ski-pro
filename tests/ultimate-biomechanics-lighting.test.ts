@@ -85,8 +85,8 @@ describe("physical spotlight safety budget and snow spraying from BOTH outside s
     expect(inside.skiSide).toBe(-1);
     expect(outside.strength).toBeGreaterThan(inside.strength);
   });
-  it("does not change the established banner crash rule or number of course gates", () => {
-    expect(BANNER_CRASH_THRESHOLD).toBe(0.45);
+  it("retains the stricter V4 banner threshold and number of course gates", () => {
+    expect(BANNER_CRASH_THRESHOLD).toBe(0.30); // Explicit V4 gameplay change, not a FIS rule.
     expect(COURSES.SG.gates).toHaveLength(42);
   });
 });

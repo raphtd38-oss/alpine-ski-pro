@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import type { Course, Quality } from "../game/types";
 import { courseCenterX, terrainHeight } from "../game/course";
 import { activeVenetoTerrain } from "../game/veneto-terrain";
@@ -44,7 +45,7 @@ function cloudField(x:number,z:number,seed:number):number {
  */
 function panoramicSky(app:pc.Application,mode:CortinaLightMode,quality:Quality) {
   const canvas=document.createElement("canvas");
-  canvas.width=quality==="low"?768:1536;
+  canvas.width=ENVIRONMENT_PROFILES[quality].skyWidth;
   canvas.height=canvas.width/2;
   const w=canvas.width,h=canvas.height,ctx=canvas.getContext("2d")!;
   const image=ctx.createImageData(w,h);

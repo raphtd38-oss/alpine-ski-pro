@@ -1,4 +1,4 @@
-import { raceSpline } from "./race-spline";
+import { buildV4Gates, groomV4Raster } from "./course-v4";
 /** Native 5 m terrain: one triangular surface for drawing and contact.
  * Coordinates are metres, rigidly rotated from EPSG:7795 (no length scaling).
  * The OSM axis is a piste proxy, not the Olympic survey. */
@@ -130,7 +130,9 @@ export async function loadVenetoTerrain(base: URL): Promise<VenetoTerrain> {
   if(buffer.byteLength%4) throw new Error("Invalid Veneto binary length");
   const view=new DataView(buffer), values=new Float32Array(buffer.byteLength/4);
   for(let i=0;i<values.length;i++) values[i]=view.getFloat32(i*4,true);
-  const candidate=new VenetoTerrain(await meta.json(),values);
+  const metadata: VenetoMeta = await meta.json();
+  const raw = new VenetoTerrain(metadata, values);
+  const candidate = new VenetoTerrain(metadata, groomV4Raster(raw, values));
   // Never start the measured experiment with a truncated racing corridor.
   for(let z=-90;z<=candidate.finishZ+130;z+=5) for(const offset of [-70,70])
     if(!candidate.contains(candidate.center(z)+offset,z)) throw new Error("MNT Veneto : couverture insuffisante du corridor");
@@ -146,40 +148,7 @@ export async function loadVenetoTerrain(base: URL): Promise<VenetoTerrain> {
   return candidate;
 }
 
-/** Reconstructed (not surveyed) SG gates. Space in piste-axis metres,
- * not uniform Z: diagonal traverses must not compress successive turns.
- * Gate planes are still Z planes, so project their transverse opening. */
+/** Reconstructed race setting, not surveyed Olympic gate coordinates. */
 export function estimatedVenetoGates(terrain: VenetoTerrain) {
-  const end=terrain.finishZ, first=end*.035, last=end*.98;
-  const samples:{z:number;s:number}[]=[{z:first,s:0}];
-  const count=Math.max(42,Math.ceil((last-first)/4));
-  for(let i=1;i<=count;i++) {
-    const z=first+(last-first)*i/count, p=samples[i-1];
-    samples.push({z,s:p.s+Math.hypot(z-p.z,terrain.center(z)-terrain.center(p.z))});
-  }
-  const total=samples.at(-1)!.s;
-  const at=(s:number)=>{
-    let a=0,b=samples.length-1;
-    while(b-a>1){const m=(a+b)>>1;if(samples[m].s<=s)a=m;else b=m;}
-    const p=samples[a],q=samples[b];
-    return p.z+(q.z-p.z)*(s-p.s)/(q.s-p.s);
-  };
-  const flow=new Set([0,13,28,42]);
-  // Modest spacing changes avoid a metronomic slalom. Preserve room for
-  // longer GS-style arcs and a clear approach to the finish.
-  const weights=Array.from({length:42},(_,i)=>1+.12*Math.sin(i*1.71)+.08*Math.sin(i*.47));
-  const sum=weights.reduce((a,b)=>a+b,0);
-  let s=0,side=1;
-  const gates=Array.from({length:43},(_,id)=>{
-    if(id) s+=total*weights[id-1]/sum;
-    const z=id===42?last:at(s);
-    const turning=!flow.has(id);
-    if(turning) side=-side;
-    const slope=(terrain.center(Math.min(end,z+8))-terrain.center(Math.max(0,z-8)))/
-      Math.max(.001,Math.min(end,z+8)-Math.max(0,z-8));
-    const width=18+2*Math.sin(id*.51)**2;
-    const offset=turning?side*(width/2+2.1+2.2*Math.sin(id*.8)**2):0;
-    return {id,z,x:terrain.center(z)+offset,width,turning,estimated:true};
-  });
-  return gates.map(g=>({...g,heading:Math.atan(raceSpline(gates,end,g.z).slope)}));
+  return buildV4Gates(terrain);
 }

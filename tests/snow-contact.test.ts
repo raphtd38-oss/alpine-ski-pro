@@ -44,6 +44,10 @@ describe("competition ski-to-snow contact", () => {
     expect(crashSnowEnergy(0)).toBeGreaterThan(1.5);
     expect(crashSnowEnergy(.7)).toBeGreaterThan(crashSnowEnergy(1.4));
     expect(crashSnowEnergy(2.2)).toBe(0);
+    expect(crashSnowEnergy(2.5,10,.8,.9)).toBeGreaterThan(crashSnowEnergy(2.5,10,.8,0));
+    expect(crashSnowEnergy(.2,0,.8)).toBe(0);
+    expect(crashSnowEnergy(2.8,12,.8)).toBeGreaterThan(0);
+    expect(crashSnowEnergy(.2,20,1)).toBeGreaterThan(crashSnowEnergy(.2,10,.5));
   });
   it("both skis remain aligned with direction of travel, inside tip slightly freer", () => {
     const poser = new SuperGCompetitionPose();
@@ -61,5 +65,22 @@ describe("competition ski-to-snow contact", () => {
     expect(Math.abs(pose!.rightFoot.yawOffsetDeg)).toBeLessThanOrEqual(6);
     expect(pose!.leftFoot.foreAftM).toBeLessThan(0);
     expect(pose!.leftFoot.releaseLiftM).toBeGreaterThanOrEqual(0);
+  });
+});
+
+import { bodySlideQuad } from "../src/game/snow";
+import { bodySnowVelocity } from "../src/game/snow-contact";
+describe("fallen body snow displacement",()=>{
+  it("uses a broad trace perpendicular to travel instead of torso heading",()=>{
+    const a={x:0,z:0,heading:1.9},b={x:0,z:1,heading:-1.5};
+    const q=bodySlideQuad(a,b,.30,(x,z)=>x*.1-z*.2);
+    expect(q).toHaveLength(12);expect(q[0]).toBeCloseTo(-.3);expect(q[3]).toBeCloseTo(.3);
+    for(let i=0;i<12;i+=3)expect(q[i+1]).toBeCloseTo(q[i]*.1-q[i+2]*.2+.024);
+    expect(bodySlideQuad(a,a,.3,()=>0)).toEqual([]);
+  });
+  it("powder trails the slide direction and ceases when stationary",()=>{
+    expect(bodySnowVelocity(10,0,.5,.5,1).x).toBeLessThan(0);
+    expect(bodySnowVelocity(0,-10,.5,.5,1).z).toBeGreaterThan(0);
+    expect(bodySnowVelocity(0,0,.5,.5,1)).toEqual({x:0,y:0,z:0});
   });
 });

@@ -113,3 +113,27 @@ describe('120Hz force telemetry',()=>{
     expect(replayAt([{...a,edgeLeft:undefined},{...b,edgeLeft:undefined}],10.5)!.edgeLeft).toBeUndefined();
   });
 });
+
+// Actual bind hierarchy, not synthetic capsule primitives. Covers the persistent
+// fall adapter, not mesh-level collision or a physical articulated ragdoll.
+describe("V4 major-fall terrain clearance on the actual 25-bone hierarchy",()=>{
+  for(const cause of ["banner","pole","edge","landing","boundary"] as const)it(`keeps ${cause} fall bones and skis above snow`,()=>{
+    for(const side of [-1,1]){
+      const d=new SuperGRacePoseDirector(actorFromActualGLB(),EQUIPMENT.SG,true);
+      for(const elapsed of [.25,.65,1.3,3.8]){
+        const f:Frame={...fixture(0),fallen:3.15,crashCause:cause,gateCrashElapsed:elapsed,
+          gateCrashSide:side,gateCrashSeverity:.85,crashTravelHeading:.3,pressure:0,
+          edgeLeft:0,edgeRight:0,normalForceLeft:0,normalForceRight:0};
+        d.update(f,COURSES.SG,1/60);
+        const p=d.getDiagnostics()!;
+        expect(p.crashClearance,JSON.stringify({cause,side,elapsed})).toBeDefined();
+        const q=p.crashClearance!;
+        expect(q.bodyM,JSON.stringify({cause,side,elapsed,q})).toBeGreaterThanOrEqual(-.02);
+        expect(q.skiM,JSON.stringify({cause,side,elapsed,q})).toBeGreaterThanOrEqual(-.02);
+        expect(q.rootLiftM).toBeLessThanOrEqual(.60);
+        expect(p.segmentErrorM).toBeLessThan(.002);
+        expect(p.boneScaleError).toBeLessThan(.002);
+      }
+    }
+  });
+});

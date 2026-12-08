@@ -45,9 +45,9 @@ export async function configureVenetoCourse(base: URL) {
   const c=COURSES.SG;
   c.length=terrain.finishZ; // projected station, NOT the FIS course length
   c.grade=635/c.length;
-  c.width=82;
-  c.subtitle="MNT Veneto 5 m · axe OSM estimé · 43 portes reconstituées";
+  c.width=76;
   c.gates=estimatedVenetoGates(terrain);
+  c.subtitle=`V4 · MNT Veneto 5 m préparé · ${c.gates.length} portes adaptées au relief`;
 }
 
 /** Same height field for visible snow, slope normals, physics, jumps and snow dye.

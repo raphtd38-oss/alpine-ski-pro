@@ -3,8 +3,25 @@ import type { Discipline, Frame, Result } from "./types";
 const PROFILE_KEY = "alpine-ski-pro:cortina-2026:profil-v1";
 const VENETO_V1_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v1";
 const VENETO_V2_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v2";
+const VENETO_V4_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v4";
 let KEY = PROFILE_KEY;
-export function useVenetoProgressNamespace() { KEY = VENETO_V2_KEY; }
+let priorTimingKey: string | null = null;
+/** The new V4 layout already isolates its first timing system. Synthetic or
+ * historical layouts receive an independent timing archive as well. */
+export function useFinishTimingNamespace() {
+  if(KEY===VENETO_V4_KEY || priorTimingKey!==null) return;
+  priorTimingKey=KEY; KEY += ":finish-v4";
+}
+/** Opt in only when the V4 course is active, not for the historical layout. */
+export function useVenetoProgressNamespace(layout: "v2" | "v4" = "v2") {
+  priorTimingKey=null;
+  KEY = layout === "v4" ? VENETO_V4_KEY : VENETO_V2_KEY;
+}
+function previousVenetoSave(): string | null {
+  return (priorTimingKey ? localStorage.getItem(priorTimingKey) : null)
+    ?? (KEY === VENETO_V4_KEY ? localStorage.getItem(VENETO_V2_KEY) : null)
+    ?? localStorage.getItem(VENETO_V1_KEY) ?? localStorage.getItem(PROFILE_KEY);
+}
 const PREVIOUS_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v3";
 const OLDER_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v2";
 const PREVIOUS_CORTINA_KEY = "alpine-ski-pro:cortina-2026:v1";
@@ -79,7 +96,7 @@ export class Progress {
     try {
       const raw = localStorage.getItem(KEY);
       const fromOldCourse = !raw;
-      const source = raw ?? (KEY !== PROFILE_KEY ? localStorage.getItem(VENETO_V1_KEY) ?? localStorage.getItem(PROFILE_KEY) : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ??
+      const source = raw ?? (KEY !== PROFILE_KEY ? previousVenetoSave() : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ??
         localStorage.getItem(OLDER_LAYOUT_KEY) ?? localStorage.getItem(PREVIOUS_CORTINA_KEY) ?? localStorage.getItem(LEGACY_KEY);
       if (source) {
         const d = JSON.parse(source);
@@ -158,7 +175,7 @@ export class Progress {
   }
   previousLayoutBest(course: Discipline): number | undefined {
     try {
-      const raw = (KEY !== PROFILE_KEY ? localStorage.getItem(VENETO_V1_KEY) ?? localStorage.getItem(PROFILE_KEY) : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ?? localStorage.getItem(OLDER_LAYOUT_KEY);
+      const raw = (KEY !== PROFILE_KEY ? previousVenetoSave() : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ?? localStorage.getItem(OLDER_LAYOUT_KEY);
       const rows = raw && JSON.parse(raw).records?.[course];
       if (Array.isArray(rows)) {
         const times = rows.filter(validResult).map(r => r.time);

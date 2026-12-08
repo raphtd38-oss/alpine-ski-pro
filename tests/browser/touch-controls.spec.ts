@@ -23,8 +23,15 @@ async function touchDriver(page: Page) {
 }
 
 test("touch steering and braking survive independent releases and rotation", async ({ page }) => {
-  await page.evaluate(() => (window as any).__ski.step(1450,
-    { steer: 0, tuck: false, brake: false, jump: false }));
+  await page.evaluate(() => {
+    const game = (window as any).__ski;
+    // Keep real touch events and layout updates live while holding race position
+    // constant. Slow renderers would otherwise coast into a gate and trigger DNF
+    // while Playwright measures or rotates the viewport.
+    game.freezeSimulation(true);
+    game.step(1450, { steer: 0, tuck: false, brake: false, jump: false });
+    if (game.getState().phase !== "racing") throw Error("Touch test must start during the race");
+  });
   const { contact, touch } = await touchDriver(page);
   const controls = () => page.evaluate(() => (window as any).__ski.getControls());
 
