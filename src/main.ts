@@ -40,7 +40,7 @@ async function boot() {
   const terrainMode=new URLSearchParams(location.search).get("terrain");
   if(terrainMode==="veneto" || (import.meta.env.PROD && terrainMode!=="profile")) {
     await configureVenetoCourse(new URL("terrain/",new URL(import.meta.env.BASE_URL,document.baseURI)));
-    useVenetoProgressNamespace();
+    useVenetoProgressNamespace("v4");
   }
   let inspecting = false;
   const settings = readSettings();
