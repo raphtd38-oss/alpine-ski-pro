@@ -172,7 +172,12 @@ export function finishPassageValid(previous:PoseState,next:PoseState,c:Course):b
   return Math.abs(previous.x+(next.x-previous.x)*f-g.x)<=g.half-.16;
 }
 export function finishRunoutControls(s:PoseState,c:Course,elapsed:number) {
-  const target=Math.atan2(finishGeometry(c).x-s.x,Math.max(14,Math.hypot(s.vx,s.vz)*1.5));
-  const steer=clamp(Math.atan2(Math.sin(target-s.heading),Math.cos(target-s.heading))*1.6,-.65,.65);
+  const g=finishGeometry(c);
+  const speed=Math.hypot(s.vx,s.vz);
+  // Anticipate lateral drift during braking rather than steering only
+  // toward the current centre. Keep the requested turn inside the arena.
+  const projectedX=s.x+s.vx*Math.min(2.2,speed/8);
+  const target=Math.atan2(g.x-projectedX,Math.max(7,speed*.85));
+  const steer=clamp(Math.atan2(Math.sin(target-s.heading),Math.cos(target-s.heading))*2.2,-1,1);
   return {steer,tuck:false,brake:elapsed>=.18,jump:false};
 }

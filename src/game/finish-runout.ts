@@ -12,11 +12,16 @@ export function finishStanding(result:Result, records:readonly Result[], trainin
 }
 /** Same race surface solver, followed by static snow friction only at walking
  * pace and on a sufficiently gentle slope. Never zero race-speed momentum. */
+export function canHoldFinishSlope(gx:number,gz:number,grip:number,ice:number){
+  // Engaged steel edges can hold a larger grade than flat sliding bases.
+  // Conservative effective static coefficient, reduced on ice.
+  return Math.hypot(gx,gz)<=.48*clamp(grip,.55,1.15)*(1-.35*clamp(ice,0,1));
+}
 export function stepFinishRunout(s:SkierState,c:Course,e:Equipment,dt:number,elapsed:number,grip=1,ice=0,depth=0){
-  if(elapsed>=.18 && s.height<=.005 && Math.hypot(s.vx,s.vz)<1.15){
+  if(elapsed>=.18 && s.height<=.005 && Math.hypot(s.vx,s.vz)<.85 && s.fallen<=0){
     const [gx,gz]=gradient(s.x,s.z,c);
-    if(Math.hypot(gx,gz)<.21*Math.max(.55,grip)){
-      s.vx=0;s.vz=0;s.slip=0;s.skid=0;s.chatter=0;
+    if(canHoldFinishSlope(gx,gz,grip,ice)){
+      s.vx=0;s.vz=0;s.slip=0;s.skid=0;s.chatter=0;s.yawRate=0;s.lateralAcceleration=0;
       return true;
     }
   }

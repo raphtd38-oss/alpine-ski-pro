@@ -1,7 +1,7 @@
 import { describe,it,expect } from "vitest";
 import { COURSES,EQUIPMENT } from "../src/game/course";
 import { initialState,FIXED_DT } from "../src/game/physics";
-import { stepFinishRunout,finishStanding,finishReactionAmount } from "../src/game/finish-runout";
+import { stepFinishRunout,finishStanding,finishReactionAmount,canHoldFinishSlope } from "../src/game/finish-runout";
 import type { Result } from "../src/game/types";
 describe("V4 finish runout",()=>{
   for(const speed of [12,24,36,45]) it("stops through physics from "+speed+" m/s",()=>{
@@ -16,6 +16,11 @@ describe("V4 finish runout",()=>{
     expect(s.z-c.length).toBeLessThan(118);
     expect(Math.hypot(s.vx,s.vz)).toBe(0);
     expect(Math.abs(s.x)).toBeLessThan(12);
+  });
+  it("holds moderate crossfall with engaged edges but not steep icy slopes",()=>{
+    expect(canHoldFinishSlope(.28,.08,1,0)).toBe(true);
+    expect(canHoldFinishSlope(.55,.1,1,0)).toBe(false);
+    expect(canHoldFinishSlope(.28,.08,.65,1)).toBe(false);
   });
   const result=(time:number,valid=true):Result=>({time,valid,missed:0,splits:[],course:"SG",equipment:"SG",date:"2026-12-07"});
   it("uses only genuine local ranked times and distinguishes DSQ and training",()=>{
