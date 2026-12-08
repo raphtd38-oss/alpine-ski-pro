@@ -234,6 +234,12 @@ export class WorldCupStartCompound {
       "ALPINE SKI PRO","#14254e");
     this.box("Small understated start tent event plaque",
       2.37,h(2.37,b)+2.71,b+.091,1.92,.35,.022,plaque.m);
+    const startSign=this.panel("Cortina start doorway sign","START / SG","#ecf3f6");
+    this.box("Clearly marked start lane header",0,h(0,b)+3.045,b+.22,
+      2.12,.25,.025,startSign.m);
+    const queueSign=this.panel("Queue accreditation sign","ATHLETES","#14254e");
+    this.box("Queue accreditation panel",-2.5,h(-2.5,b)+2.72,b+.091,
+      1.75,.34,.023,queueSign.m);
     // The indoor tent needs a gentle cool fill: the previous capture had
     // athletes against entirely black walls despite the open doorway.
     const fill=new pc.Entity("Subtle cool interior athlete fill");
@@ -303,6 +309,15 @@ export class WorldCupStartCompound {
       x,top+.48,z+.34,.20,.17,.23,glass);
     // Short red protective panels flank but do not cross the skier's lane.
     const red=this.mat("Safety barrier red technical webbing","#ae3340",0,.19);
+    const white=this.mat("White event textile","#eef3ef",0,.14);
+    const green=this.mat("Italian flag green","#19834b",0,.16);
+    for(const side of [-1,1]){
+      const x=side*4.38,z=b-.55,y=this.h(x,z);
+      this.rod("Event flag mast",new pc.Vec3(x,y,z),new pc.Vec3(x,y+3.45,z),.023,silver);
+      for(const [i,m] of [green,white,red].entries())
+        this.box("Italian tricolour fabric "+i,x+side*(.14+i*.20),y+3.04,z,
+          .20,.50,.016,m);
+    }
     for(const side of [-1,1]){
       const bx=side*4.55;
       this.box("Compact red start barrier screen",
@@ -399,8 +414,8 @@ export class WorldCupStartCompound {
       const part=rig.findByName(garment);
       // No SUIT, TIE or FORMAL SHOES should ever render in a ski race.
       // Real face, hair and exposed hands keep the character human.
-      if(part)part.enabled=garment==="Outfit_formal"||
-        garment==="Skin_formal"||garment==="Shoes";
+      if(part)part.enabled=garment==="Top_tee"||
+        garment==="Skin_tee"||garment==="Trousers"||garment==="Shoes";
     }
     // Keep the true skinned sleeves, legs, fabric folds and anatomy:
     // the former rigid tubular ski arms looked like an inflated mannequin.
@@ -410,7 +425,7 @@ export class WorldCupStartCompound {
     // Formal suit GLB has separate torso and sleeve surfaces: the
     // Skin_formal material was still visibly RED on the arms. Recolour BOTH
     // skinned layers to the same dark technical outerwear, keeping face/hair.
-    for(const garment of ["Outfit_formal","Skin_formal"]){
+    for(const garment of ["Top_tee","Skin_tee","Trousers","Shoes"]){
       const originalCoat=rig.findByName(garment) as pc.Entity|null;
       if(!originalCoat)continue;
       for(const renderer of originalCoat.findComponents("render"))
@@ -426,6 +441,8 @@ export class WorldCupStartCompound {
             role==="referee"?.45:phase===1?.23:.29,
             role==="referee"?.23:phase===1?.34:.39,
             role==="referee"?.27:phase===1?.40:.45);
+          if(garment==="Trousers" || garment==="Shoes")
+            winterMaterial.diffuse.set(.075,.095,.115);
           winterMaterial.gloss=.09;
           winterMaterial.useMetalness=false;
           winterMaterial.update();
@@ -433,8 +450,8 @@ export class WorldCupStartCompound {
           this.materials.push(winterMaterial);
         }
     }
-    // The fitted outer parka hides all formal lapels, collar and tie.
-    // It moves with the real 80-bone human rather than giant cylinders.
+    // Formal outfit is disabled rather than merely recolored. The tee
+    // underlayer is covered by the fitted technical shell and gaiters.
 
     const winter=addRealSkiWinterUniform(
       this.app,rig,role,phase);

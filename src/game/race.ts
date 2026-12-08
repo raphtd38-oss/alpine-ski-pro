@@ -42,10 +42,10 @@ export class Race {
   ) {
     this.gateStatus = course.gates.map(() => "pending");
   }
-  start() {
+  start(skipFilm = false) {
     // One continuous 10-second broadcast; not 3 seconds of slowed gestures.
     this.countdown = this.course.id === "SG"
-      ? SUPER_G_START_FILM_SECONDS : 3;
+      ? (skipFilm ? 3 : SUPER_G_START_FILM_SECONDS) : 3;
     this.phase = "countdown";
     this.startGateOpened = this.course.id !== "SG";
     this.launchTime = 0;
@@ -75,7 +75,7 @@ export class Race {
 
   tickCountdown(dt: number) {
     this.countdown -= dt;
-    if (this.countdown <= 0) {
+    if (this.countdown <= 1e-9) {
       this.phase = "racing";
       this.countdown = 0;
     }
