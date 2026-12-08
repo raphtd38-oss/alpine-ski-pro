@@ -11,9 +11,14 @@ for (const quality of ["low","medium","high","ultra"] as const) {
     await page.goto("/?terrain=veneto&quality="+quality+"&renderer=webgl2&racer=mobile&lighting=daylight");
     await expect(page.locator("#loading")).toHaveCount(0,{timeout:120000});
     const course=await page.evaluate(()=>(window as any).__ski.getCourse());
-    expect(course.gates).toHaveLength(43);
+    // The V4 race line deliberately uses 32 gates on the measured terrain.
+    // Preserve ten evenly spaced visual checks, including first and last.
+    expect(course.gates).toHaveLength(32);
     await page.evaluate(()=>(window as any).__ski.start());
-    const indices=quality==="medium"?[0,4,8,12,16,20,25,30,35,42]:[20];
+    const last=course.gates.length-1;
+    const indices=quality==="medium"
+      ? Array.from({length:10},(_,i)=>Math.round(i*last/9))
+      : [Math.round(last/2)];
     const report=[];
     for(const i of indices){
       await page.evaluate((i)=>{
