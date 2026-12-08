@@ -34,7 +34,12 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
     for(let n=0;n<gates.length;n++){
       const k=pass%2===0?n:gates.length-1-n;
       const g=gates[k],i=k+1,heading=g.heading!;
-      const maxOffset=g.width*.34;
+      // In an unusually sharp narrow reversal, retain more tolerance for
+      // the finite edge transition and lateral tracking error at the apex.
+      // Other gates keep the proven racing-line optimization.
+      const prev=gates[k-1],next=gates[k+1];
+      const reversal=prev&&next?Math.abs(Math.atan2(g.x-prev.x,g.z-prev.z)-Math.atan2(next.x-g.x,next.z-g.z)):0;
+      const maxOffset=g.width*(g.width<=8&&reversal>1.35?.13:.34);
       const old=offsets[k];
       let best=old,bestCost=Infinity;
       const set=(offset:number)=>{points[i]={x:g.x+Math.cos(heading)*offset,z:g.z-Math.sin(heading)*offset};};
