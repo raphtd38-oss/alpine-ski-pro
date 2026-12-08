@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { AnatomicalSecondary } from "./anatomical-secondary";
 import type { Course, Equipment, Frame } from "../game/types";
 import { terrainHeight, gradient } from "../game/course";
 import { shape, material, meshEntity } from "./geometry";
@@ -38,6 +39,7 @@ export class Athlete {
   ownedMaterials: pc.StandardMaterial[] = [];
   ownedTextures: pc.Texture[] = [];
   /** Connected 25-bone racer owns its own 3D carving solver. Ghost/fallback unchanged. */
+  private anatomicalSecondary: AnatomicalSecondary;
   private competitionDirector: SuperGRacePoseDirector | null = null;
   /** Contact projection of the actual rendered skis, for matching snow trails. */
   getSkiContacts() {
@@ -62,6 +64,7 @@ export class Athlete {
       asset.resource as pc.ContainerResource
     ).instantiateRenderEntity();
     this.root.addChild(this.rig);
+    this.anatomicalSecondary = new AnatomicalSecondary(this.rig);
     this.isSeamless = !!this.rig.findByName("ONE seamless fused skinned athlete body") &&
       !!this.rig.findByName("LeftUpLeg") && !!this.rig.findByName("RightFoot");
     if (this.isSeamless) {
@@ -124,7 +127,9 @@ export class Athlete {
       0.65,
     );
 
-    if (!ghost) {
+    // The seamless model has its own textured skis and bindings. Do not
+    // allocate an unused procedural topsheet (including mipmaps) for it.
+    if (!ghost && !this.isSeamless) {
       const canvas = document.createElement("canvas");
       canvas.width = 128;
       canvas.height = 512;
@@ -181,6 +186,9 @@ export class Athlete {
       // LeftFoot/RightFoot. Keep legacy ski geometry only for the old rig.
       e.enabled = !this.isSeamless;
       this.skis.push(e);
+      // Preserve the public ski slots, but only allocate GPU geometry for
+      // the classic rig. The continuous rig uses its actual GLB foot sockets.
+      if (!this.isSeamless) {
       const p: number[] = [],
         indices: number[] = [],
         uv: number[] = [];
@@ -226,6 +234,7 @@ export class Athlete {
       );
       shape(e, "box", "Binding toe", [0, 0.1, 0.15], [0.09, 0.07, 0.1], base);
       e.setLocalPosition(side * 0.16, 0, 0.02);
+      }
       const pole = equipment.id === "SG"
         ? new pc.Entity("Super-G curved carbon pole")
         : shape(
@@ -257,6 +266,29 @@ export class Athlete {
           v,t,base,undefined,uv);
       }
       this.poles.push(pole);
+      // Closed webbing loop, attached to the existing grip frame. It has no
+      // physical constraint and never modifies pole IK, length or ground contact.
+      if(equipment.id==="SG" && this.rig.findByName("V4 helmet chin strap 1")){
+        const v:number[]=[],tri:number[]=[],uv:number[]=[];
+        const cy=PRO_POLE.shaftLength/2-.052;
+        const count=32;
+        for(let i=0;i<=count;i++){
+          const a=i/count*Math.PI*2;
+          const cx=side*(.018+.046*(1-Math.cos(a)));
+          const y=cy-.056*Math.sin(a);
+          for(let k=0;k<4;k++){
+            const wide=k===0||k===3?-.006:.006;
+            const thick=k<2?-.0014:.0014;
+            v.push(cx+side*Math.cos(a)*wide,y+Math.sin(a)*wide,.006+thick);
+            uv.push(i/count,k/3);
+          }
+          if(i)for(let k=0;k<4;k++){
+            const p=(i-1)*4+k,q=(i-1)*4+(k+1)%4,r=i*4+k,s=i*4+(k+1)%4;
+            tri.push(p,q,r,q,s,r);
+          }
+        }
+        meshEntity(app.graphicsDevice,pole,"V4 speed pole wrist webbing",v,tri,poleGrip,undefined,uv);
+      }
       // Speed-discipline poles: small basket, ergonomic grip, compact guard.
       // Large slalom hand shields would be wrong for a Super-G racer.
       shape(
@@ -332,7 +364,8 @@ export class Athlete {
       this.competitionDirector = new SuperGRacePoseDirector(this, equipment);
     }
   }
-  resetCompetitionPose() { this.competitionDirector?.reset(); }
+  resetCompetitionPose() { this.competitionDirector?.reset(); this.anatomicalSecondary.reset(); }
+  getAnatomicalControlCount() { return this.anatomicalSecondary.count; }
   getCompetitionDiagnostics(): SGDirectorDiagnostics | null {
     return this.competitionDirector?.getDiagnostics() ?? null;
   }
@@ -361,6 +394,7 @@ export class Athlete {
     // and tips need to retain their own world direction and edge angle.
     if (this.competitionDirector) {
       this.competitionDirector.update(f, c, dt);
+      this.anatomicalSecondary.update(f, dt);
       return;
     }
     const y = terrainHeight(f.x, f.z, c) + f.height;
@@ -402,6 +436,11 @@ export class Athlete {
     const finishReach = Math.max(0, Math.min(1,
       f.finishReach ?? f.finishGesture ?? 0));
     const finishPose = superGFinishGesture(finishReach);
+    const reaction=Math.max(0,Math.min(1,f.finishReaction??0))*(f.fallen>0?0:1);
+    const leader=f.finishMood==="leader"?reaction:0;
+    const satisfied=f.finishMood==="satisfied"?reaction:0;
+    const disappointed=f.finishMood==="disappointed"?reaction:0;
+    const boardLook=(f.finishLookYaw??0)*reaction;
     const landing = Math.max(0, Math.min(1, f.landingShock ?? 0));
     const airborne = Math.max(0, Math.min(1, f.height * 1.4));
     const carvePose = superGEdgePose(edge, load, f.skid ?? 0, airborne);
@@ -475,7 +514,7 @@ export class Athlete {
     const pushCycle = launchExtension * (1 - Math.min(1, Math.abs(edge)));
     j.Spine?.setLocalEulerAngles(
       pitchSign * (10 + tuck * 27 + startPush * 23 + startBrace * 11 -
-        airborne * 7 + finishReach * 23),
+        airborne * 7 + finishReach * 23 - leader*6 + disappointed*12),
       edge * -4 + this.visualImpact * 6,
       -edge * (18 + outsidePressure * 8) -
         Math.sign(edge) * carvePose.pelvicAngle * 0.40,
@@ -485,13 +524,13 @@ export class Athlete {
     j.Chest?.setLocalEulerAngles(
       pitchSign * (5 + tuck * 12 + this.visualImpact * 5 +
         finishReach * 10),
-      this.visualUpperBody, edge * (12 - load * 2) +
+      this.visualUpperBody + boardLook*.22, edge * (12 - load * 2) +
         Math.sign(edge) * carvePose.pelvicAngle * 0.18 + shake * 90,
     );
     j.Head?.setLocalEulerAngles(
       pitchSign * (-12 - tuck * 23 + this.visualImpact * 3 -
-        startPush * 12 + finishReach * 9),
-      edge * 7 - this.visualImpact * 3,
+        startPush * 12 + finishReach * 9 + disappointed*16 - leader*7),
+      edge * 7 - this.visualImpact * 3 + boardLook*.78,
       edge * 3 - Math.sign(edge) * carvePose.headCounterAngle - shake * 80,
     );
     j.Pelvis?.setLocalEulerAngles(0, edge * 2,
@@ -561,11 +600,11 @@ export class Athlete {
         pitchSign * (-tuck * 15 +
           Math.sin(f.t * 2.3 + i) * Math.abs(edge) * 2 -
           activePlant * 8 + shoulderWrap + pushStroke -
-          (i === 1 ? 35 : 6) * finishPose.armReach),
+          (i === 1 ? 35 : 6) * finishPose.armReach - leader*(i===1?73:25) - satisfied*(i===1?28:4)),
         -edge * 3,
         (i === 0 ? -1 : 1) *
           (6 + Math.abs(edge) * 8 + (f.skid ?? 0) * 5 - tuck * 2 +
-            (i === 0 ? 10 : 0) * finishPose.armReach),
+            (i === 0 ? 10 : 0) * finishPose.armReach + leader*(i===1?35:18)),
       );
       j[side + "UpperArm"]?.setLocalEulerAngles(
         pitchSign * (-tuck * 20 -
@@ -576,7 +615,7 @@ export class Athlete {
       );
       j[side + "Elbow"]?.setLocalEulerAngles(
         pitchSign * (-tuck * 36 - activePlant * 7 +
-          startPush * (21 + pushCycle * 26) + reachingHand * 56),
+          startPush * (21 + pushCycle * 26) + reachingHand * 56 - leader*22 - satisfied*12),
         0, 0,
       );
       j[side + "Wrist"]?.setLocalEulerAngles(
@@ -684,6 +723,7 @@ export class Athlete {
       0, this.isSeamless ? 180 : 0, this.visualFall * 76,
     );
     this.rig.setLocalPosition(0, this.visualFall * 0.15, 0);
+    this.anatomicalSecondary.update(f, dt);
   }
   destroy() {
     this.root.destroy();

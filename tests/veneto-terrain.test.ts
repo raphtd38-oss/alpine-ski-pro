@@ -1,3 +1,4 @@
+import { buildV4Gates, gateSpacing, steepApexRelief } from "../src/game/course-v4";
 import { raceSpline, measuredRacingTargets } from "../src/game/race-spline";
 import { gateCrossing, gateLocal, gateWorld } from "../src/game/gate-frame";
 import { detectBannerContact } from "../src/game/banner-contact";
@@ -96,13 +97,51 @@ describe("Native Veneto geometry",()=>{
     const bad=values.slice();bad[4]=NaN;
     expect(()=>new VenetoTerrain(meta,bad)).toThrow();
   });
-  it("keeps all 43 estimated gate groups distinct, 39 directional",()=>{
-    const terrain=new VenetoTerrain(meta,values), gates=estimatedVenetoGates(terrain);
-    expect(gates).toHaveLength(43);
-    expect(gates.filter(g=>g.turning)).toHaveLength(39);
-    expect(gates.every(g=>g.estimated)).toBe(true);
-    expect(gates.every(g=>g.width>=18&&g.width<=27)).toBe(true);
-    expect(gates.every((g,i)=>!i||g.z>gates[i-1].z)).toBe(true);
-    expect(gates.filter(g=>g.turning).every(g=>Math.abs(g.x-terrain.center(g.z))>g.width/2)).toBe(true);
+  it("sets an adaptive number of oriented narrow gates on a schematic 2105m test corridor",()=>{
+    const terrain={finishZ:2105,center:(z:number)=>40*Math.sin(z/2105*2*Math.PI),height:(x:number,z:number)=>-z*.30+x*.04};
+    const gates=buildV4Gates(terrain);
+    expect(gates).toHaveLength(34);
+    expect(gates.filter(g=>g.turning)).toHaveLength(gates.length-4);
+    expect(gates.every(g=>g.width>=6&&g.width<=8&&Number.isFinite(g.heading))).toBe(true);
+    for(const [i,g] of gates.entries()){
+      expect(Math.abs(g.x-terrain.center(g.z))).toBeLessThan(25);
+      if(i)expect(g.z-gates[i-1].z).toBeGreaterThanOrEqual(43-1e-8);
+    }
+    expect(gateSpacing(gates).slice(1).every(g=>g.turningPoleDistanceM!>=25)).toBe(true);
+    const gaps=gates.slice(1).map((g,i)=>Math.hypot(g.x-gates[i].x,g.z-gates[i].z,terrain.height(g.x,g.z)-terrain.height(gates[i].x,gates[i].z)));
+    expect(Math.min(...gaps)).toBeGreaterThan(50);
+    expect(gaps.reduce((a,b)=>a+b,0)/gaps.length).toBeGreaterThan(60);
+    // Prevent the regression: gate count alone doesn't prove a turning course.
+    const offsets=gates.map(g=>g.x-terrain.center(g.z));
+    expect(offsets.filter(x=>x>=7).length).toBeGreaterThanOrEqual(10);
+    expect(offsets.filter(x=>x<=-7).length).toBeGreaterThanOrEqual(10);
+    expect(offsets.slice(1).filter((x,i)=>Math.abs(x-offsets[i])>=15).length).toBeGreaterThanOrEqual(15);
+    const slopes=gates.slice(1).map((g,i)=>(g.x-gates[i].x)/(g.z-gates[i].z));
+    expect(slopes.slice(1).filter((x,i)=>x*slopes[i]<0&&Math.abs(x-slopes[i])>.2).length).toBeGreaterThanOrEqual(12);
+  });
+  it("relieves a steep near-right-angle apex without widening or eliminating the turn",()=>{
+    const a={id:7,x:-18.65,z:420.81,width:6.77};
+    const g={id:8,x:60.24,z:464.78,width:7.17};
+    const b={id:9,x:33.67,z:512.76,width:7.46};
+    expect(steepApexRelief(a,g,b,54.12,.385)).toBeCloseTo(58.24,8);
+    expect(steepApexRelief(a,g,b,54.12,.034)).toBe(g.x);
+    expect(g.width).toBe(7.17);
+    expect(steepApexRelief(a,g,{...b,x:120},54.12,.385)).toBe(g.x);
+  });
+  it("reduces gate count on a shorter corridor without sacrificing turn rhythm",()=>{
+    const terrain={finishZ:1754,center:(z:number)=>35*Math.sin(z/1754*2*Math.PI),height:(x:number,z:number)=>-z*.36+x*.04};
+    const gates=buildV4Gates(terrain);
+    expect(gates.length).toBeGreaterThanOrEqual(26);
+    expect(gates.length).toBeLessThan(34);
+    expect(gates.every((g,i)=>!i||g.z-gates[i-1].z>=43-1e-8)).toBe(true);
+    expect(gateSpacing(gates).slice(1).every(g=>g.turningPoleDistanceM!>=25)).toBe(true);
+    const offsets=gates.map(g=>g.x-terrain.center(g.z));
+    expect(offsets.filter(x=>x>=6).length).toBeGreaterThanOrEqual(8);
+    expect(offsets.filter(x=>x<=-6).length).toBeGreaterThanOrEqual(8);
+    expect(offsets.slice(1).filter((x,i)=>Math.abs(x-offsets[i])>=12).length).toBeGreaterThanOrEqual(12);
+  });
+  it("rejects a course too short for the adaptive safe Super-G set",()=>{
+    const terrain=new VenetoTerrain(meta,values);
+    expect(()=>estimatedVenetoGates(terrain)).toThrow(/too short/);
   });
 });

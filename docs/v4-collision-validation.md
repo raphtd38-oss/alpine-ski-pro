@@ -1,0 +1,3 @@
+# V4 collisions — draft validation
+
+Base: bb2b99aece0a04ada6061936576d29871734adb8. Existing fixed-step and skeletal render contracts retained; both athlete branches initially reference the same base. Gameplay threshold 30%, not a FIS rule. Major crashes latch until restart, with cause-specific procedural poses, retained inertia and a DNF result. No true articulated ragdoll yet. Future SL gate metadata disables textile detection and protects routine arm contacts; full SL rendering/course integration is outside this PR. Browser fixture initializes position/velocity only; actual solver must produce impact, screenshots and video. CI must pass before review. No claims of visual validation without artifacts. Ordinary gate misses retain existing race scoring.

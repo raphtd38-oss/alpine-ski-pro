@@ -83,10 +83,10 @@ describe("Cortina V1.16 wind sculpted snow does not break the race", () => {
       }
     }
   });
-  it("never moves a race gate, changes FIS-inspired course or banner threshold", () => {
+  it("keeps course geometry and the stricter V4 collision threshold", () => {
     expect(COURSES.SG.length).toBe(2105);
     expect(COURSES.SG.gates).toHaveLength(42);
-    expect(BANNER_CRASH_THRESHOLD).toBe(.45);
+    expect(BANNER_CRASH_THRESHOLD).toBe(.30); // V4 replaces the former .45 threshold.
     expect(Number.isFinite(courseCenterX(500,COURSES.SG))).toBe(true);
   });
 });

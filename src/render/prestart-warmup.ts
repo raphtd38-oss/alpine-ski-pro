@@ -46,7 +46,9 @@ export function prestartWarmup(startPhase:number | undefined):PrestartWarmup {
   // Deliberate breaths, two slow flexions and one shoulder turn. The former
   // 3.4 Hz "arm shaking" looked like glitching on a live TV closeup.
   const breath=.5+.5*Math.sin(elapsed*1.8);
-  const shake=Math.sin((elapsed-2.1)*2*Math.PI*.82);
+  const shake=Math.sin((elapsed-2.1)*2*Math.PI*.48);
+  const glove=pulse(elapsed,1.12,2.24,.31);
+  const poleSet=pulse(elapsed,8.52,9.82,.33);
   const bend=Math.pow(.5+.5*Math.sin(
     (elapsed-4.18)*2*Math.PI*.68),2);
   const rotate=Math.sin((elapsed-6.62)*2*Math.PI*.54);
@@ -67,13 +69,13 @@ export function prestartWarmup(startPhase:number | undefined):PrestartWarmup {
     headNodDeg:active?
       -3.0*breathing*breath+2.2*shoulders*rotate-1.8*ready:0,
     armOffsetY:active?[
-      .15*arms*(.5+.5*shake)+.042*shoulders*rotate,
-      .15*arms*(.5-.5*shake)-.042*shoulders*rotate,
+       .15*arms*(.5+.5*shake)+.042*shoulders*rotate+.09*glove-.055*poleSet,
+       .15*arms*(.5-.5*shake)-.042*shoulders*rotate+.035*glove-.055*poleSet,
     ] as const:[0,0],
     armForwardM:active?[
-      .048*breathing+.095*arms*(.5+.5*shake),
-      .048*breathing+.095*arms*(.5-.5*shake),
+       .048*breathing+.095*arms*(.5+.5*shake)+.05*glove+.035*poleSet,
+       .048*breathing+.095*arms*(.5-.5*shake)+.08*glove+.035*poleSet,
     ] as const:[0,0],
-    fistEnergy:active?arms*(.28+.72*Math.abs(shake)):0,
+    fistEnergy:active?Math.max(glove,arms*(.28+.72*Math.abs(shake))):0,
   };
 }

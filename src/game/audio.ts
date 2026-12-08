@@ -201,6 +201,13 @@ export class SkiAudio {
     this.applyMix(this.lastMix);
   }
 
+  /** Quiet wind on the ridge before GO; the race mix resumes at launch. */
+  startAmbience(active: boolean) {
+    if (!active || !this.ctx || !this.enabled) return;
+    this.fade(this.looped.wind?.gain, this.looped.wind ? .075 : 0, .18);
+    this.fade(this.voices.wind?.gain, this.looped.wind ? .02 : .055, .18);
+  }
+
   menu(active: boolean) {
     this.menuActive = active;
     this.fade(this.looped.menu?.gain, active ? 0.24 : 0, 0.35);

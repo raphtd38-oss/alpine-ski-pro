@@ -1,15 +1,105 @@
 import { test, expect } from "@playwright/test";
+import { writeFileSync, mkdirSync } from "node:fs";
 
 test.skip(process.env.VENETO_LIDAR !== "1", "Requires verified native Veneto asset");
+
+test("V4 course geometry and independent evidence",async ({page})=>{
+  await page.goto("/?terrain=veneto&quality=low&renderer=webgl2");
+  await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
+  const data=await page.evaluate(async()=>{
+    const api=(window as any).__ski,course=api.getCourse();
+    const path="/src/game/course.ts";
+    const {terrainHeight,courseCenterX}=await import(/* @vite-ignore */ path);
+    const rows=course.gates.map((g:any,i:number)=>{
+      const p=course.gates[i-1];
+      const pole=(q:any,side:number)=>({x:q.x+side*Math.cos(q.heading)*q.width/2,z:q.z-side*Math.sin(q.heading)*q.width/2});
+      const min=p?Math.min(...[-1,1].flatMap(a=>[-1,1].map(b=>{
+        const u=pole(p,a),v=pole(g,b);return Math.hypot(u.x-v.x,u.z-v.z);
+      }))):null;
+      const h=terrainHeight(g.x,g.z,course);
+      const centerGap3D=p?Math.hypot(g.x-p.x,g.z-p.z,h-terrainHeight(p.x,p.z,course)):null;
+      return {id:i+1,x:g.x,z:g.z,lateralOffset:g.x-courseCenterX(g.z,course),elevation:2195+h,width:g.width,headingDeg:g.heading*180/Math.PI,minPoleGap:min,centerGap3D,turning:g.turning,
+        grade:(terrainHeight(g.x,g.z-5,course)-terrainHeight(g.x,g.z+5,course))*10,
+        crossfall:(terrainHeight(g.x+3,g.z,course)-terrainHeight(g.x-3,g.z,course))*100/6};
+    });
+    const samples=Array.from({length:401},(_,i)=>{
+      const z=course.length*i/400,x=courseCenterX(z,course);
+      return {x,z,h:2195+terrainHeight(x,z,course)};
+    });
+    return {rows,samples,width:course.width,length:course.length};
+  });
+  const dir="test-results/v4-course";mkdirSync(dir,{recursive:true});
+  writeFileSync(dir+"/geometry.json",JSON.stringify(data,null,2));
+  writeFileSync(dir+"/gates.csv",["id,x_m,z_m,lateral_offset_m,elevation_m,width_m,heading_deg,min_pole_gap_m,center_gap_3d_m,turning,grade_pct,crossfall_pct",...data.rows.map((r:any)=>[r.id,r.x,r.z,r.lateralOffset,r.elevation,r.width,r.headingDeg,r.minPoleGap??"",r.centerGap3D??"",r.turning,r.grade,r.crossfall].join(","))].join("\n"));
+  const W=900,H=650;
+  const minX=Math.min(...data.samples.map((p:any)=>p.x))-data.width/2-15;
+  const maxX=Math.max(...data.samples.map((p:any)=>p.x))+data.width/2+15;
+  const scale=Math.min((W-100)/(maxX-minX),(H-100)/data.length);
+  const x=(v:number)=>W/2+(v-(minX+maxX)/2)*scale,z=(v:number)=>50+v*scale;
+  const path=(side:number)=>data.samples.map((p:any)=>x(p.x+side*data.width/2)+","+z(p.z)).join(" ");
+  const svg=(title:string,body:string)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><rect width="100%" height="100%" fill="#f3f6f9"/><text x="20" y="28" font-size="18" font-family="sans-serif">'+title+'</text>'+body+'</svg>';
+  const map=svg("Cortina V4 — plan en projection (axe OSM)",[-1,1].map(s=>'<polyline points="'+path(s)+'" fill="none" stroke="#2478b9" stroke-width="2"/>').join("")+
+    data.rows.map((r:any)=>{const a=r.headingDeg*Math.PI/180,dx=Math.cos(a)*r.width/2,dz=-Math.sin(a)*r.width/2;return '<line x1="'+x(r.x-dx)+'" y1="'+z(r.z-dz)+'" x2="'+x(r.x+dx)+'" y2="'+z(r.z+dz)+'" stroke="'+(r.id%2?"#cb3232":"#1565ba")+'" stroke-width="3"/><text x="'+(x(r.x)+9)+'" y="'+z(r.z)+'" font-size="9">'+r.id+'</text>';}).join(""));
+  writeFileSync(dir+"/map.svg",map);
+  const px=(v:number)=>60+v/data.length*790,py=(h:number)=>60+(2195-h)/635*520;
+  writeFileSync(dir+"/profile.svg",svg("Profil altimétrique V4 — altitude en mètres / station projetée",Array.from({length:7},(_,i)=>{const h=2195-i*100;return '<line x1="60" x2="850" y1="'+py(h)+'" y2="'+py(h)+'" stroke="#ccd4de"/><text x="8" y="'+(py(h)+4)+'" font-size="12">'+h+'</text>';}).join("")+
+    '<polyline points="'+data.samples.map((p:any)=>px(p.z)+","+py(p.h)).join(" ")+'" fill="none" stroke="#196f9f" stroke-width="3"/>'+data.rows.map((r:any)=>'<circle cx="'+px(r.z)+'" cy="'+py(r.elevation)+'" r="2" fill="#c33232"/>').join("")));
+  await page.evaluate(()=> (window as any).__ski.start());
+  for(const [name,fraction] of [["start",0],["schuss",.10],["delta",.31],["curvone",.45],["scarpadon",.55],["rumerlo",.83],["finish",1]] as const){
+    const index=Math.round(fraction*(data.rows.length-1));
+    await page.evaluate(i=>{const api=(window as any).__ski,g=api.getCourse().gates[i];api.inspectScenery({...api.getState(),x:g.x,z:g.z,t:0,heading:g.heading,edge:0,height:0,tuck:0,fallen:0});},index);
+    await page.waitForTimeout(300);
+    await page.screenshot({path:dir+"/"+name+".png"});
+  }
+  await page.evaluate(()=> (window as any).__ski.inspectScenery(null));
+  // Three complete attempts with the same physics and independent speed settings.
+  const results=await page.evaluate(async()=>{
+    const api=(window as any).__ski,path="/src/game/race-line-driver.ts";
+    const {raceLineControls}=await import(/* @vite-ignore */ path);
+    const runs=[];
+    for(const style of ["reference","cautious","fast"]){
+      api.start();api.freezeSimulation(true);const c=api.getCourse(),turns=[];
+      for(let i=0;i<50000;i++){
+        const s=api.getState();if(s.phase==="finished")break;
+        const ctrl=raceLineControls(s,c,s.gate);
+        const speed=Math.hypot(s.vx,s.vz);
+        if(style==="cautious"&&speed>22){ctrl.tuck=false;ctrl.brake=true;}
+        if(style==="fast"&&speed<27&&!ctrl.brake&&Math.abs(ctrl.steer)<.5)ctrl.tuck=true;
+        api.step(1,{...ctrl,jump:false});const after=api.getState();
+        if(after.gate>s.gate)turns.push({gate:s.gate+1,missed:after.missed>s.missed,speedKmh:speed*3.6,height:s.height,edge:s.edge,x:s.x,z:s.z,fallen:s.fallen});
+      }
+      runs.push({style,state:api.getState(),turns});api.freezeSimulation(false);
+    }
+    return runs;
+  });
+  writeFileSync(dir+"/descents.json",JSON.stringify(results,null,2));
+  await test.info().attach("V4 descent results",{body:JSON.stringify(results,null,2),contentType:"application/json"});
+  expect(data.rows.length).toBeGreaterThanOrEqual(26);
+  expect(data.rows.length).toBeLessThanOrEqual(34);
+  expect(data.rows.slice(1).every((r:any,i:number)=>r.z-data.rows[i].z>=43-1e-8)).toBe(true);
+  expect(data.rows.filter((r:any)=>r.lateralOffset>=6).length).toBeGreaterThanOrEqual(8);
+  expect(data.rows.filter((r:any)=>r.lateralOffset<=-6).length).toBeGreaterThanOrEqual(8);
+  expect(data.rows.slice(1).filter((r:any,i:number)=>Math.abs(r.lateralOffset-data.rows[i].lateralOffset)>=12).length).toBeGreaterThanOrEqual(12);
+  expect(data.rows.every((r:any)=>r.width>=6&&r.width<=8&&(r.minPoleGap===null||r.minPoleGap>=25))).toBe(true);
+  expect(results.every((r:any)=>r.state.phase==="finished"&&r.state.gate===data.rows.length)).toBe(true);
+  expect(results.some((r:any)=>r.state.missed===0)).toBe(true);
+});
+
 test("measured course: descent, natural flight, landing and timed runout", async ({page})=>{
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto("/?terrain=veneto&quality=low&renderer=webgl2");
   await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
   const course=await page.evaluate(()=> (window as any).__ski.getCourse());
-  expect(course.gates).toHaveLength(43);
-  expect(course.width).toBe(82);
-  expect(course.gates.every((g:any)=>g.width>=18&&Number.isFinite(g.heading))).toBe(true);
+  expect(course.gates.length).toBeGreaterThanOrEqual(26);
+  expect(course.gates.length).toBeLessThanOrEqual(34);
+  expect(course.width).toBe(76);
+  expect(course.gates.every((g:any)=>g.width>=6&&g.width<=8&&Number.isFinite(g.heading))).toBe(true);
+  for(let i=1;i<course.gates.length;i++){
+    const pole=(g:any)=>({x:g.x+Math.cos(g.heading)*(g.id%2===0?1:-1)*g.width/2,z:g.z-Math.sin(g.heading)*(g.id%2===0?1:-1)*g.width/2});
+    const a=pole(course.gates[i-1]),b=pole(course.gates[i]);
+    expect(Math.hypot(b.x-a.x,b.z-a.z)).toBeGreaterThanOrEqual(25);
+  }
   expect(new Set(course.gates.map((g:any)=>Math.round(g.heading*100))).size).toBeGreaterThan(10);
   const visual=await page.evaluate(()=> (window as any).__ski.getSceneryMaterials());
   expect(visual).toMatchObject({venetoSnow:true,venetoDistant:true,venetoRock:true,forest:true,sunset:true});
@@ -19,12 +109,13 @@ test("measured course: descent, natural flight, landing and timed runout", async
   const state=await page.evaluate(()=> (window as any).__ski.getState());
   expect(state.blueBorderDye).toBe(true);
   expect(state.sprayedBlueDye).toBe(true);
-  expect(course.gates.filter((g:any)=>g.turning)).toHaveLength(39);
+  expect(course.gates.filter((g:any)=>g.turning)).toHaveLength(course.gates.length-4);
   await page.screenshot({path:"test-results/veneto-start.png"});
   // Remove the menu before capturing actual race scenery (then restart for the full descent).
   await page.evaluate(()=> (window as any).__ski.start());
   // Render real course views, not just menu/UI or an isolated terrain mesh.
-  for(const [name,index] of [["schuss",4],["middle",21],["rumerlo",40]] as const) {
+  for(const [name,fraction] of [["schuss",.10],["middle",.50],["rumerlo",.95]] as const) {
+    const index=Math.round(fraction*(course.gates.length-1));
     await page.evaluate((i)=>{
       const api=(window as any).__ski,c=api.getCourse(),g=c.gates[i];
       api.inspectScenery({...api.getState(),x:g.x,z:g.z,t:0,heading:0,edge:0,height:0,tuck:0,fallen:0});
@@ -57,22 +148,50 @@ test("measured course: descent, natural flight, landing and timed runout", async
       if(!airborne&&s.height>.05){airborne=true;flight++;}
       if(airborne&&s.height<=.005){airborne=false;landings++;}
     }
-    return {state:api.getState(),flight,landings,maxHeight,gateDiagnostics};
+    const final=api.getState();
+    const timingPath="/src/game/finish-timing.ts";
+    const timing=await import(/* @vite-ignore */ timingPath);
+    const coursePath="/src/game/course.ts";
+    const terrain=await import(/* @vite-ignore */ coursePath);
+    const geometry=timing.finishGeometry(c);
+    const finishDiagnostic={geometry,x:final.x,z:final.z,heading:final.heading,height:final.height,
+      snow:terrain.terrainHeight(final.x,geometry.z,c),beamA:timing.beamY(c,final.x,"a"),
+      beamB:timing.beamY(c,final.x,"b"),crossSection:Array.from({length:11},(_,i)=>{
+        const x=geometry.x-geometry.half+i*geometry.half/5;
+        return {x,snow:terrain.terrainHeight(x,geometry.z,c),beamA:timing.beamY(c,x,"a")};
+      })};
+    console.info("[FINISH_V4_MEASURED]",JSON.stringify(finishDiagnostic));
+    return {state:final,flight,landings,maxHeight,gateDiagnostics,finishDiagnostic};
   });
   await test.info().attach("descent-diagnostics",{body:JSON.stringify(result,null,2),contentType:"application/json"});
   await page.screenshot({path:"test-results/veneto-finish.png"});
   expect(result.state.phase,JSON.stringify(result)).toBe("finished");
-  expect(result.state.gate).toBe(43);
+  expect(result.state.gate).toBe(course.gates.length);
   expect(result.state.missed,JSON.stringify(result.gateDiagnostics.filter(g=>g.missed))).toBe(0);
+  expect(result.state.crashCause,JSON.stringify(result.state)).toBeUndefined();
   expect(result.flight).toBeGreaterThan(0);
   expect(result.landings).toBeGreaterThan(0);
-  expect(result.state.finishBeamTime).not.toBeNull();
+  expect(result.state.finishBeamTime,JSON.stringify(result.finishDiagnostic)).not.toBeNull();
   await page.evaluate(()=> (window as any).__ski.freezeSimulation(false));
   await page.waitForFunction(()=> (window as any).__ski.getState().celebrationTime>.45,{}, {timeout:15000});
   const runout=await page.evaluate(()=> (window as any).__ski.getState());
   expect(runout.z).toBeGreaterThan(result.state.z+1);
   expect(runout.vz).toBeLessThan(result.state.vz);
   expect(runout.finishBeamTime).toBe(result.state.finishBeamTime);
+  // Do not mistake a reduction in speed for a complete stop on native terrain.
+  await page.screenshot({path:"test-results/veneto-finish-braking.png"});
+  await page.waitForFunction(()=> {
+    const s=(window as any).__ski.getState();
+    return s.finishStoppedFor>.7 || s.celebrationTime>=12;
+  },{}, {timeout:30000});
+  const stopped=await page.evaluate(()=> (window as any).__ski.getState());
+  await test.info().attach("native-runout-stop",{body:JSON.stringify({initial:result.state,braking:runout,stopped},null,2),contentType:"application/json"});
+  await page.screenshot({path:"test-results/veneto-finish-reaction.png"});
+  expect(stopped.finishBeamTime).toBe(result.state.finishBeamTime);
+  expect(stopped.finishStoppedFor,JSON.stringify(stopped)).toBeGreaterThan(.7);
+  expect(Math.hypot(stopped.vx,stopped.vz)).toBeLessThan(1.2);
+  expect(stopped.z-result.state.z).toBeLessThan(118);
+  expect(Math.abs(stopped.x-result.finishDiagnostic.geometry.x)).toBeLessThan(result.finishDiagnostic.geometry.half);
   // Evidence from actual completed race telemetry, not invented artwork.
   const shots=await page.evaluate(()=>{
     const api=(window as any).__ski,frames=api.getRaceFrames(),end=api.getCourse().length;

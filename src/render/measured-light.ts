@@ -35,5 +35,5 @@ export function mountainSunVisibility(surface:TerrainLightSurface,x:number,y:num
  */
 export function terrainLightTint(visibility:number):readonly [number,number,number] {
   const t=clamp01(visibility);
-  return [.65+.35*t,.73+.27*t,.84+.16*t];
+  return [.76+.24*t,.80+.20*t,.87+.13*t];
 }
