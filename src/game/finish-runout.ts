@@ -17,6 +17,20 @@ export function canHoldFinishSlope(gx:number,gz:number,grip:number,ice:number){
   // Conservative effective static coefficient, reduced on ice.
   return Math.hypot(gx,gz)<=.48*clamp(grip,.55,1.15)*(1-.35*clamp(ice,0,1));
 }
+/** Additional low-speed snowplough edge resistance (Coulomb-like, not
+ * proportional to velocity). A viscous drag alone leaves a terminal crawl
+ * on a downhill finish apron. Force is bounded by the local snow support,
+ * tapers in from 6 m/s, and never reverses the velocity. */
+export function finishLowSpeedBrake(vx:number,vz:number,gx:number,gz:number,dt:number,grip:number,ice:number){
+  const speed=Math.hypot(vx,vz);
+  if(speed<=1e-8||speed>=6||dt<=0) return {vx,vz};
+  const activation=clamp((6-speed)/2,0,1);
+  const normal=9.81/Math.sqrt(1+gx*gx+gz*gz);
+  const friction=.32*clamp(grip,.55,1.15)*(1-.35*clamp(ice,0,1));
+  const reduction=Math.min(speed,normal*friction*activation*dt);
+  const scale=1-reduction/speed;
+  return {vx:vx*scale,vz:vz*scale};
+}
 export function stepFinishRunout(s:SkierState,c:Course,e:Equipment,dt:number,elapsed:number,grip=1,ice=0,depth=0){
   if(elapsed>=.18 && s.height<=.005 && Math.hypot(s.vx,s.vz)<1.15 && s.fallen<=0){
     const [gx,gz]=gradient(s.x,s.z,c);
@@ -26,6 +40,13 @@ export function stepFinishRunout(s:SkierState,c:Course,e:Equipment,dt:number,ela
     }
   }
   stepPhysics(s,finishRunoutControls(s,c,elapsed),e,c,dt,grip,ice,depth);
+  if(elapsed>=.18 && s.height<=.005 && s.fallen<=0){
+    const [gx,gz]=gradient(s.x,s.z,c);
+    const v=finishLowSpeedBrake(s.vx,s.vz,gx,gz,dt,grip,ice);
+    // Keep the existing stepPhysics position/collision result authoritative.
+    // The snowplough impulse only removes momentum for the next fixed tick.
+    s.vx=v.vx;s.vz=v.vz;
+  }
   return false;
 }
 export function finishReactionAmount(stoppedFor:number){
