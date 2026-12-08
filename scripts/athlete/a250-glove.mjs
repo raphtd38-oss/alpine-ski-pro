@@ -13,9 +13,14 @@ export function gloveDigitWeights(p,side){
   const tip=thumb?clamp((depth-.542)/.036,0,1):clamp((depth-.542)/.061,0,1);
   const t=tip*2,k=Math.min(1,Math.floor(t)),f=t-k;
   const palm=clamp(Math.round((ax-.235)/.018),0,3);
-  if(reach<.15)return [{role:"palm_"+palm,w:.28*(1-reach)*smooth(.485,.52,depth)}];
+  // Smooth transition from the palm to proximal phalanx. The grip is
+  // already in a bent bind pose: transfer only part of the hand influence.
+  const palmAmount=.28*(1-smooth(.05,.70,reach))*smooth(.485,.52,depth);
   const amount=.62*reach;
-  return [{role:"finger"+digit+"_"+k,w:amount*(1-f)},{role:"finger"+digit+"_"+(k+1),w:amount*f}].filter(q=>q.w>1e-6);
+  const candidates=[{role:"palm_"+palm,w:palmAmount},
+    {role:"finger"+digit+"_"+k,w:amount*(1-f)},
+    {role:"finger"+digit+"_"+(k+1),w:amount*f}];
+  return candidates.filter(q=>q.w>1e-6);
 }
 export function gloveRelief(p,side){
   const [x,y,z]=p,ax=side*x,depth=-z;

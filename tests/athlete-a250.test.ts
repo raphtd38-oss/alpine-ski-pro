@@ -118,3 +118,14 @@ describe.each(["mobile","full"])("A250 differentiated glove shell %s",lod=>{
   }
  });
 });
+describe.each(["mobile","full"])("A250 palm corrective coverage %s",lod=>{
+ it("weights proximal and distal thenar and hypothenar pads on both gloves",()=>{
+  const base="public/assets/racer/athlete-v4-a250-",report=JSON.parse(readFileSync(base+lod+".rig.json","utf8"));
+  for(const side of ["Left","Right"])for(const role of ["thenar","hypothenar"])for(const i of [0,1]){
+   const c=report.controls.find((c:any)=>c.name==="A250_"+side+"_"+role+"_"+i);
+   expect(c.vertices).toBeGreaterThanOrEqual(4);
+   expect(c.mass).toBeGreaterThanOrEqual(.1);
+  }
+  expect(report.unweighted).toEqual([]);
+ });
+});

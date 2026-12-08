@@ -147,8 +147,8 @@ export function extend(source,advanced=false){
       segment(side,"flexors",E,H,3,[-s*.025,-.025,-.02],.035);
       segment(side,"extensors",E,H,3,[s*.025,.025,.02],.035);
       for(let i=0;i<2;i++){
-        put(side,"thenar",i,H,[s*(.225+i*.01),1.166,-.53-i*.018],.022,"glove");
-        put(side,"hypothenar",i,H,[s*(.296-i*.009),1.16,-.53-i*.018],.022,"glove");
+        put(side,"thenar",i,H,[s*(.225+i*.01),1.166,-.503-i*.023],.022,"glove");
+        put(side,"hypothenar",i,H,[s*(.296-i*.009),1.16,-.503-i*.023],.022,"glove");
       }
       for(let i=0;i<4;i++)put(side,"gluteal",i,i<2?"Hips":U,add(center(U),[s*(.035+(i%2)*.025),i<2?.045:-.025,.07]),.061);
       const features=[
@@ -237,12 +237,22 @@ export function extend(source,advanced=false){
           const side=gloveSide<0?"Left":"Right",hand=index(side+"Hand");
           for(const [j,w] of initial)push(j,w);
           const handMass=initial.get(hand)??0;
-          const candidates=gloveDigitWeights(pos,gloveSide).map(q=>{
-            if(q.role.startsWith("palm")&&Math.abs(pos[0])<.24&&pos[1]<1.175)return {...q,role:"thenar_"+(pos[2]<-.54?1:0),prefix:"A250_"};
-            if(q.role.startsWith("palm")&&Math.abs(pos[0])>.283&&pos[1]<1.175)return {...q,role:"hypothenar_"+(pos[2]<-.54?1:0),prefix:"A250_"};
-            return {...q,prefix:"A100_"};
+          const candidates=gloveDigitWeights(pos,gloveSide).flatMap(q=>{
+            // The palm pads occupy the proximal and distal halves of
+            // the actual palm, not the already digit-dominated tip.
+            const role=q.role.startsWith("palm")&&pos[1]<1.175?
+              (Math.abs(pos[0])<.24?"thenar":Math.abs(pos[0])>.283?"hypothenar":null):null;
+            if(role){
+              const t=clamp((-pos[2]-.505)/.022,0,1),blend=t*t*(3-2*t);
+              return [{role:role+"_0",w:q.w*(1-blend),prefix:"A250_"},
+                      {role:role+"_1",w:q.w*blend,prefix:"A250_"}];
+            }
+            return [{...q,prefix:"A100_"}];
           }).filter(q=>q.w>1e-6).sort((a,b)=>b.w-a.w).slice(0,Math.max(0,spare));
-          for(const q of candidates){const id=index(q.prefix+side+"_"+q.role),v=handMass*q.w;weights.set(hand,weights.get(hand)-v);push(id,v);}
+          if(handMass>0)for(const q of candidates){
+            const id=index(q.prefix+side+"_"+q.role),v=handMass*q.w;
+            weights.set(hand,weights.get(hand)-v);push(id,v);
+          }
           spare=0;
         }else{
         const proposals=[];
