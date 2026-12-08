@@ -831,10 +831,20 @@ async function boot() {
           athleteHasAttachedSkis: !!renderer.athlete.rig.findByName("LEFTFOOT/Top glossy curved topsheet") && !!renderer.athlete.rig.findByName("RIGHTFOOT/Top glossy curved topsheet"),
           // The NEW 3D cloth-bib has its own texture. Don't count it
           // as an extra SKI topsheet and misreport equipment coverage.
-          raceSkiTextureCount: renderer.athlete.ownedTextures.filter(t =>
-            t.name.includes("racing ski topsheet")).length,
-          raceBibTextureCount: renderer.athlete.ownedTextures.filter(t =>
-            t.name.includes("race bib")).length,
+          raceSkiTextureCount: renderer.athlete.isSeamless
+            ? new Set(renderer.athlete.rig.findComponents("render").flatMap(c =>
+                (c as import("playcanvas").RenderComponent).meshInstances
+                  .filter(mi => /ASP ORIGINAL SUPER-G RACE TOPSHEET/i.test(mi.material?.name ?? ""))
+                  .map(mi => (mi.material as import("playcanvas").StandardMaterial).diffuseMap)
+                  .filter(Boolean))).size
+            : renderer.athlete.ownedTextures.filter(t => t.name.includes("racing ski topsheet")).length,
+          raceBibTextureCount: renderer.athlete.isSeamless
+            ? new Set(renderer.athlete.rig.findComponents("render").flatMap(c =>
+                (c as import("playcanvas").RenderComponent).meshInstances
+                  .filter(mi => /Original ALPINE SKI PRO race bib/i.test(mi.material?.name ?? ""))
+                  .map(mi => (mi.material as import("playcanvas").StandardMaterial).diffuseMap)
+                  .filter(Boolean))).size
+            : renderer.athlete.ownedTextures.filter(t => t.name.includes("race bib")).length,
           cameraTerrainClearance: (() => {
             const p = renderer.camera.getPosition();
             return p.y - terrainHeight(p.x, p.z, race.course);

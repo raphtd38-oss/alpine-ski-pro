@@ -90,3 +90,31 @@ describe.each(["mobile","full"])("A250 donor motion preservation %s",lod=>{
   console.log("A250 COVERAGE",lod,JSON.stringify({weighted:report.weighted,meaningful:report.meaningful,unweighted:report.unweighted,maxAnchorMassError:max}));
  });
 });
+
+describe.each(["mobile","full"])("A250 differentiated glove shell %s",lod=>{
+ it("has actual reshaped glove vertices, valid normals and all five digit chains weighted on each hand",()=>{
+  const base="public/assets/racer/athlete-v4-",old=glb(base+lod+".glb"),next=glb(base+"a250-"+lod+".glb");
+  const report=JSON.parse(readFileSync(base+"a250-"+lod+".rig.json","utf8"));
+  expect(report.gloveReports).toHaveLength(2);
+  for(const side of ["Left","Right"]){
+   const mi=old.d.meshes.findIndex((m:any)=>m.name===side+" protective glove physical overlay");
+   const a=old.d.meshes[mi].primitives[0].attributes,b=next.d.meshes[mi].primitives[0].attributes;
+   const count=next.d.accessors[b.POSITION].count;
+   expect(count).toBe(old.d.accessors[a.POSITION].count);
+   let changed=0,max=0;
+   for(let i=0;i<count;i++){
+    const v=(g:ReturnType<typeof glb>,id:number)=>[0,1,2].map(k=>g.b.readFloatLE(g.offset(id)+12*i+4*k));
+    const p=v(old,a.POSITION),q=v(next,b.POSITION),n=v(next,b.NORMAL);
+    const delta=Math.hypot(...p.map((x,k)=>x-q[k]));
+    if(delta>.0002)changed++;max=Math.max(max,delta);
+    if(Math.abs(Math.hypot(...n)-1)>1e-5)throw Error("bad glove normal");
+   }
+   expect(changed).toBeGreaterThan(15);expect(max).toBeLessThan(.008);
+   for(let f=0;f<5;f++){
+    const chain=report.controls.filter((c:any)=>c.name.startsWith("A100_"+side+"_finger"+f+"_"));
+    expect(chain).toHaveLength(3);
+    expect(chain.reduce((sum:number,c:any)=>sum+c.vertices,0)).toBeGreaterThan(4);
+   }
+  }
+ });
+});

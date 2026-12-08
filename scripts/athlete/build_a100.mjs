@@ -1,5 +1,6 @@
 // Experimental extended deformation rig. Source V4 is never overwritten.
 import {readFileSync,writeFileSync} from "node:fs";
+import {gloveDigitWeights,gloveRelief} from "./a250-glove.mjs";
 const add=(a,b)=>a.map((v,i)=>v+b[i]), sub=(a,b)=>a.map((v,i)=>v-b[i]), mul=(a,s)=>a.map(v=>v*s);
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0), mix=(a,b,t)=>add(a,mul(sub(b,a),t));
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -21,13 +22,16 @@ export function extend(source,advanced=false){
       return a.normalized&&sz!==4?x/(sz===2?65535:255):x;
     });
   }
-  function acc(values,type,componentType,target){
-    const sz=componentType===5126?4:2,n={MAT4:16,VEC4:4}[type],data=Buffer.alloc(values.length*sz);
+  function acc(values,type,componentType,target,bounds=false){
+    const sz=componentType===5126?4:2,n={MAT4:16,VEC4:4,VEC3:3}[type],data=Buffer.alloc(values.length*sz);
     values.forEach((v,i)=>sz===4?data.writeFloatLE(v,i*sz):data.writeUInt16LE(v,i*sz));
     const offset=(bin.length+3)&~3;
     bin=Buffer.concat([bin,Buffer.alloc(offset-bin.length),data]);
     const v=d.bufferViews.length;d.bufferViews.push({buffer:0,byteOffset:offset,byteLength:data.length,...(target?{target}:{})});
-    const id=d.accessors.length;d.accessors.push({bufferView:v,componentType,count:values.length/n,type});return id;
+    const id=d.accessors.length;const accessor={bufferView:v,componentType,count:values.length/n,type};
+    if(bounds){accessor.min=Array(n).fill(Infinity);accessor.max=Array(n).fill(-Infinity);
+      values.forEach((v,i)=>{const k=i%n;accessor.min[k]=Math.min(accessor.min[k],v);accessor.max[k]=Math.max(accessor.max[k],v);});}
+    d.accessors.push(accessor);return id;
   }
   const matrices=skin.joints.map((_,i)=>read(skin.inverseBindMatrices,i));
   const point=(m,p)=>[0,1,2].map(k=>m[k]*p[0]+m[k+4]*p[1]+m[k+8]*p[2]+m[k+12]);
@@ -204,10 +208,11 @@ export function extend(source,advanced=false){
   // max four influences and normalized sum for mobile/WebGL compatibility.
   const allowed=new Set([0]);
   d.meshes.forEach((m,i)=>{if(/Race bib overlay front|Visage de course|protective glove phy|Col montant de la combinaison/i.test(m.name??""))allowed.add(i);});
-  const seen=new Set();
+  const seen=new Set(),gloveReports=[];
   for(const mi of allowed)for(const p of d.meshes[mi].primitives){
     const a=p.attributes;if(a.JOINTS_0===undefined||a.WEIGHTS_0===undefined||a.POSITION===undefined||seen.has(p))continue;
     seen.add(p);const js=[],ws=[],count=d.accessors[a.POSITION].count;
+    const gloveSide=advanced&&/^(Left|Right) protective glove phy/i.test(d.meshes[mi].name??"")?(d.meshes[mi].name.startsWith("Left")?-1:1):0;
     for(let i=0;i<count;i++){
       const pos=read(a.POSITION,i),oldJ=read(a.JOINTS_0,i),oldW=read(a.WEIGHTS_0,i),weights=new Map();
       const push=(j,w)=>weights.set(j,(weights.get(j)??0)+w);
@@ -228,6 +233,18 @@ export function extend(source,advanced=false){
           return !face&&!glove;
         };
         let spare=4-initial.size;
+        if(gloveSide){
+          const side=gloveSide<0?"Left":"Right",hand=index(side+"Hand");
+          for(const [j,w] of initial)push(j,w);
+          const handMass=initial.get(hand)??0;
+          const candidates=gloveDigitWeights(pos,gloveSide).map(q=>{
+            if(q.role.startsWith("palm")&&Math.abs(pos[0])<.24&&pos[1]<1.175)return {...q,role:"thenar_"+(pos[2]<-.54?1:0),prefix:"A250_"};
+            if(q.role.startsWith("palm")&&Math.abs(pos[0])>.283&&pos[1]<1.175)return {...q,role:"hypothenar_"+(pos[2]<-.54?1:0),prefix:"A250_"};
+            return {...q,prefix:"A100_"};
+          }).filter(q=>q.w>1e-6).sort((a,b)=>b.w-a.w).slice(0,Math.max(0,spare));
+          for(const q of candidates){const id=index(q.prefix+side+"_"+q.role),v=handMass*q.w;weights.set(hand,weights.get(hand)-v);push(id,v);}
+          spare=0;
+        }else{
         const proposals=[];
         for(const [j,w] of initial){
           push(j,w);
@@ -257,6 +274,7 @@ export function extend(source,advanced=false){
             d.nodes[skin.joints[q.j]].children?.includes(skin.joints[q.c.id]));
           if(q){weights.delete(q.j);push(q.c.id,q.w);}
         }
+        }
       }else{
       for(let k=0;k<4;k++){
         const j=oldJ[k],w=oldW[k];if(w<=0)continue;
@@ -282,9 +300,28 @@ export function extend(source,advanced=false){
       for(const [j,w] of sorted){js.push(j);ws.push(w/sum);if(j>=original&&w>0){controls[j-original].vertices++;controls[j-original].mass+=w/sum;}}
     }
     a.JOINTS_0=acc(js,"VEC4",5123,34962);a.WEIGHTS_0=acc(ws,"VEC4",5126,34962);
+    if(gloveSide){
+      const ps=[],ns=Array(count*3).fill(0);let changed=0,maxDelta=0;
+      for(let i=0;i<count;i++){
+        const old=read(a.POSITION,i),next=gloveRelief(old,gloveSide),delta=Math.hypot(...sub(next,old));
+        ps.push(...next);if(delta>.0002)changed++;maxDelta=Math.max(maxDelta,delta);
+      }
+      const ia=d.accessors[p.indices],iv=d.bufferViews[ia.bufferView];
+      const size=ia.componentType===5123?2:ia.componentType===5125?4:1;
+      const off=(iv.byteOffset??0)+(ia.byteOffset??0);
+      const ix=i=>size===2?bin.readUInt16LE(off+i*size):size===4?bin.readUInt32LE(off+i*size):bin.readUInt8(off+i);
+      const at=i=>ps.slice(i*3,i*3+3);
+      for(let i=0;i<ia.count;i+=3){
+        const ids=[ix(i),ix(i+1),ix(i+2)],n=cross(sub(at(ids[1]),at(ids[0])),sub(at(ids[2]),at(ids[0])));
+        for(const id of ids)for(let k=0;k<3;k++)ns[id*3+k]+=n[k];
+      }
+      for(let i=0;i<count;i++){const n=norm(ns.slice(i*3,i*3+3));if(Math.hypot(...n)<.5)throw Error("degenerate glove normal");ns.splice(i*3,3,...n);}
+      a.POSITION=acc(ps,"VEC3",5126,34962,true);a.NORMAL=acc(ns,"VEC3",5126,34962);
+      gloveReports.push({side:gloveSide<0?"Left":"Right",vertices:count,changed,maxDelta});
+    }
   }
   if(skin.joints.length<100)throw Error("rig joint count below target");
-  const report={joints:skin.joints.length,original,weighting:advanced?"anchor-mass-preserving":"legacy-a100",meaningful:controls.filter(c=>c.vertices>=4&&c.mass>=.10).length,weighted:controls.filter(c=>c.vertices>0).length,
+  const report={joints:skin.joints.length,original,gloveReports,weighting:advanced?"anchor-mass-preserving":"legacy-a100",meaningful:controls.filter(c=>c.vertices>=4&&c.mass>=.10).length,weighted:controls.filter(c=>c.vertices>0).length,
     controls:controls.map(({name,vertices,radius,mass,sampled,anchor})=>({name,vertices,radius,mass,sampled,anchor})),unweighted:controls.filter(c=>!c.vertices).map(c=>c.name)};
   d.asset.extras={...d.asset.extras,experimentalAnatomicalRig:report};
   d.buffers[0].byteLength=bin.length;
