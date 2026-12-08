@@ -10,7 +10,8 @@ import "./ui/style.css";
 import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse, courseCenterX, gradient } from "./game/course";
 import { startPushAcceleration } from "./game/superg";
 import { startGateImpulseFraction, startGateAngle, SUPER_G_START_STROKES, startDriveBlend } from "./game/start-gate";
-import { finishReachAmount } from "./game/finish-timing";
+import { finishPoseReach } from "./game/finish-timing";
+import { stepFinishRunout, finishStanding, finishReactionAmount, finishBoardLook, type FinishMood } from "./game/finish-runout";
 import { sampleSnowSurface } from "./game/surface";
 import { snowLabel } from "./game/snow-model";
 import {
@@ -25,7 +26,7 @@ import { PoleSimulation } from "./game/poles";
 import { gateWorld } from "./game/gate-frame";
 import { Input } from "./game/input";
 import { readSettings, writeSettings } from "./game/settings";
-import { Progress, useVenetoProgressNamespace } from "./game/storage";
+import { Progress, useVenetoProgressNamespace, useFinishTimingNamespace } from "./game/storage";
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
 import { AthleteInspection } from "./render/athlete-inspection";
@@ -42,6 +43,7 @@ async function boot() {
     await configureVenetoCourse(new URL("terrain/",new URL(import.meta.env.BASE_URL,document.baseURI)));
     useVenetoProgressNamespace("v4");
   }
+  useFinishTimingNamespace();
   let inspecting = false;
   const settings = readSettings();
   const requestedQuality = new URLSearchParams(location.search).get("quality");
@@ -75,6 +77,10 @@ async function boot() {
     resultShown = false,
     celebrationTime = 0,
     celebrationPending = false,
+    finishStoppedFor = 0,
+    finishStartReach = 0,
+    finishRank = 0,
+    finishMood: FinishMood = "training",
     best = false,
     hudTimer = 0,
     lastCountdown = 4;
@@ -114,11 +120,13 @@ async function boot() {
     startGateAngle: startGateAngle(race.course.id, state.z, state.x),
     finishReach: !state.crashCause && race.course.id === "SG"
       ? race.phase === "racing"
-        ? finishReachAmount("SG", state.z, race.course.length,
-          Math.hypot(state.vx, state.vz), state.fallen)
+        ? finishPoseReach(state,race.course)
         : race.phase === "finished"
-          ? Math.max(0, 1 - celebrationTime * 0.85) : 0
+          ? finishStartReach * Math.max(0, 1 - celebrationTime * 2.3) : 0
       : 0,
+    finishMood: race.phase==="finished" ? finishMood : undefined,
+    finishReaction: race.phase==="finished" ? finishReactionAmount(finishStoppedFor) : undefined,
+    finishLookYaw: race.phase==="finished" ? finishBoardLook(state,race.course) : undefined,
     skid: state.skid,
     pressure: state.pressure,
     height: state.height,
@@ -150,6 +158,10 @@ async function boot() {
     resultShown = false;
     celebrationTime = 0;
     celebrationPending = false;
+    finishStoppedFor = 0;
+    finishStartReach = 0;
+    finishRank = 0;
+    finishMood = "training";
     lastCountdown = 4;
     clock.reset();
     renderer.menu = false;
@@ -204,6 +216,10 @@ async function boot() {
     replaying = false;
     celebrationTime = 0;
     celebrationPending = false;
+    finishStoppedFor = 0;
+    finishStartReach = 0;
+    finishRank = 0;
+    finishMood = "training";
     renderer.menu = true;
     state = initialState();
     previous = { ...state };
@@ -303,10 +319,9 @@ async function boot() {
     if (race.phase === "finished" && celebrationPending) {
       previous = { ...state };
       const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
-      const target = Math.atan2(-state.x, 23);
-      const steer = Math.max(-1, Math.min(1, (target - state.heading) * 2.8));
-      stepPhysics(state, { steer, tuck: false, brake: true, jump: false },
-        EQUIPMENT[settings.equipment], race.course, dt, snow.grip, snow.ice, snow.depth);
+      celebrationTime += dt;
+      const stopped = stepFinishRunout(state,race.course,EQUIPMENT[settings.equipment],dt,celebrationTime,snow.grip,snow.ice,snow.depth);
+      finishStoppedFor = stopped ? finishStoppedFor + dt : 0;
       return;
     }
     if (race.phase !== "racing") return;
@@ -372,8 +387,9 @@ async function boot() {
   const display = () => {
     if (state.z > race.course.length - 110)
       renderer.world.updateTiming(
-        replaying ? replayTime : race.time,
-        race.missed,
+        replaying ? replayTime : race.competitionTime,
+        race.missed + (race.result && !race.result.valid && !race.missed ? 1 : 0),
+        replaying ? 0 : finishRank,
       );
     ui.text("time", formatTime(replaying ? replayTime : race.competitionTime));
     ui.text("speed", String(Math.round(Math.hypot(state.vx, state.vz) * 3.6)));
@@ -514,6 +530,10 @@ async function boot() {
       resultShown = true;
       lastFrames = [...race.frames];
       lastResult = race.result;
+      const standing=finishStanding(race.result!,progress.data.records[settings.course]??[],race.training||Boolean(anatomy));
+      finishRank=standing.rank;
+      finishMood=standing.mood;
+      finishStartReach=finishPoseReach(state,race.course);
       best = !anatomy && !race.training && progress.record(race.result!, race.frames);
       audio.tone(race.result?.retirement ? 150 : 1100, 0.5);
       if (race.course.id === "SG" && !race.result?.retirement) {
@@ -523,11 +543,16 @@ async function boot() {
       } else ui.results(race.result!, best, race.training);
     }
     if (celebrationPending && !paused && !replaying) {
-      celebrationTime += dt;
-      frame.finishReach = Math.max(0, 1 - celebrationTime * 0.85);
-      if (celebrationTime >= 2.25) {
-        celebrationPending = false;
-        ui.results(race.result!, best, race.training);
+      frame.finishReach = finishStartReach * Math.max(0,1-celebrationTime*2.3);
+      frame.tuck *= Math.max(0,1-celebrationTime*1.6);
+      frame.finishMood=finishMood;
+      frame.finishReaction=finishReactionAmount(finishStoppedFor);
+      frame.finishLookYaw=finishBoardLook(state,race.course);
+      // A low-speed hold and reaction replace the former arbitrary six-second
+      // cut. The 12s fail-safe keeps a pathological terrain from trapping UI.
+      if ((celebrationTime>=3.5 && finishStoppedFor>=1.8) || celebrationTime>=12) {
+        celebrationPending=false;
+        ui.results(race.result!,best,race.training);
       }
     }
     const ghost =
@@ -820,8 +845,8 @@ async function boot() {
           celebrationTime,
           finishBeamTime: race.finishBeamTime,
           finishBeamTriggeredBy: race.finishBeamTriggeredBy,
-          finishReach: finishReachAmount(race.course.id, state.z,
-            race.course.length, Math.hypot(state.vx, state.vz), state.fallen),
+          finishReach: finishPoseReach(state,race.course),
+          finishRank, finishMood, finishStoppedFor,
           blueBorderDye: Boolean(renderer.world.blueBorderDye),
           sprayedBlueDye: renderer.world.resources.some(
             (tex) => tex.name === "Original powder sprayed FIS-style blue dye",

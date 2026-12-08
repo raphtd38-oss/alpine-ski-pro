@@ -148,7 +148,20 @@ test("measured course: descent, natural flight, landing and timed runout", async
       if(!airborne&&s.height>.05){airborne=true;flight++;}
       if(airborne&&s.height<=.005){airborne=false;landings++;}
     }
-    return {state:api.getState(),flight,landings,maxHeight,gateDiagnostics};
+    const final=api.getState();
+    const timingPath="/src/game/finish-timing.ts";
+    const timing=await import(/* @vite-ignore */ timingPath);
+    const coursePath="/src/game/course.ts";
+    const terrain=await import(/* @vite-ignore */ coursePath);
+    const geometry=timing.finishGeometry(c);
+    const finishDiagnostic={geometry,x:final.x,z:final.z,heading:final.heading,height:final.height,
+      snow:terrain.terrainHeight(final.x,geometry.z,c),beamA:timing.beamY(c,final.x,"a"),
+      beamB:timing.beamY(c,final.x,"b"),crossSection:Array.from({length:11},(_,i)=>{
+        const x=geometry.x-geometry.half+i*geometry.half/5;
+        return {x,snow:terrain.terrainHeight(x,geometry.z,c),beamA:timing.beamY(c,x,"a")};
+      })};
+    console.info("[FINISH_V4_MEASURED]",JSON.stringify(finishDiagnostic));
+    return {state:final,flight,landings,maxHeight,gateDiagnostics,finishDiagnostic};
   });
   await test.info().attach("descent-diagnostics",{body:JSON.stringify(result,null,2),contentType:"application/json"});
   await page.screenshot({path:"test-results/veneto-finish.png"});
@@ -158,13 +171,27 @@ test("measured course: descent, natural flight, landing and timed runout", async
   expect(result.state.crashCause,JSON.stringify(result.state)).toBeUndefined();
   expect(result.flight).toBeGreaterThan(0);
   expect(result.landings).toBeGreaterThan(0);
-  expect(result.state.finishBeamTime).not.toBeNull();
+  expect(result.state.finishBeamTime,JSON.stringify(result.finishDiagnostic)).not.toBeNull();
   await page.evaluate(()=> (window as any).__ski.freezeSimulation(false));
   await page.waitForFunction(()=> (window as any).__ski.getState().celebrationTime>.45,{}, {timeout:15000});
   const runout=await page.evaluate(()=> (window as any).__ski.getState());
   expect(runout.z).toBeGreaterThan(result.state.z+1);
   expect(runout.vz).toBeLessThan(result.state.vz);
   expect(runout.finishBeamTime).toBe(result.state.finishBeamTime);
+  // Do not mistake a reduction in speed for a complete stop on native terrain.
+  await page.screenshot({path:"test-results/veneto-finish-braking.png"});
+  await page.waitForFunction(()=> {
+    const s=(window as any).__ski.getState();
+    return s.finishStoppedFor>.7 || s.celebrationTime>=12;
+  },{}, {timeout:30000});
+  const stopped=await page.evaluate(()=> (window as any).__ski.getState());
+  await test.info().attach("native-runout-stop",{body:JSON.stringify({initial:result.state,braking:runout,stopped},null,2),contentType:"application/json"});
+  await page.screenshot({path:"test-results/veneto-finish-reaction.png"});
+  expect(stopped.finishBeamTime).toBe(result.state.finishBeamTime);
+  expect(stopped.finishStoppedFor,JSON.stringify(stopped)).toBeGreaterThan(.7);
+  expect(Math.hypot(stopped.vx,stopped.vz)).toBeLessThan(1.2);
+  expect(stopped.z-result.state.z).toBeLessThan(118);
+  expect(Math.abs(stopped.x-result.finishDiagnostic.geometry.x)).toBeLessThan(result.finishDiagnostic.geometry.half);
   // Evidence from actual completed race telemetry, not invented artwork.
   const shots=await page.evaluate(()=>{
     const api=(window as any).__ski,frames=api.getRaceFrames(),end=api.getCourse().length;

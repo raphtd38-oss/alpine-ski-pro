@@ -129,6 +129,10 @@ export interface Frame extends Partial<SkiContactTelemetry> {
   finishGesture?: number; // V1.7 legacy replay field
   /** Low, forward-reaching hand crossing the timing beam, 0..1. */
   finishReach?: number;
+  /** Optional live runout pose; historical race ghosts need no migration. */
+  finishMood?: "leader" | "satisfied" | "disappointed" | "training";
+  finishReaction?: number;
+  finishLookYaw?: number;
   skid?: number;
   pressure?: number;
   t: number;
