@@ -12,6 +12,8 @@ export interface RaceLoadInput {
   engagement: number;          // normalized grip-carve strength
   pressure: number;            // physical normal force / resting load
   skid: number;                // 0 gripping, 1 fully sliding
+  normalForceLeft?: number;
+  normalForceRight?: number;
   physicsLoad?: number;        // signed L/R distribution, existing sim frame
   lateralAccelerationMps2?: number; // measured 120Hz snow force; older frames omit
 }
@@ -58,9 +60,13 @@ export function estimateRaceLoad(input: RaceLoadInput): RaceLoadTransfer {
   // The actual fixed-step model already knows where the outside load is.
   const measured = clamp(input.physicsLoad ?? .5, 0, 1);
   const simulatedOutside = edge >= 0 ? measured : 1 - measured;
-  const outsideLoad = clamp(
-    .58 * modelOutside + .42 * Math.max(.5, simulatedOutside),
-    .5, .93);
+  const left = input.normalForceLeft, right = input.normalForceRight;
+  const hasForces = Number.isFinite(left) && Number.isFinite(right);
+  const sum = hasForces ? Math.max(0,left!) + Math.max(0,right!) : 0;
+  // Real force channels are authoritative. Old replays retain the old estimator.
+  const actualOutside = sum > .01 ? (edge >= 0 ? Math.max(0,left!) : Math.max(0,right!)) / sum : .5;
+  const outsideLoad = hasForces ? clamp(actualOutside,.5,.93) : clamp(
+    .58 * modelOutside + .42 * Math.max(.5, simulatedOutside), .5, .93);
   const insideLoad = 1 - outsideLoad;
   return {
     equivalentRadiusM,

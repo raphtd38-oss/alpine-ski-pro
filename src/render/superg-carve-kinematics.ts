@@ -313,6 +313,8 @@ export class SuperGCompetitionPose {
     const loadTransfer = estimateRaceLoad({
       speedMps: speed, edge, engagement: edgeEngagement, pressure, skid,
       physicsLoad: frame.load,
+      normalForceLeft: frame.normalForceLeft,
+      normalForceRight: frame.normalForceRight,
       lateralAccelerationMps2: frame.lateralAcceleration,
     });
     // Real force gates the body commitment: the same input at walking speed
@@ -329,8 +331,8 @@ export class SuperGCompetitionPose {
     const rate = Math.sign(a.edgeRate);
     let phase: EdgePhase = "flat";
     if (airborne) phase = "airborne";
-    else if (edgeAbs < 0.09) phase = "flat";
     else if (edgeAbs < 0.19 && Math.abs(a.edgeRate) > 0.28) phase = "transition";
+    else if (edgeAbs < 0.09) phase = "flat";
     else if (a.edgeRate * sign > 0.25) phase = "engage";
     else if (a.edgeRate * sign < -0.20) phase = "release";
     else if (peak > 0.15) phase = "loaded";
@@ -416,6 +418,10 @@ export class SuperGCompetitionPose {
         -legacyFootEdge; // roll about the rig's -Z forward axis
       const yawOffset = Number.isFinite(physicalYaw)
         ? angleDiff(physicalYaw!, heading) * RAD : skidYaw;
+      const forceL = frame.normalForceLeft, forceR = frame.normalForceRight;
+      const forceSum = Math.max(0, forceL ?? 0) + Math.max(0, forceR ?? 0);
+      const hasForce = Number.isFinite(forceL) && Number.isFinite(forceR);
+      const measuredLoad = forceSum > .01 ? Math.max(0, (side === "L" ? forceR : forceL) ?? 0) / forceSum : .5;
       const metalClearance = T.skiHalfWidthM *
         Math.abs(Math.sin(footEdge / RAD));
       return {
@@ -426,7 +432,7 @@ export class SuperGCompetitionPose {
         snowClearanceM: T.slopeContactClearanceM + metalClearance,
         releaseLiftM: inside
           ? (release ? 0.018 : 0.004) * engagement : 0,
-        visualLoad: outside ? loadBalance : showOutside ? 1 - loadBalance : 0.5,
+        visualLoad: hasForce ? measuredLoad : outside ? loadBalance : showOutside ? 1 - loadBalance : 0.5,
         bootPitchDeg: -5 - 8 * a.tuck + 4 * extension + 3 * landing,
       };
     };

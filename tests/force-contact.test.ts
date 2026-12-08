@@ -91,6 +91,8 @@ describe('120Hz force telemetry',()=>{
     expect(a.vx).toBe(b.vx);expect(a.vz).toBe(b.vz);
     for(let i=0;i<400 && a.height>0;i++) stepPhysics(a,{...control,steer:0},EQUIPMENT.SG,COURSES.SG,FIXED_DT);
     expect(a.height).toBe(0);expect(a.landingShock).toBeGreaterThan(0);
+    expect(a.normalForceLeft+a.normalForceRight).toBeGreaterThan(0);
+    expect(a.normalForceLeft+a.normalForceRight).toBeCloseTo(SKIER_MASS_KG*a.normalAcceleration,6);
     for(let i=0;i<12;i++) stepPhysics(a,{...control,steer:0},EQUIPMENT.SG,COURSES.SG,FIXED_DT);
     expect(a.suspension).toBeGreaterThan(0);
   });
