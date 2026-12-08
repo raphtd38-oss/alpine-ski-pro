@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {raceArmTarget,elbowReachBounds,constrainRaceWrist} from "../src/render/race-arm-kinematics";
+import {raceArmTarget,elbowReachBounds,constrainRaceWrist,raceElbowMinimum} from "../src/render/race-arm-kinematics";
 const base={outward:1 as const,tuck:0,engagement:.8,supportBias:.6,release:0,flight:0,landing:0};
 describe("shoulder-relative racing arms",()=>{
  it("mirrors the outside arm without mirroring forward reach",()=>{
@@ -44,4 +44,16 @@ describe("wrist height / elbow reach intersection",()=>{
   const p=constrainRaceWrist(0,2,0,.2,.55,.8,1.1);
   expect(Math.hypot(p.x,p.y,p.z)).toBeCloseTo(.55);
  });
+});
+
+it("keeps racing elbows folded while allowing more reach in flight",()=>{
+ expect(raceElbowMinimum(0,0,0)).toBe(48);
+ expect(raceElbowMinimum(1,0,0)).toBe(70);
+ expect(raceElbowMinimum(1,1,0)).toBe(38);
+ expect(raceElbowMinimum(0,0,1)).toBe(55);
+ for(const t of [0,.5,1]) for(const f of [0,.5,1]){
+  const b=elbowReachBounds(.31,.27,raceElbowMinimum(t,f,0));
+  const p=constrainRaceWrist(.1,-.3,.5,b.min,b.max,-.4,.15);
+  expect(Math.hypot(p.x,p.y,p.z)).toBeLessThanOrEqual(b.max+1e-9);
+ }
 });

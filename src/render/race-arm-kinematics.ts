@@ -53,3 +53,9 @@ export function constrainRaceWrist(
   const radius=clamp(planar,minPlanar,maxPlanar);
   return {x:planar>1e-8?x*radius/planar:0,y:height,z:planar>1e-8?z*radius/planar:radius};
 }
+
+/** Phase-dependent flexion floor. A speed tuck requires folded arms, while
+ * flight retains more extension for balance. Values are tuning targets. */
+export function raceElbowMinimum(tuck:number,flight:number,landing:number) {
+  return 48 + 22*sat(tuck)*(1-sat(flight)) - 10*sat(flight) + 7*sat(landing);
+}

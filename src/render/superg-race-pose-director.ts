@@ -23,7 +23,7 @@ import { PRO_POLE } from "./equipment-specs";
 import { gateCrashPose } from "./gate-crash-pose";
 import { humanRacerPose } from "./human-racer-pose";
 import { SuperGHumanReconstruction } from "./superg-human-reconstruction";
-import { raceArmTarget, elbowReachBounds, constrainRaceWrist } from "./race-arm-kinematics";
+import { raceArmTarget, elbowReachBounds, constrainRaceWrist, raceElbowMinimum } from "./race-arm-kinematics";
 import { prestartWarmup, type PrestartWarmup } from "./prestart-warmup";
 import {
   SuperGCompetitionPose,
@@ -456,7 +456,7 @@ export class SuperGRacePoseDirector {
       const lowerRest = wrist.getLocalPosition().clone();
       const lenA = upperRest.length(), lenB = lowerRest.length();
       let delta = target.clone().sub(upperWorld);
-      const armBounds = elbowReachBounds(lenA,lenB);
+      const armBounds = elbowReachBounds(lenA,lenB,raceElbowMinimum(tuck,flight,landing));
       const minReach = Math.abs(lenA - lenB) + .024;
       const maxReach = lenA + lenB - .008;
       const minLimited = minReach + (Math.max(minReach,armBounds.min)-minReach)*raceBlend;
