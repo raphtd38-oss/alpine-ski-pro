@@ -581,8 +581,13 @@ async function boot() {
     // Controlled pose fixtures for visual QA; never exported in production.
     let inspection: Frame | null = null;
     let sceneryInspection = false;
+    type ModelShot = { yaw:number; distance:number; lift:number; target:"body"|"head"|"boots"|"glove" };
+    let modelShot: ModelShot | null = null;
+    // Freeze settled photographic poses independently of render frequency.
+    let modelShotSteps = 0;
     renderer.app.on("update", () => {
-      if (!inspection) return;
+      if (!inspection || (modelShot && modelShotSteps >= 20)) return;
+      if (modelShot) modelShotSteps++;
       renderer.athlete.update(inspection, race.course, 0.1);
       const y = terrainHeight(inspection.x, inspection.z, race.course);
       renderer.camera.setPosition(inspection.x + 3.4, y + inspection.height + 2.0, inspection.z - 4.2);
@@ -603,6 +608,18 @@ async function boot() {
       renderer.camera.camera!.fov = sceneryInspection ? 58 : 35;
       renderer.athlete.root.enabled = true;
       anatomy?.update(renderer, inspection);
+      if (modelShot) {
+        const j=renderer.athlete.joints;
+        const pelvis=j.Pelvis.getPosition(), head=j.Head.getPosition();
+        const feet=j.LFoot.getPosition().clone().lerp(j.LFoot.getPosition(),j.RFoot.getPosition(),.5);
+        const focus=modelShot.target==="head"?head.clone():modelShot.target==="boots"?feet.clone().add(new Vec3(0,.10,0)):
+          modelShot.target==="glove"?j.LWrist.getPosition().clone():feet.clone().lerp(feet,head,.5);
+        const yaw=inspection.heading+modelShot.yaw*Math.PI/180;
+        renderer.camera.setPosition(focus.x+Math.sin(yaw)*modelShot.distance,
+          focus.y+modelShot.lift,focus.z+Math.cos(yaw)*modelShot.distance);
+        renderer.camera.lookAt(focus);
+        renderer.camera.camera!.fov=35;
+      }
     });
     Object.assign(window, {
       __ski: {
@@ -629,8 +646,24 @@ async function boot() {
           });
           return { translation: [translation.x, translation.y, translation.z], rotations, weights };
         },
-        inspectPose: (frame: Frame | null) => { inspection = frame; inspecting = !!frame; sceneryInspection = false; paused = true; },
+        inspectPose: (frame: Frame | null) => { modelShot = null; inspection = frame; inspecting = !!frame; sceneryInspection = false; paused = true; },
+        inspectAthleteModel: (frame: Frame, shot: ModelShot) => {
+          renderer.athlete.resetCompetitionPose();
+          modelShotSteps=0;
+          modelShot=shot; inspection=frame; inspecting=true; sceneryInspection=false; paused=true;
+        },
+        athleteModelDetails: () => ({
+          v4: !!renderer.athlete.rig.findByName("V4 helmet chin strap 1"),
+          anatomicalControls: renderer.athlete.getAnatomicalControlCount(),
+          lod: renderer.racerVariant,
+          rig: Object.keys(renderer.athlete.joints),
+          pose: renderer.athlete.getCompetitionDiagnostics(),
+          inspectionSteps: modelShotSteps,
+          skiContacts: renderer.athlete.getSkiContacts(),
+          proceduralSkiSurfaces: renderer.athlete.skiSurfaces.length
+        }),
         inspectScenery: (frame: Frame | null) => {
+          modelShot = null;
           inspection = frame;
           inspecting = sceneryInspection = !!frame;
           paused = !!frame;
@@ -821,10 +854,20 @@ async function boot() {
           athleteHasAttachedSkis: !!renderer.athlete.rig.findByName("LEFTFOOT/Top glossy curved topsheet") && !!renderer.athlete.rig.findByName("RIGHTFOOT/Top glossy curved topsheet"),
           // The NEW 3D cloth-bib has its own texture. Don't count it
           // as an extra SKI topsheet and misreport equipment coverage.
-          raceSkiTextureCount: renderer.athlete.ownedTextures.filter(t =>
-            t.name.includes("racing ski topsheet")).length,
-          raceBibTextureCount: renderer.athlete.ownedTextures.filter(t =>
-            t.name.includes("race bib")).length,
+          raceSkiTextureCount: renderer.athlete.isSeamless
+            ? new Set(renderer.athlete.rig.findComponents("render").flatMap(c =>
+                (c as import("playcanvas").RenderComponent).meshInstances
+                  .filter(mi => /ASP ORIGINAL SUPER-G RACE TOPSHEET/i.test(mi.material?.name ?? ""))
+                  .map(mi => (mi.material as import("playcanvas").StandardMaterial).diffuseMap)
+                  .filter(Boolean))).size
+            : renderer.athlete.ownedTextures.filter(t => t.name.includes("racing ski topsheet")).length,
+          raceBibTextureCount: renderer.athlete.isSeamless
+            ? new Set(renderer.athlete.rig.findComponents("render").flatMap(c =>
+                (c as import("playcanvas").RenderComponent).meshInstances
+                  .filter(mi => /Original ALPINE SKI PRO race bib|Official-sized skinned ASP race-bib/i.test(mi.material?.name ?? ""))
+                  .map(mi => (mi.material as import("playcanvas").StandardMaterial).diffuseMap)
+                  .filter(Boolean))).size
+            : renderer.athlete.ownedTextures.filter(t => t.name.includes("race bib")).length,
           cameraTerrainClearance: (() => {
             const p = renderer.camera.getPosition();
             return p.y - terrainHeight(p.x, p.z, race.course);

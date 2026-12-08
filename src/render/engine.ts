@@ -142,7 +142,11 @@ export class Renderer {
     });
     this.alpineAssets = new AlpineAssets(this.app);
     await this.alpineAssets.load();
-    const requested = new URLSearchParams(location.search).get("racer");
+    const params = new URLSearchParams(location.search);
+    const requested = params.get("racer");
+    const v4Model = params.get("model") !== "legacy";
+    const anatomical = params.get("model") === "anatomical";
+    const anatomical250 = params.get("model") === "a250";
     const mobile = requested === "mobile" ||
       (requested !== "full" && (quality === "low" || quality === "medium" ||
         window.matchMedia("(pointer: coarse)").matches ||
@@ -151,7 +155,7 @@ export class Renderer {
       const variant = mobile ? "mobile" : "full";
       const racer = new pc.Asset("Original seamless Super-G racer " + variant, "container", {
         url: import.meta.env.BASE_URL + "assets/racer/" +
-          (requested === "seamless" ? "seamless-" : "athlete-") + variant + ".glb",
+          (requested === "seamless" ? "seamless-" : anatomical250 ? "athlete-v4-a250-" : anatomical ? "athlete-v4-a100-" : v4Model ? "athlete-v4-" : "athlete-") + variant + ".glb",
       });
       try {
         await new Promise<void>((resolve, reject) => {
