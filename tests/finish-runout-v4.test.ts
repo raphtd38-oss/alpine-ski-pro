@@ -11,7 +11,7 @@ describe("V4 finish runout",()=>{
       elapsed+=FIXED_DT;
       stopped=stepFinishRunout(s,c,EQUIPMENT.SG,FIXED_DT,elapsed);
     }
-    expect(stopped).toBe(true);
+    expect(stopped,JSON.stringify({speed,elapsed,x:s.x,z:s.z,vx:s.vx,vz:s.vz,fallen:s.fallen,height:s.height})).toBe(true);
     expect(s.z-c.length).toBeGreaterThan(5);
     expect(s.z-c.length).toBeLessThan(118);
     expect(Math.hypot(s.vx,s.vz)).toBe(0);

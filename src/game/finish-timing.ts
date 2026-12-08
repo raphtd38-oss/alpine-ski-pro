@@ -178,6 +178,10 @@ export function finishRunoutControls(s:PoseState,c:Course,elapsed:number) {
   // toward the current centre. Keep the requested turn inside the arena.
   const projectedX=s.x+s.vx*Math.min(2.2,speed/8);
   const target=Math.atan2(g.x-projectedX,Math.max(7,speed*.85));
-  const steer=clamp(Math.atan2(Math.sin(target-s.heading),Math.cos(target-s.heading))*2.2,-1,1);
+  // Preserve the previously validated synthetic profile controller; native
+  // crossfall requires stronger anticipation. Both use the same physics.
+  const native=Boolean(activeVenetoTerrain());
+  const desired=native?target:Math.atan2(g.x-s.x,Math.max(14,speed*1.5));
+  const steer=clamp(Math.atan2(Math.sin(desired-s.heading),Math.cos(desired-s.heading))*(native?2.2:1.6),native?-1:-.65,native?1:.65);
   return {steer,tuck:false,brake:elapsed>=.18,jump:false};
 }

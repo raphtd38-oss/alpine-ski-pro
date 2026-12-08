@@ -18,7 +18,7 @@ export function canHoldFinishSlope(gx:number,gz:number,grip:number,ice:number){
   return Math.hypot(gx,gz)<=.48*clamp(grip,.55,1.15)*(1-.35*clamp(ice,0,1));
 }
 export function stepFinishRunout(s:SkierState,c:Course,e:Equipment,dt:number,elapsed:number,grip=1,ice=0,depth=0){
-  if(elapsed>=.18 && s.height<=.005 && Math.hypot(s.vx,s.vz)<.85 && s.fallen<=0){
+  if(elapsed>=.18 && s.height<=.005 && Math.hypot(s.vx,s.vz)<1.15 && s.fallen<=0){
     const [gx,gz]=gradient(s.x,s.z,c);
     if(canHoldFinishSlope(gx,gz,grip,ice)){
       s.vx=0;s.vz=0;s.slip=0;s.skid=0;s.chatter=0;s.yawRate=0;s.lateralAcceleration=0;
