@@ -1,3 +1,4 @@
+import { guardGateSteer } from "./gate-steer-guard";
 import { gateLocal } from "./gate-frame";
 import { raceSpline } from "./race-spline";
 import { clamp, type Controls, type Course, type SkierState } from "./types";
@@ -52,7 +53,8 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
       }
     }
   }
-  const steer = clamp(Math.atan(desiredAcceleration*36 / Math.max(36,speed*speed)) / 1.10, -.97, .97);
+  let steer = clamp(Math.atan(desiredAcceleration*36 / Math.max(36,speed*speed)) / 1.10, -.97, .97);
+  steer=guardGateSteer(steer,gate,s);
   // Slow down in advance if the following gate asks for more grip than the snow supplies.
   const nextBend = courseLine(course, s.z + speed*1.8, nextGate);
   let cap = clamp(Math.sqrt(6.0 / Math.max(.001, Math.abs(nextBend.curvature), Math.abs(line.curvature))), 10, 30);
