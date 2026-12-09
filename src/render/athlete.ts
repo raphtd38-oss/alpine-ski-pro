@@ -56,7 +56,7 @@ export class Athlete {
   constructor(
     public app: pc.Application,
     asset: pc.Asset,
-    public equipment: Equipment<"SG" | "SL">,
+    public equipment: Equipment<"SG" | "SL" | "GS" | "DH">,
     ghost = false,
   ) {
     app.root.addChild(this.root);
@@ -235,15 +235,15 @@ export class Athlete {
       shape(e, "box", "Binding toe", [0, 0.1, 0.15], [0.09, 0.07, 0.1], base);
       e.setLocalPosition(side * 0.16, 0, 0.02);
       }
-      const pole = equipment.id === "SG"
+      const pole = equipment.id === "SG" || equipment.id === "DH"
         ? new pc.Entity("Super-G curved carbon pole")
         : new pc.Entity("SL straight pole grip frame");
-      if (equipment.id === "SL") {
+      if (equipment.id === "SL" || equipment.id === "GS") {
         this.root.addChild(pole);
         shape(pole,"cylinder","Straight slalom carbon shaft",[0,0,0],
           [PRO_POLE.shaftDiameter,PRO_POLE.shaftLength,PRO_POLE.shaftDiameter],base);
       }
-      if (equipment.id === "SG") {
+      if (equipment.id === "SG" || equipment.id === "DH") {
         this.root.addChild(pole);
         // Original continuous swept tube, not disjoint rigid cylinders.
         // A modest aerodynamic bow is specific to the speed disciplines.
@@ -414,7 +414,7 @@ export class Athlete {
       }
     }
   }
-  update(f: Frame, c: Course<"SG" | "SL">, dt: number) {
+  update(f: Frame, c: Course<"SG" | "SL" | "GS" | "DH">, dt: number) {
     // Never execute legacy rotations after the 3D director: the feet, bindings,
     // and tips need to retain their own world direction and edge angle.
     if (this.competitionDirector && c.id === "SG") {
@@ -441,7 +441,7 @@ export class Athlete {
       this.plantingSide = side;
       // Super-G racers carry the poles; they do not make full SL-style plants
       // at every large, high-speed turn transition.
-      this.plantEnergy = this.equipment.id === "SG" ? 0.24 : 1;
+      this.plantEnergy = this.equipment.id === "SG" || this.equipment.id === "DH" ? 0.24 : 1;
     }
     if (side !== 0) this.lastTurnSide = side;
     this.plantEnergy *= Math.exp(-Math.max(0, dt) * 8);
@@ -481,7 +481,7 @@ export class Athlete {
     // This smooth visual layer never changes the 120Hz controls/physics.
     const tuckGoal = Math.max(
       Math.max(0, Math.min(1, f.tuck)) *
-        (this.equipment.id==="SL" ? .34 : 1 - 0.34 * carvePose.engagement),
+        (this.equipment.id==="SL" ? .34 : this.equipment.id==="GS" ? .58 : 1 - 0.34 * carvePose.engagement),
       // The player can cross the finish without holding the tuck control:
       // the low glove reach still requires a compact, forward-driving body.
       finishPose.armReach * 0.84,
@@ -708,7 +708,7 @@ export class Athlete {
         // The physical acceleration has three distinct Gaussian impulses,
         // not a 1.45-second permanent pole plant. Match that rhythm while
         // crossfading the pole rotation/position instead of hard cuts.
-        const plantGoal = c.id === "SL" ? activePlant * (1-airborne) * (1-this.visualImpact) : startPhase < 0
+        const plantGoal = c.id === "SL" || c.id === "GS" ? activePlant * (1-airborne) * (1-this.visualImpact) : startPhase < 0
           ? startBrace : startPhase < 1.45
             ? Math.max(0, Math.min(1, (launchContact - 0.32) * 3))
             : 0;
