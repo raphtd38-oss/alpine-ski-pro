@@ -77,6 +77,7 @@ export async function bootSpeed(mode:SpeedMode) {
   let sectors:{z:number;root:pc.Entity}[]=[];
   let stadium:pc.Entity|undefined;
   let lastSector=-Infinity;
+  let smoothedCamera:pc.Vec3|null=null,smoothedLook:pc.Vec3|null=null;
   let run=new SpeedRun(mode,1),clock=new FixedClock(),competition=new SlalomCompetition(),first:number|null=null,paused=false,view=0,recorded=false;
   const build=()=>{
     world?.destroy();world=new pc.Entity("Independent speed race scene");app.root.addChild(world);
@@ -97,6 +98,30 @@ export async function bootSpeed(mode:SpeedMode) {
         }
       }
       meshEntity(device,sectors[i].root,"Continuous terrain sector",p,tri,snow,undefined,uv);
+    }
+    // Continuous backcountry ridges anchored below the piste shoulder.
+    // These are authored silhouettes, not surveyed Swiss mountain meshes.
+    const distantSnow=material("Alpine backcountry snow","#dce7ee",.02,.35);
+    const distantRock=material("Alpine rock bands","#82939e",.02,.23);
+    for(let i=0;i<sectors.length;i++)for(const side of [-1,1]){
+      const positions:number[]=[],triangles:number[]=[],rockTriangles:number[]=[];
+      const rings=[width/2+27,width/2+90,width/2+190,width/2+340,width/2+540];
+      for(let row=0;row<=10;row++){
+        const z=i*100+row*10-12,fall=h(center(z),z);
+        for(let k=0;k<rings.length;k++){
+          const x=center(z)+side*rings[k];
+          const ridge=(mode==="DH"?1.25:.85)*(68+40*Math.sin(z*.004+side)+34*Math.cos(z*.009+side*2));
+          const heights=[h(x,z)-fall-.12,35+ridge*.24,80+ridge*.75,55+ridge,12+ridge*.2];
+          positions.push(x,fall+heights[k]+(k===0?0:8*Math.sin(z*.051+k*2)),z);
+          if(row<10&&k<rings.length-1){
+            const a=row*rings.length+k,b=a+rings.length;
+            const target=k===2?rockTriangles:triangles;
+            if(side===1)target.push(a,b,a+1,a+1,b,b+1);else target.push(a,a+1,b,a+1,b+1,b);
+          }
+        }
+      }
+      meshEntity(device,sectors[i].root,"Continuous Alpine snowy ridges",positions,triangles,distantSnow);
+      meshEntity(device,sectors[i].root,"Exposed Alpine rock ridges",positions,rockTriangles,distantRock);
     }
     const flagRed=material("Red race fabric","#e52c3b"),flagBlue=material("Blue race fabric","#214bd7");
     flagRed.cull=flagBlue.cull=pc.CULLFACE_NONE;flagRed.update();flagBlue.update();
@@ -172,7 +197,7 @@ export async function bootSpeed(mode:SpeedMode) {
     for(const sector of sectors)sector.root.enabled=sector.z<450;
     for(const pivot of hinges)pivot.enabled=pivot.getPosition().z<450;
     for(const light of lights)light.enabled=light.getPosition().z<95;
-    clock.reset();paused=false;recorded=false;athlete.resetCompetitionPose();
+    clock.reset();paused=false;recorded=false;smoothedCamera=null;smoothedLook=null;athlete.resetCompetitionPose();
     try{const best=localStorage.getItem("alpine-ski-pro:v6:"+mode+":best");el("speed-record").textContent=best?"Record : "+best+" s":"";}catch{el("speed-record").textContent="";}
     el("sl-run").textContent="MANCHE "+run.run+" / "+profile.heats+" · "+run.gates.length+" portes";
     el<HTMLButtonElement>("sl-next").hidden=!gs;
@@ -185,8 +210,9 @@ export async function bootSpeed(mode:SpeedMode) {
   el("sl-restart").onclick=()=>{competition=new SlalomCompetition();if(run.run===1){first=null;}else if(first!==null){competition.record(1,{bib:1,status:"OK",time:first});competition.closeFirst();}reset(run.run);start();};
   el("sl-next").onclick=()=>{if(gs&&run.run===1&&run.result?.status==="OK"){first=run.result.time;competition.closeFirst();reset(2);start();}};
   el("sl-pause").onclick=()=>{paused=!paused;};
-  el("sl-camera").onclick=()=>{view=(view+1)%5;};
-  input.onAction=key=>{if(key==="KeyC")view=(view+1)%5;if(key==="Escape")paused=!paused;if(key==="Enter")start();};
+  const switchCamera=()=>{view=(view+1)%5;smoothedCamera=null;smoothedLook=null;};
+  el("sl-camera").onclick=switchCamera;
+  input.onAction=key=>{if(key==="KeyC")switchCamera();if(key==="Escape")paused=!paused;if(key==="Enter")start();};
   build();
   app.on("update",(dt:number)=>{
     const controls=input.sample();
@@ -215,9 +241,13 @@ export async function bootSpeed(mode:SpeedMode) {
       view===3?new pc.Vec3(s.x+.42,y+.5,s.z-.65):
       new pc.Vec3(center(s.z)+13,y+6,s.z+9);
     pos.y=Math.max(pos.y,height(pos.x,pos.z)+.25);
-    camera.setPosition(pos);
-    if(view===2||view===4)camera.lookAt(s.x,y+.85,s.z+1);
-    else camera.lookAt(center(station),ahead+.9,station);
+    const look=view===2||view===4?new pc.Vec3(s.x,y+.85,s.z+1):new pc.Vec3(center(station),ahead+.9,station);
+    const alpha=1-Math.exp(-Math.min(.25,dt)*(view===1?22:13));
+    smoothedCamera=smoothedCamera?smoothedCamera.lerp(smoothedCamera,pos,alpha):pos.clone();
+    smoothedLook=smoothedLook?smoothedLook.lerp(smoothedLook,look,alpha):look.clone();
+    smoothedCamera.y=Math.max(smoothedCamera.y,height(smoothedCamera.x,smoothedCamera.z)+.25);
+    athlete.root.enabled=view!==1;
+    camera.setPosition(smoothedCamera);camera.lookAt(smoothedLook);
     el("sl-time").textContent=(run.result?.time??run.time).toFixed(2)+" s";
     el("sl-gates").textContent=run.passed+" / "+run.gates.length+" portes · "+run.missed+" fautes";
     el("sl-speed").textContent=Math.round(Math.hypot(s.vx,s.vz)*3.6)+" km/h";
