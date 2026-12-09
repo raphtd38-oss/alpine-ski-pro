@@ -14,24 +14,27 @@ export async function bootSlalom() {
   const ui=document.querySelector<HTMLElement>("#app")!;
   ui.innerHTML=`<section id="sl-hud" style="position:fixed;inset:0;pointer-events:none;color:white;font:16px Barlow,Arial,sans-serif">
   <header style="position:absolute;top:18px;left:20px;background:#071320e8;padding:14px 20px;border-left:4px solid #e34f4d">
-  <b style="font-size:23px">ALPINE SKI PRO · SL</b><div>PLANAI · NIGHTRACE · prototype</div><small id="sl-run"></small></header>
+  <b style="font-size:23px">ALPINE SKI PRO · SL</b><div>PLANAI · NIGHTRACE · BÊTA</div><small id="sl-run"></small></header>
   <div style="position:absolute;top:20px;right:20px;text-align:right;background:#071320e8;padding:14px 20px"><strong id="sl-time" style="font-size:34px">0.00</strong><div id="sl-gates"></div><div id="sl-speed"></div></div>
   <div id="sl-center" style="position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);font-size:48px;font-weight:bold;text-shadow:0 2px 6px black;text-align:center"></div>
   <div style="position:absolute;bottom:18px;left:20px;right:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:auto;background:#071320e8;padding:12px">
   <button id="sl-start" class="primary">DÉPART</button><button id="sl-restart" class="secondary">Recommencer</button><button id="sl-next" class="secondary" disabled>Manche 2</button><button id="sl-pause" class="secondary">Pause</button><button id="sl-camera" class="secondary">Caméra</button><a href="./" style="color:white;margin-left:10px">Retour Super-G</a>
   <span style="margin-left:auto">A/D ou ←/→ · S frein · W vitesse · manette</span></div></section>`;
   const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
-  const device=await pc.createGraphicsDevice(canvas,{deviceTypes:[pc.DEVICETYPE_WEBGL2],antialias:true,alpha:false});
+  const quality=new URLSearchParams(location.search).get("quality");
+  const low=quality==="low";
+  const device=await pc.createGraphicsDevice(canvas,{deviceTypes:[pc.DEVICETYPE_WEBGL2],antialias:!low,alpha:false});
   const app=new pc.Application(canvas,{graphicsDevice:device});
+  app.maxDeltaTime=.25; // match the fixed-step accumulator and SG renderer
+  device.maxPixelRatio=low?.65:Math.min(window.devicePixelRatio,1);
   app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);app.setCanvasResolution(pc.RESOLUTION_AUTO);
-  device.maxPixelRatio=Math.min(window.devicePixelRatio,1.4);
   app.scene.ambientLight=color("#526783");
   app.scene.fog.type=pc.FOG_LINEAR;app.scene.fog.color=color("#16283f");app.scene.fog.start=160;app.scene.fog.end=650;
   const camera=new pc.Entity("SL chase camera");
   camera.addComponent("camera",{clearColor:color("#101e32"),nearClip:.08,farClip:850,fov:66});
   app.root.addChild(camera);
   const moon=new pc.Entity("Cool night fill");
-  moon.addComponent("light",{type:"directional",color:color("#c4d9ff"),intensity:1.35,castShadows:true,shadowDistance:55,shadowResolution:1024});
+  moon.addComponent("light",{type:"directional",color:color("#c4d9ff"),intensity:1.35,castShadows:!low,shadowDistance:40,shadowResolution:1024});
   moon.setEulerAngles(48,25,0);app.root.addChild(moon);
   window.addEventListener("resize",()=>app.resizeCanvas());app.resizeCanvas();
 
@@ -46,6 +49,7 @@ export async function bootSlalom() {
   // Reuse existing licensed snow maps. Missing optional assets cannot prevent
   // the prototype from starting. Texture coordinates are in world metres.
   for(const [key,kind] of [["snow-diffuse","diffuse"],["snow-normal","normal"]] as const){
+    if(low&&kind==="normal")continue;
     const map=new pc.Asset("SL "+key,"texture",{url:import.meta.env.BASE_URL+"assets/alpine/"+key+".jpg"});
     map.ready(()=>{
       const tex=map.resource as pc.Texture;tex.addressU=tex.addressV=pc.ADDRESS_REPEAT;tex.anisotropy=4;
@@ -67,10 +71,17 @@ export async function bootSlalom() {
   net.diffuseMap=netTexture;net.opacityMap=netTexture;net.opacityMapChannel="a";net.alphaTest=.48;net.cull=pc.CULLFACE_NONE;net.update();
   const lamp=material("Floodlight face","#ffffff");lamp.emissive=color("#d9edff");lamp.emissiveIntensity=2;lamp.update();
   let world:pc.Entity|undefined,lights:pc.Entity[]=[],hinges:pc.Entity[]=[];
+  let sectors:{z:number;root:pc.Entity}[]=[];
+  let stadium:pc.Entity|undefined;
+  let lastSector=-Infinity;
   let run=new SlalomRun(1),clock=new FixedClock(),competition=new SlalomCompetition(),first:number|null=null,paused=false,view=0,recorded=false;
   const build=()=>{
     world?.destroy();world=new pc.Entity("Independent Planai scene");app.root.addChild(world);
     const root=world,random=rng(125),h=(x:number,z:number)=>planaiHeight(x,z,run.run);
+    sectors=[];lastSector=-Infinity;
+    for(let i=0;i<Math.ceil(PLANAI_LENGTH/50);i++){
+      const chunk=new pc.Entity("Planai scenery sector "+i);root.addChild(chunk);sectors.push({z:i*50+25,root:chunk});
+    }
     const p:number[]=[],tri:number[]=[],uv:number[]=[],cols=49;
     for(let row=0;row<=300;row++){
       const z=-10+row*2;
@@ -89,16 +100,17 @@ export async function bootSlalom() {
       hinges.push(pivot);
     }));
     for(let z=0;z<PLANAI_LENGTH;z+=10){
+      const sector=sectors[Math.floor(z/50)].root;
       for(const side of [-1,1]){
         const x=planaiCenter(z)+side*(PLANAI_WIDTH/2+1);
-        shape(root,"cylinder","Fence post",[x,h(x,z)+.65,z],[.09,1.3,.09],net);
+        shape(sector,"cylinder","Fence post",[x,h(x,z)+.65,z],[.09,1.3,.09],net);
         const xx=planaiCenter(z+10)+side*(PLANAI_WIDTH/2+1);
         const y=h(x,z),yy=h(xx,z+10);
         // Light mesh strip follows the slope instead of a wall across the track.
-        meshEntity(device,root,"Safety net segment",[x,y+.2,z,xx,yy+.2,z+10,x,y+1.25,z,xx,yy+1.25,z+10],[0,1,2,2,1,3],net,undefined,[0,0,45,0,0,5,45,5]);
+        meshEntity(device,sector,"Safety net segment",[x,y+.2,z,xx,yy+.2,z+10,x,y+1.25,z,xx,yy+1.25,z+10],[0,1,2,2,1,3],net,undefined,[0,0,45,0,0,5,45,5]);
         const tx=x+side*(4+random()*11),tz=z+random()*8,ty=h(tx,tz),height=6+random()*7;
-        shape(root,"cylinder","Spruce trunk",[tx,ty+height*.24,tz],[.23,height*.48,.23],wood);
-        shape(root,"cone","Spruce crown",[tx,ty+height*.65,tz],[height*.42,height*.76,height*.42],pine);
+        shape(sector,"cylinder","Spruce trunk",[tx,ty+height*.24,tz],[.23,height*.48,.23],wood);
+        shape(sector,"cone","Spruce crown",[tx,ty+height*.65,tz],[height*.42,height*.76,height*.42],pine);
       }
     }
     lights=[];
@@ -125,21 +137,25 @@ export async function bootSlalom() {
     shape(root,"box","Start hut canopy",[0,sy+3.1,.4],[4.5,.22,4.2],dark);
     // Finish arch and two banks of stepped stands outside the safety envelope.
     const finish=PLANAI_LENGTH,fy=h(0,finish);
-    shape(root,"box","Finish arch beam",[0,fy+4,finish],[15,.7,.5],red);
+    stadium=new pc.Entity("Finish stadium");root.addChild(stadium);stadium.enabled=false;
+    shape(stadium,"box","Finish arch beam",[0,fy+4,finish],[15,.7,.5],red);
     for(const side of [-1,1]){
-      shape(root,"box","Finish arch support",[side*7.2,fy+2,finish],[.5,4,.5],red);
+      shape(stadium,"box","Finish arch support",[side*7.2,fy+2,finish],[.5,4,.5],red);
       for(let row=0;row<4;row++){
         const x=side*(20+row*1.35),z=finish-2,y=h(x,z)+.45+row*.65;
-        shape(root,"box","Stadium seating tier",[x,y-.35,z],[1.3,.7,24],stand);
-        for(let seat=0;seat<12;seat++){
+        shape(stadium,"box","Stadium seating tier",[x,y-.35,z],[1.3,.7,24],stand);
+        for(let seat=0;seat<12;seat+=low?2:1){
           const zz=z-10+seat*1.8;
           const jacket=crowdMaterials[Math.floor(random()*crowdMaterials.length)];
-          const body=shape(root,"capsule","Spectator jacket",[x,y+.48,zz],[.37,.78,.32],jacket);
+          const body=shape(stadium,"capsule","Spectator jacket",[x,y+.48,zz],[.37,.78,.32],jacket);
           body.setLocalEulerAngles(0,side*90,0);
-          shape(root,"sphere","Spectator hat",[x,y+.98,zz],[.22,.25,.22],dark);
+          shape(stadium,"sphere","Spectator hat",[x,y+.98,zz],[.22,.25,.22],dark);
         }
       }
     }
+    for(const sector of sectors)sector.root.enabled=sector.z<150;
+    for(const pivot of hinges)pivot.enabled=pivot.getPosition().z<150;
+    for(const light of lights)light.enabled=light.getPosition().z<95;
     clock.reset();paused=false;recorded=false;athlete.resetCompetitionPose();
     el("sl-run").textContent="MANCHE "+run.run+" / 2 · "+run.gates.length+" portes";
     el<HTMLButtonElement>("sl-next").disabled=true;
@@ -161,8 +177,17 @@ export async function bootSlalom() {
     const frame:Frame={...skiTelemetry(s),t:run.time,x:s.x,z:s.z,heading:s.heading,edge:s.edge,height:s.height,tuck:controls.tuck?1:0,fallen:s.fallen,
       flex:s.flex,load:s.load,skid:s.skid,pressure:s.pressure,chatter:s.chatter,poleImpact:s.poleImpact,poleImpactSide:s.poleImpactSide,crashCause:s.crashCause};
     athlete.update(frame,run.course,dt);
-    for(let i=0;i<hinges.length;i++){const p=run.poles[i].hinge;hinges[i].setLocalEulerAngles(p.az*180/Math.PI,0,-p.ax*180/Math.PI);}
-    for(const light of lights)light.enabled=Math.abs(light.getPosition().z-s.z)<95;
+    // Cull distant scenery by station, not by race rules. Physics still ticks
+    // all poles at 120 Hz, even when their meshes are outside the view.
+    const sectorIndex=Math.floor(s.z/20);
+    if(sectorIndex!==lastSector){
+      lastSector=sectorIndex;
+      for(const sector of sectors)sector.root.enabled=sector.z>s.z-70&&sector.z<s.z+150;
+      for(const pivot of hinges){const z=pivot.getPosition().z;pivot.enabled=z>s.z-45&&z<s.z+150;}
+      if(stadium)stadium.enabled=s.z>PLANAI_LENGTH-145;
+      for(const light of lights)light.enabled=Math.abs(light.getPosition().z-s.z)<95;
+    }
+    for(let i=0;i<hinges.length;i++)if(hinges[i].enabled){const p=run.poles[i].hinge;hinges[i].setLocalEulerAngles(p.az*180/Math.PI,0,-p.ax*180/Math.PI);}
     const y=planaiHeight(s.x,s.z,run.run);
     const station=Math.min(PLANAI_LENGTH,s.z+16);
     const ahead=planaiHeight(planaiCenter(station),station,run.run);
