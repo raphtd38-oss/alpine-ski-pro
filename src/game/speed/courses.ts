@@ -31,13 +31,15 @@ export function speedHeight(mode:SpeedMode,x:number,z:number){
  const shoulder=Math.pow(Math.max(0,Math.abs(local)-p.width/2),1.25)*.24;
  const taper=smooth(clamp(z/60,0,1))*smooth(clamp((p.length-z)/100,0,1));
  const cross=local*.035*sin(PI*t)*sin(7*PI*t);
- const rollers=mode==="DH"?[530,1040,1580,3260].reduce((h,c)=>h+2.6*Math.exp(-Math.pow((z-c)/22,2)),0):.45*sin(z*.028);
+ const rollers=mode==="DH"?[530,1040,1580,3260].reduce((h,c)=>h+2.6*Math.exp(-Math.pow((z-c)/13,2)),0):.45*sin(z*.028);
  return -p.drop*profileValue(mode,t)+shoulder+taper*(cross+rollers)-(z>p.length?3*(1-Math.exp(-(z-p.length)/30)):0);
 }
 export function makeSpeedCourse(mode:SpeedMode,heat:Heat=1):Course<SpeedMode>{
  const p=SPEED_PROFILES[mode],first=mode==="GS"?22:82,last=p.length-(mode==="GS"?38:105);
+ // Spread DH gates outside the takeoff/landing zones of the four rollers.
+ const safeStations=mode==="DH"?Array.from({length:Math.floor((last-first)/4)+1},(_,i)=>first+4*i).filter(z=>[530,1040,1580,3260].every(c=>z<c-24||z>c+85)):[];
  const gates=Array.from({length:p.count},(_,i)=>{
-   const q=i/(p.count-1),z=first+(last-first)*q+(i===0||i===p.count-1?0:(mode==="GS"?2:14)*sin(i*1.67+heat));
+   const q=i/(p.count-1),z=mode==="DH"?safeStations[Math.round(q*(safeStations.length-1))]:first+(last-first)*q+(i===0||i===p.count-1?0:2*sin(i*1.67+heat));
    const a=mode==="GS"?3.2+.65*sin(i*.57+heat):4.5+2.5*sin(i*.37);
    const side=(i+heat)%2?1:-1;
    return {id:i,z,x:speedCenter(mode,z)+side*a,width:mode==="GS"?6:14,gateKind:"speed" as const,heading:0};
