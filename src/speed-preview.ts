@@ -5,7 +5,6 @@ import { FixedClock } from "./game/physics";
 import { Input } from "./game/input";
 import { skiTelemetry } from "./game/ski-telemetry";
 import { SpeedRun,saveSpeedRecord } from "./game/speed/session";
-import { gateWorld } from "./game/gate-frame";
 import { SlalomCompetition } from "./game/slalom/competition";
 import { SPEED_EQUIPMENT,SPEED_PROFILES,speedCenter,speedHeight,speedSector,type SpeedMode,type Heat } from "./game/speed/courses";
 import type { Frame } from "./game/types";
@@ -43,9 +42,8 @@ export async function bootSpeed(mode:SpeedMode) {
   moon.setEulerAngles(48,25,0);app.root.addChild(moon);
   window.addEventListener("resize",()=>app.resizeCanvas());app.resizeCanvas();
 
-  // Original classic skinned rig has independently sized procedural skis
-  // and straight poles. The SG seamless GLB embeds 212 cm skis: deliberately
-  // do not present that as authentic SL equipment.
+  // The classic rig supports independent ski lengths. The embedded SG
+  // ski meshes are not suitable for either of these disciplines.
   const asset=new pc.Asset("Speed development athlete","container",{url:import.meta.env.BASE_URL+"assets/skier.glb"});
   await new Promise<void>((resolve,reject)=>{asset.ready(()=>resolve());asset.once("error",reject);app.assets.add(asset);app.assets.load(asset);});
   const athlete=new Athlete(app,asset,equipment);
@@ -175,6 +173,7 @@ export async function bootSpeed(mode:SpeedMode) {
     for(const pivot of hinges)pivot.enabled=pivot.getPosition().z<450;
     for(const light of lights)light.enabled=light.getPosition().z<95;
     clock.reset();paused=false;recorded=false;athlete.resetCompetitionPose();
+    try{const best=localStorage.getItem("alpine-ski-pro:v6:"+mode+":best");el("speed-record").textContent=best?"Record : "+best+" s":"";}catch{el("speed-record").textContent="";}
     el("sl-run").textContent="MANCHE "+run.run+" / "+profile.heats+" · "+run.gates.length+" portes";
     el<HTMLButtonElement>("sl-next").hidden=!gs;
     el<HTMLButtonElement>("sl-next").disabled=true;
