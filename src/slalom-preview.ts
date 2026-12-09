@@ -1,0 +1,144 @@
+import * as pc from "playcanvas";
+import { Athlete } from "./render/athlete";
+import { color, material, meshEntity, shape, rng } from "./render/geometry";
+import { FixedClock } from "./game/physics";
+import { Input } from "./game/input";
+import { skiTelemetry } from "./game/ski-telemetry";
+import { SlalomRun } from "./game/slalom/session";
+import { SlalomCompetition } from "./game/slalom/competition";
+import { SL_EQUIPMENT, planaiHeight, planaiCenter, PLANAI_LENGTH, PLANAI_WIDTH, type Run } from "./game/slalom/planai";
+import type { Frame } from "./game/types";
+
+export async function bootSlalom() {
+  const canvas=document.querySelector<HTMLCanvasElement>("#game")!;
+  const ui=document.querySelector<HTMLElement>("#app")!;
+  ui.innerHTML=`<section id="sl-hud" style="position:fixed;inset:0;pointer-events:none;color:white;font:16px Barlow,Arial,sans-serif">
+  <header style="position:absolute;top:18px;left:20px;background:#071320e8;padding:14px 20px;border-left:4px solid #e34f4d">
+  <b style="font-size:23px">ALPINE SKI PRO · SL</b><div>PLANAI · NIGHTRACE · prototype</div><small id="sl-run"></small></header>
+  <div style="position:absolute;top:20px;right:20px;text-align:right;background:#071320e8;padding:14px 20px"><strong id="sl-time" style="font-size:34px">0.00</strong><div id="sl-gates"></div><div id="sl-speed"></div></div>
+  <div id="sl-center" style="position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);font-size:48px;font-weight:bold;text-shadow:0 2px 6px black;text-align:center"></div>
+  <div style="position:absolute;bottom:18px;left:20px;right:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:auto;background:#071320e8;padding:12px">
+  <button id="sl-start" class="primary">DÉPART</button><button id="sl-restart" class="secondary">Recommencer</button><button id="sl-next" class="secondary" disabled>Manche 2</button><button id="sl-pause" class="secondary">Pause</button><button id="sl-camera" class="secondary">Caméra</button><a href="./" style="color:white;margin-left:10px">Retour Super-G</a>
+  <span style="margin-left:auto">A/D ou ←/→ · S frein · W vitesse · manette</span></div></section>`;
+  const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
+  const device=await pc.createGraphicsDevice(canvas,{deviceTypes:[pc.DEVICETYPE_WEBGL2],antialias:true,alpha:false});
+  const app=new pc.Application(canvas,{graphicsDevice:device});
+  app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);app.setCanvasResolution(pc.RESOLUTION_AUTO);
+  device.maxPixelRatio=Math.min(window.devicePixelRatio,1.4);
+  app.scene.ambientLight=color("#526783");
+  app.scene.fog.type=pc.FOG_LINEAR;app.scene.fog.color=color("#16283f");app.scene.fog.start=160;app.scene.fog.end=650;
+  const camera=new pc.Entity("SL chase camera");
+  camera.addComponent("camera",{clearColor:color("#101e32"),nearClip:.08,farClip:850,fov:66});
+  app.root.addChild(camera);
+  const moon=new pc.Entity("Cool night fill");
+  moon.addComponent("light",{type:"directional",color:color("#c4d9ff"),intensity:1.35,castShadows:true,shadowDistance:55,shadowResolution:1024});
+  moon.setEulerAngles(48,25,0);app.root.addChild(moon);
+  window.addEventListener("resize",()=>app.resizeCanvas());app.resizeCanvas();
+
+  // Original classic skinned rig has independently sized procedural skis
+  // and straight poles. The SG seamless GLB embeds 212 cm skis: deliberately
+  // do not present that as authentic SL equipment.
+  const asset=new pc.Asset("SL development athlete","container",{url:import.meta.env.BASE_URL+"assets/skier.glb"});
+  await new Promise<void>((resolve,reject)=>{asset.ready(()=>resolve());asset.once("error",reject);app.assets.add(asset);app.assets.load(asset);});
+  const athlete=new Athlete(app,asset,SL_EQUIPMENT);
+  athlete.paint("#c12244");
+  const snow=material("Planai packed race snow","#d2e0ef",.05,.62);
+  const red=material("SL red","#ed2246",.1,.5),blue=material("SL blue","#195df2",.1,.5);
+  const dark=material("Night pylon","#354b62",.3,.35),pine=material("Spruce","#122f30");
+  const wood=material("Trunk","#40352b"),net=material("Safety fence","#c83949");
+  const lamp=material("Floodlight face","#ffffff");lamp.emissive=color("#d9edff");lamp.emissiveIntensity=2;lamp.update();
+  let world:pc.Entity|undefined,lights:pc.Entity[]=[],hinges:pc.Entity[]=[];
+  let run=new SlalomRun(1),clock=new FixedClock(),competition=new SlalomCompetition(),first:number|null=null,paused=false,view=0,recorded=false;
+  const build=()=>{
+    world?.destroy();world=new pc.Entity("Independent Planai scene");app.root.addChild(world);
+    const root=world,random=rng(125),h=(x:number,z:number)=>planaiHeight(x,z,run.run);
+    const p:number[]=[],tri:number[]=[],cols=49;
+    for(let row=0;row<=300;row++){
+      const z=-10+row*2;
+      for(let col=0;col<cols;col++){
+        const x=planaiCenter(z)+(col-(cols-1)/2)*1.5;
+        p.push(x,h(x,z),z);
+        if(row<300&&col<cols-1){const a=row*cols+col;tri.push(a,a+cols,a+1,a+1,a+cols,a+cols+1);}
+      }
+    }
+    meshEntity(device,root,"Continuous ice course",p,tri,snow);
+    hinges=[];
+    run.gates.forEach(g=>[g.turning,g.outside].forEach(point=>{
+      const pivot=new pc.Entity("SL hinged pole "+g.id);root.addChild(pivot);
+      pivot.setPosition(point.x,h(point.x,point.z),point.z);
+      shape(pivot,"cylinder","Flexible shaft",[0,.9,0],[.032,1.8,.032],g.color==="red"?red:blue);
+      hinges.push(pivot);
+    }));
+    for(let z=0;z<PLANAI_LENGTH;z+=10){
+      for(const side of [-1,1]){
+        const x=planaiCenter(z)+side*(PLANAI_WIDTH/2+1);
+        shape(root,"cylinder","Fence post",[x,h(x,z)+.65,z],[.09,1.3,.09],net);
+        const xx=planaiCenter(z+10)+side*(PLANAI_WIDTH/2+1);
+        const y=h(x,z),yy=h(xx,z+10);
+        // Light mesh strip follows the slope instead of a wall across the track.
+        meshEntity(device,root,"Safety net segment",[x,y+.2,z,xx,yy+.2,z+10,x,y+1.25,z,xx,yy+1.25,z+10],[0,1,2,2,1,3],net);
+        const tx=x+side*(4+random()*11),tz=z+random()*8,ty=h(tx,tz),height=6+random()*7;
+        shape(root,"cylinder","Spruce trunk",[tx,ty+height*.24,tz],[.23,height*.48,.23],wood);
+        shape(root,"cone","Spruce crown",[tx,ty+height*.65,tz],[height*.42,height*.76,height*.42],pine);
+      }
+    }
+    lights=[];
+    for(let i=0;i<11;i++){
+      const z=8+i*52,side=i%2?1:-1,x=planaiCenter(z)+side*19,y=h(x,z);
+      shape(root,"cylinder","Floodlight mast",[x,y+6,z],[.24,12,.24],dark);
+      shape(root,"box","LED array",[x,y+12,z],[1.8,.65,.42],lamp);
+      const light=new pc.Entity("Local race lighting");root.addChild(light);light.setPosition(x,y+11.8,z);
+      light.addComponent("light",{type:"spot",color:color("#dbeaff"),intensity:3.2,range:55,innerConeAngle:30,outerConeAngle:57,castShadows:false});
+      // PlayCanvas spot light points down its local -Y axis.
+      light.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0,-1,0),new pc.Vec3(-side*19,-12,6).normalize()));
+      lights.push(light);
+    }
+    for(const z of [4,PLANAI_LENGTH]){
+      for(const side of [-1,1]){
+        const x=side*7;shape(root,"box","Timing post",[x,h(x,z)+1.2,z],[.23,2.4,.23],red);
+      }
+      const pp:number[]=[];for(const x of [-7,7])for(const dz of [-.14,.14])pp.push(x,h(x,z+dz)+.025,z+dz);
+      meshEntity(device,root,"Timing line",pp,[0,1,2,2,1,3],red);
+    }
+    clock.reset();paused=false;recorded=false;athlete.resetCompetitionPose();
+    el("sl-run").textContent="MANCHE "+run.run+" / 2 · "+run.gates.length+" portes";
+    el<HTMLButtonElement>("sl-next").disabled=true;
+  };
+  const reset=(n:Run)=>{run=new SlalomRun(n);build();};
+  const input=new Input();
+  const start=()=>{run.start();paused=false;};
+  el("sl-start").onclick=start;
+  el("sl-restart").onclick=()=>{if(run.run===1){competition=new SlalomCompetition();first=null;}reset(run.run);start();};
+  el("sl-next").onclick=()=>{if(run.run===1&&run.result?.status==="OK"){first=run.result.time;competition.closeFirst();reset(2);start();}};
+  el("sl-pause").onclick=()=>{paused=!paused;};
+  el("sl-camera").onclick=()=>{view=(view+1)%3;};
+  input.onAction=key=>{if(key==="KeyC")view=(view+1)%3;if(key==="Escape")paused=!paused;if(key==="Enter")start();};
+  build();
+  app.on("update",(dt:number)=>{
+    const controls=input.sample();
+    if(!paused)clock.advance(dt,()=>run.tick(controls));
+    const s=run.state;
+    const frame:Frame={...skiTelemetry(s),t:run.time,x:s.x,z:s.z,heading:s.heading,edge:s.edge,height:s.height,tuck:controls.tuck?1:0,fallen:s.fallen,
+      flex:s.flex,load:s.load,skid:s.skid,pressure:s.pressure,chatter:s.chatter,poleImpact:s.poleImpact,poleImpactSide:s.poleImpactSide,crashCause:s.crashCause};
+    athlete.update(frame,run.course,dt);
+    for(let i=0;i<hinges.length;i++){const p=run.poles[i].hinge;hinges[i].setLocalEulerAngles(p.az*180/Math.PI,0,-p.ax*180/Math.PI);}
+    for(const light of lights)light.enabled=Math.abs(light.getPosition().z-s.z)<95;
+    const y=planaiHeight(s.x,s.z,run.run);
+    const pos=view===0?new pc.Vec3(s.x,y+3.1,s.z-6.7):view===1?new pc.Vec3(s.x,y+1.5,s.z-.15):new pc.Vec3(s.x+8,y+3.5,s.z-1);
+    camera.setPosition(pos);camera.lookAt(s.x,y-1.6,s.z+12);
+    el("sl-time").textContent=(run.result?.time??run.time).toFixed(2)+" s";
+    el("sl-gates").textContent=run.passed+" / "+run.gates.length+" portes · "+run.missed+" fautes";
+    el("sl-speed").textContent=Math.round(Math.hypot(s.vx,s.vz)*3.6)+" km/h";
+    const center=el("sl-center");
+    center.textContent=paused?"PAUSE":run.phase==="ready"?"PRÊT":run.phase==="countdown"?String(Math.ceil(run.countdown)):"";
+    if(run.result){
+      const res=run.result;
+      if(!recorded){recorded=true;competition.record(run.run,{bib:1,status:res.status,time:res.time});}
+      center.textContent=res.status==="OK"?"MANCHE VALIDÉE":res.status==="DNF"?"ABANDON":"DISQUALIFIÉ";
+      if(run.run===1&&res.status==="OK")el<HTMLButtonElement>("sl-next").disabled=false;
+      if(run.run===2&&first!==null&&res.status==="OK")center.textContent+=" · "+competition.standings()[0]?.total.toFixed(2)+" s";
+    }
+  });
+  document.getElementById("loading")?.remove();
+  app.start();
+}
