@@ -5,7 +5,7 @@ import { detectBannerContact } from "../banner-contact";
 import { beginMajorCrash,crashSettled,CRASH_MAX_SECONDS } from "../crash";
 import { SlalomGateJudge,newSlalomPole,poleImpulse,stepSlalomPole,crossing,type GateVerdict } from "../slalom/gates";
 import { makeSpeedCourse,SPEED_PROFILES,SPEED_EQUIPMENT,type SpeedMode,type Heat } from "./courses";
-import type { SlGate,Point } from "../slalom/planai";
+import type { SlGate } from "../slalom/planai";
 export type SpeedResult={time:number;passed:number;status:"OK"|"DNF"|"DSQ"};
 function contacts(s:SkierState,length:number){
  const offset=(side:number,forward:number,yaw:number)=>({x:s.x+side*Math.cos(s.heading)+forward*Math.sin(yaw),z:s.z-side*Math.sin(s.heading)+forward*Math.cos(yaw)});
@@ -28,7 +28,7 @@ export class SpeedRun {
  constructor(readonly mode:SpeedMode,readonly run:Heat=1){
   if(mode==="DH"&&run===2)throw Error("Downhill has one heat");
   this.course=makeSpeedCourse(mode,run);
-  this.gates=this.course.gates.map(g=>({id:g.id,color:mode==="DH"||g.id%2===0?"red":"blue",
+  this.gates=this.course.gates.map<SlGate>(g=>({id:g.id,color:mode==="DH"||g.id%2===0?"red":"blue",
     figure:"open",group:g.id,turning:gateWorld(g,-g.width/2,0),outside:gateWorld(g,g.width/2,0),width:g.width,changesDirection:true}));
   this.judges=this.gates.map(g=>new SlalomGateJudge(g,{x:0,z:1}));
   this.states=this.gates.map(()=>"pending");this.stamps=this.gates.map(()=>null);this.sealed=this.gates.map(()=>false);
