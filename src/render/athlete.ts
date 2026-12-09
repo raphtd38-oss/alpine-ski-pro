@@ -237,11 +237,12 @@ export class Athlete {
       }
       const pole = equipment.id === "SG"
         ? new pc.Entity("Super-G curved carbon pole")
-        : shape(
-          this.root, "cylinder", "Carbon ski pole",
-          [side * 0.38, 0.5, 0.05],
-          [PRO_POLE.shaftDiameter, PRO_POLE.shaftLength, PRO_POLE.shaftDiameter], base,
-        );
+        : new pc.Entity("SL straight pole grip frame");
+      if (equipment.id === "SL") {
+        this.root.addChild(pole);
+        shape(pole,"cylinder","Straight slalom carbon shaft",[0,0,0],
+          [PRO_POLE.shaftDiameter,PRO_POLE.shaftLength,PRO_POLE.shaftDiameter],base);
+      }
       if (equipment.id === "SG") {
         this.root.addChild(pole);
         // Original continuous swept tube, not disjoint rigid cylinders.
@@ -310,11 +311,18 @@ export class Athlete {
         poleGrip,
       );
       shape(
-        pole, "box", "Compact aerodynamic speed grip guard",
-        [side * 0.022, PRO_POLE.shaftLength / 2 - 0.07, 0.015],
-        [0.045, 0.062, 0.018],
+        pole, "box", equipment.id === "SL" ? "SL protective knuckle shield" : "Compact aerodynamic speed grip guard",
+        equipment.id === "SL" ? [side*.028,PRO_POLE.shaftLength/2-.075,.052]
+          : [side * 0.022, PRO_POLE.shaftLength / 2 - 0.07, 0.015],
+        equipment.id === "SL" ? [.115,.16,.026] : [0.045, 0.062, 0.018],
         handGuard,
       );
+      if(equipment.id==="SL"){
+        for(const y of [-.135,-.015]){
+          shape(pole,"box","SL hand guard return",[side*.028,PRO_POLE.shaftLength/2+y,.012],
+            [.115,.024,.10],handGuard);
+        }
+      }
     }
     // Lightweight original detail meshes make the silhouette and equipment
     // readable up close. They follow existing GLB bones, not a separate rig.
@@ -332,6 +340,23 @@ export class Athlete {
           [side * 0.088, 0.157, -0.025], [0.029, 0.009, 0.083], trim);
         shape(head, "box", "Goggle secure strap",
           [side * 0.131, -0.005, -0.018], [0.018, 0.03, 0.15], trim);
+      }
+    }
+    if(equipment.id==="SL"){
+      if(head){
+        // Three connected protective bars. Geometry is attached to helmet,
+        // never the world; the classic rig faces local +Z.
+        shape(head,"box","SL chin guard crossbar",[0,-.091,.165],[.188,.023,.028],trim);
+        for(const side of [-1,1]){
+          const support=shape(head,"box","SL chin guard support",[side*.103,-.042,.125],[.022,.133,.026],trim);
+          support.setLocalEulerAngles(-29,0,side*12);
+        }
+      }
+      for(const side of ["L","R"]){
+        const shin=this.rig.findByName(side+"Knee") as pc.Entity|null;
+        if(!shin)continue;
+        shape(shin,"box","SL shin protector",[0,-.158,.085],[.112,.295,.042],trim);
+        shape(shin,"box","SL shin protector ridge",[0,-.158,.111],[.055,.27,.016],highlight);
       }
     }
     for (const side of ["L", "R"]) {
@@ -456,7 +481,7 @@ export class Athlete {
     // This smooth visual layer never changes the 120Hz controls/physics.
     const tuckGoal = Math.max(
       Math.max(0, Math.min(1, f.tuck)) *
-        (1 - 0.34 * carvePose.engagement),
+        (this.equipment.id==="SL" ? .34 : 1 - 0.34 * carvePose.engagement),
       // The player can cross the finish without holding the tuck control:
       // the low glove reach still requires a compact, forward-driving body.
       finishPose.armReach * 0.84,
@@ -623,6 +648,17 @@ export class Athlete {
           reachingHand * 9),
         0, 0,
       );
+      if(this.equipment.id==="SL"){
+        // SL shoulders remain facing the fall line; the outside arm reaches
+        // across the body only on a real gate impact, not at every keypress.
+        const sideSign=i===0?-1:1;
+        const block=nearGate?this.visualImpact:0;
+        j[side+"Shoulder"]?.setLocalEulerAngles(-30-activePlant*16-block*24,
+          -f.heading*180/Math.PI*.32-sideSign*block*21,
+          sideSign*(18+Math.abs(edge)*9+block*9));
+        j[side+"Elbow"]?.setLocalEulerAngles(-54-activePlant*12+block*18,0,0);
+        j[side+"Wrist"]?.setLocalEulerAngles(-activePlant*8,0,sideSign*block*5);
+      }
       // The new monobloc GLB carries its own long Super-G skis, boots and
       // race bindings parented to the corrected foot bones. Avoid updating
       // invisible legacy meshes/vertex buffers on every animation frame.
@@ -672,7 +708,7 @@ export class Athlete {
         // The physical acceleration has three distinct Gaussian impulses,
         // not a 1.45-second permanent pole plant. Match that rhythm while
         // crossfading the pole rotation/position instead of hard cuts.
-        const plantGoal = c.id !== "SG" ? 0 : startPhase < 0
+        const plantGoal = c.id === "SL" ? activePlant * (1-airborne) * (1-this.visualImpact) : startPhase < 0
           ? startBrace : startPhase < 1.45
             ? Math.max(0, Math.min(1, (launchContact - 0.32) * 3))
             : 0;
