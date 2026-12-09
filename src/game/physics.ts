@@ -231,13 +231,20 @@ export function stepPhysics(
       Math.min(1, Math.abs(s.edge)));
     const lateral = clamp(rawSidecutDemand, -carveBudget, carveBudget);
     const contact = grounded ? 1 : 0;
-    s.heading = clamp(
-      s.heading + ((contact * lateral) / Math.max(3, speed)) * dt,
-      -1.28,
-      1.28,
-    );
-    s.heading += contact *
-      angleDiff(Math.atan2(s.vx, Math.max(0.01, s.vz)), s.heading) * 0.22 * dt;
+    if(discipline==="SL"){
+      // Active lower-limb steering pivots the ski direction, not the
+      // velocity. Snow forces still determine the skier's actual path.
+      // No course coordinates, target gate or automatic navigation here.
+      const yawTarget=clamp(input.steer,-1,1)*.95;
+      const pivotRate=clamp(angleDiff(yawTarget,s.heading)*8,-3.6,3.6);
+      s.heading=clamp(s.heading+contact*pivotRate*dt,-1.28,1.28);
+    }else{
+      s.heading = clamp(
+        s.heading + ((contact * lateral) / Math.max(3, speed)) * dt,
+        -1.28,1.28);
+      s.heading += contact *
+        angleDiff(Math.atan2(s.vx, Math.max(0.01, s.vz)), s.heading) * 0.22 * dt;
+    }
     const nx = Math.cos(s.heading),
       nz = -Math.sin(s.heading);
     const sideVelocity = s.vx * nx + s.vz * nz;
@@ -251,7 +258,7 @@ export function stepPhysics(
       gripLimit, dt);
     const edgeGrip = (input.brake ? 0.5 : 1) * e.grip * snowGrip;
     const alignment = clamp(
-      -sideVelocity * (2.4 * edgeGrip),
+      -sideVelocity * ((discipline==="SL"?4.8:2.4) * edgeGrip),
       -gripLimit,
       gripLimit,
     );
