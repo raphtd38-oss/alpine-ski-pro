@@ -56,7 +56,7 @@ export class Athlete {
   constructor(
     public app: pc.Application,
     asset: pc.Asset,
-    public equipment: Equipment,
+    public equipment: Equipment<"SG" | "SL">,
     ghost = false,
   ) {
     app.root.addChild(this.root);
@@ -361,7 +361,7 @@ export class Athlete {
     // Only the original connected SG player uses this new articulating IK.
     // Do not run both controllers: the old sagittal loop would undo ski heading.
     if (this.isSeamless && !ghost && equipment.id === "SG") {
-      this.competitionDirector = new SuperGRacePoseDirector(this, equipment);
+      this.competitionDirector = new SuperGRacePoseDirector(this, equipment as Equipment);
     }
   }
   resetCompetitionPose() { this.competitionDirector?.reset(); this.anatomicalSecondary.reset(); }
@@ -389,11 +389,11 @@ export class Athlete {
       }
     }
   }
-  update(f: Frame, c: Course, dt: number) {
+  update(f: Frame, c: Course<"SG" | "SL">, dt: number) {
     // Never execute legacy rotations after the 3D director: the feet, bindings,
     // and tips need to retain their own world direction and edge angle.
-    if (this.competitionDirector) {
-      this.competitionDirector.update(f, c, dt);
+    if (this.competitionDirector && c.id === "SG") {
+      this.competitionDirector.update(f, c as Course, dt);
       this.anatomicalSecondary.update(f, dt);
       return;
     }
