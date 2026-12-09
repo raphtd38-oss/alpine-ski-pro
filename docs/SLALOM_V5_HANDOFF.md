@@ -65,3 +65,33 @@ Local verification command: npx vitest run tests/slalom-v5.test.ts
 - Before any merge, confirm CI on the exact head, inspect browser screenshots,
   resolve errors, tune the course for a clean human-like descent, finish
   competition/biomechanics and verify SG regression suite.
+
+## 9 Dec — second integration pass
+- SL-only active ski pivot: bounded yaw rate (3.6 rad/s), edge angle still
+  smoothed, velocity still integrated from gravity, grip and drag. SG keeps
+  its original formulas. Braking now preserves a usable SL steering edge;
+  ice scrub is a function of actual slip and edge, never gate position.
+- Narrower turning-pole offsets and close combinations; consecutive poles
+  within a vertical/hairpin figure are checked against 0.75–1.00 m spacing.
+  Course is still synthetic, not surveyed or FIS homologated.
+- Fractional start at z=4, fractional finish, ordered feet passage timestamps,
+  sealed missed gates, finish corridor and four intermediate splits.
+- Straight poles have separate unscaled grip frames; add SL hand, shin and chin
+  protectors, independent arm block and pole-plant blend. Classic rig is still
+  a compromise; advanced anatomical/GLB SL athlete not finished.
+- Night environment: optional licensed diffuse/normal snow maps, cutout safety
+  net, start hut, finish arch, static spectator tiers, five camera viewpoints.
+- Prior exact CI head 0bd23279...: 357 unit tests passed, build passed,
+  browser jobs passed; deployment skipped. New head must be validated again.
+- Numerical diagnostic with type-erased fetched source and SL-only terrain
+  adapter: old direction solver best 29/64; new 63/64. A test-only spline
+  controller that holds the line through the last vertical gate achieved
+  64/64 on both runs (~69 s each) with ordinary steering/brake inputs.
+  This is not a browser or human-playability certification.
+- tests/slalom-clean-runs.test.ts now requires ten clean 64-gate runs using
+  the production session/physics modules, five line styles per run. It is
+  intentionally strict: do not weaken the gate judge or assertions to pass.
+- Remaining blockers: verify CI for current head, obtain and inspect new
+  engine screenshots, validate by human keyboard/gamepad play, finish
+  authentic SL athlete, snow tracks/replays and full field competition.
+- No merge or official publication until the original release gates are met.
