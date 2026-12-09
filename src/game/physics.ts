@@ -65,8 +65,8 @@ export const initialState = (): SkierState => ({
 export function stepPhysics(
   s: SkierState,
   input: Controls,
-  e: Equipment,
-  c: Course,
+  e: Equipment<"SG" | "SL">,
+  c: Course<"SG" | "SL">,
   dt: number,
   snowGrip = 1,
   ice = 0,
