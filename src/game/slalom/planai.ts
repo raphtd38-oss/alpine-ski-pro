@@ -64,16 +64,17 @@ export function buildPlanai(run: Run): SlGate[] {
     const delayed = includes(pattern.delayed, i);
     const sector = i < 13 ? 0 : i < 30 ? 1 : i < 47 ? 2 : 3;
     const rhythm = [8.4, 7.7, 9.1, 8.0][sector] + .65 * Math.sin(i * 2.39 + run) + .35 * Math.cos(i * .83);
-    const amplitude = [1.65, 2.05, 2.65, 1.9][sector] + .42 * Math.sin(i * 1.71 + run * 2);
-    if (i > 0) z += insideCombo ? .90 : delayed ? 13.6 : rhythm;
-    const x = insideCombo && previous ? previous.x + side * .65 : planaiCenter(z) + side * amplitude;
+    // Turning poles are close to the fall line, not at the apex of an oversized SG zigzag.
+    const amplitude = [.65, .95, 1.15, .78][sector] + .24 * Math.sin(i * 1.71 + run * 2);
+    if (i > 0) z += insideCombo ? 1.2 : delayed ? 13.6 : rhythm;
+    const x = insideCombo && previous ? previous.x + side * .38 : planaiCenter(z) + side * amplitude;
     if (delayed && previous) {
       // Additional gate within the delayed combination, not a counted turn.
       append((previous.x + x) / 2, z - 6.8, "delayed", i, 0, false);
     }
     const figure = inVertical ? "vertical" : inHairpin ? "hairpin" : delayed ? "delayed" : "open";
     // Closed figures have approximately fall-line-oriented gate lines.
-    append(x, z, figure, group, inVertical || inHairpin ? Math.PI * .36 : 0);
+    append(x, z, figure, group, inVertical || inHairpin ? Math.PI * .28 : 0);
     side *= -1;
   }
   return gates;
