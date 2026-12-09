@@ -956,7 +956,9 @@ async function boot() {
 const requestedDiscipline = new URLSearchParams(location.search).get("discipline");
 const launch = requestedDiscipline === "SL"
   ? import("./slalom-preview").then(m => m.bootSlalom())
-  : boot();
+  : requestedDiscipline === "GS" || requestedDiscipline === "DH"
+    ? import("./speed-preview").then(m => m.bootSpeed(requestedDiscipline))
+    : boot();
 launch.catch((error) => {
   console.error(error);
   const loading = document.querySelector("#loading")!;
