@@ -65,8 +65,8 @@ export const initialState = (): SkierState => ({
 export function stepPhysics(
   s: SkierState,
   input: Controls,
-  e: Equipment<"SG" | "SL">,
-  c: Course<"SG" | "SL">,
+  e: Equipment<"SG" | "SL" | "GS" | "DH">,
+  c: Course<"SG" | "SL" | "GS" | "DH">,
   dt: number,
   snowGrip = 1,
   ice = 0,
@@ -231,12 +231,13 @@ export function stepPhysics(
       Math.min(1, Math.abs(s.edge)));
     const lateral = clamp(rawSidecutDemand, -carveBudget, carveBudget);
     const contact = grounded ? 1 : 0;
-    if(discipline==="SL"){
+    if(discipline==="SL"||discipline==="GS"){
       // Active lower-limb steering pivots the ski direction, not the
       // velocity. Snow forces still determine the skier's actual path.
       // No course coordinates, target gate or automatic navigation here.
-      const yawTarget=clamp(input.steer,-1,1)*.95;
-      const pivotRate=clamp(angleDiff(yawTarget,s.heading)*8,-3.6,3.6);
+      const yawTarget=clamp(input.steer,-1,1)*(discipline==="SL"?.95:.63);
+      const rate=discipline==="SL"?3.6:2.1;
+      const pivotRate=clamp(angleDiff(yawTarget,s.heading)*(discipline==="SL"?8:5),-rate,rate);
       s.heading=clamp(s.heading+contact*pivotRate*dt,-1.28,1.28);
     }else{
       s.heading = clamp(
@@ -258,7 +259,7 @@ export function stepPhysics(
       gripLimit, dt);
     const edgeGrip = (input.brake ? 0.5 : 1) * e.grip * snowGrip;
     const alignment = clamp(
-      -sideVelocity * ((discipline==="SL"?4.8:2.4) * edgeGrip),
+      -sideVelocity * ((discipline==="SL"?4.8:discipline==="GS"?3.6:2.4) * edgeGrip),
       -gripLimit,
       gripLimit,
     );
@@ -313,7 +314,7 @@ export function stepPhysics(
     s.height === 0 && speed > 3 && s.fallen <= 0;
   const automaticTakeoff = s.z - s.lastTakeoffZ > 30 &&
     s.fallen <= 0 &&
-    shouldLaunchAtCrest(c.id, speed, curvature, s.height === 0);
+    shouldLaunchAtCrest(c.id==="DH"?"SG":c.id, speed, curvature, s.height === 0);
   const takeoff = manualTakeoff || automaticTakeoff;
   if (takeoff) {
     const surfaceVy = gx * s.vx + gz * s.vz;
@@ -389,7 +390,7 @@ export function stepPhysics(
   const bound = c.width / 2 - 0.7;
   const centre = courseCenterX(s.z, c);
   if (Math.abs(s.x - centre) > bound) {
-    if (c.id === "SG") {
+    if (c.id === "SG" || c.id === "DH") {
       // A safety net dissipates momentum and returns the racer INSIDE the
       // turning piste. Snapping exactly onto a moving border used to apply
       // the 35% penalty every 120-Hz tick, trapping athletes indefinitely.

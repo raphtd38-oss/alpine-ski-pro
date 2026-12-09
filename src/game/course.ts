@@ -1,5 +1,6 @@
 import type { Course, Discipline, Equipment } from "./types";
 import { planaiCenter, planaiHeight } from "./slalom/planai";
+import { speedCenter, speedHeight } from "./speed/courses";
 import { activeVenetoTerrain, estimatedVenetoGates, loadVenetoTerrain } from "./veneto-terrain";
 import {
   CORTINA_2026, SUPER_G_GATE_COUNT, superGRelief, superGCenterX,
@@ -8,8 +9,8 @@ import {
 
 /** Cortina 2026 inspired course; waypoints are a schematic reconstruction,
  * not surveyed GPS. Gate visuals/physics and blue dye stay unchanged. */
-export const courseCenterX = (z: number, _course: Course<"SG" | "SL">): number =>
-  _course.id === "SL" ? planaiCenter(z) : (activeVenetoTerrain()?.center(z) ?? superGCenterX(z));
+export const courseCenterX = (z: number, _course: Course<"SG" | "SL" | "GS" | "DH">): number =>
+  _course.id === "SL" ? planaiCenter(z) : _course.id === "GS" || _course.id === "DH" ? speedCenter(_course.id,z) : (activeVenetoTerrain()?.center(z) ?? superGCenterX(z));
 
 export const EQUIPMENT: Record<Discipline, Equipment> = {
   SG: {
@@ -53,8 +54,9 @@ export async function configureVenetoCourse(base: URL) {
 
 /** Same height field for visible snow, slope normals, physics, jumps and snow dye.
  * z denotes nominal course station, not surveyed 3D arc length. */
-export function terrainHeight(x: number, z: number, c: Course<"SG" | "SL">): number {
+export function terrainHeight(x: number, z: number, c: Course<"SG" | "SL" | "GS" | "DH">): number {
   if (c.id === "SL") return planaiHeight(x, z, c.slalomRun ?? 1);
+  if(c.id==="GS"||c.id==="DH")return speedHeight(c.id,x,z);
   const measured=activeVenetoTerrain();
   if(measured) return measured.height(x,z);
   const localX = x - courseCenterX(z, c);
@@ -77,7 +79,7 @@ export function terrainHeight(x: number, z: number, c: Course<"SG" | "SL">): num
     taper * 0.075 * Math.sin(localX * 0.1);
 }
 
-export function gradient(x: number, z: number, c: Course<"SG" | "SL">): [number, number] {
+export function gradient(x: number, z: number, c: Course<"SG" | "SL" | "GS" | "DH">): [number, number] {
   const d = 0.15;
   return [
     (terrainHeight(x + d, z, c) - terrainHeight(x - d, z, c)) / (2 * d),
