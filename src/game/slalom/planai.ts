@@ -46,12 +46,12 @@ export function buildPlanai(run: Run): SlGate[] {
   let z = 12, side = run === 1 ? 1 : -1;
   let previous: Point | undefined;
   const append = (x: number, station: number, figure: Figure, group: number,
-    angle: number, changesDirection = true) => {
+    angle: number, changesDirection = true, openingSide = side) => {
     const width = 4.5;
     const turning = { x, z: station };
     gates.push({ id: gates.length, color: gates.length % 2 ? "blue" : "red",
       figure, group, turning, width, changesDirection,
-      outside: { x: x + side * width * Math.cos(angle), z: station + width * Math.sin(angle) } });
+      outside: { x: x + openingSide * width * Math.cos(angle), z: station + width * Math.sin(angle) } });
     previous = turning;
   };
   for (let i = 0; i < 62; i++) {
@@ -66,15 +66,22 @@ export function buildPlanai(run: Run): SlGate[] {
     const rhythm = [8.4, 7.7, 9.1, 8.0][sector] + .65 * Math.sin(i * 2.39 + run) + .35 * Math.cos(i * .83);
     // Turning poles are close to the fall line, not at the apex of an oversized SG zigzag.
     const amplitude = [.65, .95, 1.15, .78][sector] + .24 * Math.sin(i * 1.71 + run * 2);
-    if (i > 0) z += insideCombo ? 1.2 : delayed ? 13.6 : rhythm;
-    const x = insideCombo && previous ? previous.x + side * .38 : planaiCenter(z) + side * amplitude;
+    if (i > 0) z += insideCombo ? .88 : delayed ? 13.6 : rhythm;
+    // Combination turning poles form a close column. Each gate opens toward
+    // the same ski corridor, rather than demanding a 180-degree reversal in
+    // less than a metre. The 0.88m station step plus 0.20m lateral offset
+    // keeps adjacent turning poles about 0.90m apart.
+    const x = insideCombo && previous ? previous.x + side * .20 :
+      planaiCenter(z) + side * amplitude;
     if (delayed && previous) {
       // Additional gate within the delayed combination, not a counted turn.
       append((previous.x + x) / 2, z - 6.8, "delayed", i, 0, false);
     }
     const figure = inVertical ? "vertical" : inHairpin ? "hairpin" : delayed ? "delayed" : "open";
     // Closed figures have approximately fall-line-oriented gate lines.
-    append(x, z, figure, group, inVertical || inHairpin ? Math.PI * .28 : 0);
+    const closed=inVertical||inHairpin;
+    const opening=closed ? (x>=planaiCenter(z)?-1:1) : side;
+    append(x, z, figure, group, closed ? Math.PI * .37 : 0, true, opening);
     side *= -1;
   }
   return gates;
@@ -90,6 +97,10 @@ export function validatePlanai(gates: readonly SlGate[]): string[] {
     if (width < 4 - 1e-8 || width > 6 + 1e-8) errors.push("width:" + i);
     if (g.color !== (i % 2 ? "blue" : "red")) errors.push("color:" + i);
     if (prev && g.turning.z <= prev.turning.z) errors.push("order:" + i);
+    if(prev && g.group===prev.group && (g.figure==="hairpin"||g.figure==="vertical")){
+      const d=Math.hypot(g.turning.x-prev.turning.x,g.turning.z-prev.turning.z);
+      if(d<.75-1e-8||d>1+1e-8)errors.push("combination-spacing:"+i);
+    }
     for (const p of [g.turning, g.outside]) {
       if (!Number.isFinite(p.x) || !Number.isFinite(p.z) ||
           p.z <= 0 || p.z >= PLANAI_LENGTH ||
