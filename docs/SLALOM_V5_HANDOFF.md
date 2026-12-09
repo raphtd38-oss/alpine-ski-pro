@@ -1,7 +1,7 @@
 # V5 / Planai slalom — handoff
 
-Status: isolated domain foundation; **not playable, not release-ready**.
-Base: main (package 1.18.0 at branch creation). No changes to SG or main.
+Status: isolated opt-in PlayCanvas preview implemented; **not validated, not release-ready**.
+Base: main (package 1.18.0 at branch creation). main remains untouched. Shared type and terrain dispatch changes retain SG defaults; SG menu now has a preview link only on this branch.
 
 ## Added modules
 - src/game/slalom/planai.ts: schematic terrain, 2 deterministic 64-gate layouts,
@@ -44,3 +44,24 @@ Base: main (package 1.18.0 at branch creation). No changes to SG or main.
 7. Do not merge until all release gates are satisfied. No official deployment yet.
 
 Local verification command: npx vitest run tests/slalom-v5.test.ts
+
+## Integration pass (9 Dec)
+- src/game/slalom/session.ts integrates the shared fixed-step solver, actual SL ID,
+  SL equipment, synthetic icy terrain, tip/feet proxies, hinged pole contact
+  approximations, countdown and end-of-run timing.
+- src/slalom-preview.ts uses PlayCanvas and the classic skinned Athlete with
+  procedural 165cm skis and straight poles. This is intentionally not the
+  advanced SG seamless model, which has baked-in speed skis. Dedicated SL
+  biomechanics, chin guard, shin guards and mesh-derived contact remain undone.
+- Open the branch build at `/?discipline=SL`, or click the Planai prototype link
+  on the SG menu. SG remains the default. No public deployment has occurred.
+- Preview: two runs (solo combined result, not a full field), reset, pause,
+  three camera views, keyboard and gamepad, basic floodlights, poles, snow and
+  forest. No surveyed DEM, stadium crowd, replay, SL ghosts or full FIS timing.
+- tests/slalom-session.test.ts exercises 10 simulated sessions, which may DNF
+  or DSQ; these are not 10 certified clean descents.
+- tests/browser/slalom-preview.spec.ts boots the scene, starts it, checks time
+  and pause and captures a genuine browser screenshot when run.
+- Before any merge, confirm CI on the exact head, inspect browser screenshots,
+  resolve errors, tune the course for a clean human-like descent, finish
+  competition/biomechanics and verify SG regression suite.
