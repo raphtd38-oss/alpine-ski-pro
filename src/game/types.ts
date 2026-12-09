@@ -13,8 +13,10 @@ export interface Gate {
   turning?: boolean;
   estimated?: boolean;
 }
-export interface Course {
-  id: Discipline;
+export interface Course<D extends string = Discipline> {
+  id: D;
+  /** Isolated SL terrain profile; SG ignores this optional field. */
+  slalomRun?: 1 | 2;
   name: string;
   subtitle: string;
   length: number;
@@ -22,8 +24,8 @@ export interface Course {
   width: number;
   gates: Gate[];
 }
-export interface Equipment {
-  id: Discipline;
+export interface Equipment<D extends string = Discipline> {
+  id: D;
   name: string;
   length: number;
   radius: number;
