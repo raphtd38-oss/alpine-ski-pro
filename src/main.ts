@@ -953,7 +953,11 @@ async function boot() {
     });
   }
 }
-boot().catch((error) => {
+const requestedDiscipline = new URLSearchParams(location.search).get("discipline");
+const launch = requestedDiscipline === "SL"
+  ? import("./slalom-preview").then(m => m.bootSlalom())
+  : boot();
+launch.catch((error) => {
   console.error(error);
   const loading = document.querySelector("#loading")!;
   loading.innerHTML =

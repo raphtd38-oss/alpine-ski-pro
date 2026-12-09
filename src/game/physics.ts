@@ -65,8 +65,8 @@ export const initialState = (): SkierState => ({
 export function stepPhysics(
   s: SkierState,
   input: Controls,
-  e: Equipment,
-  c: Course,
+  e: Equipment<"SG" | "SL">,
+  c: Course<"SG" | "SL">,
   dt: number,
   snowGrip = 1,
   ice = 0,
@@ -142,7 +142,9 @@ export function stepPhysics(
   const lengthFactor = Math.sqrt(e.length / 1.65);
   const grounded = s.height <= 0;
   const previousHeading = s.heading;
-  const target = clamp(input.steer, -1, 1) * (input.brake ? 0.35 : profile.maxEdgeRad);
+  // SL racers may release and scrub speed while still applying a turning edge.
+  // Retain the established SG brake/edge relationship exactly.
+  const target = clamp(input.steer, -1, 1) * (input.brake ? (discipline === "SL" ? .84 : .35) : profile.maxEdgeRad);
   const response = (e.response * (0.7 + e.stiffness * 0.3)) / lengthFactor * profile.edgeResponse;
   // The two edges roll continuously through flat; the inside ski is lighter
   // and slightly flatter. These exact angles feed both forces and the rig.
@@ -229,13 +231,20 @@ export function stepPhysics(
       Math.min(1, Math.abs(s.edge)));
     const lateral = clamp(rawSidecutDemand, -carveBudget, carveBudget);
     const contact = grounded ? 1 : 0;
-    s.heading = clamp(
-      s.heading + ((contact * lateral) / Math.max(3, speed)) * dt,
-      -1.28,
-      1.28,
-    );
-    s.heading += contact *
-      angleDiff(Math.atan2(s.vx, Math.max(0.01, s.vz)), s.heading) * 0.22 * dt;
+    if(discipline==="SL"){
+      // Active lower-limb steering pivots the ski direction, not the
+      // velocity. Snow forces still determine the skier's actual path.
+      // No course coordinates, target gate or automatic navigation here.
+      const yawTarget=clamp(input.steer,-1,1)*.95;
+      const pivotRate=clamp(angleDiff(yawTarget,s.heading)*8,-3.6,3.6);
+      s.heading=clamp(s.heading+contact*pivotRate*dt,-1.28,1.28);
+    }else{
+      s.heading = clamp(
+        s.heading + ((contact * lateral) / Math.max(3, speed)) * dt,
+        -1.28,1.28);
+      s.heading += contact *
+        angleDiff(Math.atan2(s.vx, Math.max(0.01, s.vz)), s.heading) * 0.22 * dt;
+    }
     const nx = Math.cos(s.heading),
       nz = -Math.sin(s.heading);
     const sideVelocity = s.vx * nx + s.vz * nz;
@@ -249,7 +258,7 @@ export function stepPhysics(
       gripLimit, dt);
     const edgeGrip = (input.brake ? 0.5 : 1) * e.grip * snowGrip;
     const alignment = clamp(
-      -sideVelocity * (2.4 * edgeGrip),
+      -sideVelocity * ((discipline==="SL"?4.8:2.4) * edgeGrip),
       -gripLimit,
       gripLimit,
     );
@@ -276,7 +285,10 @@ export function stepPhysics(
       0,
       0.035,
     );
-    const friction = (input.brake ? 0.48 : 0.012) +
+    // SL snow scrub dissipates energy when the short ski pivots across ice.
+    // No target speed, gate position or steering assistance enters this force.
+    const slScrub = discipline === "SL" ? clamp(Math.abs(sideVelocity)*.016 + Math.abs(s.edge)*.045,0,.115) : 0;
+    const friction = (input.brake ? 0.48 : 0.012) + slScrub +
       (1 - edgeGrip) * 0.015 + edgeScrub +
       softSnowDrag(depth, speed);
     ax -= s.vx * (drag + friction);
