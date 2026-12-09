@@ -108,7 +108,7 @@ export async function bootSlalom() {
   const input=new Input();
   const start=()=>{run.start();paused=false;};
   el("sl-start").onclick=start;
-  el("sl-restart").onclick=()=>{if(run.run===1){competition=new SlalomCompetition();first=null;}reset(run.run);start();};
+  el("sl-restart").onclick=()=>{competition=new SlalomCompetition();if(run.run===1){first=null;}else if(first!==null){competition.record(1,{bib:1,status:"OK",time:first});competition.closeFirst();}reset(run.run);start();};
   el("sl-next").onclick=()=>{if(run.run===1&&run.result?.status==="OK"){first=run.result.time;competition.closeFirst();reset(2);start();}};
   el("sl-pause").onclick=()=>{paused=!paused;};
   el("sl-camera").onclick=()=>{view=(view+1)%3;};
