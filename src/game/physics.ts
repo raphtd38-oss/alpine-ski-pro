@@ -142,7 +142,9 @@ export function stepPhysics(
   const lengthFactor = Math.sqrt(e.length / 1.65);
   const grounded = s.height <= 0;
   const previousHeading = s.heading;
-  const target = clamp(input.steer, -1, 1) * (input.brake ? 0.35 : profile.maxEdgeRad);
+  // SL racers may release and scrub speed while still applying a turning edge.
+  // Retain the established SG brake/edge relationship exactly.
+  const target = clamp(input.steer, -1, 1) * (input.brake ? (discipline === "SL" ? .84 : .35) : profile.maxEdgeRad);
   const response = (e.response * (0.7 + e.stiffness * 0.3)) / lengthFactor * profile.edgeResponse;
   // The two edges roll continuously through flat; the inside ski is lighter
   // and slightly flatter. These exact angles feed both forces and the rig.
@@ -276,7 +278,10 @@ export function stepPhysics(
       0,
       0.035,
     );
-    const friction = (input.brake ? 0.48 : 0.012) +
+    // SL snow scrub dissipates energy when the short ski pivots across ice.
+    // No target speed, gate position or steering assistance enters this force.
+    const slScrub = discipline === "SL" ? clamp(Math.abs(sideVelocity)*.016 + Math.abs(s.edge)*.045,0,.115) : 0;
+    const friction = (input.brake ? 0.48 : 0.012) + slScrub +
       (1 - edgeGrip) * 0.015 + edgeScrub +
       softSnowDrag(depth, speed);
     ax -= s.vx * (drag + friction);
