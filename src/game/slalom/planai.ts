@@ -2,6 +2,7 @@
  * Authored reference, not surveyed or homologated. Keep SG untouched.
  * FIS ICR Nov 2026 arts 801.2.2–4; reference race 0012, 28 Jan 2026.
  */
+import type { Course, Equipment } from "../types";
 export type Run = 1 | 2;
 export type Point = { x: number; z: number };
 export type Figure = "open" | "hairpin" | "vertical" | "delayed";
@@ -9,7 +10,7 @@ export type SlGate = {
   id: number; color: "red" | "blue"; figure: Figure; group: number;
   turning: Point; outside: Point; width: number; changesDirection: boolean;
 };
-export const SL_EQUIPMENT = Object.freeze({
+export const SL_EQUIPMENT: Readonly<Equipment<"SL">> = Object.freeze({
   id: "SL", name: "Precision 165", length: 1.65, radius: 12.5,
   stiffness: .78, grip: 1.08, response: 6.8, stability: .78,
 });
@@ -65,14 +66,14 @@ export function buildPlanai(run: Run): SlGate[] {
     const rhythm = [8.4, 7.7, 9.1, 8.0][sector] + .65 * Math.sin(i * 2.39 + run) + .35 * Math.cos(i * .83);
     const amplitude = [1.65, 2.05, 2.65, 1.9][sector] + .42 * Math.sin(i * 1.71 + run * 2);
     if (i > 0) z += insideCombo ? .90 : delayed ? 13.6 : rhythm;
-    const x = insideCombo && previous ? previous.x : planaiCenter(z) + side * amplitude;
+    const x = insideCombo && previous ? previous.x + side * .65 : planaiCenter(z) + side * amplitude;
     if (delayed && previous) {
       // Additional gate within the delayed combination, not a counted turn.
       append((previous.x + x) / 2, z - 6.8, "delayed", i, 0, false);
     }
     const figure = inVertical ? "vertical" : inHairpin ? "hairpin" : delayed ? "delayed" : "open";
     // Closed figures have approximately fall-line-oriented gate lines.
-    append(x, z, figure, group, inVertical || inHairpin ? Math.PI / 2 : 0);
+    append(x, z, figure, group, inVertical || inHairpin ? Math.PI * .36 : 0);
     side *= -1;
   }
   return gates;
@@ -97,4 +98,13 @@ export function validatePlanai(gates: readonly SlGate[]): string[] {
   // This is a structural check only, NOT full FIS homologation.
   if (gates.filter(g => g.changesDirection).length !== 62) errors.push("turn-count");
   return errors;
+}
+
+/** Bridge into the shared physics/terrain API without registering SL in SG saves. */
+export function makeSlalomCourse(run: Run): Course<"SL"> {
+  return { id:"SL",slalomRun:run,name:"Schladming — Planai",subtitle:"Slalom nocturne · manche "+run,
+    length:PLANAI_LENGTH,grade:drop(run)/PLANAI_LENGTH,width:PLANAI_WIDTH,
+    gates:buildPlanai(run).map(g=>({id:g.id,x:(g.turning.x+g.outside.x)/2,
+      z:(g.turning.z+g.outside.z)/2,width:g.width,gateKind:"slalom",
+      heading:Math.atan2(g.turning.z-g.outside.z,g.outside.x-g.turning.x)})) };
 }
