@@ -15,7 +15,7 @@ def headgear(g, head, pivot, eye, materials):
     for t in np.linspace(0,1,18):
         row=[]
         for a in np.linspace(-pi,pi,65):
-            low = -.35 + .47*cos(a) + .10*cos(2*a)
+            low = -.35 + .34*cos(a) + .095*cos(2*a)
             phi = low+(pi/2-low)*t
             radius=cos(phi)
             row.append(surf.vertex((.105*radius*sin(a), y+.021+.122*sin(phi),cz+.128*radius*cos(a)),

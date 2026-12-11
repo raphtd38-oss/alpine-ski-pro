@@ -56,13 +56,14 @@ export class Athlete {
   private visualTuck=0;
   private suit:pc.StandardMaterial;
   private skiMaterial:pc.StandardMaterial;
+  private numberedFabric?:pc.Texture;
   private ghostMaterials:pc.Material[]=[];
   private kneeAngles=[0,0];
   private cuffAngles=[0,0];
   private ankleErrors=[0,0];
   private lengths:number[][]=[];
   private lengthError=0;
-  constructor(public app:pc.Application,asset:pc.Asset,public equipment:RaceEquipment,ghost=false) {
+  constructor(public app:pc.Application,asset:pc.Asset,public equipment:RaceEquipment,ghost=false,bib=27) {
     this.rig=(asset.resource as pc.ContainerResource).instantiateRenderEntity();
     this.root.addChild(this.rig);app.root.addChild(this.root);
     const bone=(name:string) => {
@@ -119,6 +120,24 @@ export class Athlete {
     }
     const suit=(this.rig.findByName("suit") as pc.Entity).render!.meshInstances[0];
     this.suit=(suit.material as pc.StandardMaterial).clone();suit.material=this.suit;
+    if(bib!==27 && this.suit.diffuseMap) {
+      const original=this.suit.diffuseMap,source=original.getSource();
+      if(source && !Array.isArray(source)){
+        const canvas=document.createElement("canvas");
+        canvas.width=original.width;canvas.height=original.height;
+        const ctx=canvas.getContext("2d")!;
+        ctx.drawImage(source as CanvasImageSource,0,0);
+        ctx.fillStyle="#dedacc";ctx.font="bold 103px sans-serif";
+        ctx.textAlign="center";ctx.textBaseline="middle";
+        for(const x of [0,512,1024]) {
+          ctx.fillStyle="#dedacc";ctx.fillRect(x-91,221,182,117);
+          ctx.fillStyle="#1b2b3b";ctx.fillText(String(bib),x,282);
+        }
+        const texture=new pc.Texture(app.graphicsDevice,{name:"Race bib "+bib,
+          width:canvas.width,height:canvas.height,format:pc.PIXELFORMAT_SRGBA8,flipY:original.flipY});
+        texture.setSource(canvas);this.numberedFabric=texture;this.suit.diffuseMap=texture;this.suit.update();
+      }
+    }
     if(ghost) {
       const cache=new Map<pc.Material,pc.StandardMaterial>();
       for(const r of this.rig.findComponents("render") as pc.RenderComponent[]) for(const mi of r.meshInstances) {
@@ -183,6 +202,11 @@ export class Athlete {
       const front=mount.getRotation().transformVector(new V(side*.11,.05,1));
       const [a,b]=this.lengths[i];
       const flex=solveLeg(hip,knee,foot,target,front,a,b);
+      // Coupled screw-home rotation about the tibial shaft as the joint
+      // extends. Rotating about knee–ankle preserves both segment lengths.
+      const shaft=diff(foot.getPosition(),knee.getPosition()).normalize();
+      const screw=side*7*Math.max(0,1-flex/(32*RAD))**2;
+      if(screw!==0)knee.setRotation(new Q().setFromAxisAngle(shaft,screw).mul(knee.getRotation()));
       foot.setRotation(mount.getRotation());
       const patella=n("patella");
       patella.setLocalPosition(0,.001+.014*Math.sin(flex),.036+.009*(1-Math.cos(flex)));
@@ -229,7 +253,7 @@ export class Athlete {
     this.poles[i].setRotation(new Q().setFromDirections(V.UP,axis));
   }
   destroy(){
-    this.root.destroy();this.blades.forEach(s=>s.destroy());this.suit.destroy();this.skiMaterial.destroy();
+    this.root.destroy();this.suit.destroy();this.numberedFabric?.destroy();this.skiMaterial.destroy();
     this.ghostMaterials.forEach(m=>m.destroy());
   }
 }

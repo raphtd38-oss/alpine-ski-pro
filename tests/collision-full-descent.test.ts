@@ -5,7 +5,7 @@ import { PoleSimulation } from "../src/game/poles";
 import { Race } from "../src/game/race";
 import { raceLineControls } from "../src/game/race-line-driver";
 import { sampleSnowSurface } from "../src/game/surface";
-import { startGateImpulseFraction,startPushAcceleration } from "../src/game/start-gate";
+import { startGateImpulseFraction } from "../src/game/start-gate";
 import type { Controls } from "../src/game/types";
 
 describe("collision false-positive regression — full schematic Cortina course",()=>{
@@ -23,8 +23,7 @@ describe("collision false-positive regression — full schematic Cortina course"
       // Exact same opening/crest protocol as the established browser regression.
       if(!crestFlight&&s.z>240&&s.z<355)control={...control,tuck:true,brake:false};
       const snow=sampleSnowSurface(s.x,s.z,c,"clear");
-      stepPhysics(s,control,EQUIPMENT.SG,c,FIXED_DT,snow.grip,snow.ice,snow.depth);
-      if(!s.crashCause)s.vz+=startPushAcceleration(c.id,race.launchTime)*FIXED_DT;
+      stepPhysics(s,{...control,push:race.launchTime<2.6},EQUIPMENT.SG,c,FIXED_DT,snow.grip,snow.ice,snow.depth);
       race.launchTime+=FIXED_DT;
       const impulse=startGateImpulseFraction(c.id,before.z,s.z,before.x,s.x);
       if(impulse!==null&&!race.startGateOpened)race.openStartGate(impulse,FIXED_DT);

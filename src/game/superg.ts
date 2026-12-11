@@ -1,4 +1,3 @@
-export { startPushAcceleration } from "./start-gate";
 /**
  * Olympia delle Tofane, Cortina d'Ampezzo — reference-derived playable rebuild.
  * FIS 12 February 2026 women's Super-G: 2195m -> 1560m, 635m drop, 2105m.
@@ -134,14 +133,6 @@ export function superGRelief(z: number): number {
   for (const c of COMPRESSION_ZONES) h -= c.depth * gaussian(z, c.z, c.width);
   h += CORTINA_DENTINO.height * gaussian(z, CORTINA_DENTINO.z, CORTINA_DENTINO.width);
   return h;
-}
-export function shouldLaunchAtCrest(
-  courseId: string, speed: number, curvature: number,
-  grounded: boolean,
-): boolean {
-  return courseId === "SG" && grounded && speed > 18 &&
-    curvature < -0.017 &&
-    1 + (speed * speed * curvature) / 9.81 < 0.25;
 }
 export const SUPER_G_LANDING_CLEARANCE = 80;
 export const SUPER_G_TAKEOFF_CLEARANCE = 18;

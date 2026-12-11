@@ -186,6 +186,11 @@ def build():
                             "inverseBindMatrices":g.array(ibm.reshape(-1,16),"MAT4"),"skeleton":nodes["root"]})
     for key,s in surfaces.items():
         g.attach(g.node(key,top,skin=0),[s.primitive(g,mats[key])],key)
+    collar=Hardware(g,g.node("Seamed race collar",nodes["neck01"]))
+    collar.rings(mats["rubber"],[(-.052,.064,.065,.016,0),(-.035,.059,.058,.013,0),
+                 (.004,.053,.055,.013,0),(.009,.051,.052,.013,0),(.008,.047,.050,.013,0)],
+                 (.46,.16,.15),50)
+    collar.finish()
     headgear(g,nodes["head"],positions["head"],positions["eye.L"],mats)
     for side in (-1,1):
         suffix="minus" if side<0 else "plus"

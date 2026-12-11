@@ -145,6 +145,7 @@ export class AthleteInspection {
       const pair=(get:(ski:typeof skis[number])=>number,precision=0)=>skis.map(k=>get(k).toFixed(precision)).join(" / ");
       text+="\nCarres "+pair(k=>k.roll.angle/RAD)+"° · Flex "+pair(k=>1000*k.bend,1)+" mm";
       text+="\nGenoux "+pair(k=>k.kneeTorque)+" N·m · Bâtons "+pair(k=>k.poleForce)+" N";
+      text+="\nTendon rotulien "+pair(k=>k.tendonForce)+" N · Allongement "+pair(k=>1000*k.tendonStretch,1)+" mm";
       text+="\nAccél. tang. "+m.speedChange.toFixed(1)+" · lat. "+state.lateralAcceleration.toFixed(1)+" m/s²";
       text+="\nPénétration max. "+pair(k=>1000*Math.max(...k.contacts.map(c=>c.penetration)),1)+" mm";
       text+="\nCollision "+(state.crashCause??(state.poleImpact>0?"piquet":"aucune"))+" · Image "+renderer.app.stats.frame.ms.toFixed(1)+" ms";

@@ -32,28 +32,15 @@ test("ultimate Super-G: actual spotlights and independently pressured carved ski
   await page.locator("#play").click();
   await page.evaluate(() => {
     const api=(window as any).__ski;
-    api.start();
-    api.freezeSimulation(true);
-    // Keep the same race simulator and race input, never teleport the athlete.
-    // Preserve post-GO physics run-up while extending TV prestart from 3s to 10s.
-    api.step(1123,{steer:0,tuck:false,brake:false,jump:false});
-    api.step(270,{steer:.85,tuck:true,brake:false,jump:false});
+    api.start(true,true);api.freezeSimulation(true);api.prepareAthleteTrial(540,18);
+    api.step(74,{steer:.78,tuck:false,brake:false,jump:false});
   });
   await waitForGameFrame(page);
-  const athlete=await page.evaluate(()=>(window as any).__ski.getAthletePose());
-  expect(athlete.seamless).toBe(true);
-  const pose=athlete.competitionPose;
-  expect(pose).toBeTruthy();
-  expect(Number.isFinite(pose.lateralG)).toBe(true);
-  expect(pose.lateralG).toBeGreaterThanOrEqual(0);
-  expect(pose.equivalentTurnRadiusM).toBeGreaterThan(24);
-  expect(pose.outsideSkiLoad+pose.insideSkiLoad).toBeCloseTo(1,4);
-  expect(Number.isFinite(pose.leftSkiBaseClearanceM)).toBe(true);
-  expect(Number.isFinite(pose.rightSkiBaseClearanceM)).toBe(true);
-  expect(Math.abs(pose.leftSkiBaseClearanceM)).toBeLessThan(.7);
-  expect(Math.abs(pose.rightSkiBaseClearanceM)).toBeLessThan(.7);
-  expect(athlete.poleGripError[0]).toBeLessThan(.08);
-  expect(athlete.poleGripError[1]).toBeLessThan(.08);
+  const {p,s}=await page.evaluate(()=>{const a=(window as any).__ski;return {p:a.getAthletePose(),s:a.getState()};});
+  expect(p.segmentErrorM).toBeLessThan(.0005);
+  expect(p.leftAnkleTargetErrorM).toBeLessThan(.003);expect(p.rightAnkleTargetErrorM).toBeLessThan(.003);
+  expect(s.normalForceLeft).toBeGreaterThan(s.normalForceRight);
+  expect(s.mechanics.skis[0].contacts.length).toBe(5);
   await page.screenshot({path:"test-results/ultimate-cortina-loaded-carve.png"});
   expect(pageErrors).toEqual([]);
 });

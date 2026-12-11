@@ -54,7 +54,8 @@ describe("V4 collision integration",()=>{
       expect(b.crashBarrier).toBeUndefined();
       expect(Math.abs(b.x-initialX)).toBeGreaterThan(.6);
       expect(b.crashCause).toBe("banner");
-      expect(b.edgeLeft).toBe(0);
+      expect(b.normalForceLeft+b.normalForceRight).toBe(0);
+      expect(b.athlete!.fallShift).toBeDefined();
     }
   });
   it("normal protected SL contact is light, direct fast shin impact is violent",()=>{
@@ -118,7 +119,7 @@ describe("V4 collision integration",()=>{
       const before={...s};
       stepPhysics(s,{steer:1,tuck:true,brake:false,jump:true},EQUIPMENT.SG,course,FIXED_DT);
       race.update(before,s,FIXED_DT,false);
-      expect(s.edgeLeft).toBe(0);expect(s.balance).toBe(0);
+      expect(s.normalForceLeft+s.normalForceRight).toBe(0);expect(s.balance).toBe(0);
     }
     expect(s.z).toBeGreaterThan(a.z);expect(crashSettled(s)).toBe(true);
     expect(race.phase).toBe("finished");expect(race.result?.valid).toBe(false);

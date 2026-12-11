@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { FIXED_DT, FixedClock, initialState, stepPhysics } from "../src/game/physics";
 import { COURSES, EQUIPMENT, courseCenterX } from "../src/game/course";
 import { Race, replayAt, formatTime } from "../src/game/race";
-import { startPushAcceleration } from "../src/game/start-gate";
 import { clamp, type Controls } from "../src/game/types";
 
 const sg = COURSES.SG;
@@ -105,8 +104,7 @@ describe("Super-G-only 120Hz simulation", () => {
       const heading=Math.atan2(next.x-s.x,Math.max(24,next.z-s.z));
       const steer=clamp((heading-s.heading)*2.5,-0.95,0.95);
       const prev={...s};
-      stepPhysics(s, {...neutral, steer, brake:s.vz>30}, gear, sg, FIXED_DT);
-      s.vz += startPushAcceleration("SG",i*FIXED_DT)*FIXED_DT;
+      stepPhysics(s, {...neutral, steer, brake:s.vz>30,push:i*FIXED_DT<2.6}, gear, sg, FIXED_DT);
       race.update(prev,s,FIXED_DT,false);
     }
     expect(race.phase).toBe("finished");

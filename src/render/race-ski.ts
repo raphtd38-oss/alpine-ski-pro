@@ -9,6 +9,7 @@ export class RaceSki {
   private rest: number[] = [];
   private indices: number[] = [];
   private mesh: pc.Mesh;
+  private readonly rowSize:number;
   private lastBend = Infinity;
   private lastTwist = Infinity;
   constructor(app:pc.Application,mount:pc.Entity,material:pc.StandardMaterial,private equipment:RaceEquipment) {
@@ -17,6 +18,7 @@ export class RaceSki {
     // Duplicate edges per face for a sharp metal/sidewall/base transition.
     const corners=[[-1,0],[1,0],[1,0],[1,.56],[1,.56],[.88,1],[.88,1],[-.88,1],[-.88,1],[-1,.56],[-1,.56],[-1,0]];
     const count=corners.length;
+    this.rowSize=count*3;
     for(let i=0;i<=stations;i++) {
       const t=i/stations,z=(t-.5)*equipment.length;
       const half=skiWidth(z,equipment)*.5;
@@ -44,15 +46,19 @@ export class RaceSki {
   deform(bend:number,twist:number) {
     if(Math.abs(this.lastBend-bend)<.00015 && Math.abs(this.lastTwist-twist)<.003) return;
     this.lastBend=bend;this.lastTwist=twist;
-    for(let i=0;i<this.rest.length;i+=3) {
-      const [x,y,z]=[this.rest[i],this.rest[i+1],this.rest[i+2]];
+    for(let row=0;row<this.rest.length;row+=this.rowSize) {
+      const z=this.rest[row+2];
       const angle=sectionRoll(z,this.equipment.length,0,twist);
-      this.positions[i]=x*Math.cos(angle)+y*Math.sin(angle);
-      this.positions[i+1]=sectionHeight(z,this.equipment.length,bend)+y*Math.cos(angle)-x*Math.sin(angle);
+      const sine=Math.sin(angle),cosine=Math.cos(angle);
+      const height=sectionHeight(z,this.equipment.length,bend);
+      for(let i=row;i<row+this.rowSize;i+=3){
+        const x=this.rest[i],y=this.rest[i+1]+height;
+        this.positions[i]=x*cosine+y*sine;
+        this.positions[i+1]=y*cosine-x*sine;
+      }
     }
     this.mesh.setPositions(this.positions);
     this.mesh.setNormals(pc.calculateNormals(this.positions,this.indices));
     this.mesh.update(pc.PRIMITIVE_TRIANGLES);
   }
-  destroy() {this.mesh.destroy();}
 }

@@ -11,7 +11,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||"
 try {
   const page=await browser.newPage({viewport:{width:864,height:648}});page.setDefaultTimeout(90000);
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
-  await page.goto((process.argv[2]||"http://127.0.0.1:3000")+"/?renderer=webgl2&quality=low&lighting=daylight&terrain=veneto");
+  await page.goto((process.argv[2]||"http://127.0.0.1:3000")+"/?renderer=webgl2&quality=medium&lighting=daylight&terrain=veneto");
   await page.waitForFunction(()=>window.__ski);
   const samples=await page.evaluate(()=>{
     const api=window.__ski;api.start(true,true);api.freezeSimulation(true);
@@ -42,11 +42,15 @@ try {
     if(!landed) throw Error("trial never landed");
     api.prepareAthleteTrial(1020,16);
     const motion=[];
-    for(let i=0;i<40;i++){
-      api.step(8,{steer:i<18?.8:-.8,tuck:false,brake:false,jump:false});
+    for(let i=0;i<32;i++){
+      api.step(10,{steer:i<15?.8:-.8,tuck:false,brake:false,jump:false});
       motion.push(frame());
     }
-    return {neutral,left,right,tuck,air:flight[Math.floor(flight.length/2)],landed,motion};
+    api.start(true,true);api.freezeSimulation(true);api.prepareCollisionScenario(.6,21);
+    for(let i=0;i<130&&!api.getState().crashCause;i++)api.step(1,{steer:0,tuck:false,jump:false,brake:false});
+    if(!api.getState().crashCause)throw Error("Impact de bannière absent");
+    api.step(100,{steer:0,tuck:false,jump:false,brake:false});const fall=frame();
+    return {fall,neutral,left,right,tuck,air:flight[Math.floor(flight.length/2)],landed,motion};
   });
   await page.addStyleTag({content:"body *:not(canvas):not(:has(canvas)){visibility:hidden!important}"});
   writeFileSync(join(dest,"samples.json"),JSON.stringify(samples,null,2)+"\n");
@@ -61,12 +65,12 @@ try {
     ["face-avant","neutral",5,3.8,.29],["trois-quarts","right",34,3.6,.24],
     ["dos","left",158,4.0,.38],["profil","tuck",83,4.0,.26],
     ["visage","neutral",2,.70,.04,"head"],["chaussage","right",65,1.08,.22,"boots"],
-    ["prise","neutral",44,.68,.10,"glove"],["vol","air",77,4.0,.20],["reception","landed",68,4.0,.3],
+    ["prise","neutral",44,.68,.10,"glove"],["chute","fall",98,4.0,.38],["vol","air",77,4.0,.20],["reception","landed",68,4.0,.3],
   ]) poses[name]=await shot(join(dest,name+".jpg"),samples[state],yaw,dist,lift,target);
   for(const [i,f] of samples.motion.entries())
     await shot(join(frames,String(i).padStart(3,"0")+".jpg"),f,34,4.2,.35,"body",78);
-  execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-y","-framerate","15","-i",join(frames,"%03d.jpg"),
-    "-c:v","libx264","-crf","23","-pix_fmt","yuv420p","-movflags","+faststart",join(dest,"changement-de-carre.mp4")]);
   writeFileSync(join(dest,"poses.json"),JSON.stringify({poses,errors},null,2)+"\n");
-  console.log("9 vues, 40 images vidéo à 15 i/s.",errors);
+  execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-y","-framerate","12","-i",join(frames,"%03d.jpg"),
+    "-vf","pad=ceil(iw/2)*2:ceil(ih/2)*2","-c:v","libx264","-crf","23","-pix_fmt","yuv420p","-movflags","+faststart",join(dest,"changement-de-carre.mp4")]);
+  console.log("10 vues, 32 images vidéo à 12 i/s.",errors);
 } finally { await browser.close();rmSync(frames,{recursive:true,force:true}); }

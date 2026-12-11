@@ -134,7 +134,9 @@ export function stepPhysics(
   const { maxShock,impactSpeed } = stepAthlete(s, input, e, c, dt, snowGrip, ice, depth, discipline);
   const stress = Math.max(0, s.slip - 6) * .095 + Math.max(0, s.pressure - 3.8) * .12;
   s.balance = clamp(s.balance + (.20 - stress) * dt, 0, 1);
-  if ((speed>7 && impactSpeed>9 && s.pressure>5) || (speed > 12 && maxShock >= .85 && (s.balance < .55 || s.skid > .70)))
+  const [impactGx,impactGz]=impactSpeed>9 && s.pressure>5?gradient(s.x,s.z,c):[0,0];
+  const uphillImpact=speed>7 && impactGx*s.vx+impactGz*s.vz>speed;
+  if (uphillImpact || (speed > 12 && maxShock >= .85 && (s.balance < .55 || s.skid > .70)))
     beginMajorCrash(s, "landing", Math.sign(s.edge) || 1, maxShock);
   else if (speed > 12 && s.balance <= .002 && s.skid > .7)
     beginMajorCrash(s, "edge", Math.sign(s.vx) || 1, .7);

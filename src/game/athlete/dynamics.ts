@@ -3,7 +3,7 @@ import { DISCIPLINE_PHYSICS, type PhysicsDiscipline } from "../discipline-physic
 import { angleDiff, clamp, type Controls, type Course, type SkierState } from "../types";
 import { ATHLETE_MASS, GRAVITY, JOINT, RAD, STANCE_HALF, THIGH, SHANK, drive,
   kneeFromLength, kneeMomentArm, motor, type Motor, type AthleteSample } from "./anatomy";
-import { ANKLE_ABOVE_BASE, RUNNING_FRACTION, SKI_SYSTEM_MASS, STATIONS,
+import { ANKLE_ABOVE_BASE, CAMBER, RUNNING_FRACTION, SKI_SYSTEM_MASS, STATIONS,
   sectionHeight, sectionRoll, skiWidth, type RaceEquipment } from "./ski";
 
 type Track = Course<PhysicsDiscipline>;
@@ -16,6 +16,7 @@ interface Runner {
   bend:number; bendRate:number; twist:Motor; roll:Motor; cuff:Motor;
   shoulder:Motor; elbow:Motor; pronation:Motor; pole:Motor; poleForce:number;
   knee:number; kneeTorque:number; axialForce:number; load:number;
+  quadricepsMoment:number; hamstringMoment:number; tendonForce:number; tendonStretch:number;
   contacts:Contact[];
 }
 export interface Mechanics {
@@ -41,7 +42,7 @@ function init(s:SkierState,c:Track):Mechanics {
     const groundSide = terrainHeight(s.x+d*Math.cos(s.heading),s.z-d*Math.sin(s.heading),c);
     return {y:groundSide+s.height+.002,vy, pitch:Math.atan(gx*Math.sin(s.heading)+gz*Math.cos(s.heading)),
       pitchRate:0, pitchReference:Math.atan(gx*Math.sin(s.heading)+gz*Math.cos(s.heading)), yaw:s.heading, yawRate:0, bend:.004,bendRate:0, twist:motor(),roll:motor(),cuff:motor(),
-      shoulder:motor(.53),elbow:motor(1.09),pronation:motor(.34),pole:motor(.98),poleForce:0,knee:1.16,kneeTorque:72,axialForce:0,load:0,
+      shoulder:motor(.53),elbow:motor(1.09),pronation:motor(.34),pole:motor(.98),poleForce:0,knee:1.16,kneeTorque:72,quadricepsMoment:72,hamstringMoment:0,tendonForce:0,tendonStretch:0,axialForce:0,load:0,
       contacts:STATIONS.map(()=>({x:0,y:0,z:0,penetration:0,normal:0,fx:0,fy:0,fz:0}))};
   }
   return {pelvisY:ground+s.height+.84,vy,bank:motor(),trunk:motor(.40),counter:motor(),axial:motor(s.heading),
@@ -77,7 +78,17 @@ function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:num
   const damping = JOINT.knee.damping/(lever*lever);
   const command = ATHLETE_MASS*GRAVITY*share*lever + JOINT.knee.stiffness*(knee-desired)
     + (m.extension>0 ? 116*Math.sin(Math.PI*m.extension/.18) : 0);
-  ski.kneeTorque += (clamp(command,-64,JOINT.knee.maxTorque)-ski.kneeTorque)*(1-Math.exp(-dt/.038));
+  // Antagonist groups share a co-contraction demand on loaded, unstable
+  // snow. Internal tendon tension can rise without net extension torque.
+  const requested=clamp(command,-64,JOINT.knee.maxTorque);
+  const tonic=Math.min(14,ski.load*.018);
+  const activation=1-Math.exp(-dt/.038);
+  ski.quadricepsMoment+=(Math.max(0,requested)+tonic-ski.quadricepsMoment)*activation;
+  ski.hamstringMoment+=(Math.max(0,-requested)+tonic-ski.hamstringMoment)*activation;
+  const patellarArm=.036+.012*Math.sin(knee);
+  ski.tendonForce=ski.quadricepsMoment/patellarArm;
+  ski.tendonStretch=ski.tendonForce/900_000;
+  ski.kneeTorque=ski.tendonForce*patellarArm-ski.hamstringMoment;
   // Passive terminal stiffness and tensile retention permit a ski to unload in flight.
   const terminal = 19500*Math.min(0,THIGH+SHANK-.012-length) + 11000*Math.max(0,.39-length);
   const viscous = damping*relativeSpeed/(1+dt*damping/reducedMass);
@@ -105,10 +116,12 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const x0=s.x+side*Math.cos(s.heading), z0=s.z-side*Math.sin(s.heading);
     return STATIONS.map(u=>{
       const z=u*.5*e.length*RUNNING_FRACTION;
-      const sign=Math.tanh(ski.roll.angle*18);
-      const ox=.5*skiWidth(z,e)*sign;
-      const x=x0+Math.sin(ski.yaw)*z*Math.cos(ski.pitch)+ox*Math.cos(ski.yaw);
-      const zz=z0+Math.cos(ski.yaw)*z*Math.cos(ski.pitch)-ox*Math.sin(ski.yaw);
+      const roll=sectionRoll(z,e.length,ski.roll.angle,ski.twist.angle);
+      const ox=.5*skiWidth(z,e)*Math.tanh(roll*18),y=sectionHeight(z,e.length,ski.bend);
+      const across=ox*Math.cos(roll)+y*Math.sin(roll),up=y*Math.cos(roll)-ox*Math.sin(roll);
+      const forward=z*Math.cos(ski.pitch)-up*Math.sin(ski.pitch);
+      const x=x0+Math.sin(ski.yaw)*forward+across*Math.cos(ski.yaw);
+      const zz=z0+Math.cos(ski.yaw)*forward-across*Math.sin(ski.yaw);
       const [gx,gz]=gradient(x,zz,c);
       const invN=1/Math.hypot(gx,1,gz);
       return {x,z:zz,h:terrainHeight(x,zz,c),gx,gz,nx:-gx*invN,ny:invN,nz:-gz*invN};
@@ -136,10 +149,13 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const goal=grounded ? steer*short*.44 : 0;
     const skew=angleDiff(s.heading,m.axial.angle);
     const rate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5-m.axial.speed;
-    const yawDemand=clamp(115*(goal-skew)-13*rate,-55,55);
+    const travel=Math.atan2(s.vx,s.vz);
+    const slipAngle=angleDiff(s.heading,travel);
+    const steeringMoment=grounded && oldSpeed>2 ? short*120*(steer*.28-slipAngle) : 0;
+    const yawDemand=clamp(200*(goal-skew)-29*rate+steeringMoment,-95,95);
     m.axial.torque+=(yawDemand-m.axial.torque)*(1-Math.exp(-h/.035));
     m.axial.speed-=h*m.axial.torque/5.5;
-    m.axial.angle+=h*m.axial.speed;
+
     for(const [i,ski] of m.skis.entries()) {
       const side=stanceSign(i);
       const axial=legForce(m,ski,side,tuck,s.heading,h,input.brake);
@@ -186,25 +202,44 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         const along=u*.5*e.length*RUNNING_FRACTION;
         const roll=sectionRoll(along,e.length,ski.roll.angle,ski.twist.angle);
         const width=skiWidth(along,e);
-        const offset=width*.5*Math.tanh(roll*18);
-        const px=centerX+sx*along*cs+sz*offset*Math.cos(roll);
-        const pz=centerZ+sz*along*cs-sx*offset*Math.cos(roll);
-        const py=ski.y+along*sn+sectionHeight(along,e.length,ski.bend)-offset*Math.sin(roll);
+        const engagement=Math.tanh(roll*18),offset=width*.5*engagement;
+        const height=sectionHeight(along,e.length,ski.bend),sr=Math.sin(roll),cr=Math.cos(roll);
+        // Same roll, pitch and yaw sequence as the ski mesh and boot mount.
+        const lateral=offset*cr+height*sr,up=height*cr-offset*sr;
+        const fore=along*cs-up*sn;
+        const px=centerX+sx*fore+sz*lateral, pz=centerZ+sz*fore-sx*lateral;
+        const py=ski.y+along*sn+up*cs;
         const anchor=terrainAt[i][j];
         const surface=anchor.h+anchor.gx*(px-anchor.x)+anchor.gz*(pz-anchor.z);
         const {nx,ny,nz}=anchor;
         const penetration=Math.max(0,(surface-py)*ny);
         const rx=px-centerX, rz=pz-centerZ;
-        const pointVx=s.vx+rz*ski.yawRate-sx*along*sn*ski.pitchRate;
-        const pointVz=s.vz-rx*ski.yawRate-sz*along*sn*ski.pitchRate;
-        const pointVy=ski.vy+along*cs*ski.pitchRate+u*u*ski.bendRate;
+        const rollRate=ski.roll.speed+ski.twist.speed*Math.min(1,Math.abs(2*along/e.length));
+        const riseRate=u*u*ski.bendRate;
+        const upRate=cr*riseRate-lateral*rollRate;
+        const acrossRate=sr*riseRate+up*rollRate;
+        const foreRate=-(py-ski.y)*ski.pitchRate-upRate*sn;
+        const pointVx=s.vx+rz*ski.yawRate+sx*foreRate+sz*acrossRate;
+        const pointVz=s.vz-rx*ski.yawRate+sz*foreRate-sx*acrossRate;
+        const pointVy=ski.vy+fore*ski.pitchRate+upRate*cs;
         const approach=-(nx*pointVx+ny*pointVy+nz*pointVz);
         if (penetration>0) impactSpeed=Math.max(impactSpeed,approach);
-        const normal=penetration>0 ? Math.max(0,(23500-8500*depth)*penetration+96*approach) : 0;
+        // Compaction reaches a stiffer prepared layer below the loose surface.
+        // Rates and the compaction depth are snow-model calibration parameters.
+        const compacted=Math.max(0,penetration-(.009+.035*depth));
+        const normal=penetration>0 ? Math.max(0,(23500-8500*depth)*penetration
+          +2_100_000*compacted*compacted+(96+2100*compacted)*approach) : 0;
         // Orthonormal tangent basis on this triangle. Both friction components
         // oppose the actual 3D point velocity, including pitch and yaw.
-        const curve=along*Math.tan(roll)/e.radius*(1+Math.min(.30,10*Math.max(0,ski.bend)));
-        const tx=sx+curve*sz, tz=sz-curve*sx, ty=anchor.gx*tx+anchor.gz*tz;
+        const rollSlope=2*Math.sign(along)*ski.twist.angle/e.length;
+        const edgeSlope=engagement*along/Math.sqrt(e.radius**2-along**2)
+          +width*.5*18*(1-engagement**2)*rollSlope;
+        const bendSlope=4*u*(ski.bend-CAMBER)/(e.length*RUNNING_FRACTION);
+        const acrossSlope=edgeSlope*cr+bendSlope*sr+up*rollSlope;
+        const upSlope=bendSlope*cr-edgeSlope*sr-lateral*rollSlope;
+        const forwardSlope=cs-upSlope*sn;
+        const tx=forwardSlope*sx+acrossSlope*sz,tz=forwardSlope*sz-acrossSlope*sx;
+        const ty=anchor.gx*tx+anchor.gz*tz;
         const invT=1/Math.hypot(tx,ty,tz);
         const lx=(ny*tz-nz*ty)*invT, ly=(nz*tx-nx*tz)*invT, lz=(nx*ty-ny*tx)*invT;
         const vSide=lx*pointVx+ly*pointVy+lz*pointVz;
@@ -221,10 +256,16 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         const contactFz=nz*normal+lz*shear+tz*invT*longitudinal;
         fx+=contactFx; fz+=contactFz; vertical+=contactFy;
         sideForce+=shear; support+=normal;
-        pitchMoment+=along*cs*contactFy-(py-ski.y)*(sx*contactFx+sz*contactFz);
-        yawMoment+=rz*contactFx-rx*contactFz;
-        stanceYawMoment+=(centerZ-s.z)*contactFx-(centerX-s.x)*contactFz;
-        bendForce+=u*u*contactFy;
+        pitchMoment+=fore*contactFy-(py-ski.y)*(sx*contactFx+sz*contactFz);
+        // Project r × F onto the local snow normal. On a crossfall the
+        // supporting normal does not steer a resting ski around this axis.
+        const ry=py-ski.y;
+        yawMoment+=nx*(ry*contactFz-rz*contactFy)+ny*(rz*contactFx-rx*contactFz)
+          +nz*(rx*contactFy-ry*contactFx);
+        const bx=centerX-s.x,bz=centerZ-s.z,by=anchor.gx*bx+anchor.gz*bz;
+        stanceYawMoment+=nx*(by*contactFz-bz*contactFy)+ny*(bz*contactFx-bx*contactFz)
+          +nz*(bx*contactFy-by*contactFx);
+        bendForce+=u*u*(sr*(sz*contactFx-sx*contactFz)+cr*(cs*contactFy-sn*(sx*contactFx+sz*contactFz)));
         edgeTorque-=normal*Math.sin(roll)*width*.28*Math.abs(u);
         Object.assign(ski.contacts[j],{x:px,y:surface,z:pz,normal,penetration,fx:contactFx,fy:contactFy,fz:contactFz});
       }
@@ -239,11 +280,16 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       // In flight the boot/leg connection damps pitch relative to the terrain at takeoff.
       if (support > 15) ski.pitchReference=Math.atan(gx*sx+gz*sz);
       const pitchError=angleDiff(ski.pitchReference,ski.pitch);
-      const bootMoment=clamp(115*pitchError + 540*(pitchError-clamp(pitchError,-.20,.20)),-290,290);
+      // Fore/aft balance moves the centre of pressure toward the heel under
+      // sideslip. The loaded tail then produces a restoring yaw moment through
+      // its actual shear, even when the runner is nearly across the velocity.
+      const tailBias=.026+.18*Math.tanh(Math.abs(across)/1.8);
+      const cuffMoment=clamp(support*tailBias,0,88);
+      const bootMoment=clamp(cuffMoment+115*pitchError+540*(pitchError-clamp(pitchError,-.20,.20)),-290,290);
       ski.pitchRate=(ski.pitchRate+h*(pitchMoment+bootMoment)/pitchI)/(1+h*13/pitchI);
       ski.pitch+=h*ski.pitchRate;
       ski.yawRate=(ski.yawRate+h*yawMoment/(pitchI+1.25))/(1+h*.65);
-      ski.yaw+=h*ski.yawRate;
+
       ski.vy+=(vertical-axial-SKI_SYSTEM_MASS*GRAVITY)*h/SKI_SYSTEM_MASS;
 
       if(oldAir && support>0) maxShock=Math.max(maxShock,Math.max(0,gx*s.vx+gz*s.vz-previousVy)/10);
@@ -251,6 +297,24 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // Virtual work of the stance constraint: the linkage transmits the eccentric
     // contact moment to the pelvis, which reacts through both hip rotators.
     m.axial.speed+=h*stanceYawMoment/5.5;
+    const footI=SKI_SYSTEM_MASS*e.length**2/12+1.25;
+    // The boots cannot spin through one another when the inner ski unloads.
+    // Two equal/opposite angular impulses enforce passive bilateral hip travel.
+    const divergence=input.brake?.47:.32;
+    const relativeYawRate=m.skis[0].yawRate-m.skis[1].yawRate;
+    const bounded=clamp(relativeYawRate,(-divergence-separation)/h,(divergence-separation)/h);
+    const adjustment=.5*(bounded-relativeYawRate);
+    m.skis[0].yawRate+=adjustment;m.skis[1].yawRate-=adjustment;
+    const relRate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5-m.axial.speed;
+    const stop=36*RAD;
+    const permitted=clamp(relRate,(-stop-skew)/h,(stop-skew)/h);
+    const angularImpulse=(permitted-relRate)/(1/(2*footI)+1/5.5);
+    m.axial.speed-=angularImpulse/5.5;
+    m.axial.angle+=h*m.axial.speed;
+    for(const ski of m.skis){
+      ski.yawRate+=angularImpulse/(2*footI);
+      ski.yaw+=h*ski.yawRate;
+    }
     const compact=clamp((m.trunk.angle-.39)/.70,0,1);
     const cda=profile.dragUprightM2+(profile.dragTuckM2-profile.dragUprightM2)*compact;
     const speed=Math.hypot(s.vx,s.vz);
@@ -294,8 +358,21 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   s.chatter=clamp(hardness*(1-depth)*Math.abs(s.edge)*Math.min(1.3,s.pressure+4*vibration+s.skid),0,1);
   s.turnRadius=Math.abs(s.lateralAcceleration)>.01 ? (s.vx**2+s.vz**2)/Math.abs(s.lateralAcceleration) : 1e6;
   s.flex=(left.bend*s.load+right.bend*(1-s.load))/.03;
-  s.height=force>0 ? 0 : Math.max(0,Math.min(...m.skis.flatMap(ski=>ski.contacts.map((p,j)=>
-    ski.y+STATIONS[j]*.5*e.length*RUNNING_FRACTION*Math.sin(ski.pitch)+sectionHeight(STATIONS[j]*.5*e.length*RUNNING_FRACTION,e.length,ski.bend)-p.y))));
+  s.height=0;
+  if(force===0){
+    let clearance=Infinity;
+    for(const [i,ski] of m.skis.entries())for(const u of STATIONS){
+      const along=u*.5*e.length*RUNNING_FRACTION;
+      const r=sectionRoll(along,e.length,ski.roll.angle,ski.twist.angle);
+      const ox=.5*skiWidth(along,e)*Math.tanh(18*r),y=sectionHeight(along,e.length,ski.bend);
+      const lateral=ox*Math.cos(r)+y*Math.sin(r),up=y*Math.cos(r)-ox*Math.sin(r);
+      const forward=along*Math.cos(ski.pitch)-up*Math.sin(ski.pitch),side=stanceSign(i)*STANCE_HALF;
+      const x=s.x+side*Math.cos(s.heading)+Math.sin(ski.yaw)*forward+Math.cos(ski.yaw)*lateral;
+      const z=s.z-side*Math.sin(s.heading)+Math.cos(ski.yaw)*forward-Math.sin(ski.yaw)*lateral;
+      clearance=Math.min(clearance,ski.y+along*Math.sin(ski.pitch)+up*Math.cos(ski.pitch)-terrainHeight(x,z,c));
+    }
+    s.height=Math.max(0,clearance);
+  }
   if(s.height>.02 && !oldAir) s.lastTakeoffZ=s.z;
   s.verticalSpeed=m.vy;
   if(oldAir && force>0) maxShock=Math.max(maxShock,impactSpeed/10);

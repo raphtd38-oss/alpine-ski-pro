@@ -497,7 +497,7 @@ export class WorldCupStartCompound {
       this.crew(x,z,"coach",phase);
       this.stats.waitingRacers++;return;
     }
-    const athlete=new Athlete(this.app,this.racerAsset,EQUIPMENT.SG);
+    const athlete=new Athlete(this.app,this.racerAsset,EQUIPMENT.SG,false,num);
     athlete.root.reparent(this.root);
     athlete.root.name="Waiting athlete number "+num;
     const frame:Frame={x,z,t:0,heading:yaw*Math.PI/180,height:0,edge:0,tuck:0,fallen:0};

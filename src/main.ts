@@ -9,7 +9,7 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
 import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse, courseCenterX, gradient } from "./game/course";
 
-import { startGateImpulseFraction, startGateAngle, SUPER_G_START_STROKES, startDriveBlend } from "./game/start-gate";
+import { startGateImpulseFraction, startGateAngle } from "./game/start-gate";
 import { finishPoseReach } from "./game/finish-timing";
 import { stepFinishRunout, finishStanding, finishReactionAmount, finishBoardLook, type FinishMood } from "./game/finish-runout";
 import { sampleSnowSurface } from "./game/surface";
@@ -112,8 +112,7 @@ async function boot() {
     gateCrashSide: state.gateCrashSide,
     gateCrashSeverity: state.gateCrashSeverity,
     landingShock: state.landingShock,
-    startPush: race.course.id === "SG" && race.phase === "countdown"
-      ? 0.78 : startDriveBlend(race.course.id, race.launchTime),
+
     startPhase: race.course.id === "SG"
       ? race.phase === "countdown" ? -Math.max(0.001, race.countdown) :
         race.phase === "ready" ? -11 : race.launchTime : undefined,
