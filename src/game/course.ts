@@ -14,7 +14,7 @@ export const courseCenterX = (z: number, _course: Course<"SG" | "SL" | "GS" | "D
 
 export const EQUIPMENT: Record<Discipline, Equipment> = {
   SG: {
-    id: "SG", name: "Velocity 205", length: 2.05, radius: 36,
+    id: "SG", name: "Super-G 212", length: 2.12, radius: 46,
     stiffness: 0.92, grip: 1.07, response: 3.8, stability: 0.94,
   },
 };

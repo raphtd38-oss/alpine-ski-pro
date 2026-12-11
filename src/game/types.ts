@@ -1,3 +1,5 @@
+import type { AthleteSample } from "./athlete/anatomy";
+import type { Mechanics } from "./athlete/dynamics";
 export type Discipline = "SG";
 export type Quality = "low" | "medium" | "high" | "ultra";
 export type Weather = "clear" | "overcast" | "snow";
@@ -43,6 +45,7 @@ export interface Controls {
 /** Authoritative contact telemetry. Left/right refer to the skier's transverse
  * simulation axes (-X/+X at heading zero), not the imported GLB bone names. */
 export interface SkiContactTelemetry {
+  athlete?: AthleteSample;
   edgeLeft: number;
   edgeRight: number;
   skiYawLeft: number;
@@ -56,6 +59,7 @@ export interface SkiContactTelemetry {
   turnRadius: number;
 }
 export interface SkierState extends SkiContactTelemetry {
+  mechanics?: Mechanics;
   x: number;
   z: number;
   vx: number;

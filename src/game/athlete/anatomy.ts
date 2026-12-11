@@ -1,0 +1,75 @@
+import { clamp } from "../types";
+
+/** Reduced coordinates use radians, seconds, kg m² and N m. Gains are tuning
+ * values for this equipped athlete. X is pitch, Y vertical, Z longitudinal. */
+export interface JointMechanics {
+  axis: "transverse" | "longitudinal" | "spinal" | "forearm";
+  min: number;
+  max: number;
+  inertia: number;
+  stiffness: number;
+  damping: number;
+  maxTorque: number;
+}
+export const RAD = Math.PI / 180;
+function joint(axis: JointMechanics["axis"], min: number, max: number, inertia: number,
+  stiffness: number, damping: number, maxTorque: number): JointMechanics {
+  return {axis, min: min * RAD, max: max * RAD, inertia, stiffness, damping, maxTorque};
+}
+export const JOINT = {
+  bank: joint("longitudinal", -55, 55, 5.7, 500, 94, 195),
+  trunk: joint("transverse", -12, 72, 4.1, 295, 64, 170),
+  counter: joint("longitudinal", -32, 32, 2.8, 205, 48, 105),
+  shoulder: joint("transverse", -30, 115, .31, 20, 4.6, 48),
+  elbow: joint("transverse", 4, 145, .09, 9.8, 1.8, 34),
+  forearm: joint("forearm", -78, 78, .019, 1.4, .29, 7),
+  edge: joint("longitudinal", -72, 72, .68, 96, 13, 69),
+  knee: joint("transverse", 5, 135, .37, 105, 10, 245),
+  cuff: joint("transverse", -5, 12, .04, 135, 3.2, 32),
+} as const;
+export interface Motor { angle: number; speed: number; torque: number }
+export const motor = (angle = 0): Motor => ({angle, speed: 0, torque: 0});
+/** Antagonist groups represented by a net, activation-limited moment.
+ * Short-range damping is passive and remains effective during activation lag. */
+export function drive(m: Motor, p: JointMechanics, intention: number, external: number, dt: number) {
+  const command = clamp(p.stiffness * (clamp(intention,p.min,p.max) - m.angle), -p.maxTorque, p.maxTorque);
+  const tau = Math.abs(command) > Math.abs(m.torque) ? .035 : .055;
+  m.torque += (command - m.torque) * (1 - Math.exp(-dt / tau));
+  m.speed = (m.speed + (m.torque + external) * dt / p.inertia) / (1 + p.damping * dt / p.inertia);
+  m.angle += m.speed * dt;
+  if (m.angle < p.min || m.angle > p.max) {
+    m.angle = clamp(m.angle, p.min, p.max);
+    m.speed = 0;
+  }
+}
+export const GRAVITY = 9.81;
+export const ATHLETE_MASS = 80;
+export const STANCE_HALF = .192;
+/** Dressed segment lengths are updated from the authored rest landmarks. */
+export const THIGH = .447295;
+export const SHANK = .455230;
+export function kneeFromLength(length: number) {
+  return Math.acos(clamp((length * length - THIGH * THIGH - SHANK * SHANK) / (2 * THIGH * SHANK), -1, 1));
+}
+export function kneeMomentArm(angle: number, length: number) {
+  return Math.max(.035, THIGH * SHANK * Math.sin(angle) / Math.max(.15,length));
+}
+export interface LimbSample {
+  heave: number; pitch: number; bend: number; twist: number; cuff: number;
+  shoulder: number; elbow: number; pronation: number;
+}
+export interface AthleteSample {
+  hip: number; bank: number; trunk: number; counter: number;
+  legs: [LimbSample, LimbSample];
+}
+export function interpolateAthlete(a: AthleteSample | undefined, b: AthleteSample | undefined, t: number) {
+  if (!a || !b) return a ?? b;
+  const mix = (x:number,y:number) => x + (y-x)*t;
+  function limb(x:LimbSample,y:LimbSample):LimbSample {
+    return {heave:mix(x.heave,y.heave), pitch:mix(x.pitch,y.pitch), bend:mix(x.bend,y.bend),
+      twist:mix(x.twist,y.twist), cuff:mix(x.cuff,y.cuff), shoulder:mix(x.shoulder,y.shoulder),
+      elbow:mix(x.elbow,y.elbow), pronation:mix(x.pronation,y.pronation)};
+  }
+  return {hip:mix(a.hip,b.hip), bank:mix(a.bank,b.bank), trunk:mix(a.trunk,b.trunk),
+    counter:mix(a.counter,b.counter), legs:[limb(a.legs[0],b.legs[0]),limb(a.legs[1],b.legs[1])] } satisfies AthleteSample;
+}
