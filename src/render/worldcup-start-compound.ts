@@ -5,15 +5,16 @@
  */
 import * as pc from "playcanvas";
 import type {Course,Quality} from "../game/types";
-import {terrainHeight} from "../game/course";
+import {terrainHeight,EQUIPMENT} from "../game/course";
 import {material,shape,meshEntity,beam} from "./geometry";
 import {ALPINE_START_GATE} from "../game/start-gate";
 import {waitingAthletePose,startStaffPose} from "./worldcup-start-motion";
 import {staffTVClip,type HumanTVClip,type StaffTVRole} from "./start-human-actors";
 import {addRealSkiWinterUniform} from "./winter-rig-outfit";
-import {applyWorldCupRacewear} from "./worldcup-racewear";
+import {Athlete, archivedStance} from "./athlete";
+import type {Frame} from "../game/types";
 import {createPhysioPass} from "./start-physio";
-import {createWaitingSkiStance} from "./waiting-ski-stance";
+
 
 export const START_HOUSE_DIMENSIONS=Object.freeze({
   halfWidth:4.05,backZ:-1.12,frontZ:3.33,eaveHeight:3.18,ridgeHeight:3.26,
@@ -22,8 +23,7 @@ interface Staff {
   head:pc.GraphNode|null; leftArm:pc.GraphNode|null;
   rightArm:pc.GraphNode|null; phase:number; role:"racer"|"coach"|"referee"|"camera";
   joints?:Record<string,pc.GraphNode|null>;
-  pelvisRest?:pc.Vec3;
-  plantedStance?:ReturnType<typeof createWaitingSkiStance>;
+
 }
 interface Board {canvas:HTMLCanvasElement;texture:pc.Texture}
 interface RiggedTVStaff {
@@ -41,6 +41,7 @@ export class WorldCupStartCompound {
   readonly staticSkierModels:pc.Entity[]=[];
   private updatePhysio?: (startPhase:number|undefined)=>void;
   private anim=0;
+  private waiting?: {athlete:Athlete; frame:Frame};
   private lastClock="";
   readonly stats={widthM:8.1,depthM:4.45,waitingRacers:0,
     coaches:0,officials:0,liveClocks:0,animatedRacers:0,
@@ -496,40 +497,14 @@ export class WorldCupStartCompound {
       this.crew(x,z,"coach",phase);
       this.stats.waitingRacers++;return;
     }
-    const parent=new pc.Entity("Waiting athlete number "+num+
-      " original 25-joint skinned human");
-    parent.setPosition(x,this.h(x,z),z);
-    parent.setEulerAngles(0,yaw,0);this.root.addChild(parent);
-    const rig=(this.racerAsset.resource as pc.ContainerResource)
-      .instantiateRenderEntity();
-    parent.addChild(rig);
-    if(rig.findByName("LeftUpLeg"))rig.setLocalEulerAngles(0,180,0);
-    // The actual skinned competitor wears a red FIS-style racing kit with
-    // a soft original numbered bib and helmet. No rigid white chest board.
-    applyWorldCupRacewear(this.app,rig,{
-      bibNumber:num,suitColor:"#b91e36",helmetColor:"#bf2539",
-    },this.materials,this.textures);
-    for(const renderer of rig.findComponents("render"))
-      (renderer as pc.RenderComponent).castShadows=false;
-    // The old flat 43cm "BIB 41" box was attached backwards to the
-    // shoulder and looked like a giant white billboard. Real equipment
-    // already exists on the original licensed skier; no fake board here.
-    const joints:Record<string,pc.GraphNode|null>={};
-    // These names are the actual bone names in seamless-mobile/full GLB.
-    // The classic fallback is still tolerated for older devices.
-    for(const name of ["Hips","Pelvis","Spine","Chest","Neck","Head",
-      "LeftUpLeg","RightUpLeg","LeftLeg","RightLeg",
-      "LeftAnkle","RightAnkle","LeftShoulder","RightShoulder",
-      "LeftUpperArm","RightUpperArm","LeftForeArm","RightForeArm",
-      "LeftHand","RightHand"]){
-      joints[name]=rig.findByName(name);
-    }
-    const pelvis=joints.Hips??joints.Pelvis;
-    this.extras.push({head:joints.Head??null,
-      leftArm:joints.LeftUpperArm??joints.LeftShoulder??null,
-      rightArm:joints.RightUpperArm??joints.RightShoulder??null,
-      pelvisRest:pelvis?.getLocalPosition().clone(),joints,phase,role:"racer",
-      plantedStance:pelvis?createWaitingSkiStance(rig,pelvis,this.course,yaw):undefined});
+    const athlete=new Athlete(this.app,this.racerAsset,EQUIPMENT.SG);
+    athlete.root.reparent(this.root);
+    athlete.root.name="Waiting athlete number "+num;
+    const frame:Frame={x,z,t:0,heading:yaw*Math.PI/180,height:0,edge:0,tuck:0,fallen:0};
+    frame.athlete=archivedStance(frame,this.course);
+    this.waiting={athlete,frame};
+    athlete.update(frame,this.course,0);
+    this.root.once("destroy",()=>athlete.destroy());
     this.stats.waitingRacers++;
   }
   /**
@@ -769,43 +744,17 @@ export class WorldCupStartCompound {
     this.anim+=Math.max(0,Math.min(.07,dt));
     this.stats.coachCue="observe";
     let animatedRacers=0,animatedCoaches=0;
+    if(this.waiting) {
+      const {athlete,frame}=this.waiting;
+      const pose=waitingAthletePose(this.anim,0,startPhase);
+      frame.athlete!.hip=.85+pose.pelvisY;
+      frame.athlete!.trunk=.38+Math.abs(pose.spinePitch)*Math.PI/180;
+      athlete.update(frame,this.course,dt);
+      this.stats.waitingBeat=pose.beat;animatedRacers++;
+    }
     for(const extra of this.extras){
       const j=extra.joints;
-      if(extra.role==="racer" && j){
-        const p=waitingAthletePose(this.anim,extra.phase,startPhase);
-        const set=(bone:string,x:number,y=0,z=0)=>
-          j[bone]?.setLocalEulerAngles(x,y,z);
-        const pelvis=j.Hips??j.Pelvis;
-        if(extra.plantedStance){
-          extra.plantedStance(p.pelvisY,p.pelvisRoll);
-        }else if(pelvis && extra.pelvisRest){
-          pelvis.setLocalPosition(extra.pelvisRest.x,
-            extra.pelvisRest.y+p.pelvisY,extra.pelvisRest.z);
-          pelvis.setLocalEulerAngles(0,0,p.pelvisRoll);
-        }
-        set("Spine",p.spinePitch,0,p.spineRoll);
-        set("Chest",0,p.chestYaw,0);
-        set("Neck",0,p.neckYaw,0);
-        set("Head",p.headPitch,p.headYaw,0);
-        for(const side of ["Left","Right"] as const){
-          const left=side==="Left";
-          if(!extra.plantedStance){
-            set(side+"UpLeg",p.hipPitch+(left?p.leftHipOffset:p.rightHipOffset),
-              0,(left?1:-1)*p.pelvisRoll*.23);
-            set(side+"Leg",p.kneePitch+(left?p.leftKneeOffset:p.rightKneeOffset));
-            set(side+"Ankle",p.anklePitch);
-          }
-          set(side+"Shoulder",
-            left?p.leftShoulderPitch*.34:p.rightShoulderPitch*.34);
-          set(side+"UpperArm",
-            left?p.leftShoulderPitch:p.rightShoulderPitch,
-            0,left?p.leftShoulderRoll:p.rightShoulderRoll);
-          set(side+"ForeArm",left?p.leftElbow:p.rightElbow);
-          set(side+"Hand",left?p.leftWrist:p.rightWrist);
-        }
-        this.stats.waitingBeat=p.beat;
-        animatedRacers++;
-      }else{
+      {
         const p=startStaffPose(this.anim,extra.phase,
           extra.role==="racer"?"coach":extra.role,phase);
         extra.head?.setLocalEulerAngles(

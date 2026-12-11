@@ -1,5 +1,5 @@
 import * as pc from "playcanvas";
-import { Athlete } from "./render/athlete";
+import { Athlete, RACER_URL } from "./render/athlete";
 import { color, material, meshEntity, shape, rng } from "./render/geometry";
 import { FixedClock } from "./game/physics";
 import { Input } from "./game/input";
@@ -41,7 +41,7 @@ export async function bootSlalom() {
   // Original classic skinned rig has independently sized procedural skis
   // and straight poles. The SG seamless GLB embeds 212 cm skis: deliberately
   // do not present that as authentic SL equipment.
-  const asset=new pc.Asset("SL development athlete","container",{url:import.meta.env.BASE_URL+"assets/skier.glb"});
+  const asset=new pc.Asset("SL development athlete","container",{url:import.meta.env.BASE_URL+RACER_URL});
   await new Promise<void>((resolve,reject)=>{asset.ready(()=>resolve());asset.once("error",reject);app.assets.add(asset);app.assets.load(asset);});
   const athlete=new Athlete(app,asset,SL_EQUIPMENT);
   athlete.paint("#c12244");

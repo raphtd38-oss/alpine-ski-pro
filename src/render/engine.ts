@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
 import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import { loadAmmoPhysics, AmmoGateSensors } from "./ammo-physics";
-import { Athlete } from "./athlete";
+import { Athlete, RACER_URL } from "./athlete";
 import { World, configureWeather } from "./world";
 import { AlpineAssets } from "./alpine-assets";
 import { SnowEffects } from "./effects";
@@ -25,7 +25,6 @@ import { trainingLineX } from "../game/guide";
 import { planSuperGBroadcastShot, broadcastFlightFraming } from "./superg-broadcast-shot";
 import { planStartBroadcast } from "./worldcup-start-broadcast";
 import { HUMAN_START_ASSETS } from "./start-human-actors";
-import { applyWorldCupRacewear } from "./worldcup-racewear";
 export const CAMERAS = ["Poursuite", "Rapprochée", "Subjective", "Télévision"];
 export class Renderer {
   app: pc.Application;
@@ -39,10 +38,9 @@ export class Renderer {
   ghost!: Athlete;
   effects!: SnowEffects;
   asset!: pc.Asset;
-  seamlessAsset: pc.Asset | null = null;
   realCoachAsset: pc.Asset | null = null;
   assetSmithWaitingSkierAsset: pc.Asset | null = null;
-  racerVariant: "classic" | "mobile" | "full" = "classic";
+  readonly racerVariant = "HM08";
   course!: Course;
   cameraMode = 0;
   cameraReady = false;
@@ -133,7 +131,7 @@ export class Renderer {
   }
   async load(quality: Quality = "high") {
     this.asset = new pc.Asset("Original competition athlete", "container", {
-      url: import.meta.env.BASE_URL + "assets/skier.glb",
+      url: import.meta.env.BASE_URL + RACER_URL,
     });
     await new Promise<void>((resolve, reject) => {
       this.asset.ready(() => resolve());
@@ -143,43 +141,6 @@ export class Renderer {
     });
     this.alpineAssets = new AlpineAssets(this.app);
     await this.alpineAssets.load();
-    const params = new URLSearchParams(location.search);
-    const requested = params.get("racer");
-    const v4Model = params.get("model") !== "legacy";
-    const anatomical = params.get("model") === "anatomical";
-    const anatomical250 = params.get("model") === "a250";
-    const mobile = requested === "mobile" ||
-      (requested !== "full" && (quality === "low" || quality === "medium" ||
-        window.matchMedia("(pointer: coarse)").matches ||
-        window.innerWidth < 840));
-    if (requested !== "classic") {
-      const variant = mobile ? "mobile" : "full";
-      const racer = new pc.Asset("Original seamless Super-G racer " + variant, "container", {
-        url: import.meta.env.BASE_URL + "assets/racer/" +
-          (requested === "seamless" ? "seamless-" : anatomical250 ? "athlete-v4-a250-" : anatomical ? "athlete-v4-a100-" : v4Model ? "athlete-v4-" : "athlete-") + variant + ".glb",
-      });
-      try {
-        await new Promise<void>((resolve, reject) => {
-          racer.ready(() => resolve());
-          racer.once("error", (error: unknown) => reject(error));
-          this.app.assets.add(racer);
-          this.app.assets.load(racer);
-        });
-        const instance = (racer.resource as pc.ContainerResource).instantiateRenderEntity();
-        const needed = ["Hips", "LeftUpLeg", "RightUpLeg", "LeftHand", "RightHand",
-          "LeftFoot", "RightFoot", "ONE seamless fused skinned athlete body"];
-        const missing = needed.filter(name => !instance.findByName(name));
-        instance.destroy();
-        if (missing.length)
-          throw new Error("New skier missing rig joints: " + missing.join(", "));
-        this.seamlessAsset = racer;
-        this.racerVariant = variant;
-      } catch (error) {
-        console.warn("Alpine Ski Pro: seamless racer unavailable; original fallback active", error);
-        this.seamlessAsset = null;
-        this.racerVariant = "classic";
-      }
-    }
     // Stage performers are deliberately optional: a corrupt GLB or network
     // error must not prevent the racing simulator from loading.
     const loadStartActor = async (name: string, url: string): Promise<pc.Asset | null> => {
@@ -254,18 +215,10 @@ export class Renderer {
     this.sun.light!.color = color(weather === "clear"
       ? (day ? "#fff3db" : "#ffd5ad") : "#dce4f5");
     this.world = new World(this.app, c, quality, this.alpineAssets,
-      this.seamlessAsset ?? this.asset,
+      this.asset,
       this.realCoachAsset,this.assetSmithWaitingSkierAsset);
     if (this.ammoEnabled) this.physics = new AmmoGateSensors(this.app, c);
-    this.athlete = new Athlete(this.app, this.seamlessAsset ?? this.asset, e);
-    if(this.athlete.isSeamless){
-      // Numbered original fabric bib stays attached to the real skinned
-      // body through the entire jump/carving race. User can still choose
-      // the colour of the main speed suit in Settings.
-      applyWorldCupRacewear(this.app,this.athlete.rig,{
-        bibNumber:27,helmetColor:"#bb2034",
-      },this.athlete.ownedMaterials,this.athlete.ownedTextures);
-    }
+    this.athlete = new Athlete(this.app, this.asset, e);
     this.ghost = new Athlete(this.app, this.asset, e, true);
     this.ghost.root.enabled = false;
     this.effects = new SnowEffects(this.app, c, quality);

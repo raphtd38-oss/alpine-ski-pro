@@ -95,7 +95,7 @@ export class AthleteInspection {
       const contacts = athlete.getSkiContacts();
       if (contacts) for (const [index, point] of [contacts.right, contacts.left].entries()) {
         const start = new Vec3(point.x, point.y, point.z);
-        const end = start.clone().add(new Vec3(0, (d.physiology?.supportN[index] ?? 0) * .00065, 0));
+        const end = start.clone().add(new Vec3(0, ((index === 0 ? f.normalForceRight : f.normalForceLeft) ?? 0) * .00065, 0));
         renderer.app.drawLine(start, end, this.forceColor, false);
       }
       // Segment-weighted body centre, displayed without equipment mass.
@@ -114,7 +114,7 @@ export class AthleteInspection {
       }
     }
     const knees = [d.leftKneeFlexionDeg, d.rightKneeFlexionDeg];
-    const forces = d.physiology?.supportN ?? [0, 0];
+    const forces = [f.normalForceRight ?? 0, f.normalForceLeft ?? 0];
     const values = [f.t, (f.speed ?? Math.hypot(f.vx ?? 0, f.vz ?? 0))*3.6, ...knees, ...d.cuffFlexDeg, ...forces, d.segmentErrorM];
     if (this.recording && (f.t < this.lastRecordTime || f.t - this.lastRecordTime >= .025)) {
       this.records.push(values.map(v => v.toFixed(6)).join(","));
