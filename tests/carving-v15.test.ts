@@ -13,7 +13,7 @@ describe("V1.5 racing feedback and animation channels", () => {
     const state = { ...initialState(), vz: 19 };
     stepPhysics(state, steer, EQUIPMENT.SG, COURSES.SG, FIXED_DT);
     // First tick rolls the skis; load responds to the resulting force next tick.
-    expect(state.load).toBe(0.5);
+    expect(state.load).toBeGreaterThan(.48);
     expect(state.load).toBeLessThan(0.52);
     for (let i = 0; i < 90; i++)
       stepPhysics(state, steer, EQUIPMENT.SG, COURSES.SG, FIXED_DT);

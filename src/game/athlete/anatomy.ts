@@ -25,6 +25,7 @@ export const JOINT = {
   forearm: joint("forearm", -78, 78, .019, 1.4, .29, 7),
   edge: joint("longitudinal", -72, 72, .68, 96, 13, 69),
   knee: joint("transverse", 5, 135, .37, 105, 10, 245),
+  pole: joint("transverse", 18, 88, .065, 4.2, .75, 4.8),
   cuff: joint("transverse", -5, 12, .04, 135, 3.2, 32),
 } as const;
 export interface Motor { angle: number; speed: number; torque: number }
@@ -56,10 +57,10 @@ export function kneeMomentArm(angle: number, length: number) {
 }
 export interface LimbSample {
   heave: number; pitch: number; bend: number; twist: number; cuff: number;
-  shoulder: number; elbow: number; pronation: number;
+  shoulder: number; elbow: number; pronation: number; pole: number;
 }
 export interface AthleteSample {
-  hip: number; bank: number; trunk: number; counter: number;
+  fallShift?:number; axial?:number; hip: number; bank: number; trunk: number; counter: number;
   legs: [LimbSample, LimbSample];
 }
 export function interpolateAthlete(a: AthleteSample | undefined, b: AthleteSample | undefined, t: number) {
@@ -68,8 +69,8 @@ export function interpolateAthlete(a: AthleteSample | undefined, b: AthleteSampl
   function limb(x:LimbSample,y:LimbSample):LimbSample {
     return {heave:mix(x.heave,y.heave), pitch:mix(x.pitch,y.pitch), bend:mix(x.bend,y.bend),
       twist:mix(x.twist,y.twist), cuff:mix(x.cuff,y.cuff), shoulder:mix(x.shoulder,y.shoulder),
-      elbow:mix(x.elbow,y.elbow), pronation:mix(x.pronation,y.pronation)};
+      elbow:mix(x.elbow,y.elbow), pronation:mix(x.pronation,y.pronation), pole:mix(x.pole,y.pole)};
   }
-  return {hip:mix(a.hip,b.hip), bank:mix(a.bank,b.bank), trunk:mix(a.trunk,b.trunk),
+  return {axial:mix(a.axial??0,b.axial??0),fallShift:a.fallShift===undefined&&b.fallShift===undefined?undefined:mix(a.fallShift??.50*Math.sin(a.bank),b.fallShift??.50*Math.sin(b.bank)), hip:mix(a.hip,b.hip), bank:mix(a.bank,b.bank), trunk:mix(a.trunk,b.trunk),
     counter:mix(a.counter,b.counter), legs:[limb(a.legs[0],b.legs[0]),limb(a.legs[1],b.legs[1])] } satisfies AthleteSample;
 }

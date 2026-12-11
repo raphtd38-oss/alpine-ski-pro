@@ -3,7 +3,6 @@ import { initialState } from "../src/game/physics";
 import {
   skiSnowMark, snowPlumeSource, crashSnowEnergy,
 } from "../src/game/snow-contact";
-import { SuperGCompetitionPose } from "../src/render/superg-carve-kinematics";
 
 describe("competition ski-to-snow contact", () => {
   const initial = initialState();
@@ -48,23 +47,6 @@ describe("competition ski-to-snow contact", () => {
     expect(crashSnowEnergy(.2,0,.8)).toBe(0);
     expect(crashSnowEnergy(2.8,12,.8)).toBeGreaterThan(0);
     expect(crashSnowEnergy(.2,20,1)).toBeGreaterThan(crashSnowEnergy(.2,10,.5));
-  });
-  it("both skis remain aligned with direction of travel, inside tip slightly freer", () => {
-    const poser = new SuperGCompetitionPose();
-    let pose;
-    for (let i = 0; i <= 70; i++) {
-      pose = poser.sample({
-        t:i/60, x:0, z:i*0.35, heading:.2, edge:.95,
-        vx:6.7, vz:25, height:0, tuck:.45, fallen:0, skid:.3,
-        pressure:1.25, load:.8, startPhase:9,
-      },1/60);
-    }
-    expect(pose!.rightFoot.outside).toBe(true);
-    expect(pose!.rightFoot.visualLoad).toBeGreaterThan(pose!.leftFoot.visualLoad);
-    expect(Math.abs(pose!.leftFoot.yawOffsetDeg)).toBeLessThanOrEqual(6);
-    expect(Math.abs(pose!.rightFoot.yawOffsetDeg)).toBeLessThanOrEqual(6);
-    expect(pose!.leftFoot.foreAftM).toBeLessThan(0);
-    expect(pose!.leftFoot.releaseLiftM).toBeGreaterThanOrEqual(0);
   });
 });
 

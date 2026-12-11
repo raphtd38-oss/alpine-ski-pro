@@ -10,6 +10,5 @@ public/audio/pole-hard.wav
 public/audio/pole-soft.wav
 public/audio/pole-return.wav
 
-# Reproducible V4 assets; old athlete GLBs remain tracked.
-public/assets/racer/athlete-v4-*.glb
-public/assets/racer/athlete-v4-*.rig.json
+public/terrain/
+__pycache__/

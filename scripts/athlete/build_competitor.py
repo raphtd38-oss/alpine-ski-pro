@@ -43,7 +43,11 @@ def fabric():
                 xx=c+side*(202-47*np.sin(yi*.003))
                 d.line([(xx,yi),(xx+side*1.5,yi+4)], fill=(197,103,91),width=1)
     weave=(np.asarray(img).astype(float)+wave[:,:,None]).clip(0,255).astype("uint8")
-    normal=np.stack((127+20*np.cos(x*2+y*.65),127+16*np.sin(y*2.2-x*.45),np.full(x.shape,252)),axis=-1)
+    # Continuous compression folds below the bib and over the knee panels.
+    fold=np.exp(-((y-810)/65)**2)*np.sin(.12*y+5*np.sin(.018*x))
+    fold+=.5*np.exp(-((y-442)/56)**2)*np.sin(.16*y-3*np.cos(.017*x))
+    weave=(weave.astype(float)+fold[:,:,None]*5).clip(0,255).astype("uint8")
+    normal=np.stack((127+20*np.cos(x*2+y*.65),127+16*np.sin(y*2.2-x*.45)+24*fold,np.full(x.shape,250)),axis=-1)
     return Image.fromarray(weave),Image.fromarray(normal.astype("uint8"))
 
 
@@ -124,11 +128,12 @@ def build():
             center=v[verts].mean(axis=0)
             px,py,pz=center
             if group=="helper-tights":
-                if py < .202: continue
+                if py < .14: continue
                 key="suit"
             elif group=="body":
-                if py>positions["neck01"][1]-.019: key="skin"
-                elif abs(px)>positions["wrist.L"][0]-.028: key="glove"
+                if py>positions["neck01"][1]-.071 and (py>1.62 or abs(px)<.058): key="skin"
+                elif any(sum(w for joint,w in by_vertex[i].items() if names[joint].startswith(("finger","metacarpal","wrist"))) > .22 for i in verts):
+                    key="glove"
                 else: continue
             else: key="eyes"
             surface=surfaces[key]
@@ -138,9 +143,9 @@ def build():
                 if key=="suit":
                     # Cylindrical mapping keeps the weave continuous under skinning.
                     center_x=0 if y> .965 else np.sign(x)*(.115+(.965-y)*.12)
-                    arm=abs(x)>.229 and y>1.02
+                    arm=np.clip((abs(x)-.19)/.11,0,1)*np.clip((y-.98)/.09,0,1)
                     u=.5+atan2(x-center_x,z-.015)/(2*pi)
-                    vv=(1.61-y)/1.20 if not arm else .47+(1.51-y)*1.15
+                    vv=(1-arm)*(1.61-y)/1.20 + arm*(.47+(1.51-y)*1.15)
                     coords.append([u,vv])
                 else: coords.append(uv[ut].tolist())
             if key=="suit" and max(c[0] for c in coords)-min(c[0] for c in coords)>.5:

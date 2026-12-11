@@ -80,6 +80,8 @@ export function terrainHeight(x: number, z: number, c: Course<"SG" | "SL" | "GS"
 }
 
 export function gradient(x: number, z: number, c: Course<"SG" | "SL" | "GS" | "DH">): [number, number] {
+  const measured = c.id === "SG" && activeVenetoTerrain();
+  if (measured) return measured.slope(x, z);
   const d = 0.15;
   return [
     (terrainHeight(x + d, z, c) - terrainHeight(x - d, z, c)) / (2 * d),

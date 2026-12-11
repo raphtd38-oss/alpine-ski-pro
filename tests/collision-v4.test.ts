@@ -5,7 +5,6 @@ import { PoleSimulation } from "../src/game/poles";
 import { detectBannerContact,BANNER_PANEL_WIDTH_M } from "../src/game/banner-contact";
 import { gateWorld } from "../src/game/gate-frame";
 import { Race,replayAt } from "../src/game/race";
-import { gateCrashPose } from "../src/render/gate-crash-pose";
 import { slideVelocity,netVelocity } from "../src/game/crash-slide";
 import type { Frame } from "../src/game/types";
 import { beginMajorCrash,contactLevel,crashSettled,poleApproachSpeed } from "../src/game/crash";
@@ -131,8 +130,6 @@ describe("V4 collision integration",()=>{
     expect(replayAt(race.frames,last.t)?.crashCause).toBe("banner");
     expect(replayAt(race.frames,last.t)?.crashTravelHeading).toBeCloseTo(Math.atan2(a.vx,a.vz));
     expect(Math.hypot(last.vx??0,last.vz??0)).toBeLessThan(.6);
-    expect(gateCrashPose(s.gateCrashElapsed,1,.8,"banner").bodyRollDeg).toBeGreaterThan(70);
-    expect(gateCrashPose(1,1,.8,"landing").bodyPitchDeg).not.toBe(gateCrashPose(1,1,.8,"edge").bodyPitchDeg);
   });
 });
 

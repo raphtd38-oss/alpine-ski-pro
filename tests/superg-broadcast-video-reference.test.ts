@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   BROADCAST_STATIONS, planSuperGBroadcastShot, broadcastFlightFraming,
 } from "../src/render/superg-broadcast-shot";
-import { superGVideoSpeedTuck } from "../src/render/superg-carve-kinematics";
 import { COURSES } from "../src/game/course";
 
 describe("82 s Olympic television reference: video-grounded SG visual staging", () => {
@@ -30,18 +29,5 @@ describe("82 s Olympic television reference: video-grounded SG visual staging", 
     expect(jump.fovDeg).toBeGreaterThan(normal.fovDeg);
     expect(jump.lateralM).toBeGreaterThan(normal.lateralM);
     expect(jump.heightAboveGroundM).toBeGreaterThan(normal.heightAboveGroundM);
-  });
-  it("models natural video-speed tuck without hiding strong carves or jumps", () => {
-    const upright = superGVideoSpeedTuck(12,0,0,0);
-    const straight = superGVideoSpeedTuck(35,0,0,0);
-    const carved = superGVideoSpeedTuck(35,1,0,0);
-    const air = superGVideoSpeedTuck(35,0,1,0);
-    const landing = superGVideoSpeedTuck(35,0,0,1);
-    expect(upright).toBe(0);
-    expect(straight).toBeGreaterThan(0.65);
-    expect(carved).toBeLessThan(straight/2);
-    expect(air).toBeLessThan(straight/3);
-    expect(landing).toBeLessThan(straight/2);
-    expect(superGVideoSpeedTuck(NaN,NaN,NaN,NaN)).toBe(0);
   });
 });

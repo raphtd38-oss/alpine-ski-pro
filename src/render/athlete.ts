@@ -34,7 +34,7 @@ export function archivedStance(f:Frame,c:Track):AthleteSample {
   const pitch=Math.atan(gx*Math.sin(f.heading)+gz*Math.cos(f.heading));
   const cross=gx*Math.cos(f.heading)-gz*Math.sin(f.heading);
   const limb=(side:number):LimbSample=>({heave:f.height+side*STANCE_HALF*cross,pitch,bend:.005,twist:0,
-    cuff:.04,shoulder:.57,elbow:1.05,pronation:.40});
+    cuff:.04,shoulder:.57,elbow:1.05,pronation:.40,pole:1.0});
   return {hip:.83+f.height-.10*f.tuck,bank:clamp(f.edge,-.65,.65),trunk:.44+.62*f.tuck,
     counter:-f.edge*.18,legs:[limb(-1),limb(1)]};
 }
@@ -49,7 +49,11 @@ export class Athlete {
   readonly poles:pc.Entity[]=[];
   private blades:RaceSki[]=[];
   private handAxes:pc.Vec3[]=[];
+  private palmAxes:pc.Vec3[]=[];
   private armLengths:number[][]=[];
+  private gripCenters:pc.Vec3[]=[];
+  private poleGripError=[0,0];
+  private visualTuck=0;
   private suit:pc.StandardMaterial;
   private skiMaterial:pc.StandardMaterial;
   private ghostMaterials:pc.Material[]=[];
@@ -88,6 +92,26 @@ export class Athlete {
       this.lengths.push([distance("upperleg01","lowerleg01"),distance("lowerleg01","foot")]);
       this.armLengths.push([distance("upperarm01","lowerarm01"),distance("lowerarm01","wrist")]);
       this.handAxes.push(diff(n("finger2-1").getPosition(),n("finger5-1").getPosition()).normalize());
+      this.palmAxes.push(diff(n("finger3-1").getPosition(),n("wrist").getPosition()).normalize());
+      // Set a cylindrical grasp in the bind frame once. The pole lies along the
+      // index-to-little-finger row. The thumb opposes the other four fingers.
+      const palm=this.palmAxes[i],axis=this.handAxes[i],side=i===0?-1:1;
+      const normal=new V().cross(axis,palm).normalize().mulScalar(-side);
+      const middle=n("finger3-1").getPosition().clone().lerp(n("finger3-1").getPosition(),n("finger4-1").getPosition(),.45);
+      const centre=middle.add(palm.clone().mulScalar(.007)).add(normal.clone().mulScalar(.020));
+      this.gripCenters.push(diff(centre,n("wrist").getPosition()));
+      for(let d=1;d<=5;d++) {
+        const a=n("finger"+d+"-1"),b=n("finger"+d+"-2"),c=n("finger"+d+"-3");
+        const tip=d===1 ? centre.clone().add(axis.clone().mulScalar(.023)).add(palm.clone().mulScalar(.012))
+          : centre.clone().add(axis.clone().mulScalar(diff(a.getPosition(),centre).dot(axis)));
+        const first=d===1?tip.clone().sub(a.getPosition()).normalize()
+          :palm.clone().mulScalar(.72).add(normal.clone().mulScalar(.69)).normalize();
+        align(a,b,a.getPosition().clone().add(first));
+        const second=d===1?tip.clone().sub(b.getPosition()).normalize()
+          :normal.clone().mulScalar(.47).sub(palm.clone().mulScalar(.88)).normalize();
+        align(b,c,b.getPosition().clone().add(second));
+        c.setLocalRotation(new Q().setFromAxisAngle(axis,side*(d===1?18:30)));
+      }
       const mount=this.rig.findByName("Ski mount "+gear) as pc.Entity;
       this.mounts.push(mount);
       this.blades.push(new RaceSki(app,mount,this.skiMaterial,equipment));
@@ -123,7 +147,7 @@ export class Athlete {
   }
   getCompetitionDiagnostics() {
     // Order expressed in anatomical left/right; the simulator's -X ski is anatomical right.
-    return {leftKneeFlexionDeg:this.kneeAngles[1]/RAD,rightKneeFlexionDeg:this.kneeAngles[0]/RAD,
+    return {tuck:this.visualTuck,poleGripError:[...this.poleGripError],leftKneeFlexionDeg:this.kneeAngles[1]/RAD,rightKneeFlexionDeg:this.kneeAngles[0]/RAD,
       cuffFlexDeg:[this.cuffAngles[1]/RAD,this.cuffAngles[0]/RAD],segmentErrorM:this.lengthError,
       leftAnkleTargetErrorM:this.ankleErrors[1],rightAnkleTargetErrorM:this.ankleErrors[0],
       femurM:this.lengths[0][0],tibiaM:this.lengths[0][1]};
@@ -135,10 +159,11 @@ export class Athlete {
     this.root.setPosition(f.x,floor,f.z);this.root.setEulerAngles(0,f.heading/RAD,0);
     const root=this.bones.root;
     const compact=clamp((sample.trunk-.39)/.70,0,1);
-    root.setLocalPosition(.50*Math.sin(sample.bank), sample.hip-.01,-.165-.12*compact);
-    root.setLocalRotation(radians(0,0,-sample.bank*.71));
+    this.visualTuck=compact;
+    root.setLocalPosition(sample.fallShift??.50*Math.sin(sample.bank), sample.hip-.01,-.165-.12*compact);
+    root.setLocalRotation(radians(0,0,-sample.bank*(sample.fallShift===undefined?.71:1)));
     for(let i=1;i<=5;i++) this.bones["spine0"+i].setLocalRotation(radians(sample.trunk/5,
-      clamp(-(f.yawRate??0)*.12,-.18,.18)/5,-sample.counter/5));
+      (sample.axial??0)/5,-sample.counter/5));
     for(let i=1;i<=3;i++) this.bones["neck0"+i].setLocalRotation(radians(-sample.trunk*.65/3,0,sample.bank*.09/3));
     this.bones.head.setLocalRotation(radians(-.08,0,sample.bank*.1));
     this.lengthError=0;
@@ -187,19 +212,19 @@ export class Athlete {
     const twist=new Q().setFromAxisAngle(twistAxis,side*limb.pronation/RAD);
     n("lowerarm02").setRotation(twist.mul(n("lowerarm02").getRotation()));
     const gripAxis=this.handAxes[i];
-    const up=world.transformVector(new V(-side*.16,.73,.68)).normalize();
+    const up=world.transformVector(new V(-side*.055,Math.cos(limb.pole),Math.sin(limb.pole))).normalize();
     const handRotation=new Q().setFromDirections(world.transformVector(gripAxis),up).mul(world);
-    const roll=new Q().setFromAxisAngle(up,side*(limb.pronation-.4)*.50/RAD);
+    const across=(axis:pc.Vec3)=>axis.sub(up.clone().mulScalar(axis.dot(up))).normalize();
+    const palm=across(handRotation.transformVector(this.palmAxes[i]));
+    const direction=across(world.transformVector(new V(-side*.65,-.10,.92)));
+    const swivel=Math.atan2(up.dot(new V().cross(palm,direction)),palm.dot(direction));
+    const roll=new Q().setFromAxisAngle(up,(swivel+side*(limb.pronation-.4)*.50)/RAD);
     wrist.setRotation(roll.mul(handRotation));
-    for(let digit=1;digit<=5;digit++){
-      for(let phalanx=1;phalanx<=3;phalanx++) {
-        const joint=n("finger"+digit+"-"+phalanx);
-        const angle=(digit===1 ? [29,38,43] : [58,72,48])[phalanx-1];
-        joint.setLocalRotation(new Q().setFromAxisAngle(gripAxis,side*angle));
-      }
-    }
-    const grip=n("finger3-1").getPosition().clone().lerp(n("finger3-1").getPosition(),n("finger4-3").getPosition(),.56);
+    const grip=wrist.getWorldTransform().transformPoint(this.gripCenters[i]);
     this.poles[i].setPosition(grip);
+    const middle=n("finger3-2").getPosition();
+    const relative=diff(middle,grip);
+    this.poleGripError[i]=Math.abs(relative.sub(up.clone().mulScalar(relative.dot(up))).length()-.021);
     const axis=wrist.getRotation().transformVector(gripAxis);
     this.poles[i].setRotation(new Q().setFromDirections(V.UP,axis));
   }

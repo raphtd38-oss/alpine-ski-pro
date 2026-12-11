@@ -7,7 +7,7 @@ import {
   type Equipment,
 } from "./types";
 import { gradient, terrainHeight, courseCenterX } from "./course";
-import { stepAthlete } from "./athlete/dynamics";
+import { stepAthlete, stepFallenAthlete } from "./athlete/dynamics";
 import { ATHLETE_MASS } from "./athlete/anatomy";
 import { SKI_SYSTEM_MASS } from "./athlete/ski";
 import { type PhysicsDiscipline } from "./discipline-physics";
@@ -125,15 +125,16 @@ export function stepPhysics(
     }
     s.heading += s.yawRate*dt;
     s.yawRate *= Math.exp(-2.2*dt);
-    s.skiYawLeft = s.heading-.15; s.skiYawRight = s.heading+.15;
+    stepFallenAthlete(s,c,dt);
     if (s.gateCrashElapsed >= CRASH_MAX_SECONDS && s.height <= 0) s.vx = s.vz = 0;
     s.slip = Math.hypot(s.vx,s.vz);
     return;
   }
-  const { maxShock } = stepAthlete(s, input, e, c, dt, snowGrip, ice, depth, discipline);
+  const entryX = s.x, entryZ = s.z;
+  const { maxShock,impactSpeed } = stepAthlete(s, input, e, c, dt, snowGrip, ice, depth, discipline);
   const stress = Math.max(0, s.slip - 6) * .095 + Math.max(0, s.pressure - 3.8) * .12;
   s.balance = clamp(s.balance + (.20 - stress) * dt, 0, 1);
-  if (speed > 12 && maxShock >= .85 && (s.balance < .55 || s.skid > .70))
+  if ((speed>7 && impactSpeed>9 && s.pressure>5) || (speed > 12 && maxShock >= .85 && (s.balance < .55 || s.skid > .70)))
     beginMajorCrash(s, "landing", Math.sign(s.edge) || 1, maxShock);
   else if (speed > 12 && s.balance <= .002 && s.skid > .7)
     beginMajorCrash(s, "edge", Math.sign(s.vx) || 1, .7);
@@ -149,6 +150,11 @@ export function stepPhysics(
     const nx = side * scale, nz = -side * slope * scale;
     const into = s.vx * nx + s.vz * nz;
     const impulse = Math.max(0, 1.30 * into) + Math.min(20, penetration * 46) * dt;
+    const startGap = side * (entryX - courseCenterX(entryZ, c)) - (c.width / 2 - .7);
+    const remaining = dt * clamp(penetration / Math.max(1e-8, penetration - startGap), 0, 1);
+    // Finish the fraction AFTER impact at the outgoing velocity.
+    s.x -= impulse * nx * remaining;
+    s.z -= impulse * nz * remaining;
     s.vx -= impulse * nx;
     s.vz -= impulse * nz;
     if (into > 0) s.fallen = Math.max(s.fallen, .3);

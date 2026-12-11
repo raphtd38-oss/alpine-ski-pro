@@ -8,7 +8,7 @@ import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
 import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse, courseCenterX, gradient } from "./game/course";
-import { startPushAcceleration } from "./game/superg";
+
 import { startGateImpulseFraction, startGateAngle, SUPER_G_START_STROKES, startDriveBlend } from "./game/start-gate";
 import { finishPoseReach } from "./game/finish-timing";
 import { stepFinishRunout, finishStanding, finishReactionAmount, finishBoardLook, type FinishMood } from "./game/finish-runout";
@@ -44,6 +44,7 @@ async function boot() {
   }
   useFinishTimingNamespace();
   let inspecting = false;
+  let wasPlanting = false;
   const settings = readSettings();
   const requestedQuality = new URLSearchParams(location.search).get("quality");
   if (
@@ -145,6 +146,7 @@ async function boot() {
     audio.setEnabled(settings.sound);
   };
   function start(training = false, skipFilm = false) {
+    wasPlanting = false;
     state = initialState();
     previous = { ...state };
     race = new Race(COURSES[settings.course], settings.equipment, training);
@@ -220,6 +222,7 @@ async function boot() {
     finishRank = 0;
     finishMood = "training";
     renderer.menu = true;
+    wasPlanting = false;
     state = initialState();
     previous = { ...state };
     clock.reset();
@@ -329,7 +332,7 @@ async function boot() {
     const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     stepPhysics(
       state,
-      control,
+      { ...control, push:race.launchTime<2.6 },
       EQUIPMENT[settings.equipment],
       race.course,
       dt,
@@ -337,16 +340,11 @@ async function boot() {
       snow.ice,
       snow.depth,
     );
-    // The three planted double-pole strokes drive the skis and share their
-    // fixed-step clock with the 18-bone animation and snow-contact sound.
-    const launchBefore = race.launchTime;
-    if (race.course.id === "SG") race.launchTime += dt;
-    if (!state.crashCause) state.vz += startPushAcceleration(race.course.id, launchBefore) * dt;
     if (race.course.id === "SG") {
-      for (const stroke of SUPER_G_START_STROKES) {
-        if (launchBefore < stroke.centre && race.launchTime >= stroke.centre)
-          audio.polePlant();
-      }
+      race.launchTime += dt;
+      const planted=state.mechanics?.skis.some(s=>s.poleForce>15) ?? false;
+      if(planted && !wasPlanting) audio.polePlant();
+      wasPlanting=planted;
       race.startGateDegrees = startGateAngle("SG", state.z, state.x);
       const fraction = startGateImpulseFraction("SG",
         previous.z, state.z, previous.x, state.x);
@@ -569,7 +567,7 @@ async function boot() {
       ghost,
     );
     renderer.world.updateGates(race.gateStatus, poles.poles, realDt, state.z);
-    if (playing) anatomy?.update(renderer, frame);
+    if (playing) anatomy?.update(renderer, frame,replaying?undefined:state);
     audio.update(
       Math.hypot(state.vx, state.vz),
       state.edge,
@@ -658,6 +656,9 @@ async function boot() {
           modelShotSteps=0;
           modelShot=shot; inspection=frame; inspecting=true; sceneryInspection=false; paused=true;
         },
+        readInspectionCanvas: () => new Promise<string>(resolve => {
+          renderer.app.once("postrender",()=>resolve((renderer.app.graphicsDevice.canvas as HTMLCanvasElement).toDataURL("image/jpeg",.88)));
+        }),
         athleteModelDetails: () => ({
           anatomicalControls: Object.keys(renderer.athlete.bones).length,
           lod: renderer.racerVariant,
@@ -701,9 +702,9 @@ async function boot() {
         getStartStageDiagnostics: () => {
           const cast=renderer.world.worldCupStart?.root;
           const cam=renderer.camera;
-          const reserveName="Waiting athlete number 41 original 25-joint skinned human";
+          const reserveName="Waiting athlete number 41";
           const reserve=cast?.findByName(reserveName);
-          const waitingSkis=["LeftFoot","RightFoot"].flatMap(name=>{
+          const waitingSkis=["Ski mount plus","Ski mount minus"].flatMap(name=>{
             const foot=reserve?.findByName(name);
             if(!foot)return [];
             const position=foot.getPosition();
@@ -718,7 +719,7 @@ async function boot() {
             const rigRoot=entity.children[0];
             const rigRootLocal=rigRoot?.getLocalPosition();
             const rigRootWorld=rigRoot?.getPosition();
-            const actualHead=entity.findByName("mixamorig:Head")??entity.findByName("Head");
+            const actualHead=entity.findByName("mixamorig:Head")??entity.findByName("head");
             const headWorld=actualHead?.getPosition().clone()??null;
             const headScreen=headWorld?cam.camera?.worldToScreen(headWorld):null;
             return {name,visible:entity.enabled,world:p.toArray(),
@@ -738,7 +739,7 @@ async function boot() {
             referee:subject("REAL Rocketbox human referee 0"),
             physio:subject("REAL Rocketbox human physio 0"),
             nextRacer:subject(reserveName),waitingSkis,
-            waitingPelvisY:reserve?.findByName("Hips")?.getPosition().y,
+            waitingPelvisY:reserve?.findByName("root")?.getPosition().y,
           };
         },
         getAthletePose: () => renderer.athlete.getCompetitionDiagnostics(),
@@ -853,6 +854,18 @@ async function boot() {
         // DEV only: frame-perfect photographic inspection without advancing wall-clock physics.
         freezeSimulation: (frozen: boolean) => { paused = frozen; clock.reset(); },
         // DEV fixture sets initial conditions only; the fixed-step solver creates every impact.
+        prepareAthleteTrial: (z:number,speed:number,clearance=0) => {
+          const c=race.course,x=courseCenterX(z,c);
+          const heading=Math.atan2(courseCenterX(z+1,c)-courseCenterX(z-1,c),2);
+          const vx=Math.sin(heading)*speed,vz=Math.cos(heading)*speed;
+          const [gx,gz]=gradient(x,z,c);
+          state={...initialState(),x,z,vx,vz,heading,height:clearance,verticalSpeed:gx*vx+gz*vz};
+          previous={...state}; poles=new PoleSimulation(c);
+          race.phase="racing";race.startGateOpened=true;race.launchTime=3;
+          race.nextGate=c.gates.findIndex(g=>g.z>=z);
+          if(race.nextGate<0)race.nextGate=c.gates.length;
+          inspection=null;modelShot=null;inspecting=false;paused=true;clock.reset();
+        },
         prepareCollisionScenario: (depth: number, speed=24) => {
           const gate=race.course.gates[0];
           if (!gate) throw new Error("Missing gate");

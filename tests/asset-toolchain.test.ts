@@ -22,7 +22,7 @@ describe("verified 3D asset production toolkit", () => {
     expect(searchScript).toContain("CC0-1.0");
   });
   it("audits the approved alpine pack and does not silently overwrite models", () => {
-    expect(auditScript).toContain("public/assets/skier.glb");
+    expect(auditScript).toContain("public/assets/racer/competitor.glb");
     expect(auditScript).toContain("public/assets/alpine/");
     expect(auditScript).toContain("--require-pack");
     expect(toolsScript).toContain("Refusing to overwrite source");

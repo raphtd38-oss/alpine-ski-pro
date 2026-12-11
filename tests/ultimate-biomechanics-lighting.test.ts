@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { estimateRaceLoad } from "../src/render/superg-load-transfer";
-import { SuperGCompetitionPose } from "../src/render/superg-carve-kinematics";
 import { selectFloodlightStations, CORTINA_LIGHT_STATIONS } from "../src/render/cortina-atmosphere";
 import { skiSnowMark, snowPlumeSource } from "../src/game/snow-contact";
 import { initialState } from "../src/game/physics";
@@ -9,53 +7,6 @@ import { COURSES } from "../src/game/course";
 
 const baseline = { speedMps: 30, edge: 1, engagement: 0.90,
   pressure: 1.35, skid: 0.05, physicsLoad: .87 };
-describe("ultimate Super-G: physically informed, visual-only 25-bone pose", () => {
-  it("tracks lateral acceleration, speed, radius and actual ski loading", () => {
-    const lowSpeed = estimateRaceLoad({ ...baseline, speedMps: 12 });
-    const race = estimateRaceLoad(baseline);
-    expect(race.lateralG).toBeGreaterThan(lowSpeed.lateralG);
-    expect(race.equilibriumLeanDeg).toBeGreaterThan(lowSpeed.equilibriumLeanDeg);
-    expect(race.outsideLoad).toBeGreaterThan(race.insideLoad);
-    expect(race.outsideLoad).toBeLessThanOrEqual(0.93);
-    expect(race.equivalentRadiusM).toBeGreaterThan(24);
-  });
-  it("reduces commitment on ice skid without altering 120 Hz physics", () => {
-    const carve = estimateRaceLoad(baseline);
-    const skid = estimateRaceLoad({ ...baseline, skid: 1 });
-    expect(skid.lateralG).toBeLessThan(carve.lateralG);
-    expect(skid.gripCommitment).toBeLessThan(carve.gripCommitment);
-    expect(skid.outsideLoad).toBeLessThan(carve.outsideLoad);
-  });
-  it("always produces finite bounded loads for bad legacy replay data", () => {
-    const p = estimateRaceLoad({ speedMps: NaN, edge: Infinity,
-      engagement: -1, skid: Infinity, pressure: NaN, physicsLoad: NaN });
-    expect(Object.values(p).every(Number.isFinite)).toBe(true);
-    expect(p.insideLoad + p.outsideLoad).toBeCloseTo(1, 8);
-  });
-  it("smooths edge changes without cross-wiring the outside ski", () => {
-    const pose = new SuperGCompetitionPose();
-    let left, right;
-    for (let i = 0; i < 85; i++) left = pose.sample({
-      t: i / 60, z: i * 0.42, x: 0, heading: .07, edge: .95,
-      vx: 3, vz: 29, height: 0, fallen: 0, tuck: .4,
-      load: .88, pressure: 1.3, skid: .15,
-    }, 1 / 60);
-    expect(left!.outsideSide).toBe("R");
-    expect(left!.rightFoot.visualLoad).toBeGreaterThan(left!.leftFoot.visualLoad);
-    expect(left!.lateralG).toBeGreaterThan(0.1);
-    for (let i = 0; i < 120; i++) right = pose.sample({
-      t: (85 + i) / 60, z: 35 + i * .4, x: 0, heading: -.06, edge: -.95,
-      vx: -3, vz: 29, height: 0, fallen: 0, tuck: .4,
-      load: .12, pressure: 1.3, skid: .1,
-    }, 1 / 60);
-    expect(right!.outsideSide).toBe("L");
-    expect(right!.leftFoot.visualLoad).toBeGreaterThan(right!.rightFoot.visualLoad);
-    expect(right!.rightFoot.edgeRollDeg).toBeLessThan(-40);
-    expect(right!.leftFoot.edgeRollDeg).toBeLessThan(-40);
-    expect(right!.pelvisShiftM).toBeGreaterThan(0);
-  });
-});
-
 describe("physical spotlight safety budget and snow spraying from BOTH outside skis", () => {
   it("selects the closest stations with strict light budget", () => {
     expect(CORTINA_LIGHT_STATIONS).toHaveLength(15);

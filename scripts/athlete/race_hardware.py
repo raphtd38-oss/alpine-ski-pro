@@ -32,7 +32,7 @@ def headgear(g, head, pivot, eye, materials):
     helmet.finish()
     goggles=Hardware(g,g.node("Goggles frame lens and band",head))
     goggles.rings(rubber,[(y+.000,.104,.128,cz,0),(y+.023,.104,.128,cz,0)],(.23,.24,.28),52,.80,2*pi-.80)
-    for material,extra,scale in [(rubber,.0,1.10),(lens,.004,1.0)]:
+    for material,extra,scale in [(rubber,.0,1.055),(lens,.009,1.0)]:
         surface=goggles.surfaces[material]; rows=[]
         for t in np.linspace(-1,1,9):
             row=[]
@@ -83,6 +83,13 @@ def boot_and_binding(g, parent, side, materials):
             obj.tube(metal,[at(a,.003,-.004),at(a,.003,.004)],.0015,(.63,.66,.68),6)
         for dy in (-.004,.004):
             obj.tube(metal,[at(a,l,dy) for a,l in ((.51,.005),(.68,.010),(1.15,.011),(1.33,.002))],.0024)
+        # Filled lever and hinge bosses on the shell, alongside the wire bail.
+        lever=obj.surfaces[metal];rows=[]
+        for a,l in ((.67,.008),(.78,.011),(1.17,.010),(1.31,.003)):
+            rows.append([lever.vertex(at(a,l,dy),color=(.68,.7,.74)) for dy in (-.005,.005)])
+        lever.grid(rows)
+        for a in (.23,1.31):
+            obj.ellipsoid(metal,at(a,.001),(.0045,.004,.0045),(.72,.74,.77),12,6)
         obj.tube(metal,[at(1.33,.002,-.006),at(1.33,.002,.006)],.003)
     buckle(boot,.067,.050,.114,-.024);buckle(boot,.098,.049,.079,-.041)
     boot.finish()
@@ -91,6 +98,14 @@ def boot_and_binding(g, parent, side, materials):
     upper=Hardware(g,cuff)
     upper.rings(shell,[(-.026,.052,.065,.003,0),(.008,.054,.072,.000,0),(.075,.055,.064,.010,0),
                        (.137,.060,.069,.023,0),(.146,.058,.067,.025,0)],(.77,.15,.022))
+    # Leather/foam liner is a separate solid, tapering into the shin. The
+    # asymmetric external tongue overlaps the two shell flaps at the instep.
+    upper.rings(rubber,[(.060,.047,.056,.014,0),(.137,.055,.064,.023,0),
+                        (.167,.054,.061,.029,0),(.177,.048,.052,.030,0),
+                        (.174,.033,.039,.032,0),(.140,.031,.038,.023,0)],(.16,.18,.20),44)
+    upper.rings(shell,[(.006,.052,.071,.003,0),(.060,.055,.065,.013,0),
+                       (.129,.058,.070,.023,0),(.151,.054,.065,.026,0)],
+                (.89,.27,.046),24,-.58,.22)
     upper.rings(rubber,[(.127,.057,.066,.023,0),(.145,.059,.069,.025,0),
                         (.154,.056,.065,.026,0),(.154,.046,.054,.026,0)],(.22,.24,.26))
     upper.rings(rubber,[(.100,.060,.070,.019,0),(.123,.061,.071,.023,0)],(.13,.16,.17))

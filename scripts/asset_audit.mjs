@@ -12,29 +12,11 @@ const pack = JSON.parse(readFileSync(new URL("./alpine-pack.json", import.meta.u
 const requirePack = process.argv.includes("--require-pack");
 const JSON_MODE = process.argv.includes("--json");
 const manifest = new Map();
-manifest.set("public/assets/skier.glb", {
-  source: "scripts/build_skier_pro.mjs",
-  license: "original",
-  // Current unchanged generator embeds four RGBA textures: 1,094,208 bytes.
-  max: 1_200_000,
+manifest.set("public/assets/racer/competitor.glb", {
+  source: "MakeHuman HM08 CC0 + original race equipment (scripts/athlete/build_competitor.py)",
+  license: "CC0 1.0 body, original adaptations and hardware; docs/ASSETS.md",
+  max: 4_000_000,
 });
-for (const variant of [
-  { name: "seamless-full.glb", bytes: 17_259_488 },
-  { name: "seamless-mobile.glb", bytes: 5_539_148 },
-]) {
-  manifest.set("public/assets/racer/" + variant.name, {
-    source: "User-supplied Alpine_SuperG_Coureur_Monobloc_Anime_2026(2).zip, original seamless 25-bone rig",
-    license: "original, user-supplied CC0-style grant",
-    exact: variant.bytes,
-    max: variant.bytes,
-  });
-}
-for (const [variant, max] of [["mobile", 7_500_000], ["full", 20_500_000]]) {
-  manifest.set("public/assets/racer/athlete-" + variant + ".glb", {
-    source: "scripts/athlete/build_racer.py, original game rig and MakeHuman HM08",
-    license: "Owner-provided race equipment and CC0 1.0 face; see docs/ASSETS.md", max,
-  });
-}
 // Owner-approved real-human World Cup start cast.
 manifest.set("public/assets/start/coach-ethan.glb", {
   source: "https://github.com/memoriesrohit/avatar-studio/models/ethan_casual.glb (derived from Microsoft Rocketbox)",

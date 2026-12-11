@@ -71,6 +71,18 @@ export class VenetoTerrain {
     return (u+v <= 1 ? a+u*(b-a)+v*(c-a) :
       d+(1-u)*(c-d)+(1-v)*(b-d))-m.startElevation;
   }
+  /** Exact gradient of the rendered B-C triangle in game X/Z coordinates. */
+  slope(x:number,z:number): [number,number] {
+    const m=this.meta;
+    const [u,v]=this.grid(x,z);
+    const i=Math.min(m.columns-2,Math.max(0,Math.floor(u)));
+    const j=Math.min(m.rows-2,Math.max(0,Math.floor(v)));
+    const k=j*m.columns+i, far=u-i+v-j>1;
+    const du=far ? this.data[k+m.columns+1]-this.data[k+m.columns] : this.data[k+1]-this.data[k];
+    const dv=far ? this.data[k+m.columns+1]-this.data[k+1] : this.data[k+m.columns]-this.data[k];
+    const [de,dn]=m.direction;
+    return [(du*dn+dv*de)/m.spacing,(du*de-dv*dn)/m.spacing];
+  }
   center(z: number): number {
     const axis = this.meta.axis;
     if (z <= 0 || z >= this.finishZ) return 0;

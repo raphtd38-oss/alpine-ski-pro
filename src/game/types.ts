@@ -37,6 +37,8 @@ export interface Equipment<D extends string = Discipline> {
   stability: number;
 }
 export interface Controls {
+  /** Push at the start while a pole tip can transmit compression. */
+  push?: boolean;
   steer: number;
   tuck: boolean;
   brake: boolean;

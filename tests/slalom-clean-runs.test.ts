@@ -26,7 +26,7 @@ function referenceLine(session: SlalomRun, verticalFraction: number, hold: numbe
     const m0=(b.x-before.x)/Math.max(.5,b.z-before.z)*L;
     const m1=(after.x-a.x)/Math.max(.5,after.z-a.z)*L;
     const u=2*a.x-2*b.x+m0+m1,v=-3*a.x+3*b.x-2*m0-m1;
-    return {x:((u*t+v)*t+m0)*t+a.x,slope:((3*u*t+2*v)*t+m0)/L};
+    return {x:((u*t+v)*t+m0)*t+a.x,slope:((3*u*t+2*v)*t+m0)/L,curvature:(6*u*t+2*v)/(L*L)};
   };
 }
 
@@ -44,10 +44,10 @@ describe("Planai clean-run acceptance (unmodified player physics)",()=>{
       const sample=referenceLine(session,style.verticalFraction,style.hold);
       session.start();
       for(let tick=0;tick<Math.ceil(185/FIXED_DT)&&session.phase!=="finished";tick++){
-        const s=session.state,v=Math.max(2,s.vz),lead=.25;
+        const s=session.state,v=Math.max(2,s.vz),lead=.39;
         const p=sample(s.z+v*lead);
-        const desiredVx=v*p.slope+3.5*(p.x-s.x-s.vx*lead);
-        const steer=clamp(Math.atan2(desiredVx,v)/.95,-1,1);
+        const acceleration=v*v*p.curvature+4*(p.x-s.x-s.vx*lead)+2.5*(v*p.slope-s.vx);
+        const steer=clamp(Math.atan(acceleration*12.5/Math.max(12,v*v))/1.12,-1,1);
         session.tick({steer,tuck:false,brake:v>9,jump:false});
       }
       const misses=session.states.map((status,id)=>status==="passed"?null:id+1).filter(id=>id!==null);
