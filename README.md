@@ -39,6 +39,28 @@ npm run test:e2e
 
 Le workflow [GitHub Actions](.github/workflows/ci.yml) vérifie le code, les assets autorisés, les tests et Chromium avant publication sur GitHub Pages. Les ressources 3D GLB et PBR approuvées restent chargées dans le navigateur.
 
+### Travailler avec Claude Code et Codex
+
+Les deux outils suivent `AGENTS.md`. Depuis la racine du dépôt, `npm run --silent relais` affiche la branche, le dernier commit, les modifications locales, les worktrees et la dernière passation. Cette lecture fonctionne hors ligne avec Git et Node, dès le clonage. Dans Claude Code, lancer `claude` depuis cette même racine et saisir `/relais`. Si le poste demande une connexion, utiliser `claude auth login` dans son propre terminal. [Consignes communes](AGENTS.md) · [Passation actuelle](docs/STATUS.md) · [Installation officielle de Claude Code](https://code.claude.com/docs/en/setup)
+
+Pour intervenir à deux sur la PR nº 93, partir du commit convenu sur `development/athlete-contact-rebuild`. L’exemple ci-dessous ouvre la copie de Claude sur ce commit pendant que Codex conserve la première. Les deux agents peuvent aussi prendre le relais sur la même branche à des moments différents.
+
+```sh
+git switch development/athlete-contact-rebuild
+git worktree add -b claude/diagnostic-veneto ../alpine-claude HEAD
+cd ../alpine-claude
+npm run --silent relais
+claude
+```
+
+Préparer les dépendances et le pack dans chaque nouvelle copie qui doit exécuter le jeu. Affecter à chaque agent ses fichiers et un port Playwright libre. Par exemple, lancer le test Veneto sur le port 5181 dans la copie de Claude, et utiliser 5182 pour des tests distincts dans celle de Codex. Un port explicitement demandé et déjà occupé fait échouer le lancement. Sur ce Cloud, Chromium est disponible avec `CHROMIUM_PATH=/usr/bin/chromium`.
+
+```sh
+ALPINE_E2E_PORT=5181 VENETO_LIDAR=1 npm run test:e2e -- tests/browser/veneto-lidar.spec.ts
+```
+
+Transmettre le SHA du commit et le résultat des essais au responsable de l’intégration. Entre deux machines, rendre le commit accessible sur une branche Git convenue. Le responsable réunit les changements sur la branche de la PR. Dès l’envoi qui déclenche GitHub Actions, les deux agents s’arrêtent. [Contrôles de la PR nº 93](https://github.com/raphtd38-oss/alpine-ski-pro/pull/93/checks)
+
 ## Documentation
 
 - [État du développement](docs/STATUS.md)

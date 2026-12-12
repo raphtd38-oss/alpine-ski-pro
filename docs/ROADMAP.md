@@ -3,7 +3,9 @@
 - [x] Conserver les six dalles de Cortina et leur mosaïque dans Git pour reproduire et vérifier les altitudes hors ligne. [Référence terrain](CORTINA_TERRAIN_REFERENCE.md)
 - [x] Archiver la base Git, documenter la recherche et retirer les rigs remplacés des parcours actifs.
 - [x] Intégrer le contact indépendant des skis, la pose en chaîne fermée et les mesures sur le maillage affiché en Super-G.
+- [x] Franchir les 42 portes du profil SG avec le pilote de diagnostic, vérifier la descente complète, le replay et le cadrage dans Chromium. [Mesures](athlete/QUALIFICATION.md)
 - [ ] Qualifier les charges transitoires sur le relief Veneto, établir la convergence dans les réceptions critiques et obtenir une descente complète classée.
+- [ ] Résoudre les franchissements 7 et 10 sur Veneto et rejouer les essais de référence, prudent et rapide. [Relevé des trois descentes](athlete/evidence/chromium-veneto-descents.json)
 - [ ] Qualifier les parcours SL et GS, puis confronter les quatre configurations aux mesures sur neige et aux essais sur GPU matériel.
 - [ ] Intégrer et publier après résolution des défauts de qualification. [Rapport et preuves](athlete/QUALIFICATION.md)
 

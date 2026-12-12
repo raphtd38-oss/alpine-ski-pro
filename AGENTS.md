@@ -1,5 +1,13 @@
 # Alpine Ski Pro — instructions de développement
 
+## Passation entre Claude Code et Codex
+
+`CLAUDE.md` importe ce fichier. À la reprise, exécuter `npm run --silent relais` depuis la racine. La commande lit Git et la première rubrique de [STATUS](docs/STATUS.md). Comparer la branche et le commit affichés au périmètre confié, puis préserver les modifications locales déjà présentes.
+
+Pour une relève successive, transmettre le commit dans la branche convenue. Pour travailler en parallèle, convenir de deux tâches portant sur des fichiers distincts et ouvrir un worktree ou un clone par agent au même commit de départ. Le responsable de l’intégration rassemble les commits sur la branche de la PR et pousse une fois les vérifications locales terminées. Les commandes de préparation des deux copies figurent dans le [guide de développement](README.md#travailler-avec-claude-code-et-codex).
+
+Au moment du relais, placer en tête de STATUS la branche et la PR, les commits concernés, les fichiers attribués si le travail est partagé, les commandes réellement exécutées, leurs résultats et la prochaine action identifiable. Dater les résultats distants ou les relier au run correspondant. Réunir la passation et les modifications dans le même envoi.
+
 ## Athlète et biomécanique, depuis le 10 décembre 2026
 
 Le [cahier de reconstruction](docs/athlete/RECONSTRUCTION.md) s’applique à toute modification du personnage, des commandes, du matériel, de la physique, des collisions, du rendu et des tests. Le propriétaire autorise le remplacement du rig 25 os, des directeurs de pose et du matériel fusionné. Les prescriptions historiques de conservation du personnage et de développement SG exclusif sont retirées. Les quatre disciplines partagent un corps, le Super-G sert à la qualification. Les archives de captures, d’animations et de CI décrivent des révisions antérieures.
@@ -16,7 +24,7 @@ Construire progressivement un vrai simulateur de ski navigateur, sans installati
 
 ## Travail
 
-- Branche de référence pour la V1 : main après fusion de release/v1-solid-base. Le workflow déploie cette branche pour les versions de développement, ainsi que main. Les modifications V1 explicitement autorisées peuvent être fusionnées après validation de CI ; documenter précisément la publication.
+- Le workflow vérifie les pull requests. Son étape de déploiement GitHub Pages exige la branche `main` et la réussite des jobs requis. Pour la PR nº 93, conserver la branche `development/athlete-contact-rebuild` et attendre la réussite de toutes les validations nécessaires avant fusion. [Workflow](.github/workflows/ci.yml)
 - npm ci ; npm test ; npm run build ; npm run test:e2e. Dans ce Cloud : CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e.
 - Simulation pure à 120 Hz dans src/game. Ne jamais faire dépendre la physique du taux de rendu.
 - Les collisions de piquets (src/game/poles.ts) et la validation des portes (race.ts) sont distinctes : un impact légal ne disqualifie pas.
@@ -31,7 +39,7 @@ Construire progressivement un vrai simulateur de ski navigateur, sans installati
 
 ## Crédits et validations GitHub
 
-Regrouper les changements vérifiés localement dans un seul envoi. Dès que cet envoi déclenche les validations GitHub, terminer la session en donnant le lien des contrôles. Cette pause vaut aussi pour les travaux indépendants. Reprendre à la demande du propriétaire.
+Regrouper les changements vérifiés localement dans un seul envoi. Dès que cet envoi déclenche les validations GitHub, terminer la session en donnant le lien des contrôles. Cette pause vaut pour les deux agents et pour les travaux indépendants. À la demande de reprise du propriétaire, consulter une fois les contrôles du commit concerné. S’ils sont encore en cours, donner leur lien et terminer la session.
 
 ## Ressources et outils de production 3D (référence permanente)
 

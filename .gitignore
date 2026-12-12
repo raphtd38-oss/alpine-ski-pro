@@ -4,6 +4,9 @@ playwright-report/
 test-results/
 *.local
 .DS_Store
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
 
 public/assets/alpine/
 public/audio/pole-hard.wav

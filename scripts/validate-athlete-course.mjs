@@ -2,7 +2,7 @@ import { createServer } from "vite";
 import { readFileSync,writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 const root=fileURLToPath(new URL("../",import.meta.url));
-const vite=await createServer({root,server:{middlewareMode:true,hmr:false},cacheDir:"/tmp/athlete-course-tools"});
+const vite=await createServer({root,server:{middlewareMode:true,hmr:false},cacheDir:"node_modules/.vite-athlete-course"});
 try {
   const {COURSES,EQUIPMENT,configureVenetoCourse}=await vite.ssrLoadModule("/src/game/course.ts");
   const {initialState,stepPhysics,FIXED_DT}=await vite.ssrLoadModule("/src/game/physics.ts");
