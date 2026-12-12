@@ -163,3 +163,62 @@ Dans `docs/captures/jalon1/avant` et `docs/captures/jalon1/apres` : mêmes scèn
 - Banc de mesure : `OUT=mesures.json npx vitest run tests/stabilisation-jalon1.test.ts`.
 - Paramètres du contact : constantes en tête de `src/game/athlete/dynamics.ts` (`BASE_FRICTION`, `PLATFORM_LIMIT`, `FREE_SIDE_FRICTION`, `PLATFORM_SLIP`, `EDGE_CATCH_SLIP`, `CARVING_SLIP`, `COURSE_LAG`). Une grille sur ces paramètres a été parcourue. Les pilotes à boutons du SG sont chaotiques : un petit changement du départ suffit à changer le profil qui échoue. Il faut juger un réglage sur l'ensemble des fichiers `slalom-clean-runs`, `gs-dh`, `athlete-course`, `collision-full-descent`, `force-contact`, `athlete-dynamics` et `carving-v15`.
 - L'accrochage de carre ne produit pas encore de couple de roulis qui remettrait le ski à plat. Ce travail revient au jalon 5 (chutes physiques).
+
+## 7. Échecs restants : analyse détaillée
+
+Cette section consigne l'enquête menée après la première version de la PR. Elle n'a pas abouti à un correctif fusionnable, mais elle délimite le travail nécessaire.
+
+### 7.1 Historique du test SL Planai
+
+| Commit | Moteur | Pilote du test | Portes passées (sur 64) |
+|---|---|---|---|
+| `61e46f0` (avant la PR nº 93) | ancien | anticipation 0,25 s, braquage en vitesse | 64, les 10 manches |
+| `8b5cb19`, `a773b07` | nouveau | ancien pilote | échec, 10 manches sur 10 |
+| `9dd64c2` | nouveau | nouveau pilote : anticipation 0,39 s, modèle a = v² · tan(1,12 · braquage) / 12,5 | manche 1 : 2 (DNF) ; manche 2 : 22 à 25 |
+| `d8ae679`, `e5f55a5` (main) | nouveau | nouveau pilote | 25 à 28 |
+| cette branche | nouveau + plateforme orientée | nouveau pilote | environ 14 |
+
+Ce test n'a donc jamais réussi depuis la réécriture de la physique. Sur cette branche, il passe moins de portes que sur `main` : la plateforme orientée (2.1) triple l'accélération latérale établie, mais elle rend le ski plus « rapide » que ce que suppose le pilote (voir 7.2).
+
+### 7.2 Ce que le pilote attend du skieur
+
+Le pilote vise le point de la ligne situé 0,39 s plus loin et inverse le modèle a = v² · tan(1,12 · braquage) / 12,5. Il suppose donc un retard d'environ 0,39 s entre la commande et l'effort latéral.
+
+Mesure, braquage sinusoïdal de période 1,6 à 2,4 s à 9 m/s (`diag/sl-sine`, non versionné) :
+
+- **demi-braquage :** premier harmonique de 0,37 à 0,42 g, pour 0,40 g attendu, avec un retard de 0,15 à 0,21 s ;
+- **plein braquage :** 0,65 à 0,84 g, pour 1,13 g attendu.
+
+Sur la piste, le skieur tourne environ 0,3 s trop tôt : le sommet de sa courbe arrive 3 à 4 m avant la porte. Il tourne aussi trop peu, de ±0,9 m au lieu de ±1,2 à 1,8 m. Il enfourche donc le piquet de virage. Ralentir la bascule des carres (`edgeResponse` SL de 1,65 à 0,6) recale la phase et fait passer les portes manquées de 50 à environ 30. Il reste un déficit d'amplitude.
+
+### 7.3 Causes physiques trouvées en virage établi
+
+Virage établi sur sol plat, 9 m/s, braquage maximal, diagnostic poste par poste :
+
+1. **Les skis s'écartent jusqu'à la butée de 0,32 rad.** Le ski intérieur pointe 17° à l'extérieur de la trajectoire et glisse en travers à 2 à 3 m/s vers sa carre basse. Il freine le virage. Le cap moyen retarde de 0,13 rad sur la trajectoire, dans toutes les disciplines.
+2. **Le bassin bute à 36°.** La direction filtrée (`COURSE_LAG`) reste en retard pendant tout un virage établi.
+3. **L'inclinaison du corps est plafonnée à 0,08 + v²/540 rad.** Cela donne 13° à 9 m/s, alors que l'équilibre demande atan(a/g), soit environ 49° à 1,14 g. Le ski extérieur ne porte que 65 % de la charge, au lieu d'environ 80 %.
+
+**Essai.** Skis tenus parallèles (butée de 0,08 rad) et inclinaison prise égale à atan(a/g) :
+
+- SL à 9 m/s : de 0,86 à 1,32 g (rayon de 9,6 à 6,3 m ; Howe donne 5,1 m) ;
+- SL à 13 m/s : de 1,08 à 1,96 g ;
+- les manches GS à 17 m/s passent.
+
+En revanche, les manches GS à 21 m/s et deux profils à boutons du SG échouent alors. Le slalom reste à 25 à 35 portes manquées, même avec une bascule plus lente. Rien de cet essai n'est fusionné ; le correctif provisoire est conservé hors dépôt.
+
+### 7.4 Le changement de carres
+
+Après l'inversion du braquage, les skis sont déjà sur les nouvelles carres alors que leur lacet tourne encore dans le sens de l'ancien virage. Ils glissent alors vers leur carre basse, qui n'offre que la friction de semelle, et l'effort latéral reste entre 0,1 et 0,3 g pendant 0,3 à 0,4 s.
+
+Deux causes :
+
+- **Le ressort qui ramène le bassin vers la pente agit à contre-sens.** Il se décharge sur les skis au moment précis où ils sont libres, avec un couple de +25 à +30 N·m contre −40 à −50 N·m de braquage.
+- **Le modèle n'a qu'un seul corps en translation.** Les skis ne peuvent pas passer sous le centre de masse pendant que celui-ci file droit (le « cross-under »).
+
+Essais sans effet notable : raideur de ce ressort, couple de braquage plus fort, couple asservi à la vitesse de lacet de carving, retard de la direction filtrée.
+
+### 7.5 Ce qu'il faut pour finir
+
+- **SL et GS.** Il faut un vrai équilibre en roulis : l'inclinaison du centre de masse comme pendule, la carre égale à l'inclinaison plus l'angulation, et le passage des skis sous le corps. Il faut aussi un braquage par rotation des jambes, avec un bassin et un bâton qui servent d'appui. C'est le contenu du jalon 3 (physique ski et neige). Juger chaque réglage sur toute la suite : les pilotes du SG et du GS sont chaotiques.
+- **LiDAR Cortina (2 tests navigateur).** Le tracé place la porte 7 à 61 m latéralement pour 44 m de dénivelé dans la pente, juste avant une marche de terrain (60 % de pente, −48 % de dévers, z = 345 à 362). Cela demande un rayon d'environ 28 m à 7,4 m/s. C'est le placement des portes du jalon 2.
