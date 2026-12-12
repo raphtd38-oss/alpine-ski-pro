@@ -1,5 +1,9 @@
 # Registre des ressources
 
+## Relief et axe de piste de Cortina
+
+Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale. Les six archives DTM LiDAR 5 m, leur mosaïque GeoTIFF et la grille Float32 sont redistribuées sous IODL 2.0. Les deux géométries XML et leur axe dérivé proviennent d’OpenStreetMap, © les contributeurs d’OpenStreetMap, ODbL 1.0. [Sources, empreintes et reproduction](CORTINA_TERRAIN_REFERENCE.md) · [Notice livrée avec le terrain](../public/terrain/NOTICE.txt)
+
 ## Athlète de compétition partagé
 
 Le jeu charge `public/assets/racer/competitor.glb` pour les quatre disciplines. L’archive hors ligne `artwork/athlete/HM08-race-sources.zip` permet de reproduire le corps et ses poids à partir des fichiers ci-dessous. Le générateur utilise Python, NumPy et Pillow. Le joueur reçoit un seul GLB 2.0 avec textures intégrées et quatre influences de peau au maximum par sommet.

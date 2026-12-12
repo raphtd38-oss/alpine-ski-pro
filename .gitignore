@@ -10,5 +10,8 @@ public/audio/pole-hard.wav
 public/audio/pole-soft.wav
 public/audio/pole-return.wav
 
-public/terrain/
+public/terrain/*
+!public/terrain/cortina-veneto.f32
+!public/terrain/cortina-veneto.json
+!public/terrain/NOTICE.txt
 __pycache__/

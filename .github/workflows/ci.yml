@@ -13,6 +13,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    outputs:
+      browser_asset_id: ${{ steps.browser_assets.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,22 +25,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gdal-bin python3-rasterio python3-pyproj
-      - name: Generate and verify native Veneto terrain
-        run: |
-          /usr/bin/python3 tools/terrain/prepare-cortina-veneto.py /tmp/cortina-veneto.tif
-          /usr/bin/python3 tools/terrain/export-cortina-veneto.py /tmp/cortina-veneto.tif
+      - name: Rebuild and verify native Veneto terrain offline
+        run: /usr/bin/python3 tools/terrain/verify-cortina-veneto.py
       - run: npm ci
       - name: Bundle licensed alpine GLB and PBR textures
         run: npm run assets:alpine
       - name: Audit licensed 3D assets and require complete production pack
+        id: pack_audit
         run: npm run assets:audit -- --require-pack
-      - run: npm test
       - run: npm run build
       - name: Check production terrain files are bundled
         run: |
-          test -s dist/terrain/cortina-veneto.json
-          test -s dist/terrain/cortina-veneto.f32
+          for file in cortina-veneto.f32 cortina-veneto.json NOTICE.txt; do
+            cmp "public/terrain/$file" "dist/terrain/$file"
+          done
       - name: Save generated runtime assets for browser checks
+        id: browser_assets
         uses: actions/upload-artifact@v4
         with:
           name: browser-public-assets
@@ -46,6 +48,9 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
+      - name: Run full unit suite
+        if: ${{ !cancelled() && steps.pack_audit.outcome == 'success' }}
+        run: npm test
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
@@ -53,6 +58,7 @@ jobs:
   browser:
     name: Browser checks (${{ matrix.part }})
     needs: verify
+    if: ${{ !cancelled() && needs.verify.outputs.browser_asset_id != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:

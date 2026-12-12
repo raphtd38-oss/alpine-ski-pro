@@ -1,5 +1,6 @@
 ## Qualification du compétiteur partagé
 
+- [x] Conserver les six dalles de Cortina et leur mosaïque dans Git pour reproduire et vérifier les altitudes hors ligne. [Référence terrain](CORTINA_TERRAIN_REFERENCE.md)
 - [x] Archiver la base Git, documenter la recherche et retirer les rigs remplacés des parcours actifs.
 - [x] Intégrer le contact indépendant des skis, la pose en chaîne fermée et les mesures sur le maillage affiché en Super-G.
 - [ ] Qualifier les charges transitoires sur le relief Veneto, établir la convergence dans les réceptions critiques et obtenir une descente complète classée.

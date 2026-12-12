@@ -1,0 +1,71 @@
+<?xml version='1.0' encoding='utf-8'?>
+<osm version="0.6" copyright="OpenStreetMap and contributors" attribution="http://www.openstreetmap.org/copyright" license="http://opendatacommons.org/licenses/odbl/1-0/">
+  <node id="376732071" lat="46.5359483" lon="12.0871575" version="5" />
+  <node id="376732098" lat="46.5371063" lon="12.0898719" version="6" />
+  <node id="376732122" lat="46.5380264" lon="12.0904405" version="5" />
+  <node id="376732158" lat="46.5376994" lon="12.0924495" version="5" />
+  <node id="376732195" lat="46.5378267" lon="12.0959230" version="5" />
+  <node id="1149096075" lat="46.5367072" lon="12.0893520" version="6" />
+  <node id="1149096089" lat="46.5368096" lon="12.0861327" version="3" />
+  <node id="1149096191" lat="46.5363314" lon="12.0882803" version="5" />
+  <node id="1372420843" lat="46.5364783" lon="12.0887983" version="4" />
+  <node id="1372421066" lat="46.5361273" lon="12.0877254" version="3" />
+  <node id="1426854454" lat="46.5377265" lon="12.0967580" version="5" />
+  <node id="3029454076" lat="46.5363420" lon="12.0865111" version="3" />
+  <node id="6993608065" lat="46.5376810" lon="12.0849400" version="1" />
+  <node id="6993611789" lat="46.5377637" lon="12.0964960" version="1" />
+  <node id="7218846096" lat="46.5373773" lon="12.0992175" version="1" />
+  <node id="7222158235" lat="46.5370146" lon="12.0858521" version="1" />
+  <node id="7949947527" lat="46.5359850" lon="12.0868702" version="2" />
+  <node id="7949947548" lat="46.5376496" lon="12.0972998" version="1" />
+  <node id="7949947555" lat="46.5370784" lon="12.1006530" version="1" />
+  <node id="8008909864" lat="46.5363091" lon="12.1032672" version="3" />
+  <node id="10707453811" lat="46.5378328" lon="12.0901958" version="1" />
+  <node id="10707453812" lat="46.5376888" lon="12.0930897" version="2" />
+  <node id="10707453813" lat="46.5378271" lon="12.0939881" version="2" />
+  <node id="10707453819" lat="46.5379420" lon="12.0913833" version="2" />
+  <node id="10710756687" lat="46.5368927" lon="12.0896477" version="1" />
+  <node id="10724208788" lat="46.5380272" lon="12.0909861" version="1" />
+  <node id="10724208789" lat="46.5380622" lon="12.0907133" version="1" />
+  <node id="10724208790" lat="46.5376557" lon="12.0927288" version="1" />
+  <node id="10724208791" lat="46.5378564" lon="12.0950679" version="1" />
+  <node id="10724208798" lat="46.5361084" lon="12.0867001" version="1" />
+  <node id="10724208803" lat="46.5377627" lon="12.0935693" version="1" />
+  <node id="13544118532" lat="46.5365590" lon="12.1024265" version="1" />
+  <node id="13544118537" lat="46.5378018" lon="12.0961494" version="1" />
+  <way id="243086802" version="13" timestamp="2026-04-13T10:48:33Z">
+    <nd ref="6993608065" />
+    <nd ref="7222158235" />
+    <nd ref="1149096089" />
+    <nd ref="3029454076" />
+    <nd ref="10724208798" />
+    <nd ref="7949947527" />
+    <nd ref="376732071" />
+    <nd ref="1372421066" />
+    <nd ref="1149096191" />
+    <nd ref="1372420843" />
+    <nd ref="1149096075" />
+    <nd ref="10710756687" />
+    <nd ref="376732098" />
+    <nd ref="10707453811" />
+    <nd ref="376732122" />
+    <nd ref="10724208789" />
+    <nd ref="10724208788" />
+    <nd ref="10707453819" />
+    <nd ref="376732158" />
+    <nd ref="10724208790" />
+    <nd ref="10707453812" />
+    <nd ref="10724208803" />
+    <nd ref="10707453813" />
+    <nd ref="10724208791" />
+    <nd ref="376732195" />
+    <nd ref="13544118537" />
+    <nd ref="6993611789" />
+    <nd ref="1426854454" />
+    <nd ref="7949947548" />
+    <nd ref="7218846096" />
+    <nd ref="7949947555" />
+    <nd ref="13544118532" />
+    <nd ref="8008909864" />
+  </way>
+</osm>

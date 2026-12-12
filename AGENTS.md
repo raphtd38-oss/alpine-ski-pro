@@ -8,6 +8,8 @@ Lire le [rapport de qualification](docs/athlete/QUALIFICATION.md) avant de modif
 
 Préserver les courses, le terrain, les éclairages du décor, les portes élastiques, le seuil strict de bannière, les chronos et les replays. Lire les dossiers techniques correspondants avant de les modifier.
 
+Pour Cortina, conserver les dalles sources, la mosaïque, les actifs distribués et leurs licences dans Git. Exécuter `tools/terrain/verify-cortina-veneto.py` avec Python pour reconstruire le relief hors ligne. Réserver le téléchargement régional à la restauration explicite avec `--fetch`. [Référence terrain](docs/CORTINA_TERRAIN_REFERENCE.md)
+
 ## Objectif et continuité
 
 Construire progressivement un vrai simulateur de ski navigateur, sans installation chez le joueur. Préserver PlayCanvas + TypeScript + Vite et les fonctionnalités existantes. Lire README.md, docs/STATUS.md, docs/CORTINA_2026.md et docs/ROADMAP.md avant de modifier le jeu. La reconstruction du skieur est autorisée.

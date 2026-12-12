@@ -1,0 +1,25 @@
+Cortina d'Ampezzo — relief et axe de piste
+
+Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale
+DTM LiDAR 5 m, dalles 144, 145, 146, 174, 175 et 176.
+Les ZIP régionaux sont conservés à l'identique. La mosaïque GeoTIFF et la grille
+Float32 reprennent les altitudes à leur résolution et dans leur projection natives.
+Italian Open Data License 2.0 (IODL 2.0)
+https://idt2.regione.veneto.it/nuovo-dtm-derivato-da-dati-lidar/
+https://idt2.regione.veneto.it/condizioni_utilizzo_geoportale/
+https://www.dati.gov.it/content/italian-open-data-license-v20
+
+Axe de piste © les contributeurs d'OpenStreetMap.
+Les géométries XML et l'axe dérivé dans cortina-veneto.json sont distribués
+sous Open Data Commons Open Database License 1.0 (ODbL).
+Schuss et Stratofana, chemins 99343082 et 243086802. L'axe est projeté
+en EPSG:7795. Les positions de départ et d'arrivée sont estimées.
+https://www.openstreetmap.org/way/99343082
+https://www.openstreetmap.org/way/243086802
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Sources réutilisables, empreintes et procédure de reconstruction du dépôt
+data/terrain/cortina-veneto/
+docs/CORTINA_TERRAIN_REFERENCE.md
+https://github.com/raphtd38-oss/alpine-ski-pro/pull/93/files
