@@ -5,7 +5,6 @@ import { PoleSimulation } from "../src/game/poles";
 import { detectBannerContact,BANNER_PANEL_WIDTH_M } from "../src/game/banner-contact";
 import { gateWorld } from "../src/game/gate-frame";
 import { Race,replayAt } from "../src/game/race";
-import { gateCrashPose } from "../src/render/gate-crash-pose";
 import { slideVelocity,netVelocity } from "../src/game/crash-slide";
 import type { Frame } from "../src/game/types";
 import { beginMajorCrash,contactLevel,crashSettled,poleApproachSpeed } from "../src/game/crash";
@@ -55,7 +54,8 @@ describe("V4 collision integration",()=>{
       expect(b.crashBarrier).toBeUndefined();
       expect(Math.abs(b.x-initialX)).toBeGreaterThan(.6);
       expect(b.crashCause).toBe("banner");
-      expect(b.edgeLeft).toBe(0);
+      expect(b.normalForceLeft+b.normalForceRight).toBe(0);
+      expect(b.athlete!.fallShift).toBeDefined();
     }
   });
   it("normal protected SL contact is light, direct fast shin impact is violent",()=>{
@@ -119,7 +119,7 @@ describe("V4 collision integration",()=>{
       const before={...s};
       stepPhysics(s,{steer:1,tuck:true,brake:false,jump:true},EQUIPMENT.SG,course,FIXED_DT);
       race.update(before,s,FIXED_DT,false);
-      expect(s.edgeLeft).toBe(0);expect(s.balance).toBe(0);
+      expect(s.normalForceLeft+s.normalForceRight).toBe(0);expect(s.balance).toBe(0);
     }
     expect(s.z).toBeGreaterThan(a.z);expect(crashSettled(s)).toBe(true);
     expect(race.phase).toBe("finished");expect(race.result?.valid).toBe(false);
@@ -131,8 +131,6 @@ describe("V4 collision integration",()=>{
     expect(replayAt(race.frames,last.t)?.crashCause).toBe("banner");
     expect(replayAt(race.frames,last.t)?.crashTravelHeading).toBeCloseTo(Math.atan2(a.vx,a.vz));
     expect(Math.hypot(last.vx??0,last.vz??0)).toBeLessThan(.6);
-    expect(gateCrashPose(s.gateCrashElapsed,1,.8,"banner").bodyRollDeg).toBeGreaterThan(70);
-    expect(gateCrashPose(1,1,.8,"landing").bodyPitchDeg).not.toBe(gateCrashPose(1,1,.8,"edge").bodyPitchDeg);
   });
 });
 

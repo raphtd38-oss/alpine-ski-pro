@@ -13,7 +13,7 @@ test("mobile-sized start TV retains next skier, staff and responsive lower-third
   await expect(page.locator("#loading")).toHaveCount(0,{timeout:90000});
   await page.locator("#play").tap();
   const state=await page.evaluate(()=>(window as any).__ski.getState());
-  expect(state.athleteVariant).toBe("mobile");
+  expect(state.athleteVariant).toBe("HM08");
   expect(state.worldCupStart.waitingRacers).toBeGreaterThanOrEqual(1);
   expect(state.worldCupStart.winterOutfits).toBeGreaterThanOrEqual(3);
   expect(state.worldCupStart.staticSkierModels).toBe(0);

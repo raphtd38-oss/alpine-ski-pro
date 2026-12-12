@@ -1,104 +1,66 @@
-/**
- * Validate the committed original pro-skier GLB in Node (no Blender required).
- * The continuous skin has genuine multi-bone weights and the exact joints
- * already driven by src/render/athlete.ts.
- */
-import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const bytes = readFileSync("public/assets/skier.glb");
-const head = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-assert.equal(head.getUint32(0, true), 0x46546c67, "Expected glTF binary header");
-assert.equal(head.getUint32(4, true), 2, "Expected glTF 2.0");
-assert.equal(head.getUint32(8, true), bytes.length, "Invalid binary length");
-const jsonLength = head.getUint32(12, true);
-assert.equal(head.getUint32(16, true), 0x4e4f534a);
-const doc = JSON.parse(bytes.toString("utf8", 20, 20 + jsonLength));
-const binStart = 20 + jsonLength;
-assert.equal(head.getUint32(binStart + 4, true), 0x004e4942);
-const binLength = head.getUint32(binStart, true);
-assert.equal(doc.buffers[0].byteLength, binLength);
-assert.equal(binStart + 8 + binLength, bytes.length);
-assert.ok(doc.materials.length >= 12);
-assert.ok(doc.images?.length >= 12, "Studio Kit race suit needs color, normal and ORM maps");
-assert.ok(doc.textures?.length >= 4, "Race materials must be UV textured");
-for (const image of doc.images) {
-  assert.equal(image.mimeType, "image/png");
-  const view = doc.bufferViews[image.bufferView];
-  assert.ok(view.byteLength > 256 && view.byteLength < 200_000);
-  assert.equal(head.getUint32(binStart + 8 + view.byteOffset, false),
-    0x89504e47, "Texture must be an embedded PNG");
+import { readFileSync } from "node:fs";
+
+const bytes=readFileSync("public/assets/racer/competitor.glb");
+assert.equal(bytes.toString("ascii",0,4),"glTF");
+assert.equal(bytes.readUInt32LE(4),2);
+assert.equal(bytes.readUInt32LE(8),bytes.length);
+const jsonEnd=20+bytes.readUInt32LE(12);
+const g=JSON.parse(bytes.toString("utf8",20,jsonEnd));
+assert.equal(bytes.readUInt32LE(jsonEnd+4),0x004e4942);
+const binary=bytes.subarray(jsonEnd+8);
+assert.equal(bytes.readUInt32LE(jsonEnd),binary.length);
+assert.equal(g.animations?.length??0,0);
+assert.equal(g.skins.length,1);
+function accessor(id) {
+  const a=g.accessors[id],v=g.bufferViews[a.bufferView];
+  const Type=({5126:Float32Array,5123:Uint16Array,5125:Uint32Array,5121:Uint8Array})[a.componentType];
+  const components=({SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16})[a.type];
+  const byteStart=(v.byteOffset??0)+(a.byteOffset??0);
+  assert.ok(Type && components && !v.byteStride);
+  assert.ok((a.byteOffset??0)+components*a.count*Type.BYTES_PER_ELEMENT<=v.byteLength);
+  return new Type(binary.buffer,binary.byteOffset+byteStart,a.count*components);
 }
-for (const index of [0, 1, 2, 3, 4, 5]) {
-  const m = doc.materials[index];
-  assert.ok(m.pbrMetallicRoughness.baseColorTexture,
-    "Suit, bib, helmet, boots and visor require genuine albedo maps");
-  assert.ok(m.normalTexture && m.normalTexture.index >= 4,
-    "Skier suit needs a true OpenGL tangent-space normal map");
-  assert.ok(m.pbrMetallicRoughness.metallicRoughnessTexture &&
-    m.pbrMetallicRoughness.metallicRoughnessTexture.index >= 5,
-    "Skier suit needs packed metallic/roughness maps");
-  assert.ok(m.occlusionTexture && m.occlusionTexture.index >= 5,
-    "Skier suit needs ambient occlusion");
+const nodes=g.nodes,skin=g.skins[0],parents=new Map(),used=new Set();
+for(const [i,n] of nodes.entries()) for(const child of n.children??[]) {
+  assert.ok(nodes[child] && !parents.has(child));parents.set(child,i);
 }
-assert.ok(doc.meshes[0].primitives.length >= 40, "Need substantial body and equipment geometry");
-const skinnedJointNames = [
-  "Pelvis", "Spine", "Chest", "Neck", "Head",
-  ...["L", "R"].flatMap((s) => [
-    s + "Hip", s + "Knee", s + "Ankle",
-    s + "Shoulder", s + "Elbow", s + "Wrist",
-  ]),
-];
-for (const n of skinnedJointNames)
-  assert.ok(doc.nodes.some((j) => j.name === n), "Missing animation joint " + n);
-assert.equal(doc.skins[0].joints.length, 18);
-const skin = doc.skins[0].joints;
-let total = 0, blended = 0;
-function accessorView(i) {
-  const a = doc.accessors[i], bv = doc.bufferViews[a.bufferView];
-  return { a, offset: binStart + 8 + bv.byteOffset + (a.byteOffset ?? 0) };
+for(let i=0;i<nodes.length;i++){
+  const path=new Set();let parent=i;
+  while(parents.has(parent)){assert.ok(!path.has(parent));path.add(parent);parent=parents.get(parent);}
+  assert.ok(g.scenes[g.scene].nodes.includes(parent));
 }
-const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-for (const primitive of doc.meshes[0].primitives) {
-  const { a: pos } = accessorView(primitive.attributes.POSITION);
-  const { a: jointAcc, offset: jointsOffset } = accessorView(primitive.attributes.JOINTS_0);
-  const { a: weightAcc, offset: weightsOffset } = accessorView(primitive.attributes.WEIGHTS_0);
-  const { a: indexAcc, offset: indexOffset } = accessorView(primitive.indices);
-  assert.equal(pos.count, jointAcc.count);
-  const { a: tex, offset: texOffset } = accessorView(primitive.attributes.TEXCOORD_0);
-  assert.equal(tex.count, pos.count);
-  assert.equal(tex.componentType, 5126);
-  for (let i = 0; i < tex.count; i++) {
-    const u = view.getFloat32(texOffset + i * 8, true);
-    const v = view.getFloat32(texOffset + i * 8 + 4, true);
-    assert.ok(Number.isFinite(u) && u >= 0 && u <= 1.001);
-    assert.ok(Number.isFinite(v) && v >= 0 && v <= 1.001);
-  }
-  assert.equal(pos.count, weightAcc.count);
-  assert.equal(jointAcc.componentType, 5123);
-  assert.equal(weightAcc.componentType, 5126);
-  assert.equal(indexAcc.componentType, 5125);
-  for (let i = 0; i < pos.count; i++) {
-    let weightSum = 0, present = 0;
-    for (let c = 0; c < 4; c++) {
-      const jointIndex = view.getUint16(jointsOffset + i * 8 + c * 2, true);
-      const weight = view.getFloat32(weightsOffset + i * 16 + c * 4, true);
-      assert.ok(Number.isFinite(weight) && weight >= 0 && weight <= 1.001);
-      assert.ok(jointIndex >= 0 && jointIndex < skin.length);
-      if (weight > 0.01) present++;
-      weightSum += weight;
+const bind=accessor(skin.inverseBindMatrices);
+assert.equal(bind.length,skin.joints.length*16);
+assert.ok(bind.every(Number.isFinite));
+const index=name=>{const i=nodes.findIndex(n=>n.name===name);assert.notEqual(i,-1,name);return i;};
+for(const side of ["minus","plus"]) {
+  const mount=index("Ski mount "+side);
+  for(const name of ["Binding","Boot shell","Cuff"])assert.equal(parents.get(index(name+" "+side)),mount);
+  assert.notEqual(parents.get(index("Pole "+side)),mount);
+}
+let triangles=0,skinnedVertices=0;
+for(const n of nodes.filter(n=>n.mesh!==undefined)) for(const p of g.meshes[n.mesh].primitives) {
+  const a=p.attributes,pos=accessor(a.POSITION),ids=accessor(p.indices);
+  assert.ok(pos.every(Number.isFinite));assert.ok(ids.every(i=>i<pos.length/3));
+  assert.equal(ids.length%3,0);triangles+=ids.length/3;
+  if(n.skin===undefined)continue;
+  const joints=accessor(a.JOINTS_0),weights=accessor(a.WEIGHTS_0);
+  assert.equal(joints.length,weights.length);assert.equal(joints.length/4,pos.length/3);
+  for(let i=0;i<weights.length;i+=4) {
+    let sum=0;
+    for(let k=i;k<i+4;k++) {
+      assert.ok(joints[k]<skin.joints.length && weights[k]>=0);
+      if(weights[k]>0)used.add(joints[k]);
+      sum+=weights[k];
     }
-    assert.ok(Math.abs(weightSum - 1) < 0.0001, "Skin weights must sum to one");
-    if (present >= 2) blended++;
-    total++;
+    assert.ok(Math.abs(sum-1)<1e-5);
   }
-  for (let i = 0; i < indexAcc.count; i++)
-    assert.ok(view.getUint32(indexOffset + i * 4, true) < pos.count);
+  skinnedVertices+=pos.length/3;
 }
-assert.ok(total >= 6500, "New racer must have real anatomical detail");
-assert.ok(blended > 250, "Must use joint blending instead of all rigid single-bone surfaces");
-assert.ok(total < 14000, "Browser polygon budget must remain manageable");
-console.log("Valid professional ski athlete:", {
-  bytes: bytes.length, joints: skin.length, materials: doc.materials.length,
-  surfaces: doc.meshes[0].primitives.length, vertices: total,
-  multiWeightVertices: blended,
-});
+for(const side of ["L","R"])for(let finger=1;finger<=5;finger++)for(let joint=1;joint<=3;joint++) {
+  assert.ok(used.has(skin.joints.indexOf(index("finger"+finger+"-"+joint+"."+side))));
+}
+console.log(JSON.stringify({bytes:bytes.length,palette:skin.joints.length,weighted:used.size,
+  unweighted:skin.joints.filter((_,i)=>!used.has(i)).map(i=>nodes[i].name),
+  skinnedVertices,rigidAndSkinnedTriangles:triangles,materials:g.materials.length,clips:g.animations?.length??0}));

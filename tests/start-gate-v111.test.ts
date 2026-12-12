@@ -4,7 +4,6 @@ import { COURSES } from "../src/game/course";
 import { initialState } from "../src/game/physics";
 import {
   ALPINE_START_GATE, startGateAngle, startGateImpulseFraction,
-  startPoleContact, startPushAcceleration, startDriveBlend,
 } from "../src/game/start-gate";
 
 describe("V1.11 FIS-style Super-G start mechanism", () => {
@@ -48,15 +47,5 @@ describe("V1.11 FIS-style Super-G start mechanism", () => {
     const nextRun = new Race(COURSES.SG, "SG");
     nextRun.start();
     expect(nextRun.startGateOpened).toBe(false);
-  });
-  it("synchronizes the acceleration with three actual snow contacts", () => {
-    for (const t of [0.10, 0.53, 0.98]) {
-      expect(startPoleContact("SG", t)).toBeGreaterThan(.99);
-      expect(startPushAcceleration("SG", t)).toBeGreaterThan(3);
-    }
-    expect(startPushAcceleration("SG", 2)).toBe(0);
-    expect(startPoleContact("SL", 0.53)).toBe(0);
-    expect(startDriveBlend("SG", -1)).toBeGreaterThan(0);
-    expect(startDriveBlend("SG", 1.7)).toBe(0);
   });
 });

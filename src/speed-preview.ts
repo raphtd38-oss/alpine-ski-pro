@@ -1,5 +1,5 @@
 import * as pc from "playcanvas";
-import { Athlete } from "./render/athlete";
+import { Athlete, RACER_URL } from "./render/athlete";
 import { color, material, meshEntity, shape, rng } from "./render/geometry";
 import { FixedClock } from "./game/physics";
 import { Input } from "./game/input";
@@ -44,7 +44,7 @@ export async function bootSpeed(mode:SpeedMode) {
 
   // The classic rig supports independent ski lengths. The embedded SG
   // ski meshes are not suitable for either of these disciplines.
-  const asset=new pc.Asset("Speed development athlete","container",{url:import.meta.env.BASE_URL+"assets/skier.glb"});
+  const asset=new pc.Asset("Speed development athlete","container",{url:import.meta.env.BASE_URL+RACER_URL});
   await new Promise<void>((resolve,reject)=>{asset.ready(()=>resolve());asset.once("error",reject);app.assets.add(asset);app.assets.load(asset);});
   const athlete=new Athlete(app,asset,equipment);
   athlete.paint("#c12244");

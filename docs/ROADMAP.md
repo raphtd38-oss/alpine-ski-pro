@@ -1,3 +1,14 @@
+## Qualification du compétiteur partagé
+
+- [x] Conserver les six dalles de Cortina et leur mosaïque dans Git pour reproduire et vérifier les altitudes hors ligne. [Référence terrain](CORTINA_TERRAIN_REFERENCE.md)
+- [x] Archiver la base Git, documenter la recherche et retirer les rigs remplacés des parcours actifs.
+- [x] Intégrer le contact indépendant des skis, la pose en chaîne fermée et les mesures sur le maillage affiché en Super-G.
+- [ ] Qualifier les charges transitoires sur le relief Veneto, établir la convergence dans les réceptions critiques et obtenir une descente complète classée.
+- [ ] Qualifier les parcours SL et GS, puis confronter les quatre configurations aux mesures sur neige et aux essais sur GPU matériel.
+- [ ] Intégrer et publier après résolution des défauts de qualification. [Rapport et preuves](athlete/QUALIFICATION.md)
+
+## Historique des jalons antérieurs
+
 ## Cortina · reconstruction à partir du terrain
 
 - [x] Première version d’essai du profil, des deux décollages et de l’arrivée.

@@ -1,5 +1,7 @@
 # Veneto LiDAR — expérimentation v1 (PR #66)
 
+Cette page archive le fonctionnement de la PR nº 66. Sur la branche de développement actuelle, Git contient les six dalles, le terrain distribué et les données de l’axe. La commande de reproduction hors ligne et les licences figurent dans la [référence terrain](CORTINA_TERRAIN_REFERENCE.md).
+
 **Ne pas publier**. Le jeu par défaut reste celui de la PR #66. L'expérience est activée exclusivement avec `?terrain=veneto`; si l'actif est absent ou invalide, le démarrage échoue explicitement, sans revenir au profil inventé.
 
 ## Préparer puis essayer

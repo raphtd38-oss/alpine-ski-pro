@@ -7,13 +7,12 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "pretest": "npm run assets",
     "test": "node scripts/check_skier.mjs && vitest run --exclude 'tests/browser/**'",
     "test:e2e": "playwright test",
-    "assets": "node scripts/build_skier_pro.mjs && npm run assets:athlete-v4",
+    "assets": "npm run assets:verify",
     "format": "prettier --write src tests scripts/*.mjs *.ts *.json *.html docs/*.md README.md AGENTS.md",
     "assets:verify": "node scripts/check_skier.mjs",
-    "prebuild": "npm run assets && npm run assets:verify && node scripts/generate_flex_gate_audio.mjs",
+    "prebuild": "npm run assets:verify && node scripts/generate_flex_gate_audio.mjs",
     "assets:alpine": "node scripts/fetch_alpine_assets.mjs",
     "assets:search": "node scripts/asset_search.mjs",
     "assets:doctor": "node scripts/asset_tools.mjs doctor",
@@ -22,8 +21,8 @@
     "studio:inspect": "node scripts/studio.mjs inspect",
     "studio:verify": "node scripts/studio.mjs verify",
     "studio:optimize": "node scripts/studio.mjs optimize",
-    "predev": "node scripts/generate_flex_gate_audio.mjs && npm run assets:athlete-v4",
-    "assets:athlete-v4": "node scripts/athlete/build_v4.mjs && node scripts/athlete/build_a100.mjs"
+    "predev": "node scripts/generate_flex_gate_audio.mjs",
+    "assets:athlete": "python3 scripts/athlete/build_competitor.py"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.0",

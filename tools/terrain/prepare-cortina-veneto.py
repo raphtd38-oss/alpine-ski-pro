@@ -8,14 +8,13 @@ import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-# Regione del Veneto's public DTM LIDAR 5M download. Pin the verified inputs.
+# Regione del Veneto's public DTM LIDAR 5M download. The original ZIP
+# digests are pinned in SHA256SUMS alongside the source and generated data.
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "data/terrain/cortina-veneto"
 TILES = (
-    (144, "12_2K_0164", "07669b9819126b0c87b772029370f0d66cb2d020bedde01a411758bbe4134ef5"),
-    (145, "12_2K_0165", "0c62b096e6adac38d84305a604c584dc91086608ed468879266018969d2bac8c"),
-    (146, "12_2K_0166", "dfd2975f2df80814cfd8c516ffe7426214eb8ae878196baa9cf6195757b6ae76"),
-    (174, "12_2K_0195", "a923044b9b549f572caa8592b6c31a34ae8cde27d783056d7f1df1096b194351"),
-    (175, "12_2K_0196", "5b091b4cb3b41ca4fc45b75bbd22fb92e5dacf6bd57295099fc19aea3c61aeb9"),
-    (176, "12_2K_0197", "232f0c11c6bef5a9e9bf65c9eea2195d5ed72875347584d052511ce97df7509d"),
+    (144, "12_2K_0164"), (145, "12_2K_0165"), (146, "12_2K_0166"),
+    (174, "12_2K_0195"), (175, "12_2K_0196"), (176, "12_2K_0197"),
 )
 ENDPOINT = "https://idt2.regione.veneto.it/idt/download/layerDownload/downloadDtmLidar5"
 EXPECTED_TRANSFORM = [3004000.0, 5.0, 0.0, 5158000.0, 0.0, -5.0]
@@ -25,27 +24,49 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
+def verified_archive(directory, tile_id, checksum, fetch):
+    archive = directory / f"lidar-{tile_id}.zip"
+    if archive.is_file() and hashlib.sha256(archive.read_bytes()).hexdigest() == checksum:
+        return archive
+    if not fetch:
+        raise ValueError(f"{archive}: missing or incorrect SHA-256; use --fetch to repair")
+
+    directory.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=f".lidar-{tile_id}-", dir=directory) as tmp:
+        download = Path(tmp) / archive.name
+        # curl counts retries after the first transfer: at most five attempts.
+        run("curl", "--fail", "--silent", "--show-error", "--location",
+            "--connect-timeout", "300", "--max-time", "300", "--retry", "4", "--retry-all-errors",
+            "--output", str(download), f"{ENDPOINT}?dataDtmLidarId={tile_id}")
+        if hashlib.sha256(download.read_bytes()).hexdigest() != checksum:
+            raise ValueError(f"LiDAR tile {tile_id}: downloaded ZIP differs from the pinned SHA-256")
+        download.replace(archive)
+    return archive
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="new GeoTIFF; cannot overwrite an existing file")
-    parser.add_argument("--archives", type=Path, help="optional directory of lidar-<id>.zip files")
+    parser.add_argument("--archives", type=Path, default=DATA / "tiles",
+                        help="directory of lidar-<id>.zip files (default: tracked regional archives)")
+    parser.add_argument("--fetch", action="store_true",
+                        help="repair missing or damaged archives from the regional server")
     opts = parser.parse_args()
     output = opts.output.resolve()
     if output.exists():
         parser.error(f"{output} already exists")
     output.parent.mkdir(parents=True, exist_ok=True)
+    checksums = {}
+    for line in (DATA / "SHA256SUMS").read_text(encoding="ascii").splitlines():
+        checksum, name = line.split()
+        checksums[name] = checksum
 
     with TemporaryDirectory(prefix="cortina-veneto-", dir=output.parent) as tmp:
         work = Path(tmp)
         inputs = []
-        for tile_id, tile, checksum in TILES:
-            archive = (opts.archives or work) / f"lidar-{tile_id}.zip"
-            if opts.archives is None:
-                run("curl", "--fail", "--silent", "--show-error", "--location",
-                    "--max-time", "60", "--retry", "1",
-                    f"{ENDPOINT}?dataDtmLidarId={tile_id}", "--output", str(archive))
-            if hashlib.sha256(archive.read_bytes()).hexdigest() != checksum:
-                raise ValueError(f"{archive}: source archive differs from the verified input")
+        for tile_id, tile in TILES:
+            archive_path = (DATA / "tiles" / f"lidar-{tile_id}.zip").relative_to(ROOT).as_posix()
+            archive = verified_archive(opts.archives, tile_id, checksums[archive_path], opts.fetch)
             name = f"{tile}.asc"
             with ZipFile(archive) as source:
                 (work / name).write_bytes(source.read(name))
@@ -60,9 +81,9 @@ def main():
         info = json.loads(run("gdalinfo", "-json", "-stats", str(raster),
                               capture_output=True, text=True).stdout)
         valid = info["bands"][0]["metadata"][""]["STATISTICS_VALID_PERCENT"]
-        if info["size"] != [1200, 800] or info["geoTransform"] != EXPECTED_TRANSFORM or valid != "100":
+        if info["size"] != [1200, 800] or info["geoTransform"] != EXPECTED_TRANSFORM or float(valid) != 100:
             raise ValueError("unexpected grid extent, spacing or missing cells")
-        # Assign attribution without embedding a source file in the repository.
+        # Retain the producer's attribution in the GeoTIFF.
         run("gdal_edit.py", "-mo", "SOURCE=Regione del Veneto - L.R. n. 28/76 - Formazione della Carta Tecnica Regionale",
             "-mo", "DESCRIPTION=DTM LiDAR 5m, six native unresampled Cortina tiles", str(raster))
         raster.rename(output)

@@ -1,3 +1,11 @@
+## Cortina · vérification hors ligne du 12 décembre 2026
+
+Les six ZIP régionaux sont archivés dans Git avec la mosaïque GeoTIFF et le terrain distribué. Les onze empreintes SHA-256 sont vérifiées. La reconstruction locale reproduit les 960 000 altitudes à l’octet près. Un essai de restauration de la dalle 144 a rejeté une réponse corrompue et réussi à la cinquième tentative après quatre réponses HTTP 503 simulées. L’audit des actifs et la compilation passent. La suite locale compte 279 tests réussis sur 298, avec 19 échecs sur les courses et collisions. [Référence terrain](CORTINA_TERRAIN_REFERENCE.md) · [Contrôles de la PR nº 93](https://github.com/raphtd38-oss/alpine-ski-pro/pull/93/checks)
+
+## Reconstruction du compétiteur · 12 décembre 2026
+
+La branche de développement utilise le corps HM08 et un nouveau contact distribué skis–neige. Les mesures de la branche, les écarts aux critères et le statut des quatre épreuves figurent dans le [rapport de qualification](athlete/QUALIFICATION.md). Les entrées ci-dessous décrivent les versions antérieures. [PR de développement nº 93](https://github.com/raphtd38-oss/alpine-ski-pro/pull/93)
+
 ## Cortina · refonte du profil en test
 
 Schuss, Duca, Dentino, ancrages du décor et zone de freinage repris sur une branche de test. [Sources, changements et limites](CORTINA_PROFIL_OLYMPIQUE.md).

@@ -1,8 +1,25 @@
+# Registre des ressources
+
+## Relief et axe de piste de Cortina
+
+Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale. Les six archives DTM LiDAR 5 m, leur mosaïque GeoTIFF et la grille Float32 sont redistribuées sous IODL 2.0. Les deux géométries XML et leur axe dérivé proviennent d’OpenStreetMap, © les contributeurs d’OpenStreetMap, ODbL 1.0. [Sources, empreintes et reproduction](CORTINA_TERRAIN_REFERENCE.md) · [Notice livrée avec le terrain](../public/terrain/NOTICE.txt)
+
+## Athlète de compétition partagé
+
+Le jeu charge `public/assets/racer/competitor.glb` pour les quatre disciplines. L’archive hors ligne `artwork/athlete/HM08-race-sources.zip` permet de reproduire le corps et ses poids à partir des fichiers ci-dessous. Le générateur utilise Python, NumPy et Pillow. Le joueur reçoit un seul GLB 2.0 avec textures intégrées et quatre influences de peau au maximum par sommet.
+
+| Ressource | Prix et droits | Formats et adaptation |
+|---|---|---|
+| MakeHuman HM08, Data Collection AB, Joel Palmius et Jonas Hauquier | Gratuit, CC0 1.0 | Corps et enveloppe textile OBJ, squelette et poids MakeHuman. Mise à l’échelle à 1,82 m, morphologie masculine, sélection des régions visibles, regroupement des influences, correctifs de rotule et UV du textile. [OBJ](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj) · [Rig](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/rigs/default.mhskel) · [Poids](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/rigs/default_weights.mhw) · [Droits](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md) |
+| Deux cibles morphologiques HM08 | Gratuites, CC0 1.0 | Déplacements de sommets `.target` appliqués dans la topologie de repos avant le calcul des pivots. [Cible masculine](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/caucasian-male-young.target) · [Cible musculaire](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/universal-male-young-maxmuscle-averageweight.target) |
+| MakeHuman System Assets, peau `young_caucasian_male/young_lightskinned_male_diffuse.png` | Gratuite, pack CC0 | Atlas de peau conservé sur les UV du visage et du cou, converti en JPEG 2048 px. Notice et matériau source inclus dans l’archive. [Catalogue](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) · [Pack CC0](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) |
+| Matériel de course, casque, masque et graphisme textile Alpine Ski Pro | Créations du projet, aucune acquisition | Géométries d’équipement et textile assemblés par les scripts du dépôt. Les plans de fabrication des marques et leurs logos ne sont pas distribués. [Références dimensionnelles et fabricants](athlete/RECONSTRUCTION.md#matériel-de-référence) |
+
 ## Soigneur dans la cabine de Cortina
 
 Le soigneur réutilise le modèle Ethan et sa marche `Walk`, déjà distribués avec le jeu sous licence MIT. Le sac orange, sa bande réfléchissante et ses bretelles sont des maillages originaux fixés au haut du dos dans `winter-rig-outfit.ts`. [Licence du modèle](licenses/Rocketbox-MIT.txt)
 
-## Athlète équipé de Super-G et atlas anatomique
+## Atlas anatomique et provenance des personnages archivés au tag baseline/athlete-2026-12-10
 
 | Ressource | Origine, licence et adaptations |
 |---|---|

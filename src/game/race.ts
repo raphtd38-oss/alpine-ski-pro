@@ -162,7 +162,7 @@ export class Race {
         gateCrashSeverity: s.gateCrashSeverity,
         landingShock: s.landingShock,
         finishReach: finishPoseReach(s,this.course),
-        startPush: this.course.id === "SG" ? Math.max(0, 1 - this.launchTime / 1.55) : 0,
+
         startPhase: this.course.id === "SG" ? this.launchTime : undefined,
         startGateAngle: startGateAngle(this.course.id, s.z, s.x),
         skid: s.skid,

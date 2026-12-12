@@ -16,6 +16,7 @@ import rasterio
 from pyproj import Transformer
 
 WAYS = (99343082, 243086802)
+PINNED_OSM = Path(__file__).resolve().parents[2] / "data/terrain/cortina-veneto/osm"
 
 
 def osm_way(way, directory=None):
@@ -128,7 +129,7 @@ def align(route, height):
     return start, finish, [float(de),float(dn)], axis, line, path_length
 
 
-def export(source, output, osm_dir=None, route_file=None):
+def export(source, output, osm_dir=PINNED_OSM, route_file=None):
     with rasterio.open(source) as src:
         if (src.crs.to_epsg() != 7795 or src.width != 1200 or src.height != 800 or
             tuple(src.transform)[:6] != (5.,0.,3004000.,0.,-5.,5158000.)):
@@ -181,7 +182,9 @@ if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mosaic",type=Path)
     parser.add_argument("--output",type=Path,default=Path("public/terrain"))
-    parser.add_argument("--osm-dir",type=Path,help="offline OSM full XML files named <way>.xml")
+    axis_source = parser.add_mutually_exclusive_group()
+    axis_source.add_argument("--osm-dir",type=Path,default=PINNED_OSM,help="offline OSM files named <way>.xml (default: tracked geometry)")
+    axis_source.add_argument("--live-osm",dest="osm_dir",action="store_const",const=None,help="request the current ways from OSM instead")
     parser.add_argument("--route",type=Path,help="optional reviewed EPSG:7795 LineString JSON")
     args=parser.parse_args()
     export(args.mosaic,args.output,args.osm_dir,args.route)

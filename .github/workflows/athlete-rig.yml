@@ -3,8 +3,11 @@ on:
   pull_request:
     paths:
       - 'scripts/athlete/**'
-      - 'src/render/anatomical-secondary.ts'
+      - 'src/game/athlete/**'
+      - 'src/game/physics.ts'
       - 'src/render/athlete.ts'
+      - 'src/render/race-ski.ts'
+      - 'public/assets/racer/competitor.glb'
       - 'tests/athlete-*.test.ts'
       - '.github/workflows/athlete-rig.yml'
   workflow_dispatch:
@@ -21,12 +24,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run assets:athlete-v4
-      - run: npx vitest run tests/athlete-a100.test.ts tests/athlete-a250.test.ts tests/athlete-v4-model.test.ts
+      - run: node scripts/check_skier.mjs
+      - run: npx vitest run tests/athlete-dynamics.test.ts tests/force-contact.test.ts
       - run: npx tsc --noEmit
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: athlete-rig-coverage
-          path: public/assets/racer/athlete-v4-*.rig.json
-          if-no-files-found: warn

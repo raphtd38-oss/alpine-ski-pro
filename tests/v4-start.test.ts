@@ -2,7 +2,6 @@ import {describe,it,expect} from "vitest";
 import {Race} from "../src/game/race";
 import type {Course} from "../src/game/types";
 import {planStartBroadcast} from "../src/render/worldcup-start-broadcast";
-import {prestartWarmup} from "../src/render/prestart-warmup";
 const course:Course={id:"SG",name:"Cortina",subtitle:"SG",length:2105,grade:.3,width:18,gates:[]};
 describe("V4 start director",()=>{
   it("keeps the quick restart at exactly three seconds with no timed race before the wand",()=>{
@@ -22,14 +21,5 @@ describe("V4 start director",()=>{
     expect(frames[1].fovDeg).toBeLessThan(frames[0].fovDeg);
     expect(frames[2].focusAboveSnowM).toBeLessThan(frames[1].focusAboveSnowM);
     expect(planStartBroadcast(2.1,3)).toBeNull();
-  });
-  it("keeps procedural preparation continuous and bounded",()=>{
-    let prev=prestartWarmup(-10);
-    for(let i=1;i<1200;i++){
-      const now=prestartWarmup(-10+i/120);
-      expect(Math.abs(now.armOffsetY[0]-prev.armOffsetY[0])).toBeLessThan(.02);
-      expect(Math.abs(now.armOffsetY[1]-prev.armOffsetY[1])).toBeLessThan(.02);
-      prev=now;
-    }
   });
 });

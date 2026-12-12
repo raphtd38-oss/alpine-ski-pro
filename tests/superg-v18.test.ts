@@ -68,7 +68,8 @@ describe("V1.8 Super-G winding route, markers and FIS-inspired finish", () => {
       id:"SG", name:"velocity", length:2.05, radius:36,
       stiffness:.92, grip:1.07, response:3.8, stability:.94,
     }, course, FIXED_DT);
-    expect(state.vx).toBeGreaterThan(4);
+    const tangent=superGCenterX(state.z+.5)-superGCenterX(state.z-.5);
+    expect(state.vx-tangent*state.vz).toBeGreaterThan(0);
     expect(state.vz).toBeGreaterThan(6);
     for (let i = 0; i < 130; i++)
       stepPhysics(state, control, {

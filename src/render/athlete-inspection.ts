@@ -1,7 +1,19 @@
 import { Color, Vec3 } from "playcanvas";
-import type { Frame } from "../game/types";
+import type { Course,Frame,SkierState } from "../game/types";
+import { terrainHeight } from "../game/course";
 import type { Renderer } from "./engine";
+import { JOINT,RAD } from "../game/athlete/anatomy";
 import { FIXED_DT } from "../game/physics";
+
+/** Lift the observer on an uphill orbit until the sight line clears the snow. */
+export function inspectionCamera(focus:Vec3,x:number,y:number,z:number,course:Course) {
+  for(let i=1;i<=8;i++) {
+    const t=i/8;
+    const floor=terrainHeight(focus.x+(x-focus.x)*t,focus.z+(z-focus.z)*t,course);
+    y=Math.max(y,focus.y+(floor+.055-focus.y)/t);
+  }
+  return new Vec3(x,y,z);
+}
 
 /** Opt-in inspection of the same actor and fixed-step race as the player sees. */
 export class AthleteInspection {
@@ -71,7 +83,7 @@ export class AthleteInspection {
     return realDt * Number(this.speed.value);
   }
 
-  update(renderer: Renderer, f: Frame) {
+  update(renderer: Renderer, f: Frame, state?:SkierState) {
     const athlete = renderer.athlete;
     const d = athlete.getCompetitionDiagnostics();
     if (!d || !athlete.joints.Head) return;
@@ -82,21 +94,38 @@ export class AthleteInspection {
       const yaw = f.heading + Number(this.yaw.value) * Math.PI / 180;
       const pitch = Number(this.pitch.value) * Math.PI / 180;
       const target = pelvis.clone().lerp(pelvis, j.Head.getPosition(), distance < 1.5 ? .91 : .32);
-      renderer.camera.setPosition(target.x + Math.sin(yaw) * Math.cos(pitch) * distance,
-        target.y + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * Math.cos(pitch) * distance);
+      renderer.camera.setPosition(inspectionCamera(target,target.x + Math.sin(yaw) * Math.cos(pitch) * distance,
+        target.y + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * Math.cos(pitch) * distance,renderer.world.course));
       renderer.camera.lookAt(target);
       renderer.camera.camera!.fov = 39;
       athlete.root.enabled = true;
     }
     if (this.skeleton.checked) {
-      for (const bone of Object.values(j)) {
+      for (const bone of Object.values(athlete.bones)) {
         if (bone.parent && bone !== j.Pelvis) renderer.app.drawLine(bone.getPosition(), bone.parent.getPosition(), this.boneColor, false);
       }
-      const contacts = athlete.getSkiContacts();
-      if (contacts) for (const [index, point] of [contacts.right, contacts.left].entries()) {
-        const start = new Vec3(point.x, point.y, point.z);
-        const end = start.clone().add(new Vec3(0, (d.physiology?.supportN[index] ?? 0) * .00065, 0));
-        renderer.app.drawLine(start, end, this.forceColor, false);
+      const line=(a:Vec3,b:Vec3,color:Color)=>renderer.app.drawLine(a,b,color,false);
+      for(const [i,ski] of (state?.mechanics?.skis??[]).entries()) {
+        for(const p of ski.contacts) {
+          const base=new Vec3(p.x,p.y,p.z);
+          line(base.clone().add(new Vec3(-.025,0,0)),base.clone().add(new Vec3(.025,0,0)),this.centerColor);
+          line(base,base.clone().add(new Vec3(p.fx,p.fy,p.fz).mulScalar(.001)),this.forceColor);
+        }
+        const side=i===0?"R":"L";
+        for(const [key,limits,torque] of [[side+"Knee",JOINT.knee,ski.kneeTorque],
+          [side+"Elbow",JOINT.elbow,ski.elbow.torque],[side+"Ankle",JOINT.cuff,ski.cuff.torque]] as const) {
+          const joint=j[key],o=joint.getPosition(),q=joint.getRotation();
+          const axis=q.transformVector(new Vec3(1,0,0));
+          line(o,o.clone().add(axis.clone().mulScalar(.08)),this.boneColor);
+          line(o,o.clone().add(axis.mulScalar(torque*.0012)),this.centerColor);
+          let previous:Vec3|undefined;
+          for(let k=0;k<=12;k++) {
+            const a=limits.min+(limits.max-limits.min)*k/12;
+            const p=q.transformVector(new Vec3(0,-.085*Math.cos(a),.085*Math.sin(a))).add(o);
+            if(previous)line(previous,p,this.forceColor);
+            previous=p;
+          }
+        }
       }
       // Segment-weighted body centre, displayed without equipment mass.
       const c = new Vec3();
@@ -114,14 +143,24 @@ export class AthleteInspection {
       }
     }
     const knees = [d.leftKneeFlexionDeg, d.rightKneeFlexionDeg];
-    const forces = d.physiology?.supportN ?? [0, 0];
+    const forces = [f.normalForceRight ?? 0, f.normalForceLeft ?? 0];
     const values = [f.t, (f.speed ?? Math.hypot(f.vx ?? 0, f.vz ?? 0))*3.6, ...knees, ...d.cuffFlexDeg, ...forces, d.segmentErrorM];
     if (this.recording && (f.t < this.lastRecordTime || f.t - this.lastRecordTime >= .025)) {
       this.records.push(values.map(v => v.toFixed(6)).join(","));
       this.lastRecordTime = f.t;
     }
     const n = (v: number) => v.toFixed(0);
-    const text = `${values[1].toFixed(0)} km/h · ${f.t.toFixed(2)} s\nGenoux G/D ${knees.map(n).join(" / ")}° · Colliers ${d.cuffFlexDeg.map(n).join(" / ")}°\nAppuis ${forces.map(n).join(" / ")} N · Écart des os ${(d.segmentErrorM * 1000).toFixed(2)} mm`;
+    let text = `${values[1].toFixed(0)} km/h · ${f.t.toFixed(2)} s\nGenoux G/D ${knees.map(n).join(" / ")}° · Colliers ${d.cuffFlexDeg.map(n).join(" / ")}°\nAppuis ${forces.map(n).join(" / ")} N · Écart des os ${(d.segmentErrorM * 1000).toFixed(2)} mm`;
+    if(state?.mechanics) {
+      const m=state.mechanics,skis=[m.skis[1],m.skis[0]];
+      const pair=(get:(ski:typeof skis[number])=>number,precision=0)=>skis.map(k=>get(k).toFixed(precision)).join(" / ");
+      text+="\nCarres "+pair(k=>(k.roll.angle-k.neutralRoll)/RAD)+"° · Flex "+pair(k=>1000*k.bend,1)+" mm";
+      text+="\nGenoux "+pair(k=>k.kneeTorque)+" N·m · Bâtons "+pair(k=>k.poleForce)+" N";
+      text+="\nTendon rotulien "+pair(k=>k.tendonForce)+" N · Allongement "+pair(k=>1000*k.tendonStretch,1)+" mm";
+      text+="\nAccél. tang. "+m.speedChange.toFixed(1)+" · lat. "+state.lateralAcceleration.toFixed(1)+" m/s²";
+      text+="\nPénétration max. "+pair(k=>1000*Math.max(...k.contacts.map(c=>c.penetration)),1)+" mm";
+      text+="\nCollision "+(state.crashCause??(state.poleImpact>0?"piquet":"aucune"))+" · Image "+renderer.app.stats.frame.ms.toFixed(1)+" ms";
+    }
     if (text !== this.lastText) {
       this.display.value = text;
       this.lastText = text;

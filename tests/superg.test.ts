@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COURSES, EQUIPMENT, terrainHeight } from "../src/game/course";
 import { FIXED_DT, initialState, stepPhysics } from "../src/game/physics";
-import { CORTINA_DENTINO, SUPER_G_ROLLERS, SUPER_G_LANDING_CLEARANCE, SUPER_G_TAKEOFF_CLEARANCE, SUPER_G_MIN_GATE_SPACING, superGRelief, shouldLaunchAtCrest, startPushAcceleration } from "../src/game/superg";
+import { CORTINA_DENTINO, SUPER_G_ROLLERS, SUPER_G_LANDING_CLEARANCE, SUPER_G_TAKEOFF_CLEARANCE, SUPER_G_MIN_GATE_SPACING, superGRelief } from "../src/game/superg";
 import { Race, replayAt } from "../src/game/race";
 import type { Controls } from "../src/game/types";
 
@@ -56,9 +56,6 @@ describe("World-Cup-inspired Super-G course", () => {
       const nearby = (superGRelief(c.z - 24) + superGRelief(c.z + 24)) / 2;
       expect(apex).toBeGreaterThan(nearby + 1);
     }
-    expect(shouldLaunchAtCrest("SG", 30, -0.025, true)).toBe(true);
-    expect(shouldLaunchAtCrest("SL", 30, -0.025, true)).toBe(false);
-    expect(shouldLaunchAtCrest("SG", 12, -0.025, true)).toBe(false);
   });
 
   it("skiers become airborne automatically over a speed-event crest and land", () => {
@@ -77,13 +74,6 @@ describe("World-Cup-inspired Super-G course", () => {
     expect(airborneTicks).toBeGreaterThan(8);
     expect(landed).toBe(true);
     expect(state.z).toBeGreaterThan(345);
-  });
-
-  it("releases the start with two short pushes only for SG", () => {
-    expect(startPushAcceleration("SG", 0)).toBeGreaterThan(4);
-    expect(startPushAcceleration("SG", 0.58)).toBeGreaterThan(2);
-    expect(startPushAcceleration("SG", 2)).toBe(0);
-    expect(startPushAcceleration("SL", 0.5)).toBe(0);
   });
 
   it("keeps Super-G physics and replay interpolation finite", () => {

@@ -5,7 +5,7 @@ import { Race } from "../src/game/race";
 import { PoleSimulation } from "../src/game/poles";
 import { raceLineControls } from "../src/game/race-line-driver";
 import { sampleSnowSurface } from "../src/game/surface";
-import { startGateImpulseFraction, startPushAcceleration } from "../src/game/start-gate";
+import { startGateImpulseFraction } from "../src/game/start-gate";
 import type { Controls, SkierState, Weather } from "../src/game/types";
 
 const course = COURSES.SG;
@@ -22,8 +22,7 @@ function skiCourse(drive: Drive, weather: Weather = "clear") {
     const prev = { ...state };
     const control = drive(state, race.nextGate, tick);
     const snow = sampleSnowSurface(state.x, state.z, course, weather);
-    stepPhysics(state, control, EQUIPMENT.SG, course, FIXED_DT, snow.grip, snow.ice, snow.depth);
-    state.vz += startPushAcceleration("SG", race.launchTime) * FIXED_DT;
+    stepPhysics(state, {...control,push:control.push||race.launchTime<2.6}, EQUIPMENT.SG, course, FIXED_DT, snow.grip, snow.ice, snow.depth);
     race.launchTime += FIXED_DT;
     const crossing = startGateImpulseFraction("SG", prev.z, state.z, prev.x, state.x);
     if (crossing !== null) race.openStartGate(crossing, FIXED_DT);
@@ -47,21 +46,16 @@ it("runs the 42 gates of Cortina with normal controls, poles, wand and finish be
 // tuck and brake are available. An input stays held until the next decision
 // reaches the skier. This is a repeatable accessibility test, not a human trial.
 function buttonControls(interval: number, reaction: number, capKmh: number): Drive {
-  const start = { x: 0, z: 3 };
-  const finish = { x: courseCenterX(course.length, course), z: course.length };
-  let input = neutral, pending = neutral;
-  return (s, nextGate, tick) => {
-    if (tick % interval === 0) {
-      const lookSeconds = 1.25;
-      const z = s.z + Math.max(4, s.vz * lookSeconds);
-      let i = nextGate;
-      while (i < course.gates.length && z > course.gates[i].z) i++;
-      const a = course.gates[i - 1] ?? start, b = course.gates[i] ?? finish;
-      const fraction = Math.max(0, Math.min(1, (z - a.z) / (b.z - a.z)));
-      const error = a.x + fraction * (b.x - a.x) - (s.x + lookSeconds * s.vx);
-      const steer = Math.abs(error) < 2.1 ? 0 : Math.sign(error);
-      const kmh = Math.hypot(s.vx, s.vz) * 3.6;
-      pending = { steer, brake: kmh > capKmh, tuck: kmh < capKmh - 8 && steer === 0, jump: false };
+  let input=neutral,pending=neutral,remaining=0;
+  return (s,nextGate,tick)=>{
+    if(tick%interval===0){
+      const demand=raceLineControls(s,course,nextGate);
+      const change=demand.steer-.37*s.yawRate;
+      remaining+=Math.max(-1,Math.min(1,change));
+      const steer=Math.abs(remaining)>.49?Math.sign(remaining):0;
+      remaining-=steer;
+      const kmh=Math.hypot(s.vx,s.vz)*3.6;
+      pending={steer,brake:kmh>capKmh,tuck:kmh<capKmh-8&&steer===0,jump:false};
     }
     if (tick % interval === reaction) input = pending;
     return input;

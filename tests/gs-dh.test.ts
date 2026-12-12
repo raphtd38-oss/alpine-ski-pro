@@ -54,8 +54,11 @@ function drive(mode:SpeedMode,heat:Heat,cap:number,lead:number){
   const st=s.state,v=Math.max(2,st.vz),p=sample(st.z+v*lead);
   let steer:number;
   if(mode==="GS"){
-   const desiredVx=v*p.slope+3.5*(p.x-st.x-st.vx*lead);
-   steer=clamp(Math.atan2(desiredVx,v)/.63,-1,1);
+   const preview=sample(st.z+v*(lead+.05));
+   const target=Math.atan2(v*preview.slope+2*(preview.x-st.x-st.vx*(lead+.05)),v);
+   const travel=Math.atan2(st.vx,Math.max(.5,st.vz));
+   const rate=v*preview.curv/(1+preview.slope**2)+2.4*(target-.52*st.heading-.48*travel)-.65*st.yawRate;
+   steer=clamp(Math.atan(rate*SPEED_EQUIPMENT.GS.radius/Math.max(3,Math.hypot(st.vx,st.vz)))/1.07,-1,1);
   }else{
    const ay=v*v*p.curv+3.5*(p.x-st.x-st.vx*lead)+2*(v*p.slope-st.vx);
    steer=clamp(Math.atan(ay*50/Math.max(30,v*v))/1.02,-.8,.8);

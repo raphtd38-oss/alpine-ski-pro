@@ -3,7 +3,6 @@ import {
   BANNER_CRASH_THRESHOLD, BANNER_PANEL_WIDTH_M,
   detectBannerContact,
 } from "../src/game/banner-contact";
-import { gateCrashPose } from "../src/render/gate-crash-pose";
 import { PoleSimulation } from "../src/game/poles";
 import { initialState, FIXED_DT, stepPhysics } from "../src/game/physics";
 import { COURSES, EQUIPMENT } from "../src/game/course";
@@ -90,34 +89,9 @@ describe("Banner contact / passability at 30% depth", () => {
   });
 
   it("the severe impact timeline is run by 120Hz physics not render FPS", () => {
-    const s={...initialState(), gateCrashElapsed:.10, gateCrashSide:1, fallen:2.0};
+    const s={...initialState(), crashCause:"banner" as const, gateCrashElapsed:.10, gateCrashSide:1, fallen:2.0};
     stepPhysics(s,{steer:0,tuck:false,brake:false,jump:false},EQUIPMENT.SG,COURSES.SG,FIXED_DT);
     expect(s.gateCrashElapsed).toBeCloseTo(.10+FIXED_DT,6);
   });
 });
 
-describe("Original 25-bone racer gate-crash cinematic", () => {
-  it("stays inactive during normal skiing", () => {
-    const pose=gateCrashPose(-1,1);
-    expect(pose.active).toBe(false);
-    expect(pose.bodyRollDeg).toBe(0);
-  });
-
-  it("braces, tumbles sideways, slides and smoothly recovers", () => {
-    const brace=gateCrashPose(.16,1,.8);
-    const tumble=gateCrashPose(.77,1,.8);
-    const slide=gateCrashPose(1.4,1,.8);
-    const recovery=gateCrashPose(2.96,1,.8);
-    expect(brace.armBrace).toBeGreaterThan(0);
-    expect(tumble.bodyRollDeg).toBeGreaterThan(50);
-    expect(slide.skiSplayDeg).toBeGreaterThan(2);
-    expect(Math.abs(recovery.bodyRollDeg)).toBeLessThan(25);
-    expect(gateCrashPose(3.15,1).active).toBe(false);
-  });
-
-  it("mirrors left and right falls without changing collision simulation", () => {
-    const right=gateCrashPose(.9,1,.7),left=gateCrashPose(.9,-1,.7);
-    expect(right.bodyRollDeg).toBeCloseTo(-left.bodyRollDeg,7);
-    expect(right.pelvisDropM).toBeCloseTo(left.pelvisDropM,7);
-  });
-});

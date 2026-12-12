@@ -1,0 +1,11 @@
+{
+  "engine": "v24.22.3",
+  "terrain": "Cortina schematic",
+  "hz": 120,
+  "ticksPerBlock": 240,
+  "blocks": 24,
+  "warmup": 4,
+  "crashedBlocks": 0,
+  "medianMsPerStep": 0.004926541666667106,
+  "p95MsPerStep": 0.023572483333333595
+}

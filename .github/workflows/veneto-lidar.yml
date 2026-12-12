@@ -19,10 +19,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gdal-bin python3-rasterio python3-pyproj
-      - name: Verify the six source archives and mosaic native cells
-        run: /usr/bin/python3 tools/terrain/prepare-cortina-veneto.py /tmp/cortina-veneto.tif
-      - name: Align estimated course axis and export native asset
-        run: /usr/bin/python3 tools/terrain/export-cortina-veneto.py /tmp/cortina-veneto.tif
+      - name: Rebuild and verify native Veneto terrain offline
+        run: /usr/bin/python3 tools/terrain/verify-cortina-veneto.py
       - run: npm ci
       - run: npm run assets:alpine
       - run: npx vitest run tests/veneto-terrain.test.ts

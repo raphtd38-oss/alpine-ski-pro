@@ -2,15 +2,27 @@
 
 ## Reproduire le terrain
 
-Le modèle numérique de terrain (MNT) régional provient de levés LiDAR. Les six dalles couvrent un rectangle de 6 km × 4 km, le versant et la zone de dégagement à l’est de l’arrivée. La mosaïque conserve les cellules natives de 5 m, sans lissage ni décalage d’altitude. Le GeoTIFF est une référence de travail, pas encore un actif chargé par le jeu.
+Le modèle numérique de terrain (MNT) régional provient de levés LiDAR. Les six dalles couvrent un rectangle de 6 km × 4 km, le versant et la zone de dégagement à l’est de l’arrivée. La mosaïque GeoTIFF et la grille Float32 livrée au jeu conservent les 960 000 altitudes natives, espacées de 5 m en RDN2008 / Italy zone (EPSG:7795, « fuso 12 »). [Méthode de production régionale](https://asitait.serversicuro.it/atti/ASITA2024/Pdf/61.pdf#page=1)
+
+Git conserve les six ZIP originaux, les géométries des deux chemins OpenStreetMap et le GeoTIFF dans `data/terrain/cortina-veneto/`. La version distribuée contient la grille binaire, ses métadonnées et les crédits dans `public/terrain/`. Un clone neuf suffit à reproduire le terrain. Le manifeste SHA-256 couvre les onze fichiers de données et reprend les six empreintes régionales épinglées avant leur archivage. [Manifeste](../data/terrain/cortina-veneto/SHA256SUMS) · [Mentions distribuées](../public/terrain/NOTICE.txt)
+
+Pour effectuer la même vérification que GitHub Actions, utiliser Python 3 avec NumPy, rasterio, pyproj et les utilitaires GDAL. Depuis la racine du dépôt, exécuter la commande suivante.
 
 ```sh
-python3 tools/terrain/prepare-cortina-veneto.py /tmp/cortina-veneto-5m.tif
+python3 tools/terrain/verify-cortina-veneto.py
 ```
 
-Dépendances : Python 3, curl, GDAL (outils CLI). Le script vérifie les empreintes des six archives publiques et valide que la grille est complète. En mode hors ligne, passer `--archives` avec les six archives `lidar-<id>.zip`. Le jeu et les dépôts de données n’incluent pas les fichiers de travail. Référentiel horizontal en mètres : RDN2008 / Italy zone (EPSG:7795, « fuso 12 »). Le papier de l’équipe de la Région emploie explicitement ce référentiel. Ne pas attribuer EPSG:3004 aux fichiers ASCII.
+La vérification contrôle chaque empreinte, reconstruit dans un dossier temporaire puis compare, octet pour octet, les altitudes des deux GeoTIFF, de l’export frais et de la grille livrée. Elle contrôle également la projection, la transformation affine, les dimensions, le masque et les métadonnées. Seuls les calculs de projection de l’axe OSM admettent un écart numérique entre versions de PROJ/NumPy, de 1 µm sur les coordonnées et distances ou de 10⁻¹² sur la direction unitaire. Les métadonnées distribuées ont aussi leur propre empreinte exacte.
 
-Source : [DTM LiDAR 5 m](https://idt2.regione.veneto.it/nuovo-dtm-derivato-da-dati-lidar/), Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale. [Conditions de réutilisation et attribution](https://idt2.regione.veneto.it/condizioni_utilizzo_geoportale/) et [méthode de production](https://asitait.serversicuro.it/atti/ASITA2024/Pdf/61.pdf#page=1). Le [visualiseur olympique](https://idt2.regione.veneto.it/idt/webgis/viewer?webgisId=246) permet de consulter une couche distincte de 2 m, mais ne propose pas son téléchargement natif. Aucun raster de ce visualiseur ni aucune orthophoto n’est redistribué ici.
+Si un ZIP manque ou est endommagé, la vérification s’arrête en indiquant le fichier. Pour restaurer les fichiers attendus depuis le serveur officiel, choisir un nom de sortie GeoTIFF disponible et exécuter explicitement la commande ci-dessous. Le téléchargement utilise curl avec cinq tentatives au total et un délai de 300 secondes par tentative. Un ZIP de remplacement prend sa place uniquement après vérification de son empreinte. `--archives DOSSIER` permet d’utiliser un autre répertoire.
+
+```sh
+python3 tools/terrain/prepare-cortina-veneto.py /tmp/cortina-restaure.tif --fetch
+```
+
+Le MNT est distribué sous Italian Open Data License 2.0 avec la mention « Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale ». La source est le produit téléchargeable DTM LiDAR 5 m. Le visualiseur olympique présente une couche de 2 m distincte. [Produit régional](https://idt2.regione.veneto.it/nuovo-dtm-derivato-da-dati-lidar/) · [Conditions régionales](https://idt2.regione.veneto.it/condizioni_utilizzo_geoportale/) · [IODL 2.0](https://www.dati.gov.it/content/italian-open-data-license-v20) · [Visualiseur olympique](https://idt2.regione.veneto.it/idt/webgis/viewer?webgisId=246)
+
+Les extraits XML des chemins 99343082 et 243086802 (version 13 des deux chemins) conservent les identifiants, les versions et l’ordre des nœuds ainsi que leurs coordonnées d’origine. Ces extraits et l’axe dérivé sont distribués sous ODbL 1.0, © les contributeurs d’OpenStreetMap. [Schuss](https://www.openstreetmap.org/way/99343082) · [Stratofana](https://www.openstreetmap.org/way/243086802) · [Conditions OSM](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
 
 ## Vérifier l’alignement
 

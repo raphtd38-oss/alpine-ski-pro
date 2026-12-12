@@ -1,0 +1,19 @@
+{
+  "loadMs": 9251,
+  "viewport": [
+    960,
+    720
+  ],
+  "quality": "low",
+  "terrain": "Veneto",
+  "frames": 32,
+  "medianMs": 510.0999999977648,
+  "p95Ms": 1013.8000000007451,
+  "averageMs": 563.9937500000233,
+  "drawCalls": 170,
+  "primitives": 230710,
+  "allocatedBytes": 705431104,
+  "scale": 1,
+  "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "errors": []
+}

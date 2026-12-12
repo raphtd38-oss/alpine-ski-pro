@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='utf-8'?>
+<osm version="0.6" copyright="OpenStreetMap and contributors" attribution="http://www.openstreetmap.org/copyright" license="http://opendatacommons.org/licenses/odbl/1-0/">
+  <node id="376724511" lat="46.5365764" lon="12.0791931" version="6" />
+  <node id="376731733" lat="46.5369158" lon="12.0816907" version="5" />
+  <node id="376738667" lat="46.5367591" lon="12.0811776" version="5" />
+  <node id="1149096243" lat="46.5370307" lon="12.0830610" version="4" />
+  <node id="1149096317" lat="46.5372732" lon="12.0841947" version="3" />
+  <node id="1372421020" lat="46.5374454" lon="12.0848935" version="1" />
+  <node id="6993608065" lat="46.5376810" lon="12.0849400" version="1" />
+  <node id="7218839478" lat="46.5364633" lon="12.0797469" version="2" />
+  <node id="10710756684" lat="46.5364379" lon="12.0802071" version="1" />
+  <node id="10710756685" lat="46.5369424" lon="12.0821320" version="1" />
+  <node id="10710756686" lat="46.5373579" lon="12.0846382" version="1" />
+  <node id="10724208783" lat="46.5365630" lon="12.0808405" version="1" />
+  <node id="10724208784" lat="46.5364577" lon="12.0805846" version="1" />
+  <node id="10724208785" lat="46.5368374" lon="12.0813782" version="1" />
+  <node id="13544092278" lat="46.5373064" lon="12.0843687" version="1" />
+  <way id="99343082" version="13" timestamp="2026-04-13T10:48:33Z">
+    <nd ref="376724511" />
+    <nd ref="7218839478" />
+    <nd ref="10710756684" />
+    <nd ref="10724208784" />
+    <nd ref="10724208783" />
+    <nd ref="376738667" />
+    <nd ref="10724208785" />
+    <nd ref="376731733" />
+    <nd ref="10710756685" />
+    <nd ref="1149096243" />
+    <nd ref="1149096317" />
+    <nd ref="13544092278" />
+    <nd ref="10710756686" />
+    <nd ref="1372421020" />
+    <nd ref="6993608065" />
+  </way>
+</osm>
