@@ -24,7 +24,16 @@ export interface Course<D extends string = Discipline> {
   length: number;
   grade: number;
   width: number;
+  /** Measured piste envelope: net distance from the centre line on each side,
+   * sampled every `step` metres of station from `start`. Absent: width/2. */
+  corridor?: CourseCorridor;
   gates: Gate[];
+}
+export interface CourseCorridor {
+  start: number;
+  step: number;
+  left: number[];
+  right: number[];
 }
 export interface Equipment<D extends string = Discipline> {
   id: D;

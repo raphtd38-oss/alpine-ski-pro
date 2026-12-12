@@ -1,0 +1,178 @@
+import type { CourseCorridor, Gate } from "./types";
+import { raceSpline } from "./race-spline";
+import { gateSpacing } from "./course-v4";
+
+/** Super-G course setting on the measured Olympia delle Tofane terrain.
+ *
+ * Reference race: women's Olympic Super-G, Cortina, 12 Feb 2026 (FIS codex
+ * 5183): 43 gates, 39 direction changes, 2105 m, 2195 -> 1560 m.
+ * FIS rules used (ICR Super-G, via secondary sources, see docs/JALON2_CORTINA.md):
+ * open gates 6-8 m wide, at least 25 m between the turning poles of two
+ * successive gates. Gate coordinates are NOT the surveyed 2026 set: they are
+ * set by the method below on the real LiDAR relief and forest corridor.
+ *
+ * Method, as a course setter would:
+ * - a "glide line" follows the measured piste (OSM axis smoothed over 50 m of
+ *   arc length, kept 12 m inside the nets measured on the forest edges);
+ * - gates are spaced by equal TIME at the expected race speed (about 2 s,
+ *   as in the 2026 race: 83.4 s for 43 gates), i.e. longer where it is fast;
+ * - gates alternate around the line; the amplitude is the largest that keeps
+ *   the apex lateral acceleration within a budget (1.1 g, more open when
+ *   fast), minus what a bend of the piste itself already demands;
+ * - the steep Schuss is set almost straight, as on the real course;
+ * - the first and last gates and the flattest gate of each half do not
+ *   change direction: 43 gates - 4 = 39 direction changes.
+ */
+export const CORTINA_SG_SET = {
+  gates: 43,
+  directionChanges: 39,
+  firstGateM: 52,       // 3D distance from the start wand along the glide line
+  lastGateBeforeFinishM: 36,
+  /** Lateral acceleration a setter asks for at the apex (1.1 g), about 60 %
+   * of the 1.78 g steady SG turn measured in docs/STABILISATION_JALON1.md. */
+  apexAccelerationMS2: 11,
+  minAmplitudeM: 3.5,
+  maxAmplitudeM: 8,
+  /** The Tofane Schuss (60-75 %, between rock walls) is set almost straight. */
+  schussGrade: .5,
+  schussAmplitudeM: 2,
+  netClearanceM: 5,     // outer pole to safety net
+  minTurningPoleGapM: 25,
+} as const;
+
+/** Race speed along the piste: gravity, snow friction with turning losses
+ * (mu 0.08) and drag at 2000 m (rho 1.0 kg/m3, CdA 0.35 m2, 75 kg), matched
+ * to the simulated skier (95-115 km/h on the lower piste). Times the gates. */
+export function glideSpeed(drops: readonly { ds: number; dh: number }[], v0 = 4) {
+  const g = 9.81, mu = .08, k = .5 * 1.0 * .35 / 75;
+  let v2 = v0 * v0;
+  return drops.map(({ ds, dh }) => {
+    v2 = Math.max(16, v2 + 2 * (g * dh - mu * g * ds - k * v2 * ds));
+    return Math.sqrt(Math.min(v2, 36 * 36));
+  });
+}
+
+type Terrain = { finishZ: number; center(z: number): number; height(x: number, z: number): number };
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+
+export function halfWidthAt(corridor: CourseCorridor | undefined, z: number, side: number, fallback = 36) {
+  if (!corridor) return fallback;
+  const values = side < 0 ? corridor.left : corridor.right;
+  const u = clamp((z - corridor.start) / corridor.step, 0, values.length - 1.000001);
+  const i = Math.floor(u), t = u - i;
+  return values[i] * (1 - t) + values[i + 1] * t;
+}
+
+/** Smoothed piste line: Gaussian over 50 m of ARC LENGTH (a traverse moves
+ * little in z), kept 12 m inside the nets; start and finish on the axis. */
+export function glideLine(terrain: Terrain, corridor?: CourseCorridor) {
+  const end = terrain.finishZ;
+  const raw: { z: number; x: number; s: number }[] = [];
+  for (let z = -60; z <= end + 60 + 1e-6; z += 1) {
+    const x = terrain.center(clamp(z, 0, end)), p = raw.at(-1);
+    raw.push({ z, x, s: p ? p.s + Math.hypot(z - p.z, x - p.x) : 0 });
+  }
+  const sigma = 50, smooth = raw.map(p => {
+    let sz = 0, sx = 0, w = 0;
+    for (let j = 0; j < raw.length; j++) {
+      const d = raw[j].s - p.s;
+      if (Math.abs(d) > 3 * sigma) continue;
+      const k = Math.exp(-(d * d) / (2 * sigma * sigma)); sz += raw[j].z * k; sx += raw[j].x * k; w += k;
+    }
+    return { z: sz / w, x: sx / w };
+  });
+  const step = 2, xs: number[] = [];
+  for (let z = 0, j = 1; z <= end + 1e-6; z += step) {
+    while (j < smooth.length - 1 && smooth[j].z < z) j++;
+    const a = smooth[j - 1], b = smooth[j], t = clamp((z - a.z) / Math.max(1e-9, b.z - a.z), 0, 1);
+    let x = a.x + (b.x - a.x) * t;
+    const centre = terrain.center(z), m = Math.hypot(1, (terrain.center(z + 1) - terrain.center(z - 1)) / 2);
+    const lo = centre - (halfWidthAt(corridor, z, -1) - 12) * m, hi = centre + (halfWidthAt(corridor, z, 1) - 12) * m;
+    x = clamp(x, Math.min(lo, centre), Math.max(hi, centre));
+    // Start and finish stay on the measured axis (start wand and finish beam).
+    const f = clamp(Math.min(z / 40, (end - z) / 40), 0, 1), k = f * f * (3 - 2 * f);
+    xs.push(centre * (1 - k) + x * k);
+  }
+  return (z: number) => {
+    const u = clamp(z / step, 0, xs.length - 1.000001), i = Math.floor(u), t = u - i;
+    return xs[i] * (1 - t) + xs[i + 1] * t;
+  };
+}
+
+export function buildCortinaSuperG(terrain: Terrain, corridor?: CourseCorridor): Gate[] {
+  const S = CORTINA_SG_SET, end = terrain.finishZ, line = glideLine(terrain, corridor);
+  // 3D arc length of the glide line.
+  const samples: { z: number; x: number; h: number; s: number; grade: number }[] = [];
+  for (let z = 0; z <= end + 1e-6; z += 2) {
+    const x = line(z), h = terrain.height(x, z), p = samples.at(-1);
+    samples.push({ z, x, h, s: p ? p.s + Math.hypot(z - p.z, x - p.x, h - p.h) : 0, grade: 0 });
+  }
+  for (let i = 0; i < samples.length; i++) {
+    // Fall-line grade of the piste over +/-20 m, positive downhill.
+    const a = samples[Math.max(0, i - 10)], b = samples[Math.min(samples.length - 1, i + 10)];
+    samples[i].grade = Math.max(0, (a.h - b.h) / Math.max(1, Math.hypot(b.z - a.z, b.x - a.x)));
+  }
+  const at = (s: number) => {
+    let i = samples.findIndex(p => p.s >= s);
+    if (i <= 0) i = i < 0 ? samples.length - 1 : 1;
+    const a = samples[i - 1], b = samples[i], t = clamp((s - a.s) / Math.max(1e-9, b.s - a.s), 0, 1);
+    return { z: a.z + (b.z - a.z) * t, x: a.x + (b.x - a.x) * t, grade: a.grade + (b.grade - a.grade) * t };
+  };
+  const total = samples.at(-1)!.s, first = S.firstGateM, last = total - S.lastGateBeforeFinishM;
+  if (last - first < (S.gates - 1) * S.minTurningPoleGapM * 1.4)
+    throw new Error("Course too short for a 43-gate Super-G");
+  const speed = glideSpeed(samples.map((p, i) => i ? { ds: p.s - samples[i - 1].s, dh: samples[i - 1].h - p.h } : { ds: 0, dh: 0 }));
+  const speedAt = (s: number) => speed[Math.max(0, samples.findIndex(p => p.s >= s))] ?? speed.at(-1)!;
+  // Equal TIME between gates (about 2 s in the 2026 race: 83.4 s / 43),
+  // i.e. distance proportional to speed; normalised to exactly 42 intervals.
+  const fine = 2000, cumulative = [0];
+  for (let k = 1; k <= fine; k++) {
+    const s = first + (last - first) * (k - .5) / fine;
+    // Below 22 m/s (start acceleration) spacing keeps its 22 m/s value, so
+    // the first turning poles stay well beyond the FIS 25 m minimum.
+    cumulative.push(cumulative[k - 1] + 1 / Math.max(22, speedAt(s)));
+  }
+  const stations = Array.from({ length: S.gates }, (_, id) => {
+    const target = cumulative[fine] * id / (S.gates - 1);
+    const k = cumulative.findIndex(c => c >= target - 1e-9);
+    return first + (last - first) * Math.max(0, k) / fine;
+  });
+  // Two gliding (non-turning) gates: the flattest stations of each half.
+  const flatIn = (a: number, b: number) => {
+    let best = a, score = Infinity;
+    for (let id = a; id <= b; id++) { const g = at(stations[id]).grade; if (g < score) { score = g; best = id; } }
+    return best;
+  };
+  const half = Math.floor(S.gates / 2);
+  const flow = new Set([0, S.gates - 1, flatIn(4, half - 2), flatIn(half + 2, S.gates - 5)]);
+  const gates: Gate[] = stations.map((s, id) => {
+    const p = at(s), width = 7 + .5 * Math.sin(id * .83);
+    // Even ids turn around a pole on +x (see turningPole): the gate opens on -x.
+    const side = id % 2 === 0 ? -1 : 1;
+    // Sinusoidal line through the gates: a = A (pi / d)^2 v^2 at the apex.
+    const d = (stations[Math.min(S.gates - 1, id + 1)] - stations[Math.max(0, id - 1)]) / 2, v = speedAt(s);
+    // A bend of the piste itself already uses part of the lateral budget.
+    const m1 = (line(p.z + 6) - line(p.z - 6)) / 12, m2 = (line(p.z + 6) - 2 * line(p.z) + line(p.z - 6)) / 36;
+    const bend = Math.abs(m2) / Math.pow(1 + m1 * m1, 1.5);
+    // Faster sections are set more open (11 m/s2 up to 24 m/s, 7 m/s2 at 32 m/s).
+    const apex = clamp(S.apexAccelerationMS2 - .5 * (v - 24), 7, S.apexAccelerationMS2);
+    const budget = Math.max(0, apex - v * v * bend);
+    const ceiling = p.grade > S.schussGrade ? S.schussAmplitudeM : S.maxAmplitudeM;
+    let amplitude = flow.has(id) ? 0 : clamp(budget * d * d / (Math.PI * Math.PI * v * v), budget < 3 ? 0 : Math.min(ceiling, S.minAmplitudeM), ceiling);
+    // Offsets are perpendicular to the piste, not along x: in a traverse
+    // the piste runs almost across the start-finish chord.
+    const m = (line(p.z + 2) - line(p.z - 2)) / 4, norm = Math.hypot(1, m);
+    const centre = terrain.center(p.z), axisSlope = (terrain.center(p.z + 2) - terrain.center(p.z - 2)) / 4;
+    const room = halfWidthAt(corridor, p.z, side) - S.netClearanceM - width / 2;
+    const glideOffset = (p.x - centre) / Math.hypot(1, axisSlope); // perpendicular, signed
+    if (side * glideOffset + amplitude > room) amplitude = Math.max(0, room - side * glideOffset);
+    return { id, x: p.x + side * amplitude / norm, z: p.z - side * amplitude * m / norm, width, turning: !flow.has(id), estimated: true };
+  });
+  for (let i = 1; i < gates.length; i++)
+    if (gates[i].z <= gates[i - 1].z + 8) throw new Error(`Cortina SG: gates ${i - 1} and ${i} overlap in station`);
+  const oriented = gates.map(g => ({ ...g, heading: Math.atan(raceSpline(gates, end, g.z).slope) }));
+  // FIS: at least 25 m between the turning poles of successive gates.
+  const tight = gateSpacing(oriented).find(g => g.turningPoleDistanceM !== null && g.turningPoleDistanceM < S.minTurningPoleGapM);
+  if (tight) throw new Error(`Cortina SG: turning poles of gate ${tight.gate} closer than ${S.minTurningPoleGapM} m`);
+  return oriented;
+}

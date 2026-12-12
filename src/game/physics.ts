@@ -6,7 +6,7 @@ import {
   type Course,
   type Equipment,
 } from "./types";
-import { gradient, terrainHeight, courseCenterX } from "./course";
+import { gradient, terrainHeight, courseCenterX, courseNetX } from "./course";
 import { stepAthlete, stepFallenAthlete } from "./athlete/dynamics";
 import { ATHLETE_MASS } from "./athlete/anatomy";
 import { SKI_SYSTEM_MASS } from "./athlete/ski";
@@ -93,7 +93,7 @@ export function stepPhysics(
     s.x += s.vx*dt; s.z += s.vz*dt;
     // The racing branch used to bypass ALL safety nets after the first fall.
     // Keep the sliding body within the same curved piste envelope.
-    const centre=courseCenterX(s.z,c),bound=Math.max(.5,c.width/2-.7);
+    const centre=courseCenterX(s.z,c),bound=Math.max(.5,courseNetX(s.z,s.x-centre,c)-.7);
     if(Math.abs(s.x-centre)>bound){
       const side=Math.sign(s.x-centre)||1;
       const slope=(courseCenterX(s.z+.5,c)-courseCenterX(s.z-.5,c));
@@ -145,14 +145,14 @@ export function stepPhysics(
   // removes penetration over time even if a test starts across the boundary.
   const centre = courseCenterX(s.z, c);
   const side = Math.sign(s.x - centre);
-  const penetration = Math.abs(s.x - centre) - (c.width / 2 - .7);
+  const penetration = Math.abs(s.x - centre) - (courseNetX(s.z, side, c) - .7);
   if (penetration > 0) {
     const slope = courseCenterX(s.z + .5, c) - courseCenterX(s.z - .5, c);
     const scale = 1 / Math.hypot(1, slope);
     const nx = side * scale, nz = -side * slope * scale;
     const into = s.vx * nx + s.vz * nz;
     const impulse = Math.max(0, 1.30 * into) + Math.min(20, penetration * 46) * dt;
-    const startGap = side * (entryX - courseCenterX(entryZ, c)) - (c.width / 2 - .7);
+    const startGap = side * (entryX - courseCenterX(entryZ, c)) - (courseNetX(entryZ, side, c) - .7);
     const remaining = dt * clamp(penetration / Math.max(1e-8, penetration - startGap), 0, 1);
     // Finish the fraction AFTER impact at the outgoing velocity.
     s.x -= impulse * nx * remaining;

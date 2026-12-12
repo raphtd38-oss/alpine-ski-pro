@@ -1,6 +1,6 @@
 import { raceSpline } from "./race-spline";
 import type { Course } from "./types";
-import { courseCenterX } from "./course";
+import { courseCenterX, courseNetX } from "./course";
 
 /** Piecewise cubic Hermite interpolation follows the center of each gate while
  * maintaining a smooth tangent on either side of gate crossings.
@@ -25,6 +25,6 @@ export function trainingLineX(course: Course, z: number): number {
     (-2 * u ** 3 + 3 * u ** 2) * b.x +
     (u ** 3 - u ** 2) * length * m1;
   const centre = courseCenterX(target, course);
-  return Math.max(centre - course.width / 2 + 1.5,
-    Math.min(centre + course.width / 2 - 1.5, x));
+  return Math.max(centre - courseNetX(target, -1, course) + 1.5,
+    Math.min(centre + courseNetX(target, 1, course) - 1.5, x));
 }

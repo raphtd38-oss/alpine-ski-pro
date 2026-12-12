@@ -23,3 +23,20 @@ Sources réutilisables, empreintes et procédure de reconstruction du dépôt
 data/terrain/cortina-veneto/
 docs/CORTINA_TERRAIN_REFERENCE.md
 https://github.com/raphtd38-oss/alpine-ski-pro/pull/93/files
+
+Environs de Cortina (cortina-context.bin / .json, cortina-landcover.u8)
+Relief régional 36 x 36 km, maille 50 m : Mapzen / AWS Terrain Tiles (Terrarium),
+EU-DEM et SRTM. Produced using Copernicus data and information funded by the
+European Union - EU-DEM layers. Aux nœuds du rectangle LiDAR, les altitudes sont
+celles du DTM Veneto ci-dessus.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+Couverture du sol (forêt, prairies, roche, bâti) : ESA WorldCover 10 m 2021 v200.
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021)
+processed by ESA WorldCover consortium. CC BY 4.0.
+https://esa-worldcover.org/
+https://creativecommons.org/licenses/by/4.0/
+
+Procédure : tools/terrain/export-cortina-context.py ; empreintes des sources et
+des sorties : data/terrain/cortina-context/.

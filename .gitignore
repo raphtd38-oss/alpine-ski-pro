@@ -14,4 +14,8 @@ public/terrain/*
 !public/terrain/cortina-veneto.f32
 !public/terrain/cortina-veneto.json
 !public/terrain/NOTICE.txt
+!public/terrain/cortina-context.bin
+!public/terrain/cortina-context.json
+!public/terrain/cortina-landcover.u8
 __pycache__/
+.cache/

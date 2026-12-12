@@ -1,4 +1,4 @@
-import { buildV4Gates, groomV4Raster } from "./course-v4";
+import { groomV4Raster } from "./course-v4";
 /** Native 5 m terrain: one triangular surface for drawing and contact.
  * Coordinates are metres, rigidly rotated from EPSG:7795 (no length scaling).
  * The OSM axis is a piste proxy, not the Olympic survey. */
@@ -166,9 +166,4 @@ export async function loadVenetoTerrain(base: URL): Promise<VenetoTerrain> {
   }
   active=candidate;
   return candidate;
-}
-
-/** Reconstructed race setting, not surveyed Olympic gate coordinates. */
-export function estimatedVenetoGates(terrain: VenetoTerrain) {
-  return buildV4Gates(terrain);
 }

@@ -40,11 +40,17 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
       const prev=gates[k-1],next=gates[k+1];
       const reversal=prev&&next?Math.abs(Math.atan2(g.x-prev.x,g.z-prev.z)-Math.atan2(next.x-g.x,next.z-g.z)):0;
       const maxOffset=g.width*(g.width<=8&&reversal>1.35?.13:.34);
+      // Narrow open gates: keep at least 0.38 w (2.5-3 m) from the turning
+      // pole (local +x for even ids, see turningPole), so the line never
+      // grazes the panel; the full margin stays available on the open side.
+      const inward=g.width<=8&&g.turning!==false?Math.min(maxOffset,g.width*.12):maxOffset;
+      const towardPole=g.id%2===0?1:-1;
       const old=offsets[k];
       let best=old,bestCost=Infinity;
       const set=(offset:number)=>{points[i]={x:g.x+Math.cos(heading)*offset,z:g.z-Math.sin(heading)*offset};};
       for(let j=-8;j<=8;j++){
         const offset=j*maxOffset/8;
+        if(offset*towardPole>inward)continue;
         set(offset);
         const cost=localCost(i)+.004*(offset/maxOffset)**2;
         if(cost<bestCost){bestCost=cost;best=offset;}
