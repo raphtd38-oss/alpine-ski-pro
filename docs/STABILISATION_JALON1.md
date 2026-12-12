@@ -123,7 +123,7 @@ Lecture :
 |---|---|---|
 | `npm test` | 279 / 298 | **286 / 299** (dont le nouveau banc) |
 | `npm run build` | réussi | réussi |
-| `npm run test:e2e` (local) | 12 / 23 | voir la PR |
+| `npm run test:e2e` (local) | 12 / 23 | **22 / 23** (7 tests propres au LiDAR ignorés hors `VENETO_LIDAR=1`) |
 
 Les **13 échecs unitaires restants échouaient tous déjà avant** : aucun test qui passait n'échoue désormais.
 
@@ -139,6 +139,17 @@ Toutes les manches de Super-G, discipline prioritaire, passent :
 - les 5 profils à boutons ;
 - neige ;
 - collision sur la descente complète.
+
+## 4 bis. Captures avant / après
+
+Dans `docs/captures/jalon1/avant` et `docs/captures/jalon1/apres` : mêmes scènes, même pilote, même graine. Les valeurs relevées sont dans `values.json`. Le script de capture pilote le jeu par `window.__ski` (serveur de développement).
+
+| Scène | Avant | Après |
+|---|---|---|
+| Départ, avant le GO | z = 3,00 m, tibias 0,88 m derrière le portillon | z = 3,83 m, tibias contre le portillon |
+| GO + 0,92 s | portillon fermé, chrono non lancé (« TOP ») | portillon ouvert à 0,553 s, chrono lancé |
+| Schuss, 96 km/h | skieur à 15 % de la hauteur de l'image | skieur à environ 25 % |
+| Porte 7, 57 km/h | porte passée, 0 manquée | porte passée, 0 manquée |
 
 ## 5. Références
 
