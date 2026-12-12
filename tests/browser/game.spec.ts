@@ -14,12 +14,11 @@ test("renders the Super-G, responds to keys, pauses, restarts and changes suit",
   await page.goto("/?quality=low");
   await expect(page.locator("#loading")).toHaveCount(0, { timeout: 45000 });
   const athlete = await page.evaluate(() => (window as any).__ski.getState());
-  expect(athlete.athleteBones).toBeGreaterThanOrEqual(17);
-  expect(athlete.athleteSeamless).toBe(true);
-  expect(athlete.athleteVariant).toBe("mobile");
+  expect(athlete.athleteBones).toBe(83);
+  expect(athlete.athleteVariant).toBe("HM08");
   expect(athlete.athleteHasAttachedSkis).toBe(true);
-  expect(athlete.athleteSurfaces).toBeGreaterThanOrEqual(110);
-  expect(athlete.athleteSurfaces).toBeGreaterThanOrEqual(40);
+  const model=await page.evaluate(()=>(window as any).__ski.athleteModelDetails());
+  expect(model.equipment).toEqual({skis:2,poles:2,boots:2,bindings:2});
   expect(athlete.flexiblePoleTips).toBe(84);
   expect(athlete.course).toBe("SG");
   await expect(page.locator("#course-name")).toContainText("Cortina");

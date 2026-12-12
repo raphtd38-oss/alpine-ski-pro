@@ -93,5 +93,5 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
       cap=Math.min(cap,Math.sqrt(limit*limit+2*3.5*d));
     }
   }
-  return { steer, tuck: speed < cap && Math.abs(steer) < .65, brake: speed > cap + .6 && Math.abs(steer) < .8, jump: false };
+  return { steer, push:Math.hypot(s.vx,s.vz)<4.5, tuck: speed < cap && Math.abs(steer) < .65, brake: speed > cap + .6 && Math.abs(steer) < .8, jump: false };
 }

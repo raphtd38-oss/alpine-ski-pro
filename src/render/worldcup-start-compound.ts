@@ -42,6 +42,7 @@ export class WorldCupStartCompound {
   private updatePhysio?: (startPhase:number|undefined)=>void;
   private anim=0;
   private waiting?: {athlete:Athlete; frame:Frame};
+  waitingSkiClearances() { return this.waiting?.athlete.skiClearances(this.course)??[]; }
   private lastClock="";
   readonly stats={widthM:8.1,depthM:4.45,waitingRacers:0,
     coaches:0,officials:0,liveClocks:0,animatedRacers:0,

@@ -26,3 +26,23 @@ test("real rendered feet follow flight, first contact and compression", async({p
   expect(compressed.s.suspension).toBeGreaterThan(air.s.suspension);
   await page.screenshot({path:info.outputPath("compression.jpg"),type:"jpeg"});
 });
+
+test("the released body and both retained boots stay connected through a side fall",async({page})=>{
+  await page.goto("/?terrain=veneto&quality=low&renderer=webgl2");
+  await expect(page.locator("#loading")).toHaveCount(0,{timeout:90000});
+  await page.evaluate(()=>{
+    const a=(window as any).__ski;
+    a.start(true,true);a.freezeSimulation(true);a.prepareCollisionScenario(.6,21);
+    for(let i=0;i<130&&!a.getState().crashCause;i++)a.step(1,{steer:0,tuck:false,brake:false,jump:false});
+  });
+  for(const steps of [12,35,53,60,90]) {
+    await page.evaluate(n=>(window as any).__ski.step(n,{steer:0,tuck:false,brake:false,jump:false}),steps);
+    await waitForGameFrame(page);
+    const {d,cause}=await page.evaluate(()=>{
+      const a=(window as any).__ski;return {d:a.getAthletePose(),cause:a.getState().crashCause};
+    });
+    expect(cause).toBe("banner");
+    expect(d.segmentErrorM).toBeLessThan(.0005);
+    expect(Math.max(d.leftAnkleTargetErrorM,d.rightAnkleTargetErrorM)).toBeLessThan(.003);
+  }
+});

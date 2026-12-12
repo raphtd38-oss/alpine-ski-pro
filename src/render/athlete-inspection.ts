@@ -1,8 +1,19 @@
 import { Color, Vec3 } from "playcanvas";
-import type { Frame,SkierState } from "../game/types";
+import type { Course,Frame,SkierState } from "../game/types";
+import { terrainHeight } from "../game/course";
 import type { Renderer } from "./engine";
 import { JOINT,RAD } from "../game/athlete/anatomy";
 import { FIXED_DT } from "../game/physics";
+
+/** Lift the observer on an uphill orbit until the sight line clears the snow. */
+export function inspectionCamera(focus:Vec3,x:number,y:number,z:number,course:Course) {
+  for(let i=1;i<=8;i++) {
+    const t=i/8;
+    const floor=terrainHeight(focus.x+(x-focus.x)*t,focus.z+(z-focus.z)*t,course);
+    y=Math.max(y,focus.y+(floor+.055-focus.y)/t);
+  }
+  return new Vec3(x,y,z);
+}
 
 /** Opt-in inspection of the same actor and fixed-step race as the player sees. */
 export class AthleteInspection {
@@ -83,8 +94,8 @@ export class AthleteInspection {
       const yaw = f.heading + Number(this.yaw.value) * Math.PI / 180;
       const pitch = Number(this.pitch.value) * Math.PI / 180;
       const target = pelvis.clone().lerp(pelvis, j.Head.getPosition(), distance < 1.5 ? .91 : .32);
-      renderer.camera.setPosition(target.x + Math.sin(yaw) * Math.cos(pitch) * distance,
-        target.y + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * Math.cos(pitch) * distance);
+      renderer.camera.setPosition(inspectionCamera(target,target.x + Math.sin(yaw) * Math.cos(pitch) * distance,
+        target.y + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * Math.cos(pitch) * distance,renderer.world.course));
       renderer.camera.lookAt(target);
       renderer.camera.camera!.fov = 39;
       athlete.root.enabled = true;
@@ -143,7 +154,7 @@ export class AthleteInspection {
     if(state?.mechanics) {
       const m=state.mechanics,skis=[m.skis[1],m.skis[0]];
       const pair=(get:(ski:typeof skis[number])=>number,precision=0)=>skis.map(k=>get(k).toFixed(precision)).join(" / ");
-      text+="\nCarres "+pair(k=>k.roll.angle/RAD)+"° · Flex "+pair(k=>1000*k.bend,1)+" mm";
+      text+="\nCarres "+pair(k=>(k.roll.angle-k.neutralRoll)/RAD)+"° · Flex "+pair(k=>1000*k.bend,1)+" mm";
       text+="\nGenoux "+pair(k=>k.kneeTorque)+" N·m · Bâtons "+pair(k=>k.poleForce)+" N";
       text+="\nTendon rotulien "+pair(k=>k.tendonForce)+" N · Allongement "+pair(k=>1000*k.tendonStretch,1)+" mm";
       text+="\nAccél. tang. "+m.speedChange.toFixed(1)+" · lat. "+state.lateralAcceleration.toFixed(1)+" m/s²";

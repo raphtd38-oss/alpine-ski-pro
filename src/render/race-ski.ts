@@ -1,6 +1,9 @@
 import * as pc from "playcanvas";
 import { meshEntity } from "./geometry";
 import { sectionHeight, sectionRoll, skiWidth, type RaceEquipment } from "../game/athlete/ski";
+import { terrainHeight } from "../game/course";
+import type { Course } from "../game/types";
+import type { PhysicsDiscipline } from "../game/discipline-physics";
 
 /** Closed section. Positions deform around the boot plate with the same basis
  * as the force samples. Vertex colours separate graphite, edge and topsheet. */
@@ -60,5 +63,18 @@ export class RaceSki {
     this.mesh.setPositions(this.positions);
     this.mesh.setNormals(pc.calculateNormals(this.positions,this.indices));
     this.mesh.update(pc.PRIMITIVE_TRIANGLES);
+  }
+
+  minimumClearance(mount:pc.Entity,course:Course<PhysicsDiscipline>) {
+    const transform=mount.getWorldTransform(),point=new pc.Vec3();
+    let minimum=Infinity;
+    for(let row=0;row<this.positions.length;row+=this.rowSize) {
+      for(const i of [row,row+3]) {
+        point.set(this.positions[i],this.positions[i+1],this.positions[i+2]);
+        transform.transformPoint(point,point);
+        minimum=Math.min(minimum,point.y-terrainHeight(point.x,point.z,course));
+      }
+    }
+    return minimum;
   }
 }

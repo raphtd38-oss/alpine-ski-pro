@@ -56,7 +56,7 @@ export function kneeMomentArm(angle: number, length: number) {
   return Math.max(.035, THIGH * SHANK * Math.sin(angle) / Math.max(.15,length));
 }
 export interface LimbSample {
-  heave: number; pitch: number; bend: number; twist: number; cuff: number;
+  heave: number; pitch: number; roll?:number; bend: number; twist: number; cuff: number;
   shoulder: number; elbow: number; pronation: number; pole: number;
 }
 export interface AthleteSample {
@@ -67,7 +67,7 @@ export function interpolateAthlete(a: AthleteSample | undefined, b: AthleteSampl
   if (!a || !b) return a ?? b;
   const mix = (x:number,y:number) => x + (y-x)*t;
   function limb(x:LimbSample,y:LimbSample):LimbSample {
-    return {heave:mix(x.heave,y.heave), pitch:mix(x.pitch,y.pitch), bend:mix(x.bend,y.bend),
+    return {heave:mix(x.heave,y.heave), roll:x.roll===undefined||y.roll===undefined?x.roll??y.roll:mix(x.roll,y.roll),pitch:mix(x.pitch,y.pitch), bend:mix(x.bend,y.bend),
       twist:mix(x.twist,y.twist), cuff:mix(x.cuff,y.cuff), shoulder:mix(x.shoulder,y.shoulder),
       elbow:mix(x.elbow,y.elbow), pronation:mix(x.pronation,y.pronation), pole:mix(x.pole,y.pole)};
   }

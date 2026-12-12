@@ -23,7 +23,7 @@ describe("collision false-positive regression — full schematic Cortina course"
       // Exact same opening/crest protocol as the established browser regression.
       if(!crestFlight&&s.z>240&&s.z<355)control={...control,tuck:true,brake:false};
       const snow=sampleSnowSurface(s.x,s.z,c,"clear");
-      stepPhysics(s,{...control,push:race.launchTime<2.6},EQUIPMENT.SG,c,FIXED_DT,snow.grip,snow.ice,snow.depth);
+      stepPhysics(s,{...control,push:control.push||race.launchTime<2.6},EQUIPMENT.SG,c,FIXED_DT,snow.grip,snow.ice,snow.depth);
       race.launchTime+=FIXED_DT;
       const impulse=startGateImpulseFraction(c.id,before.z,s.z,before.x,s.x);
       if(impulse!==null&&!race.startGateOpened)race.openStartGate(impulse,FIXED_DT);

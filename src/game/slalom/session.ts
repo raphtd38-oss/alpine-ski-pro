@@ -1,17 +1,11 @@
 import { initialState, FIXED_DT, stepPhysics } from "../physics";
+import { skiFootprint } from "../athlete/ski";
 import type { Controls, SkierState } from "../types";
 import { buildPlanai, makeSlalomCourse, SL_EQUIPMENT, PLANAI_LENGTH, type Run, type Point } from "./planai";
 import { SlalomGateJudge, newSlalomPole, poleImpulse, stepSlalomPole, crossing, type SkiTips, type GateVerdict } from "./gates";
 const clamp = (n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
-/** Kinematic contact proxies: not yet sampled from the animated rig.
- * Feet and both leading ski tips are swept through each gate line. */
 export function skiTips(s:SkierState): SkiTips {
-  const offset=(side:number,forward:number,yaw:number)=>({
-    x:s.x+side*Math.cos(s.heading)+forward*Math.sin(yaw),
-    z:s.z-side*Math.sin(s.heading)+forward*Math.cos(yaw),
-  });
-  return {feet:offset(0,0,s.heading),left:offset(-.15,.78,s.skiYawLeft),
-    right:offset(.15,.78,s.skiYawRight)};
+  return skiFootprint(s,SL_EQUIPMENT.length);
 }
 function distanceToSegment(p:Point,a:Point,b:Point) {
   const dx=b.x-a.x,dz=b.z-a.z;

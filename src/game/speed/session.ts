@@ -1,5 +1,6 @@
 import { initialState,FIXED_DT,stepPhysics } from "../physics";
-import { clamp,type Controls,type SkierState } from "../types";
+import { skiFootprint } from "../athlete/ski";
+import { clamp,type Controls } from "../types";
 import { gateWorld } from "../gate-frame";
 import { detectBannerContact } from "../banner-contact";
 import { beginMajorCrash,crashSettled,CRASH_MAX_SECONDS } from "../crash";
@@ -7,10 +8,6 @@ import { SlalomGateJudge,newSlalomPole,poleImpulse,stepSlalomPole,crossing,type 
 import { makeSpeedCourse,SPEED_PROFILES,SPEED_EQUIPMENT,type SpeedMode,type Heat } from "./courses";
 import type { SlGate } from "../slalom/planai";
 export type SpeedResult={time:number;passed:number;status:"OK"|"DNF"|"DSQ"};
-function contacts(s:SkierState,length:number){
- const offset=(side:number,forward:number,yaw:number)=>({x:s.x+side*Math.cos(s.heading)+forward*Math.sin(yaw),z:s.z-side*Math.sin(s.heading)+forward*Math.cos(yaw)});
- return {feet:offset(0,0,s.heading),left:offset(-.16,length*.46,s.skiYawLeft),right:offset(.16,length*.46,s.skiYawRight)};
-}
 export class SpeedRun {
  readonly course;
  readonly gates:SlGate[];
@@ -51,7 +48,8 @@ export class SpeedRun {
   this.elapsed+=FIXED_DT;
   if(this.startTime===null&&before.z<4&&s.z>=4)this.startTime=stepStart+FIXED_DT*clamp((4-before.z)/(s.z-before.z),0,1);
   this.time=this.startTime===null?0:this.elapsed-this.startTime;
-  const a=contacts(before,SPEED_EQUIPMENT[this.mode].length),b=contacts(s,SPEED_EQUIPMENT[this.mode].length);
+  const length=SPEED_EQUIPMENT[this.mode].length;
+  const a=skiFootprint(before,length),b=skiFootprint(s,length);
   for(let i=0;i<this.gates.length;i++){
    const g=this.gates[i],source=this.course.gates[i];
    const nearby=Math.abs(s.z-source.z)<18||Math.abs(before.z-source.z)<18;

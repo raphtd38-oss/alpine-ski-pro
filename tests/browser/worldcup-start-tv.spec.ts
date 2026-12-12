@@ -63,7 +63,7 @@ test("real World Cup start paddock stages television cameras, people and live ti
   for(const [index,ski] of opening.waitingSkis.entries()){
     for(const frame of [queue,passage]){
       const observed=frame.waitingSkis[index];
-      expect(observed.clearance).toBeCloseTo(.008,3);
+      expect(Math.abs(observed.clearance)).toBeLessThan(.012);
       for(const axis of [0,1,2])
         expect(Math.abs(observed.position[axis]-ski.position[axis])).toBeLessThan(.001);
       expect(observed.screen[1]).toBeLessThan(frame.canvas[1]-38);

@@ -29,9 +29,8 @@ import { readSettings, writeSettings } from "./game/settings";
 import { Progress, useVenetoProgressNamespace, useFinishTimingNamespace } from "./game/storage";
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
-import { AthleteInspection } from "./render/athlete-inspection";
+import { AthleteInspection, inspectionCamera } from "./render/athlete-inspection";
 import { createRenderer } from "./render/engine";
-import { minimumSoleClearance } from "./render/ski-contact-frame";
 import { LAYERID_SKYBOX, Vec3 } from "playcanvas";
 import { UI, type Settings } from "./ui/ui";
 import type { Frame, Controls, CrashCause } from "./game/types";
@@ -331,7 +330,7 @@ async function boot() {
     const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     stepPhysics(
       state,
-      { ...control, push:race.launchTime<2.6 },
+      { ...control, push:control.push||race.launchTime<2.6 },
       EQUIPMENT[settings.equipment],
       race.course,
       dt,
@@ -636,8 +635,8 @@ async function boot() {
         const focus=modelShot.target==="head"?head.clone():modelShot.target==="boots"?feet.clone().add(new Vec3(0,.10,0)):
           modelShot.target==="glove"?j.LWrist.getPosition().clone():feet.clone().lerp(feet,head,.5);
         const yaw=inspection.heading+modelShot.yaw*Math.PI/180;
-        renderer.camera.setPosition(focus.x+Math.sin(yaw)*modelShot.distance,
-          focus.y+modelShot.lift,focus.z+Math.cos(yaw)*modelShot.distance);
+        renderer.camera.setPosition(inspectionCamera(focus,focus.x+Math.sin(yaw)*modelShot.distance,
+          focus.y+modelShot.lift,focus.z+Math.cos(yaw)*modelShot.distance,race.course));
         renderer.camera.lookAt(focus);
         renderer.camera.camera!.fov=35;
       }
@@ -665,7 +664,7 @@ async function boot() {
           pose: renderer.athlete.getCompetitionDiagnostics(),
           inspectionSteps: modelShotSteps,
           skiContacts: renderer.athlete.getSkiContacts(),
-          proceduralSkiSurfaces: 2
+          equipment: renderer.athlete.equipmentCounts
         }),
         inspectScenery: (frame: Frame | null) => {
           modelShot = null;
@@ -703,13 +702,9 @@ async function boot() {
           const cam=renderer.camera;
           const reserveName="Waiting athlete number 41";
           const reserve=cast?.findByName(reserveName);
-          const waitingSkis=["Ski mount plus","Ski mount minus"].flatMap(name=>{
-            const foot=reserve?.findByName(name);
-            if(!foot)return [];
-            const position=foot.getPosition();
-            return [{position:position.toArray(),screen:cam.camera!.worldToScreen(position).toArray(),
-              clearance:minimumSoleClearance(position,foot.getRotation(),race.course)}];
-          });
+          const waitingSkis=(renderer.world.worldCupStart?.waitingSkiClearances()??[])
+            .map(({position,clearance})=>({position:position.toArray(),
+              screen:cam.camera!.worldToScreen(position).toArray(),clearance}));
           const subject=(name:string)=>{
             const entity=cast?.findByName(name);
             if(!entity)return null;
@@ -825,7 +820,7 @@ async function boot() {
             ), 0,
           ),
           visibleAlpineDetails: renderer.alpineAssets.visibleDetails,
-          athleteBones: Object.keys(renderer.athlete.joints).length,
+          athleteBones: Object.keys(renderer.athlete.bones).length,
           athleteVariant: renderer.racerVariant,
           athleteHasAttachedSkis: renderer.athlete.getSkiContacts() !== undefined,
           cameraTerrainClearance: (() => {

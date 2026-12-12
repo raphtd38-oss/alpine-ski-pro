@@ -131,7 +131,10 @@ def build():
                 if py < .14: continue
                 key="suit"
             elif group=="body":
-                if py>positions["neck01"][1]-.071 and (py>1.62 or abs(px)<.058): key="skin"
+                # The knitted neckline dips under the chin and rises at the nape.
+                # Trim the skin beneath it along the same curve as the collar.
+                neck_front=(pz-.033)/max(.001,np.hypot(px,pz-.033))
+                if py>1.584-.019*neck_front and (py>1.607 or abs(px)<.069): key="skin"
                 elif any(sum(w for joint,w in by_vertex[i].items() if names[joint].startswith(("finger","metacarpal","wrist"))) > .22 for i in verts):
                     key="glove"
                 else: continue
@@ -187,9 +190,15 @@ def build():
     for key,s in surfaces.items():
         g.attach(g.node(key,top,skin=0),[s.primitive(g,mats[key])],key)
     collar=Hardware(g,g.node("Seamed race collar",nodes["neck01"]))
-    collar.rings(mats["rubber"],[(-.052,.064,.065,.016,0),(-.035,.059,.058,.013,0),
-                 (.004,.053,.055,.013,0),(.009,.051,.052,.013,0),(.008,.047,.050,.013,0)],
-                 (.46,.16,.15),50)
+    collar_mesh=collar.surfaces[mats["rubber"]]
+    neck=positions["neck01"]
+    rows=[]
+    for level,rx,rz in [(1.560,.077,.072),(1.572,.074,.069),(1.595,.067,.067),
+                        (1.598,.066,.066),(1.598,.060,.060)]:
+        rows.append([collar_mesh.vertex((rx*np.sin(a),level-neck[1]-.019*np.cos(a),
+                     .033-neck[2]+rz*np.cos(a)),color=(.43,.30,.30))
+                     for a in np.linspace(-pi,pi,57)])
+    collar_mesh.grid(rows)
     collar.finish()
     headgear(g,nodes["head"],positions["head"],positions["eye.L"],mats)
     for side in (-1,1):

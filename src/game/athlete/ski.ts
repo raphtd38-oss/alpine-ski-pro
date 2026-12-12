@@ -1,5 +1,6 @@
-import type { Equipment } from "../types";
+import type { Equipment, SkierState } from "../types";
 import type { PhysicsDiscipline } from "../discipline-physics";
+import { STANCE_HALF } from "./anatomy";
 
 export type RaceEquipment = Equipment<PhysicsDiscipline>;
 export const RUNNING_FRACTION = .86;
@@ -26,4 +27,25 @@ export function sectionHeight(z:number,length:number,bend:number) {
 }
 export function sectionRoll(z:number,length:number,roll:number,twist:number) {
   return roll + twist * Math.min(1,Math.abs(2*z/length));
+}
+
+/** Project the centres of the two manufactured shovels into a gate plane.
+ * Read the immutable tick sample so a sweep keeps both of its endpoints. */
+export function skiFootprint(s:SkierState,length:number) {
+  function tip(index:0|1) {
+    const side=index===0?-STANCE_HALF:STANCE_HALF;
+    const yaw=index===0?s.skiYawLeft:s.skiYawRight;
+    const sample=s.athlete?.legs[index];
+    const pitch=sample?.pitch??0;
+    const z=length/2;
+    const roll=sectionRoll(z,length,sample?.roll??(index===0?s.edgeLeft:s.edgeRight),sample?.twist??0);
+    const height=sectionHeight(z,length,sample?.bend??0);
+    const lateral=height*Math.sin(roll);
+    const forward=z*Math.cos(pitch)-height*Math.cos(roll)*Math.sin(pitch);
+    return {
+      x:s.x+side*Math.cos(s.heading)+lateral*Math.cos(yaw)+forward*Math.sin(yaw),
+      z:s.z-side*Math.sin(s.heading)-lateral*Math.sin(yaw)+forward*Math.cos(yaw),
+    };
+  }
+  return {feet:{x:s.x,z:s.z},left:tip(0),right:tip(1)};
 }

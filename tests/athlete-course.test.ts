@@ -22,7 +22,7 @@ function skiCourse(drive: Drive, weather: Weather = "clear") {
     const prev = { ...state };
     const control = drive(state, race.nextGate, tick);
     const snow = sampleSnowSurface(state.x, state.z, course, weather);
-    stepPhysics(state, {...control,push:race.launchTime<2.6}, EQUIPMENT.SG, course, FIXED_DT, snow.grip, snow.ice, snow.depth);
+    stepPhysics(state, {...control,push:control.push||race.launchTime<2.6}, EQUIPMENT.SG, course, FIXED_DT, snow.grip, snow.ice, snow.depth);
     race.launchTime += FIXED_DT;
     const crossing = startGateImpulseFraction("SG", prev.z, state.z, prev.x, state.x);
     if (crossing !== null) race.openStartGate(crossing, FIXED_DT);

@@ -57,6 +57,14 @@ export class VenetoTerrain {
     const [u,v] = this.grid(x,z);
     return u >= 0 && v >= 0 && u <= this.meta.columns-1 && v <= this.meta.rows-1;
   }
+  /** Index of the B–C triangle under a contact. An affine ground plane can
+   * be reused while the moving ski stays inside this triangle. */
+  triangleId(x:number,z:number) {
+    const [u,v]=this.grid(x,z),m=this.meta;
+    const i=Math.min(m.columns-2,Math.max(0,Math.floor(u)));
+    const j=Math.min(m.rows-2,Math.max(0,Math.floor(v)));
+    return 2*(j*m.columns+i)+(u-i+v-j>1?1:0);
+  }
   height(x: number,z: number): number {
     const m = this.meta;
     let [u,v] = this.grid(x,z);

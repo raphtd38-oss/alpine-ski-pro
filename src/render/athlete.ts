@@ -33,7 +33,7 @@ export function archivedStance(f:Frame,c:Track):AthleteSample {
   const [gx,gz]=gradient(f.x,f.z,c);
   const pitch=Math.atan(gx*Math.sin(f.heading)+gz*Math.cos(f.heading));
   const cross=gx*Math.cos(f.heading)-gz*Math.sin(f.heading);
-  const limb=(side:number):LimbSample=>({heave:f.height+side*STANCE_HALF*cross,pitch,bend:.005,twist:0,
+  const limb=(side:number):LimbSample=>({heave:f.height+side*STANCE_HALF*cross,pitch,roll:Math.atan(-cross*Math.cos(pitch))+(side<0?f.edgeLeft??f.edge:f.edgeRight??f.edge),bend:.005,twist:0,
     cuff:.04,shoulder:.57,elbow:1.05,pronation:.40,pole:1.0});
   return {hip:.83+f.height-.10*f.tuck,bank:clamp(f.edge,-.65,.65),trunk:.44+.62*f.tuck,
     counter:-f.edge*.18,legs:[limb(-1),limb(1)]};
@@ -156,6 +156,15 @@ export class Athlete {
     const tint=new pc.Color().fromString(color);
     this.suit.diffuse.set(.58+.42*tint.r,.58+.42*tint.g,.58+.42*tint.b);this.suit.update();
   }
+  get equipmentCounts() {
+    return {skis:this.blades.length,poles:this.poles.length,
+      boots:this.mounts.filter(m=>m.children.some(n=>n.name.startsWith("Boot shell "))).length,
+      bindings:this.mounts.filter(m=>m.children.some(n=>n.name.startsWith("Binding "))).length};
+  }
+  skiClearances(course:Track) {
+    return this.mounts.map((mount,i)=>({position:mount.getPosition(),
+      clearance:this.blades[i].minimumClearance(mount,course)}));
+  }
   getSkiContacts() {
     const contacts=this.mounts.map(m=>{
       const a=m.getWorldTransform().transformPoint(new V(-.032,0,0));
@@ -190,7 +199,7 @@ export class Athlete {
       const side=i===0?-1:1, leg=sample.legs[i];
       const n=(name:string)=>this.bones[name+"."+suffix];
       const mount=this.mounts[i];
-      const roll=(i===0?f.edgeLeft:f.edgeRight)??f.edge;
+      const roll=leg.roll??(i===0?f.edgeLeft:f.edgeRight)??f.edge;
       const yaw=(i===0?f.skiYawLeft:f.skiYawRight)??f.heading;
       const attitude=radians(0,angleDiff(yaw,f.heading),0).mul(radians(-leg.pitch,0,0)).mul(radians(0,0,-roll));
       mount.setLocalPosition(side*STANCE_HALF,leg.heave,0);mount.setLocalRotation(attitude);
