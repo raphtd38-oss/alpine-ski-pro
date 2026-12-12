@@ -3,7 +3,7 @@ import { COURSES,EQUIPMENT } from "../src/game/course";
 import { initialState,FIXED_DT,stepPhysics } from "../src/game/physics";
 import { beginMajorCrash } from "../src/game/crash";
 import { THIGH,SHANK,JOINT,RAD,motor,drive,kneeFromLength,kneeMomentArm } from "../src/game/athlete/anatomy";
-import { ANKLE_ABOVE_BASE,BOOT_LENGTH,BOOT_SOLE_Y,STATIONS,sectionHeight,skiWidth } from "../src/game/athlete/ski";
+import { ANKLE_ABOVE_BASE,BOOT_LENGTH,BOOT_SOLE_Y,STATIONS,sectionHeight,skiWidth,skiFootprint } from "../src/game/athlete/ski";
 import type { SkierState } from "../src/game/types";
 
 const c=COURSES.SG,e=EQUIPMENT.SG;
@@ -37,6 +37,31 @@ describe("body, equipment and snow in SI units",()=>{
     expect(sectionHeight(.5*e.length,e.length,0)).toBeGreaterThan(.03);
     expect(sectionHeight(.43*e.length,e.length,0)).toBeLessThan(sectionHeight(0,e.length,0));
     expect(BOOT_SOLE_Y).toBeLessThan(.05);expect(ANKLE_ABOVE_BASE).toBeGreaterThan(BOOT_SOLE_Y);expect(BOOT_LENGTH).toBe(.312);
+  });
+  it("sweeps the two manufactured tips independently when judging a gate",()=>{
+    const s=initialState();
+    const a=skiFootprint(s,e.length);
+    expect(a.right.x-a.left.x).toBeCloseTo(.384,7);
+    expect(a.left.z-s.z).toBeCloseTo(e.length/2,7);
+    s.skiYawLeft=.3;
+    const b=skiFootprint(s,e.length);
+    expect(b.right).toEqual(a.right);
+    expect(b.left.x-a.left.x).toBeCloseTo(.5*e.length*Math.sin(.3),7);
+  });
+  it("transmits a starting push only through a planted shaft",()=>{
+    const active=initialState(),passive=initialState();
+    let impulse=0;
+    for(let i=0;i<220;i++){
+      for(const [s,push] of [[active,true],[passive,false]] as const){
+        stepPhysics(s,{steer:0,tuck:false,brake:false,jump:false,push},e,c,FIXED_DT);
+        for(const ski of s.mechanics!.skis){
+          if(!ski.anchor || !push)expect(ski.poleForce).toBe(0);
+          if(push)impulse+=ski.poleForce*FIXED_DT;
+        }
+      }
+    }
+    expect(impulse).toBeGreaterThan(1);
+    expect(active.vz).toBeGreaterThan(passive.vz);
   });
   for(const sign of [-1,1]) for(const speed of [15,24]){
     it("loads the outside ski and changes course with signed contact at "+speed+" m/s, sign "+sign,()=>{

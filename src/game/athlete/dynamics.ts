@@ -29,6 +29,7 @@ const TOTAL_MASS = ATHLETE_MASS + 2*SKI_SYSTEM_MASS;
 const stanceSign = (index:number) => index === 0 ? -1 : 1;
 const twistJoint = { ...JOINT.edge, min:-.13, max:.13, inertia:.065, stiffness:78, damping:3.3, maxTorque:13 };
 const airDensity = 1.05;
+const minimumLegLength=Math.sqrt(THIGH**2+SHANK**2+2*THIGH*SHANK*Math.cos(JOINT.knee.max));
 const edgeDrive=Object.fromEntries(Object.entries(DISCIPLINE_PHYSICS).map(([id,p])=>[id,{
   ...JOINT.edge,stiffness:JOINT.edge.stiffness*p.edgeResponse**2,
   damping:JOINT.edge.damping*p.edgeResponse,maxTorque:JOINT.edge.maxTorque*p.edgeResponse,
@@ -84,7 +85,7 @@ function constrainLegs(m:Mechanics,heading:number,h:number,bank?:number,shift?:n
   }
 }
 
-function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:number, dt:number,braking:boolean) {
+function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:number, dt:number,braking:boolean,closing:number) {
   // Coupled knee coordinate. Virtual work: F_axial * dL = -tau_knee * dtheta.
   const {dx:lateral,dz:foreAft,dyOffset}=legOffsets(m,ski,side,heading);
   const dy=m.pelvisY-ski.y+dyOffset;
@@ -101,7 +102,11 @@ function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:num
     + (m.extension>0 ? 116*Math.sin(Math.PI*m.extension/.18) : 0);
   // Antagonist groups share a co-contraction demand on loaded, unstable
   // snow. Internal tendon tension can rise without net extension torque.
-  const requested=clamp(command,-64,JOINT.knee.maxTorque);
+  // Estimate the negative work still available before reaching full flexion.
+  // This feed-forward term raises extensor activation before a hard landing.
+  const travel=Math.max(.08,length-minimumLegLength);
+  const absorption=closing>1.6 ? .5*ATHLETE_MASS*share*closing**2/travel*lever : 0;
+  const requested=clamp(closing>1.6?Math.max(command,absorption):command,-64,JOINT.knee.maxTorque);
   const tonic=Math.min(14,ski.load*.018);
   const activation=1-Math.exp(-dt/.038);
   ski.quadricepsMoment+=(Math.max(0,requested)+tonic-ski.quadricepsMoment)*activation;
@@ -161,6 +166,13 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       return groundPlane(x,zz);
     });
   });
+  const [approachX,approachZ]=gradient(s.x+s.vx*.12,s.z+s.vz*.12,c);
+  const approachSpeed=Math.max(0,(approachX*s.vx+approachZ*s.vz-m.vy)/Math.hypot(approachX,1,approachZ));
+  const closing=m.skis.map((ski,i)=>{
+    const plane=terrainAt[i][2];
+    const gap=ski.y-plane.h;
+    return gap<.06+.18*approachSpeed ? approachSpeed : 0;
+  });
   if (input.jump && !s.jumpHeld && !oldAir && oldSpeed>3 && m.extension<=0) m.extension=.18;
   s.jumpHeld=input.jump;
   const steps=Math.max(1,Math.ceil(dt*360-1e-8)), h=dt/steps;
@@ -192,7 +204,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
 
     for(const [i,ski] of m.skis.entries()) {
       const side=stanceSign(i);
-      const axial=legForce(m,ski,side,tuck,s.heading,h,input.brake);
+      const axial=legForce(m,ski,side,tuck,s.heading,h,input.brake,closing[i]);
       bodySupport+=axial;
       const speedAuthority=.20+.80*clamp((oldSpeed-1)/8,0,1);
       const edgeGoal=steer*speedAuthority*profile.maxEdgeRad*(input.brake ? (discipline==='SL' || discipline==='GS' ? .95 : .82) : 1)*(side*steer>0?.90:1);
