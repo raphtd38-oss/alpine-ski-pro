@@ -1,0 +1,68 @@
+{
+  "mode": "veneto",
+  "ticks": 5747,
+  "phase": "finished",
+  "passed": 4,
+  "gates": 32,
+  "missed": 3,
+  "crash": "banner",
+  "finalX": -57.30938250368576,
+  "finalZ": 380.9537008164903,
+  "peakSpeedKmh": 85.78048553293068,
+  "peakClearanceM": 0.35726551140284357,
+  "peakPressureBodyWeights": 18.725506236363525,
+  "peakAtZ": 365.4381861902448,
+  "peak100msBodyWeights": 7.415117047701195,
+  "peakPenetrationM": 0.05890831350610725,
+  "flightSeconds": 1.1333333333333333,
+  "result": {
+    "time": 43.903647915646246,
+    "valid": false,
+    "missed": 3,
+    "passed": 4,
+    "retirement": "banner",
+    "splits": [
+      19.695326447228084
+    ],
+    "course": "SG",
+    "equipment": "SG",
+    "date": "2026-12-12T10:48:21.763Z"
+  },
+  "crossings": [
+    {
+      "id": 1,
+      "status": "missed",
+      "z": 56.57361134507081
+    },
+    {
+      "id": 2,
+      "status": "passed",
+      "z": 103.33908005118442
+    },
+    {
+      "id": 3,
+      "status": "passed",
+      "z": 166.23840973041646
+    },
+    {
+      "id": 4,
+      "status": "passed",
+      "z": 227.39963833370015
+    },
+    {
+      "id": 5,
+      "status": "passed",
+      "z": 282.25900582340205
+    },
+    {
+      "id": 6,
+      "status": "missed",
+      "z": 338.1614486034817
+    },
+    {
+      "id": 7,
+      "status": "missed",
+      "z": 379.69949003842595
+    }
+  ]
+}

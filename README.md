@@ -1,34 +1,20 @@
-# Alpine Ski Pro — Super-G
+# Alpine Ski Pro
 
-**V1.18 · Matières rocheuses photographiques, neige damée et éclairage PBR · Super-G**
+Alpine Ski Pro simule le ski alpin dans le navigateur avec PlayCanvas et TypeScript. Sur la branche de reconstruction, le compétiteur, son équipement de course et le contact avec la neige sont intégrés au jeu. Le Super-G sert à la qualification. Le slalom, le géant et la descente utilisent le même corps. [Rapport de qualification et captures](docs/athlete/QUALIFICATION.md) · [Site public](https://raphtd38-oss.github.io/alpine-ski-pro/)
 
-Falaises sculptées et texturées, rameaux proches en volume, bordures de neige correctement éclairées et halos de projecteurs corrigés. [Captures comparables, validation et limites](docs/references/graphics-v118/README.md). Les 42 portes, le personnage et la physique à 120 Hz sont conservés.
+## Athlète et parcours
 
-🎮 **[Jouer dans le navigateur](https://raphtd38-oss.github.io/alpine-ski-pro/)**
-
-Alpine Ski Pro est désormais consacré **uniquement au Super-G olympique de Cortina 2026**, dans une reconstruction originale et schématique de l’Olympia delle Tofane. Les parcours et les choix de matériel SL, GS et DH ont été retirés du code actif et des menus à la demande du propriétaire. Le jeu reste un simulateur navigateur original basé sur PlayCanvas 2.24.1, TypeScript, Vite, un skieur GLB et une simulation de carving à 120 Hz.
-
-## Départ et parcours
-
-- Cabane de compétition avec côtés et arrière fermés, toiture à pans, habillage bois original et protections.
-- Une tige de départ de 70 cm montée à 43 cm de la neige, déclenchement simulé à 20°, chronométrage au franchissement du portillon (non homologué).
-- Trois doubles poussées liées à l'accélération physique, aux articulations et aux contacts des bâtons.
-- Tracé Cortina 2026 reconstitué de 2 105 m et 635 m de dénivelé, avec 42 portes reconstituées jouables de vitesse (4 piquets et 2 drapeaux chacune), marquages bleus, reliefs, compressions et sauts naturels.
-- **Nouveau skieur monobloc 25 os**, 9 clips intégrés, combinaison PBR avec couleur par sommet, épaules/genoux/coudes sans discontinuité topologique et retarget des animations du jeu.
-- **Skis 212 cm et chaussures directement attachés aux os des pieds**, sans doublons procéduraux visibles. Bâtons Super-G courbés et poussées déjà liées à la physique.
-- Deux GLB originaux dans `public/assets/racer/` : **mobile 5,54 Mo** (bas/moyen, écran tactile), **full 17,26 Mo** (haut/ultra sur ordinateur). Une seule variante est téléchargée par session.
-- Si le nouveau GLB échoue, repli automatique sur le skieur 18 os ; le fantôme utilise encore ce modèle léger. `?racer=classic` permet de tester l'ancien, `?racer=mobile` ou `?racer=full` force une variante.
-- Neige/roches PBR, culling/LOD, records et replays préservés.
-- Quatre caméras, météo et qualité graphique réglables, son, pause, entraînement, records locaux, fantôme et replays SG.
-
-**Aucune ressource de CarveMania n'est copiée**, aucun appareil de chronométrage n'est certifié FIS et aucun photoréalisme ni FPS GPU n'est garanti.
+- Le joueur agit sur le transfert d’appui, la prise de carre, la flexion et l’extension. Le solveur intègre les forces de chaque ski à 120 Hz, avec trois sous-pas mécaniques par pas de course.
+- Le corps HM08 utilise 83 os de rig. Le maillage habillé, les chaussures à collier articulé, les fixations, les bâtons et les deux skis déformables ont des fonctions distinctes. Les matériaux et les sources éditables sont documentés. [Provenance](docs/ASSETS.md)
+- Cortina dispose du relief préparé Veneto et de ses portes estimées, ainsi que du profil schématique à 42 portes. Le terrain Veneto se charge avec `?terrain=veneto`, le profil avec `?terrain=profile`. Le départ conserve sa cabane, son portillon et son chronométrage. La partie inclut météo, caméras, entraînement, records, fantôme et replays.
+- Le Super-G s’ouvre par défaut. Les autres épreuves sont accessibles avec `?discipline=SL`, `?discipline=GS` et `?discipline=DH`. Pour examiner les appuis et les articulations en Super-G, ouvrir `?anatomie=1` et cocher **Squelette et appuis**.
 
 ## Commandes
 
 | Entrée | Action |
 |---|---|
 | A / ← et D / → | Prise de carres |
-| W / ↑ | Recherche de vitesse |
+| W / ↑ | Recherche de vitesse, poussée des bâtons à très faible vitesse |
 | S / ↓ | Freinage |
 | Espace | Impulsion |
 | C | Changement de caméra |
@@ -37,7 +23,7 @@ Alpine Ski Pro est désormais consacré **uniquement au Super-G olympique de Cor
 | Écran tactile | Flèches pour tourner. Maintenir **SCHUSS** pour prendre la position de recherche de vitesse ou **FREIN** pour ralentir. |
 | Manette standard | Stick gauche pour tourner, gâchette droite pour le schuss et gâchette gauche pour freiner. |
 
-Choisir **Prendre le départ** ou **S'entraîner**. Les options graphiques, la météo et la couleur de combinaison sont conservées. Les préférences issues des anciennes versions passent automatiquement en Super-G ; les anciens chronos SL/GS/DH ne sont plus affichés. Les records du tracé à 42 portes utilisent une clé distincte ; les anciens enregistrements sont conservés sans mélanger les temps.
+Choisir **Prendre le départ** ou **S’entraîner**. Les options graphiques, la météo et la couleur de combinaison sont conservées. Les résultats et les replays sont enregistrés localement par tracé.
 
 ## Développement et vérification
 
@@ -64,6 +50,8 @@ Le workflow [GitHub Actions](.github/workflows/ci.yml) vérifie le code, les ass
 - [Inventaire des moteurs, plugins et outils de développement](docs/TOOLS_AND_RESOURCES.md)
 - [Outils 3D vérifiés](docs/RESOURCE_CATALOG.md)
 - [Historique technique](docs/CHANGELOG.md)
+
+## Historique des versions précédentes
 
 ### Nettoyage V1.12
 

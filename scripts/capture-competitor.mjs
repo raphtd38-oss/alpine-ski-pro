@@ -55,11 +55,15 @@ try {
   await page.addStyleTag({content:"body *:not(canvas):not(:has(canvas)){visibility:hidden!important}"});
   writeFileSync(join(dest,"samples.json"),JSON.stringify(samples,null,2)+"\n");
   const poses={};
-  async function shot(file,f,yaw,distance,lift,target="body",quality=89) {
-    await page.evaluate(([frame,shot])=>window.__ski.inspectAthleteModel(frame,shot),[f,{yaw,distance,lift,target}]);
-    const jpg=await page.evaluate(()=>window.__ski.readInspectionCanvas());
+  async function shot(file,f,yaw,distance,lift,target="body") {
+    const {jpg,pose}=await page.evaluate(async([frame,shot])=>{
+      const a=window.__ski;
+      a.inspectAthleteModel(frame,shot);
+      const jpg=await a.readInspectionCanvas();
+      return {jpg,pose:a.getAthletePose()};
+    },[f,{yaw,distance,lift,target}]);
     writeFileSync(file,Buffer.from(jpg.split(",")[1],"base64"));
-    return await page.evaluate(()=>window.__ski.getAthletePose());
+    return pose;
   }
   for(const [name,state,yaw,dist,lift,target] of [
     ["face-avant","neutral",5,3.8,.29],["trois-quarts","right",34,3.6,.24],
@@ -68,7 +72,7 @@ try {
     ["prise","neutral",44,.68,.10,"glove"],["chute","fall",98,4.0,.38],["vol","air",77,4.0,.20],["reception","landed",68,4.0,.3],
   ]) poses[name]=await shot(join(dest,name+".jpg"),samples[state],yaw,dist,lift,target);
   for(const [i,f] of samples.motion.entries())
-    await shot(join(frames,String(i).padStart(3,"0")+".jpg"),f,34,4.2,.35,"body",78);
+    await shot(join(frames,String(i).padStart(3,"0")+".jpg"),f,34,4.2,.35,"body");
   writeFileSync(join(dest,"poses.json"),JSON.stringify({poses,errors},null,2)+"\n");
   execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-y","-framerate","12","-i",join(frames,"%03d.jpg"),
     "-vf","pad=ceil(iw/2)*2:ceil(ih/2)*2","-c:v","libx264","-crf","23","-pix_fmt","yuv420p","-movflags","+faststart",join(dest,"changement-de-carre.mp4")]);

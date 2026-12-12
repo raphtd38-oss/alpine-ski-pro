@@ -1,3 +1,7 @@
+## Reconstruction du compétiteur · 12 décembre 2026
+
+La branche de développement utilise le corps HM08 et un nouveau contact distribué skis–neige. Les mesures de la branche, les écarts aux critères et le statut des quatre épreuves figurent dans le [rapport de qualification](athlete/QUALIFICATION.md). Les entrées ci-dessous décrivent les versions antérieures. [PR de développement nº 93](https://github.com/raphtd38-oss/alpine-ski-pro/pull/93)
+
 ## Cortina · refonte du profil en test
 
 Schuss, Duca, Dentino, ancrages du décor et zone de freinage repris sur une branche de test. [Sources, changements et limites](CORTINA_PROFIL_OLYMPIQUE.md).

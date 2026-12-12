@@ -1,0 +1,185 @@
+{
+  "poses": {
+    "face-avant": {
+      "tuck": 0,
+      "poleGripError": [
+        0.001783546133291257,
+        0.0017741881332568425
+      ],
+      "leftKneeFlexionDeg": 68.04158402188699,
+      "rightKneeFlexionDeg": 75.66282447692228,
+      "cuffFlexDeg": [
+        1.8149765482666818,
+        1.942943985301025
+      ],
+      "segmentErrorM": 0.0000307804621436647,
+      "leftAnkleTargetErrorM": 0.0000583089564991206,
+      "rightAnkleTargetErrorM": 0.000025620335630680097,
+      "femurM": 0.4472950440030729,
+      "tibiaM": 0.45522987299946704
+    },
+    "trois-quarts": {
+      "tuck": 0,
+      "poleGripError": [
+        0.001790474000532432,
+        0.001779973398867471
+      ],
+      "leftKneeFlexionDeg": 89.7544074880365,
+      "rightKneeFlexionDeg": 54.63911004796502,
+      "cuffFlexDeg": [
+        1.0650286827835969,
+        3.6383681140584723
+      ],
+      "segmentErrorM": 0.000013564929755460753,
+      "leftAnkleTargetErrorM": 0.00003975494808266152,
+      "rightAnkleTargetErrorM": 0.0000605886763159127,
+      "femurM": 0.4472950440030729,
+      "tibiaM": 0.45522987299946704
+    },
+    "dos": {
+      "tuck": 0,
+      "poleGripError": [
+        0.0017730929030546003,
+        0.0017839556916398498
+      ],
+      "leftKneeFlexionDeg": 55.627346640192734,
+      "rightKneeFlexionDeg": 100.92213818036934,
+      "cuffFlexDeg": [
+        3.175611353617789,
+        1.0983290655943343
+      ],
+      "segmentErrorM": 0.000010963533140950776,
+      "leftAnkleTargetErrorM": 0.00002632739300621669,
+      "rightAnkleTargetErrorM": 0.00007378607122202138,
+      "femurM": 0.4472950440030729,
+      "tibiaM": 0.45522987299946704
+    },
+    "profil": {
+      "tuck": 0.9951243686483301,
+      "poleGripError": [
+        0.0017807270709876838,
+        0.0017974385265868836
+      ],
+      "leftKneeFlexionDeg": 118.86772751815762,
+      "rightKneeFlexionDeg": 119.57038400466817,
+      "cuffFlexDeg": [
+        4.364835332998966,
+        4.366287992414894
+      ],
+      "segmentErrorM": 0.00011591995403759103,
+      "leftAnkleTargetErrorM": 0.00014032678240846682,
+      "rightAnkleTargetErrorM": 0.00014521722103471647,
+      "femurM": 0.4472950440030729,
+      "tibiaM": 0.45522987299946704
+    },
+    "visage": {
+      "tuck": 0,
+      "poleGripError": [
+        0.001783546133291257,
+        0.0017741881332568425
+      ],
+      "leftKneeFlexionDeg": 68.04158402188699,
+      "rightKneeFlexionDeg": 75.66282447692228,
+      "cuffFlexDeg": [
+        1.8149765482666818,
+        1.942943985301025
+      ],
+      "segmentErrorM": 0.0000307804621436647,
+      "leftAnkleTargetErrorM": 0.0000583089564991206,
+      "rightAnkleTargetErrorM": 0.000025620335630680097,
+      "femurM": 0.4472950440030729,
+      "tibiaM": 0.45522987299946704
+    },
+    "chaussage": {
+      "tuck": 0,
+      "poleGripError": [
+        0.001790474000532432,
+        0.001779973398867471
+      ],
+      "leftKneeFlexionDeg": 89.7544074880365,
+      "rightKneeFlexionDeg": 54.63911004796502,
+      "cuffFlexDeg": [
+        1.0650286827835969,
+        3.6383681140584723
+      ],
+      "segmentErrorM": 0.000013564929755460753,
+      "leftAnkleTargetErrorM": 0.00003975494808266152,
+      "rightAnkleTargetErrorM": 0.0000605886763159127,
+      "femurM": 0.4472950440030729,
+      "tibiaM": 0.45522987299946704
+    },
+    "prise": {
+      "tuck": 0,
+      "poleGripError": [
+        0.001783546133291257,
+        0.0017741881332568425
+      ],
+      "leftKneeFlexionDeg": 68.04158402188699,
+      "rightKneeFlexionDeg": 75.66282447692228,
+      "cuffFlexDeg": [
+        1.8149765482666818,
+        1.942943985301025
+      ],
+      "segmentErrorM": 0.0000307804621436647,
+      "leftAnkleTargetErrorM": 0.0000583089564991206,
+      "rightAnkleTargetErrorM": 0.000025620335630680097,
+      "femurM": 0.4472950440030729,
+      "tibiaM": 0.45522987299946704
+    },
+    "chute": {
+      "tuck": 0.01252433466527449,
+      "poleGripError": [
+        0.0017827310215647735,
+        0.0017834739298206413
+      ],
+      "leftKneeFlexionDeg": 114.42012245326399,
+      "rightKneeFlexionDeg": 5.024192699290644,
+      "cuffFlexDeg": [
+        1.8655536299216449,
+        1.903330933299978
+      ],
+      "segmentErrorM": 0.0000014288070467882719,
+      "leftAnkleTargetErrorM": 0.000006337971864792354,
+      "rightAnkleTargetErrorM": 0.0000032240023247406388,
+      "femurM": 0.4472950440030729,
+      "tibiaM": 0.45522987299946704
+    },
+    "vol": {
+      "tuck": 0.011927914304409475,
+      "poleGripError": [
+        0.0017838000899053352,
+        0.0017841095020272452
+      ],
+      "leftKneeFlexionDeg": 24.195362983700104,
+      "rightKneeFlexionDeg": 24.668799736834472,
+      "cuffFlexDeg": [
+        0.9424699412481519,
+        0.8896944352118803
+      ],
+      "segmentErrorM": 0.000008790678253267625,
+      "leftAnkleTargetErrorM": 0.000024639579739649332,
+      "rightAnkleTargetErrorM": 0.00002557604182296629,
+      "femurM": 0.4472950440030729,
+      "tibiaM": 0.45522987299946704
+    },
+    "reception": {
+      "tuck": 0.00484773744392145,
+      "poleGripError": [
+        0.0017856108608071235,
+        0.001787561654158807
+      ],
+      "leftKneeFlexionDeg": 15.55529916581082,
+      "rightKneeFlexionDeg": 13.666600622476516,
+      "cuffFlexDeg": [
+        1.1539732412473975,
+        1.1255248499581962
+      ],
+      "segmentErrorM": 0.000005728790272274686,
+      "leftAnkleTargetErrorM": 0.000009936844036039727,
+      "rightAnkleTargetErrorM": 0.000009719077160811863,
+      "femurM": 0.4472950440030729,
+      "tibiaM": 0.45522987299946704
+    }
+  },
+  "errors": []
+}

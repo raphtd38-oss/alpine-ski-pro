@@ -4,6 +4,8 @@
 
 Le [cahier de reconstruction](docs/athlete/RECONSTRUCTION.md) s’applique à toute modification du personnage, des commandes, du matériel, de la physique, des collisions, du rendu et des tests. Le propriétaire autorise le remplacement du rig 25 os, des directeurs de pose et du matériel fusionné. Les prescriptions historiques de conservation du personnage et de développement SG exclusif sont retirées. Les quatre disciplines partagent un corps, le Super-G sert à la qualification. Les archives de captures, d’animations et de CI décrivent des révisions antérieures.
 
+Lire le [rapport de qualification](docs/athlete/QUALIFICATION.md) avant de modifier cette chaîne. Relever les erreurs dans la pose réellement affichée, y compris après un impact de bannière. Conserver les échecs de qualification et les valeurs brutes de pression. Le tag `baseline/athlete-2026-12-10` contient les modèles, les clips et les anciens outils archivés.
+
 Préserver les courses, le terrain, les éclairages du décor, les portes élastiques, le seuil strict de bannière, les chronos et les replays. Lire les dossiers techniques correspondants avant de les modifier.
 
 ## Objectif et continuité
@@ -24,6 +26,10 @@ Construire progressivement un vrai simulateur de ski navigateur, sans installati
 - Mettre à jour STATUS et ROADMAP après chaque session, avec le résultat des vérifications et les limites honnêtes.
 - L'utilisateur autorise le développement et la publication de versions jouables sur ce dépôt. Continuer les améliorations demandées sans redemander cette autorisation.
 
+
+## Crédits et validations GitHub
+
+Regrouper les changements vérifiés localement dans un seul envoi. Dès que cet envoi déclenche les validations GitHub, terminer la session en donnant le lien des contrôles. Cette pause vaut aussi pour les travaux indépendants. Reprendre à la demande du propriétaire.
 
 ## Ressources et outils de production 3D (référence permanente)
 
