@@ -117,7 +117,10 @@ test("holding Schuss tucks the racer and matches keyboard speed on the same desc
   await touch("touchEnd", tuck);
   expect(await page.evaluate(() => (window as any).__ski.getControls())).toMatchObject({ steer: 1, tuck: false });
   await touch("touchEnd");
-  // A coasting racer still crouches at this speed. Compare at the same frozen position.
+  // Since PR 93 the rendered posture is the physical trunk joint, not an
+  // input-driven blend, so a frozen simulation cannot change it. Advance
+  // 0.3 s of physics with the released controls before reading the pose.
+  await page.evaluate(() => { const game = (window as any).__ski; game.step(36, game.getControls()); });
   await expect.poll(visualTuck, { timeout: 15000 }).toBeLessThan(heldPose - 0.1);
 
   await reset();

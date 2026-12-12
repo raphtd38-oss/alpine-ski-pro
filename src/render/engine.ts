@@ -26,6 +26,11 @@ import { planSuperGBroadcastShot, broadcastFlightFraming } from "./superg-broadc
 import { planStartBroadcast } from "./worldcup-start-broadcast";
 import { HUMAN_START_ASSETS } from "./start-human-actors";
 export const CAMERAS = ["Poursuite", "Rapprochée", "Subjective", "Télévision"];
+/** Super-G chase on the schematic Cortina track. The HM08 racer holds a low,
+ * compact tuck (helmet about 0.85 m above the boots), so the lens is closer
+ * and longer than for the former upright rig: the racer fills about a quarter
+ * of the screen height while the next gate stays in view. */
+const SPEED_CHASE = { distanceM: 2.5, heightM: 1.35, lookDropM: -0.5, fovDeg: 38 };
 export class Renderer {
   app: pc.Application;
   ammoEnabled = false;
@@ -388,7 +393,7 @@ export class Renderer {
       // Leave space around the silhouette for the upcoming line and spray.
       const distance = inStartHouse ? 3.95 :
         measuredChase ? 4.65 + Math.min(speed, 45) * .028 :
-        speedChase ? 3.45 + Math.min(speed, 45) * 0.012 :
+        speedChase ? SPEED_CHASE.distanceM + Math.min(speed, 45) * 0.012 :
         this.course.id === "SG" ? 2.85 :
         this.cameraMode === 1 ? 3.65 :
         8.6 + speed * 0.065;
@@ -402,12 +407,12 @@ export class Renderer {
         eye.z -= Math.sin(f.heading) * offset;
       }
       eye.y = y + (inStartHouse ? 2.35 :
-        measuredChase ? 2.6 : speedChase ? 2.15 : this.cameraMode === 1 ? 2.2 : 5);
+        measuredChase ? 2.6 : speedChase ? SPEED_CHASE.heightM : this.cameraMode === 1 ? 2.2 : 5);
       const lookAhead = inStartHouse ? 1.05 :
         measuredChase ? 2.8 : speedChase ? 1.25 : this.cameraMode === 1 ? 1.35 : 6.5;
       look = target.clone().add(new pc.Vec3(
         s.vx * (speedChase ? 0.07 : 0.12),
-        speedChase ? -0.12 : -0.3,
+        speedChase ? SPEED_CHASE.lookDropM : -0.3,
         lookAhead,
       ));
       if (speedChase && !inStartHouse) {
@@ -516,10 +521,12 @@ export class Renderer {
       const jitter = cameraShake(s.chatter, s.pressure, speed, f.t);
       this.camera.translateLocal(jitter.x, jitter.y, jitter.z);
     }
+    const liveSpeedChase = this.course.id === "SG" && this.cameraMode === 0 &&
+      f.z >= 12 && !activeVenetoTerrain();
     const targetFov = this.menu ? 62 : this.cameraMode === 2
       ? (crashCam ? 56 : 76) :
       crashCam ? 54 : (tvStart || tvFinish || this.cameraMode === 3)
-        ? broadcastFov : speedFov(this.cameraMode === 0 ? 51 : 55, speed);
+        ? broadcastFov : speedFov(this.cameraMode === 0 ? (liveSpeedChase ? SPEED_CHASE.fovDeg : 51) : 55, speed);
     const lens = this.camera.camera!;
     lens.fov = tvStart && broadcastCut ? targetFov :
       lens.fov + (targetFov - lens.fov) * (1 - Math.exp(-dt * 5));

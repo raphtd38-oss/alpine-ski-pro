@@ -1,3 +1,13 @@
+## Jalon 1 · Stabiliser (CLAUDE.md)
+
+- [x] État mesuré des tests unitaires, de la compilation et des tests navigateur ; causes profondes documentées. [Stabilisation](STABILISATION_JALON1.md)
+- [x] Départ : le portillon s'ouvre à la première poussée (0,48 s après le GO).
+- [x] Caméra de poursuite SG recadrée pour le rig HM08.
+- [x] Contact ski-neige : plateforme orientée, accrochage de carre, flexion et lacet semi-implicites.
+- [x] Super-G : ligne de course, 5 profils à boutons, neige et collision sur la descente complète.
+- [ ] SL Planai (10 manches) et GS (3 manches) : appui actif de la jambe intérieure, équilibre en inclinaison et angulation. Ce travail revient aux jalons 3 et 4. Les tests restent inchangés.
+- [ ] Vérifier en CI la suite LiDAR Veneto et `ultimate-realism`, qui ont besoin des actifs téléchargés en CI.
+
 ## Qualification du compétiteur partagé
 
 - [x] Conserver les six dalles de Cortina et leur mosaïque dans Git pour reproduire et vérifier les altitudes hors ligne. [Référence terrain](CORTINA_TERRAIN_REFERENCE.md)

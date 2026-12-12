@@ -17,6 +17,11 @@ export const ALPINE_START_GATE = Object.freeze({
   degreesPerMetre: 100,
 });
 
+/** Boot position of a racer waiting in the Super-G start house. Racers set
+ * their shins a few centimetres behind the wand with both poles planted
+ * beyond it; the first push opens the gate. */
+export const START_STANCE_Z = ALPINE_START_GATE.contactBeginZ - 0.05;
+
 export function startGateAngle(course: string, z: number, x = 0): number {
   if (course !== "SG" || !Number.isFinite(z) || !Number.isFinite(x) ||
       Math.abs(x) > ALPINE_START_GATE.lateralClearance) return 0;

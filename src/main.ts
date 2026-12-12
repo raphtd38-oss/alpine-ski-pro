@@ -9,7 +9,7 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
 import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse, courseCenterX, gradient } from "./game/course";
 
-import { startGateImpulseFraction, startGateAngle } from "./game/start-gate";
+import { START_STANCE_Z, startGateImpulseFraction, startGateAngle } from "./game/start-gate";
 import { finishPoseReach } from "./game/finish-timing";
 import { stepFinishRunout, finishStanding, finishReactionAmount, finishBoardLook, type FinishMood } from "./game/finish-runout";
 import { sampleSnowSurface } from "./game/surface";
@@ -146,6 +146,7 @@ async function boot() {
   function start(training = false, skipFilm = false) {
     wasPlanting = false;
     state = initialState();
+    if (COURSES[settings.course].id === "SG") state.z = START_STANCE_Z;
     previous = { ...state };
     race = new Race(COURSES[settings.course], settings.equipment, training);
     race.start(skipFilm);
