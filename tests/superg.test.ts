@@ -8,6 +8,21 @@ import type { Controls } from "../src/game/types";
 const neutral: Controls = { steer: 0, tuck: false, brake: false, jump: false };
 const sg = COURSES.SG;
 
+it("reports the loss of support when clearance confirms a flight on a later tick", () => {
+  const race = new Race(sg, "SG");
+  race.phase = "racing";
+  const loaded = { ...initialState(), z:300 };
+  const unloaded = { ...loaded, z:300.2, normalForceLeft:0, normalForceRight:0, height:.004 };
+  race.update(loaded, unloaded, FIXED_DT, false);
+  expect(unloaded.lastTakeoffZ).toBe(loaded.lastTakeoffZ);
+  const airborne = { ...unloaded, z:300.4, height:.027 };
+  race.update(unloaded, airborne, FIXED_DT, false);
+  expect(airborne.lastTakeoffZ).toBe(unloaded.z);
+  const landing = { ...airborne, z:300.6, normalForceRight:350, height:0 };
+  race.update(airborne, landing, FIXED_DT, false);
+  expect(landing.lastTakeoffZ).toBe(unloaded.z);
+});
+
 describe("World-Cup-inspired Super-G course", () => {
   it("has a substantial elevation drop, spaced flag gates and varied turns", () => {
     expect(sg.length).toBeGreaterThanOrEqual(1800);

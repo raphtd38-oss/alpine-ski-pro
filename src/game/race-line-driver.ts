@@ -1,5 +1,5 @@
 import { guardGateSteer } from "./gate-steer-guard";
-import { gradient } from "./course";
+import { EQUIPMENT, gradient } from "./course";
 import { gateLocal } from "./gate-frame";
 import { raceSpline } from "./race-spline";
 import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
@@ -63,35 +63,23 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
     3.5*(line.x - s.x - s.vx*lead) + 2.0*(speed*line.slope - s.vx);
   const gate=course.gates[nextGate];
   if(gate) desiredAcceleration=gateApproachAcceleration(desiredAcceleration,gate,s);
-  const narrow=gate?.heading!==undefined&&gate.width<=8;
-  if(narrow){
-    // Invert the horizontal acceleration onto the ski-normal axis and
-    // account for gravity across the piste. Only this test driver uses it.
-    const [gx,gz]=gradient(s.x,s.z,course);
-    const gravity=9.81/(1+gx*gx+gz*gz);
-    const lateralGravity=-gx*gravity;
-    const normalX=Math.max(.35,Math.cos(s.heading));
-    desiredAcceleration=(desiredAcceleration-lateralGravity)/normalX;
-    // Predict the existing edge response before the gate, instead of
-    // driving the skis fully across the piste with a last-second correction.
-    const targetHeading=Math.atan(line.slope);
-    const headingError=Math.atan2(Math.sin(targetHeading-s.heading),Math.cos(targetHeading-s.heading));
-    desiredAcceleration+=headingError*Math.hypot(s.vx,s.vz)*.9;
+  const [gx,gz] = gradient(s.x,s.z,course);
+  const travel = Math.atan2(s.vx, Math.max(1,s.vz));
+  const lateralGravity = 9.81*(gz*Math.sin(travel)-gx*Math.cos(travel))/(1+gx*gx+gz*gz);
+  const sideAcceleration = desiredAcceleration/Math.hypot(1,line.slope) - lateralGravity;
+  const groundSpeed = Math.hypot(s.vx,s.vz);
+  const edge = Math.atan(sideAcceleration*EQUIPMENT.SG.radius/Math.max(36,groundSpeed**2));
+  const steer = guardGateSteer(clamp(edge/1.10,-.98,.98),gate,s);
+
+  // Use curvature per metre of travel and the distance available to brake.
+  // This governor uses only the same tuck/brake inputs available to a player.
+  let cap = 32;
+  for (let d=0; d<=Math.max(36,speed*2.5); d+=4) {
+    const bend = courseLine(course,s.z+d,nextGate);
+    const curvature = Math.abs(bend.curvature)/(1+bend.slope**2)**1.5;
+    const limit = clamp(Math.sqrt(6/Math.max(.0005,curvature)),10,32);
+    cap = Math.min(cap,Math.sqrt(limit**2+2*3.5*d));
   }
-  const effectiveSpeed=narrow?Math.max(3,Math.hypot(s.vx,s.vz)):speed;
-  let steer = clamp(Math.atan(desiredAcceleration*36 / Math.max(36,effectiveSpeed*effectiveSpeed)) / 1.10, -.97, .97);
-  steer=guardGateSteer(steer,gate,s);
-  // Slow down in advance if the following gate asks for more grip than the snow supplies.
-  const nextBend = courseLine(course, s.z + speed*1.8, nextGate);
-  let cap = clamp(Math.sqrt(6.0 / Math.max(.001, Math.abs(nextBend.curvature), Math.abs(line.curvature))), 10, 30);
-  // Preview the entire braking horizon rather than a single sample that can
-  // skip a tight bend. Preserve the proven lateral controller.
-  if (course.gates[0]?.heading !== undefined) {
-    for (let d=3; d<=Math.max(30,speed*2.5); d+=3) {
-      const bend=courseLine(course,s.z+d,nextGate);
-      const limit=clamp(Math.sqrt(6/Math.max(.001,Math.abs(bend.curvature))),10,30);
-      cap=Math.min(cap,Math.sqrt(limit*limit+2*3.5*d));
-    }
-  }
-  return { steer, push:Math.hypot(s.vx,s.vz)<4.5, tuck: speed < cap && Math.abs(steer) < .65, brake: speed > cap + .6 && Math.abs(steer) < .8, jump: false };
+  return {steer, push:groundSpeed<4.5, tuck:groundSpeed<cap && Math.abs(steer)<.65,
+    brake:groundSpeed>cap+.35, jump:false};
 }

@@ -388,7 +388,7 @@ export class Renderer {
       // Leave space around the silhouette for the upcoming line and spray.
       const distance = inStartHouse ? 3.95 :
         measuredChase ? 4.65 + Math.min(speed, 45) * .028 :
-        speedChase ? 3.45 + Math.min(speed, 45) * 0.012 :
+        speedChase ? 2.45 + Math.min(speed, 45) * 0.008 :
         this.course.id === "SG" ? 2.85 :
         this.cameraMode === 1 ? 3.65 :
         8.6 + speed * 0.065;
@@ -519,7 +519,7 @@ export class Renderer {
     const targetFov = this.menu ? 62 : this.cameraMode === 2
       ? (crashCam ? 56 : 76) :
       crashCam ? 54 : (tvStart || tvFinish || this.cameraMode === 3)
-        ? broadcastFov : speedFov(this.cameraMode === 0 ? 51 : 55, speed);
+        ? broadcastFov : speedFov(this.cameraMode === 0 ? (tracking ? 44 : 51) : 55, speed);
     const lens = this.camera.camera!;
     lens.fov = tvStart && broadcastCut ? targetFov :
       lens.fov + (targetFov - lens.fov) * (1 - Math.exp(-dt * 5));

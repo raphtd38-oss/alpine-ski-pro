@@ -115,10 +115,27 @@ test("real World Cup start paddock stages television cameras, people and live ti
   await page.screenshot({path:"test-results/worldcup-start-tv-starter-closeup.png"});
   console.info("[TV_STAGE_QA:starter-closeup]",JSON.stringify(
     await page.evaluate(()=>(window as any).__ski.getStartStageDiagnostics())));
-  // Give the real player enough physically simulated time AFTER the
-  // ten-second countdown to strike the mechanical start wand (~0.7s).
-  await page.evaluate(()=>(window as any).__ski.step(290,
-    {steer:0,tuck:false,brake:false,jump:false}));
+  // Inspect the actual 20-degree crossing during the launch shot (2.1 s after GO).
+  const crossing = await page.evaluate(() => {
+    const api = (window as any).__ski;
+    const neutral = {steer:0,tuck:false,brake:false,jump:false};
+    let before = api.getState();
+    const ticks = Math.ceil((before.countdown + 2.1) * 120);
+    for (let i=0; i<ticks; i++) {
+      api.step(1, neutral);
+      const after = api.getState();
+      if (after.startGateOpened) {
+        return {from:before.startGateDegrees, to:after.startGateDegrees,
+          begin:before.startLaunchTime, end:after.startLaunchTime, impulse:after.startGateImpulseTime};
+      }
+      before = after;
+    }
+    throw new Error("The skier did not trigger the start wand during the launch shot");
+  });
+  expect(crossing.from).toBeLessThan(20);
+  expect(crossing.to).toBeGreaterThanOrEqual(20);
+  expect(crossing.impulse).toBeGreaterThanOrEqual(crossing.begin);
+  expect(crossing.impulse).toBeLessThanOrEqual(crossing.end);
   await page.waitForTimeout(400);
   await expect(tv).toContainText("Dossard 27 · En piste");
   await page.screenshot({path:"test-results/worldcup-start-tv-launch.png"});

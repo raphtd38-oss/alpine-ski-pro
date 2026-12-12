@@ -117,7 +117,11 @@ test("holding Schuss tucks the racer and matches keyboard speed on the same desc
   await touch("touchEnd", tuck);
   expect(await page.evaluate(() => (window as any).__ski.getControls())).toMatchObject({ steer: 1, tuck: false });
   await touch("touchEnd");
-  // A coasting racer still crouches at this speed. Compare at the same frozen position.
+  // Release changes the input immediately. The trunk responds on physical ticks.
+  await page.evaluate(() => {
+    const game = (window as any).__ski;
+    game.step(42, game.getControls());
+  });
   await expect.poll(visualTuck, { timeout: 15000 }).toBeLessThan(heldPose - 0.1);
 
   await reset();

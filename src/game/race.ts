@@ -34,6 +34,7 @@ export class Race {
   result: Result | null = null;
   recordTimer = 0;
   private retirementTime: number | null = null;
+  private unloadedAtZ: number | null = null;
   /** Keep replay time monotonic during sliding, but freeze the official race clock. */
   get competitionTime(): number {return this.retirementTime ?? this.finishBeamTime ?? this.finishBackupTime ?? this.time;}
   /** First photoelectric beam interruption, before the skier has fully passed. */
@@ -58,6 +59,7 @@ export class Race {
     this.startGateImpulseTime = null;
     this.startGateDegrees = 0;
     this.startGateStepRemainder = 1;
+    this.unloadedAtZ = null;
   }
   /** Called once by the fixed-step contact detector (never on GO). */
   openStartGate(fractionIntoTick: number, dt: number) {
@@ -89,6 +91,17 @@ export class Race {
   update(previous: SkierState, s: SkierState, dt: number, tuck: boolean) {
     if (this.phase !== "racing") return;
     if (!this.startGateOpened && !s.crashCause) return;
+    // Both skis can unload several ticks before their bases clear 2 cm.
+    // Confirm the flight from clearance, but report where support was lost.
+    if (s.crashCause || s.normalForceLeft + s.normalForceRight > 0) {
+      this.unloadedAtZ = null;
+    } else {
+      if (previous.normalForceLeft + previous.normalForceRight > 0) this.unloadedAtZ = s.z;
+      if (this.unloadedAtZ !== null && s.height > .02) {
+        s.lastTakeoffZ = this.unloadedAtZ;
+        this.unloadedAtZ = null;
+      }
+    }
     const timedDt = dt * this.startGateStepRemainder;
     this.startGateStepRemainder = 1;
     const startTime = this.time;

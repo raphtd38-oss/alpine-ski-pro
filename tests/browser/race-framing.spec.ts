@@ -34,7 +34,7 @@ test("the live chase keeps the racer and gate in sight at 15 and 60 rendered fra
         api.step(120 / hz, schuss);
         app.fire("update", 1 / hz);
       }
-      const head = project("Head"), left = project("LeftFoot"), right = project("RightFoot");
+      const head = project("head"), left = project("foot.L"), right = project("foot.R");
       const s = api.getState();
       const next = course.gates.find(g => g.z > s.z)!;
       const gate = camera.worldToScreen(new pc.Vec3(next.x, terrain.terrainHeight(next.x, next.z, course) + 1, next.z));
@@ -51,7 +51,7 @@ test("the live chase keeps the racer and gate in sight at 15 and 60 rendered fra
     expect(s.missed).toBe(0);
     expect(s.fallen).toBe(0);
     expect(s.speed).toBeGreaterThan(90);
-    expect(s.height).toBeGreaterThan(.23);
+    expect(s.height, JSON.stringify(s)).toBeGreaterThan(.23);
     expect(s.height).toBeLessThan(.40);
     expect(s.headX).toBeGreaterThan(s.clockRight);
     expect(s.headY).toBeGreaterThan(s.noticeBottom);

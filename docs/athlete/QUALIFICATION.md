@@ -1,6 +1,6 @@
 # Qualification de l’athlète · Super-G
 
-**Branche de développement, 12 décembre 2026. La qualification Super-G reste ouverte.** Le pilote a terminé le profil schématique de Cortina en 102,40 s avec 42 portes sur 42. Sur le relief Veneto utilisé en production, il a validé 4 portes sur 32 avant son abandon sur bannière. Dans les deux essais, le pilote passe par les commandes du joueur, le chronométrage et les collisions du jeu. La géométrie des portes Veneto est une reconstruction. [Essai schématique](evidence/course-profile.json) · [Essai Veneto](evidence/course-veneto.json) · [PR de développement nº 93](https://github.com/raphtd38-oss/alpine-ski-pro/pull/93)
+**Branche de développement, 12 décembre 2026. La qualification Super-G reste ouverte.** Le pilote a terminé le profil schématique de Cortina en 100,95 s avec 42 portes sur 42. Sur le relief Veneto, il a franchi la cellule après 133,00 s avec 30 portes validées sur 32. Les portes 7 et 10 manquées invalident son résultat. Dans les deux essais, le pilote utilise les commandes du joueur, le chronométrage et les collisions du jeu. La géométrie des portes Veneto est une reconstruction. [Essai schématique](evidence/course-profile.json) · [Essai Veneto](evidence/course-veneto.json) · [PR de développement nº 93](https://github.com/raphtd38-oss/alpine-ski-pro/pull/93)
 
 ## Corps, rig et mécanique
 
@@ -27,12 +27,14 @@ Le règlement FIS 2026/27 et les fiches Kästle RX12 SG Factory FIS WC, Lange Wo
 
 | Essai à 120 Hz | Profil schématique | MNT Veneto |
 |---|---:|---:|
-| Portes validées | 42 / 42 | 4 / 32 |
-| Résultat | Course classée | Abandon sur bannière |
-| Vitesse maximale | 115,47 km/h | 85,78 km/h |
-| Réaction normale maximale divisée par le poids du système | 3,91 | 18,73 |
-| Maximum sur une moyenne glissante de 100 ms | 3,50 | 7,42 |
-| Pénétration maximale au contact | 22,6 mm | 58,9 mm |
+| Portes validées | 42 / 42 | 30 / 32 |
+| Résultat | Course classée | Arrivée, deux portes manquées |
+| Vitesse maximale | 116,31 km/h | 96,29 km/h |
+| Réaction normale maximale divisée par le poids du système | 5,22 | 23,47 |
+| Maximum sur une moyenne glissante de 100 ms | 3,38 | 9,99 |
+| Pénétration maximale au contact | 30,7 mm | 68,9 mm |
+
+Ces deux descentes utilisent le pilote de diagnostic qui anticipe le freinage et prend en compte le dévers ainsi que le rayon du ski SG. Les mesures d’une descente dépendent de la ligne et des commandes. Sur Veneto, le pic se produit à 364,65 m. Les essais Chromium avec les commandes de référence, prudentes et rapides atteignent tous la cellule et manquent les mêmes portes 7 et 10. [Commande du pilote](../../src/game/race-line-driver.ts) · [Relevé des trois descentes Chromium](evidence/chromium-veneto-descents.json) · [Protocole](../../tests/browser/veneto-lidar.spec.ts)
 
 Un essai distinct reprend exactement le même état avant une compression, les mêmes commandes et les mêmes coefficients de neige. À 120 Hz, la préparation musculaire a abaissé le pic de 26,74 à 13,34 fois le poids du système et le maximum moyen sur 100 ms de 10,01 à 6,47. À 240 et 720 Hz, le nouveau pic atteint respectivement 10,74 et 10,50. L’écart du pic à la fréquence de jeu et la pénétration mesurée atteignant 52 mm sur cet essai demandent une nouvelle calibration. Ces forces sont celles du contact skis–neige. [Entrées du test](evidence/impact-inputs.json) · [Avant](evidence/impact-before.json) · [Après](evidence/impact-after.json)
 
@@ -44,7 +46,7 @@ La séquence EPFL du Super-G masculin d’Almaty montre une alternance d’exten
 
 ## Vérifications et performances
 
-La compilation TypeScript/Vite et l’audit des assets avec le pack de production ont réussi. **277 tests unitaires sur 298 ont réussi.** Les 21 échecs concernent quatre descentes SG avec commandes discrètes, un protocole de descente SG avec saut, six descentes de géant et dix descentes de slalom. Les contrôles de descente DH de cette suite passent. Sur la campagne Chromium ciblée, cinq scénarios sur six ont réussi. Le sixième s’est arrêté sur la fenêtre de pause attendue après Échap. Les contrôles visuels de virage, vol, réception et chute ont réussi. Cette campagne s’est déroulée pendant le développement de la correction de réception. La suite navigateur complète reste à exécuter sur une révision qualifiée.
+La compilation TypeScript/Vite et l’audit du pack de production ont réussi. **283 tests unitaires sur 299 ont réussi.** Dix scénarios de slalom et six de géant échouent encore. Les 16 contrôles ciblés du profil SG, des collisions et de l’approche des portes passent. Sur Chromium, le cadrage à 15 et 60 images/s, la descente complète du profil SG, le retour arrière du replay, la commande tactile de schuss et le départ télévisé ont réussi. Les deux scénarios de descente Veneto échouent sur les portes manquées. Les scénarios visuels de virage, vol, réception et chute avaient été vérifiés lors de la campagne précédente. [Tests du slalom](../../tests/slalom-clean-runs.test.ts) · [Tests du géant et de la descente](../../tests/gs-dh.test.ts)
 
 | Mesure locale | Base avant reconstruction | Mesure intermédiaire du nouveau modèle |
 |---|---:|---:|
@@ -72,4 +74,4 @@ CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e -- tests/browser/athlete-anatom
 node scripts/capture-competitor.mjs http://127.0.0.1:5173
 ```
 
-Le point de restauration initial est le tag `baseline/athlete-2026-12-10` sur `61e46f0`. L’audit et les sources sont dans `22bbd20`, les appuis indépendants dans `8b5cb19`, le corps et le matériel dans `a773b07`. Le retrait des GLB classiques, A100/A250, rigs à 25 os, directeurs de pose et anciens générateurs est enregistré dans `9dd64c2`. La géométrie commune du ski et les chaînes anatomiques figurent dans `67c69a3`, la continuité du chaussage en chute dans `d8ae679` et la réception anticipée dans `fa8a30d`. Les échecs documentés maintiennent la PR au stade de brouillon. La prochaine étape sur piste est la compression Veneto autour de la station 365 m, suivie du contrôle de la bannière et des 32 franchissements. [PR et état des validations](https://github.com/raphtd38-oss/alpine-ski-pro/pull/93/checks)
+Le point de restauration initial est le tag `baseline/athlete-2026-12-10` sur `61e46f0`. L’audit et les sources sont dans `22bbd20`, les appuis indépendants dans `8b5cb19`, le corps et le matériel dans `a773b07`. Le retrait des GLB classiques, A100/A250, rigs à 25 os, directeurs de pose et anciens générateurs est enregistré dans `9dd64c2`. La géométrie commune du ski et les chaînes anatomiques figurent dans `67c69a3`, la continuité du chaussage en chute dans `d8ae679` et la réception anticipée dans `fa8a30d`. La prochaine vérification sur piste porte sur la trajectoire à l’approche des portes 7 et 10 et les charges mesurées autour de la station 365 m. Les critères de qualification et de publication restent ouverts. [PR et état des validations](https://github.com/raphtd38-oss/alpine-ski-pro/pull/93/checks)
