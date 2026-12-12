@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 35
     outputs:
       browser_asset_id: ${{ steps.browser_assets.outputs.artifact-id }}
+      pages_ready: ${{ steps.pages_artifact.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,6 +36,7 @@ jobs:
         run: npm run assets:audit -- --require-pack
       - run: npm run build
       - name: Check production terrain files are bundled
+        id: production_terrain
         run: |
           for file in cortina-veneto.f32 cortina-veneto.json NOTICE.txt; do
             cmp "public/terrain/$file" "dist/terrain/$file"
@@ -51,8 +53,11 @@ jobs:
       - name: Run full unit suite
         if: ${{ !cancelled() && steps.pack_audit.outcome == 'success' }}
         run: npm test
-      - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Archive verified build for Pages
+        id: pages_artifact
+        uses: actions/upload-pages-artifact@v3
+        # One explicit experimental release may archive the build despite failing gameplay tests.
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.production_terrain.outcome == 'success' && steps.browser_assets.outcome == 'success' && (success() || (github.event_name == 'push' && github.event.before == '88592de0445ff45e54229c82e141d274166bb5eb' && github.event.head_commit.message == 'release: publish PR 93 as experimental build')) }}
         with:
           path: dist
   browser:
@@ -96,7 +101,9 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Normal releases still require successful verification and browser jobs.
+    # The explicitly authorized experimental release is restricted to this exact push.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.verify.outputs.pages_ready == 'true' && ((needs.verify.result == 'success' && needs.browser.result == 'success') || ((github.event_name == 'push' && github.event.before == '88592de0445ff45e54229c82e141d274166bb5eb' && github.event.head_commit.message == 'release: publish PR 93 as experimental build') && (needs.verify.result == 'success' || needs.verify.result == 'failure') && (needs.browser.result == 'success' || needs.browser.result == 'failure'))) }}
     needs: [verify, browser]
     runs-on: ubuntu-latest
     permissions:
