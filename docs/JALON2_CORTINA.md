@@ -195,6 +195,10 @@ de pente.
   alternance autour de la ligne de glisse, espacement régulier (aucun
   intervalle hors de la moitié ou du double de la moyenne), portes à
   l'intérieur des filets. Le test « parcours trop court » est conservé.
+- `tests/browser/environment-v4.spec.ts` (`VENETO_LIDAR=1`) : l'attente « 32
+  portes » décrivait le tracé V4 supprimé, comme l'indique son commentaire.
+  Elle passe à 43 portes. Les dix captures de secteurs, les mesures de rendu
+  et l'absence d'erreur ne changent pas.
 - `tests/browser/veneto-lidar.spec.ts` (`VENETO_LIDAR=1`) : les attentes du
   tracé V4 (26 à 34 portes, une porte tous les 43 m, décalages de V4, largeur
   76 m) sont remplacées par celles du tracé de 43 portes. Elles reprennent le
@@ -208,7 +212,8 @@ de pente.
 - Playwright par défaut : 22 réussis, 1 échec, 7 ignorés (tests LiDAR). L'échec
   est `ultimate-realism`, qui exige les textures CC0, inaccessibles ici ; il
   était déjà présent au jalon 1.
-- Playwright `VENETO_LIDAR=1` : **3/3**. Les deux tests du parcours mesuré
+- Playwright `VENETO_LIDAR=1` : `veneto-lidar` **3/3** et `environment-v4`
+  **4/4** (les 4 niveaux de qualité). Les deux tests du parcours mesuré
   échouaient depuis avant le jalon 1. Désormais : 43 portes conformes, trois
   descentes propres, vol, réception, chronométrage et arrêt dans l'aire
   d'arrivée.

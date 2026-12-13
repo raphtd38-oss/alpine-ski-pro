@@ -11,9 +11,10 @@ for (const quality of ["low","medium","high","ultra"] as const) {
     await page.goto("/?terrain=veneto&quality="+quality+"&renderer=webgl2&racer=mobile&lighting=daylight");
     await expect(page.locator("#loading")).toHaveCount(0,{timeout:120000});
     const course=await page.evaluate(()=>(window as any).__ski.getCourse());
-    // The V4 race line deliberately uses 32 gates on the measured terrain.
+    // Milestone 2 replaced the V4 race line (32 gates) with the 2026 Olympic
+    // count on the measured terrain: 43 gates (src/game/cortina-superg-set.ts).
     // Preserve ten evenly spaced visual checks, including first and last.
-    expect(course.gates).toHaveLength(32);
+    expect(course.gates).toHaveLength(43);
     await page.evaluate(()=>(window as any).__ski.start());
     const last=course.gates.length-1;
     const indices=quality==="medium"
