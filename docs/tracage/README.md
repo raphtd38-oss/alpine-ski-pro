@@ -53,6 +53,15 @@ CHROMIUM_PATH=/opt/pw-browsers/chromium node scripts/capture-trace-views.cjs htt
 Pour « avant », lancer le même serveur dans un worktree de `2f247ed` (autre port) et
 passer `docs/tracage/avant`. `ONLY=3,8` ne refait que les vues 3 et 8.
 
+## Ligne d'arrivée (`arrivee/`)
+
+- `avant-approche.jpg`, `avant-ligne.jpg` : images 3450 et 3520 de la vidéo du SG
+  (`1a55ba0`). Le damier d'arrivée forme des trapèzes sombres qui s'enfoncent ou flottent
+  sur le dévers.
+- `apres-approche.jpg`, `apres-ligne.jpg`, `apres-cote.jpg` : même zone après le
+  remplacement par une ligne de teinture (ICR 615.2), vue de la piste, de près et de côté.
+  La grande bande bleue de la vue de près est l'ombre de l'arche.
+
 ## Vidéo d'une descente
 
 `scripts/film-race-run.cjs` filme une descente complète avec la caméra du jeu. Le temps de

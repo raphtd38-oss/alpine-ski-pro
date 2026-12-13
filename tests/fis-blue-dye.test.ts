@@ -6,7 +6,8 @@
 // collided and judged with) and the ground from the physics terrain.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
-import { courseDye, dyeMesh, blueDyeAlpha, LIP_RAD } from "../src/render/fis-blue-dye";
+import { courseDye, dyeMesh, blueDyeAlpha, finishDye, FINISH_LINE_WIDTH_M, LIP_RAD } from "../src/render/fis-blue-dye";
+import { finishGeometry } from "../src/game/finish-timing";
 import { COURSES, configureMeasuredCourse, courseEdgeDistance, terrainHeight } from "../src/game/course";
 import { activeVenetoTerrain } from "../src/game/veneto-terrain";
 import { gatePoles } from "../src/game/gate-geometry";
@@ -117,6 +118,34 @@ describe("analytic ground", () => {
   const fixture: Course = { id: "SG", name: "fixture", subtitle: "", length: 400, grade: .3, width: 60,
     gates: Array.from({ length: 7 }, (_, i) => ({ id: i, z: 40 + i * 52, x: (i % 2 ? 4 : -4), width: 8, heading: 0, turnSide: (i % 2 ? -1 : 1) as -1 | 1 })) };
   const edge = (x: number) => Math.abs(x) - 30;
+  // ICR 615.2: "The finish line between the timing cells must be clearly
+  // marked horizontally with colouring substance." Expected values come from
+  // the rule and the timing cells (finish-timing.ts), not from finishDye.
+  it.each(["SL", "GS", "SG", "DH"] as const)("%s: the finish line is dye on the snow from one timing cell to the other", async d => {
+    const { c, ground } = await dye(d);
+    const f = finishGeometry(c), stroke = finishDye(f);
+    const xs = stroke.points.map(p => p.x);
+    expect(Math.min(...xs)).toBeCloseTo(f.x - f.half, 6);
+    expect(Math.max(...xs)).toBeCloseTo(f.x + f.half, 6);
+    expect(stroke.points.every(p => Math.abs(p.z - c.length) < 1e-9)).toBe(true);
+    const m = dyeMesh([stroke], ground, activeVenetoTerrain()!.creaseFields()), P = m.positions;
+    let lo = Infinity, hi = -Infinity, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let k = 0; k < m.indices.length; k += 3) {
+      const v = [0, 1, 2].map(i => m.indices[k + i] * 3);
+      for (const w of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1 / 3, 1 / 3, 1 / 3]]) {
+        const at = (o: number) => w[0] * P[v[0] + o] + w[1] * P[v[1] + o] + w[2] * P[v[2] + o];
+        const gap = at(1) - ground(at(0), at(2));
+        lo = Math.min(lo, gap); hi = Math.max(hi, gap);
+        minX = Math.min(minX, at(0)); maxX = Math.max(maxX, at(0));
+        minZ = Math.min(minZ, at(2)); maxZ = Math.max(maxZ, at(2));
+      }
+    }
+    // Neither floating nor sunk anywhere across the crossfall of the finish.
+    expect(lo).toBeGreaterThan(.0075);
+    expect(hi).toBeLessThan(.0085);
+    expect(maxX - minX).toBeGreaterThan(2 * f.half - .01);
+    expect(maxZ - minZ).toBeCloseTo(FINISH_LINE_WIDTH_M, 2);
+  }, 60000);
   it("marks a real lip but does not invent one on a constant slope", () => {
     const lip = courseDye(fixture, (_, z) => z < 200 ? -.1 * z : -20 - .5 * (z - 200), edge).filter(s => s.kind === "transverse");
     expect(lip).toHaveLength(2);

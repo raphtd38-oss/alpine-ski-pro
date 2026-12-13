@@ -1,5 +1,5 @@
 import { finishGeometry, beamY } from "../game/finish-timing";
-import { courseDye, dyeMesh, blueDyeAlpha } from "./fis-blue-dye";
+import { courseDye, dyeMesh, blueDyeAlpha, finishDye } from "./fis-blue-dye";
 import { appendAlpineTree, appendSnowSpruce, appendNaturalConifer } from "./alpine-tree-geometry";
 import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
@@ -968,7 +968,9 @@ export class World {
   superGBlueDye() {
     this.blueBorderDye = true;
     const ground=(x:number,z:number)=>terrainHeight(x,z,this.course);
-    const strokes=courseDye(this.course,ground,(x,z)=>courseEdgeDistance(x,z,this.course));
+    // The finish line is painted with the same mesh and pigment (ICR 615.2).
+    const strokes=[...courseDye(this.course,ground,(x,z)=>courseEdgeDistance(x,z,this.course)),
+      finishDye(finishGeometry(this.course))];
     // Draped on the same triangles as the physics and the terrain mesh.
     const measured=activeVenetoTerrain();
     const {positions:p,indices,uvs:uv,colors:rgba}=dyeMesh(strokes,ground,
@@ -1086,19 +1088,6 @@ export class World {
       [w, finish ? 1.3 : 1, finish ? 1 : 0.32],
       sign.m,
     );
-    if (finish) {
-      for (let i = 0; i < 20; i++) {
-        const x = -w / 2 + (i * w) / 20;
-        shape(
-          archRoot,
-          "box",
-          "Finish checker",
-          [x + w / 40, terrainHeight(x + w / 40, z, this.course) + 0.028, z],
-          [w / 20, 0.02, 1.1],
-          i % 2 ? this.snow : this.dark,
-        );
-      }
-    }
   }
   fences() {
     const measured=activeVenetoTerrain();
@@ -1254,15 +1243,20 @@ export class World {
       screen = this.mat("Timing display", "#071b27", 0.15, 0.2);
     const coats = ["#294458","#bb403a","#e2ad33","#467764","#dedfe5"].map((hex,i)=>this.mat("Winter jacket "+i,hex));
     const skin = this.mat("Spectator face","#c99e81");
-    const dye=this.mat("Continuous finish dye","#156ec2",0,.45);
-    const stripP:number[]=[],stripI:number[]=[];
-    for(let i=0;i<64;i++){
-      const a=finish.x-finish.half+i*finish.half/32,b=a+finish.half/32,n=stripP.length/3;
-      for(const x of [a,b]) for(const zz of [z-.23,z+.23]) stripP.push(x,terrainHeight(x,zz,c)+.045,zz);
-      stripI.push(n,n+1,n+2,n+2,n+1,n+3);
+    // The finish line is part of the blue dye mesh (superGBlueDye,
+    // finishDye). Only a course without that mesh (schematic GS, SL or DH)
+    // still gets this flat strip.
+    if(!this.blueBorderDye){
+      const dye=this.mat("Continuous finish dye","#156ec2",0,.45);
+      const stripP:number[]=[],stripI:number[]=[];
+      for(let i=0;i<64;i++){
+        const a=finish.x-finish.half+i*finish.half/32,b=a+finish.half/32,n=stripP.length/3;
+        for(const x of [a,b]) for(const zz of [z-.23,z+.23]) stripP.push(x,terrainHeight(x,zz,c)+.045,zz);
+        stripI.push(n,n+1,n+2,n+2,n+1,n+3);
+      }
+      dye.cull=pc.CULLFACE_NONE;dye.update();
+      meshEntity(this.app.graphicsDevice,this.root,"Continuous blue finish line",stripP,stripI,dye).render!.castShadows=false;
     }
-    dye.cull=pc.CULLFACE_NONE;dye.update();
-    meshEntity(this.app.graphicsDevice,this.root,"Continuous blue finish line",stripP,stripI,dye).render!.castShadows=false;
     for (const side of [-1, 1]) {
       const x = finish.x + side * (finish.half + 13);
       for (let tier = 0; tier < 4; tier++) {

@@ -10,9 +10,10 @@ export type DyePoint = { x: number; z: number; width: number };
  * the gate"); link: dye from gate to gate between the turning poles of
  * gliding gates; transverse: across the course on the approach to a
  * change of terrain or a jump; pole: colour mark of a pole position
- * (ICR 614.1.2.2).
+ * (ICR 614.1.2.2); finish: the finish line between the timing cells
+ * (ICR 615.2).
  */
-export type DyeKind = "inside" | "link" | "transverse" | "pole";
+export type DyeKind = "inside" | "link" | "transverse" | "pole" | "finish";
 export type DyeStroke = { kind: DyeKind; gate?: number; points: DyePoint[] };
 type Ground = (x: number, z: number) => number;
 /** Signed distance outside the safety nets (negative inside the piste). */
@@ -61,8 +62,8 @@ function parallel(line: RacingLine, from: number, to: number, a: number, b: numb
  * inside line through the turning pole of each direction change, dye from
  * gate to gate between gliding gates, and lines across the course before
  * lips and breaks of slope. Technical events (SL, GS): pole-position marks
- * only, as at Schladming and Adelboden; the finish line is drawn with the
- * finish arena. Pure visual geometry: gates, judge and physics are unchanged.
+ * only, as at Schladming and Adelboden; the finish line comes from
+ * finishDye. Pure visual geometry: gates, judge and physics are unchanged.
  */
 export function courseDye(course: Course, ground: Ground, edge: Edge): DyeStroke[] {
   const gates = course.gates;
@@ -134,6 +135,18 @@ export function courseDye(course: Course, ground: Ground, edge: Edge): DyeStroke
     strokes.push({ kind: "transverse", points });
   }
   return strokes;
+}
+
+/** Finish line, every discipline (ICR 615.2: "The finish line between the
+ * timing cells must be clearly marked horizontally with colouring
+ * substance"). Painted like the other lines (dyeMesh), on the snow between
+ * the two timing cells of the finish (finish-timing.ts). */
+export const FINISH_LINE_WIDTH_M = .46;
+export function finishDye(finish: { x: number; z: number; half: number }): DyeStroke {
+  const count = Math.max(1, Math.ceil(2 * finish.half / SPACING_M)), points: DyePoint[] = [];
+  for (let k = 0; k <= count; k++)
+    points.push({ x: finish.x - finish.half + 2 * finish.half * k / count, z: finish.z, width: FINISH_LINE_WIDTH_M });
+  return { kind: "finish", points };
 }
 
 export type DyeMesh = { positions: number[]; indices: number[]; uvs: number[]; colors: number[] };

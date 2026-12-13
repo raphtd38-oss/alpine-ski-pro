@@ -243,6 +243,7 @@ moins la demi-largeur lue à la station du point le plus proche. Elle est utilis
 | Discipline | Ce qui est peint |
 |---|---|
 | Toutes | Le trou de chaque piquet intérieur debout (ICR 614.1.2.2) : deux par porte, un seul (le piquet de virage) sur une porte de SL à piquet unique |
+| Toutes | La ligne d'arrivée, d'une cellule de chronométrage à l'autre (ICR 615.2 : « The finish line between the timing cells must be clearly marked horizontally with colouring substance »), avec le même maillage et le même pigment que les autres lignes (`finishDye`) |
 | SL, GS | Rien d'autre : pas de lignes de vitesse |
 | SG, DH | Ligne intérieure, liaison, transversales (ICR 614.1.2.4, détail ci-dessous) |
 
@@ -306,7 +307,8 @@ transversales ; DH 54, 23, 3 et 14 ; GS 106 marques ; SL 80 (48 portes à piquet
 ### Lancés pour cette reprise
 
 - **Unitaires** (`npx vitest run --exclude 'tests/browser/**' --exclude 'diag/**'`) :
-  **327/333** après le passage du SL en piquet unique (321/327 avant l'ajout de ses 6 tests ;
+  **331/337** avec la ligne d'arrivée en teinture (4 tests ajoutés) ; 327/333 après le
+  passage du SL en piquet unique (321/327 avant l'ajout de ses 6 tests ;
   320/327 en CI sur `ed13914`, avant la correction du pilote). Les 6 échecs sont les descentes pilotées SL, GS et DH de la section
   suivante ; le SG passe avec ses trois styles.
 - **`tests/trace-fis.test.ts`** (nouveau, 37/37). C'est un audit ICR indépendant du
@@ -394,6 +396,17 @@ résultat dans la description de la PR.
   `courseDye`.
 - **Formule de distance aux filets** dans `course.ts` : remplacée par `corridor-geometry.ts`
   pour les parcours mesurés.
+- **Damier d'arrivée** (« Finish checker », `world.ts`) : 20 boîtes plates, sombres une sur
+  deux, posées à la hauteur de la neige en leur centre. Sur le dévers de l'arrivée, elles
+  s'enfonçaient d'un côté et flottaient de l'autre : des trapèzes sombres en dents de scie,
+  visibles dans la vidéo du SG. L'ICR 615.2 demande une ligne de teinture, pas un damier.
+  Supprimé. La ligne d'arrivée vient maintenant de `finishDye`, dans le maillage du
+  marquage bleu (8 mm au-dessus des triangles du terrain physique). L'ancienne bande
+  plate posée à 4,5 cm reste seulement pour un parcours sans ce maillage (parcours
+  schématiques GS, SL ou DH, hors terrain mesuré).
+  - Avant / après : `docs/tracage/arrivee/`.
+  - Test : `tests/fis-blue-dye.test.ts`, « the finish line is dye on the snow from one
+    timing cell to the other », dans les quatre disciplines.
 
 ## Reprendre
 
