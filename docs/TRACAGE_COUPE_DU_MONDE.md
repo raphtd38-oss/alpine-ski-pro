@@ -85,13 +85,16 @@ lissée. Les paramètres par discipline sont dans `src/game/measured-gate-sets.t
      les verticales suivent la ligne de pente.
    - Vitesse : la porte fait face au coureur, entre son approche et la ligne de pente. Les
      portes ne sont pas orientées vers l'arrivée : l'écart avec la ligne de pente va
-     jusqu'à 47° en SG.
+     jusqu'à 41° en SG.
 7. **Passes de réparation.** Elles restent dans les distances FIS.
    - Tous les piquets restent dans les filets.
    - Un rayon de ligne trop serré pour la vitesse de course (charge de Coupe du monde
      `aMaxG`) rapproche la porte de ses voisines.
    - En SG et DH, aucun piquet d'une porte n'est à moins de 25 m (30 m en DH) d'un piquet
-     de la suivante.
+     de la suivante, retard compris. L'ICR 1003.1.1 permet 15 m pour un retard ; le projet
+     garde 25 m.
+   - En SG et DH, chaque porte avance d'au moins 8 m sur l'axe de la piste, même sur une
+     traversée.
    - La ligne de course reste à au moins 2,5 m des filets (nouveau, voir le point 3).
 
 Les écarts latéraux sont bornés par les charges réelles de Coupe du monde, pas par ce que
@@ -136,7 +139,10 @@ moins la demi-largeur lue à la station du point le plus proche. Elle est utilis
 - La recherche est élaguée par blocs : 0,4 à 0,6 µs par appel.
 - Effet sur le SG : la ligne coupait le virage de la piste entre les portes 21 et 22, à
   0,25 m du filet. Le traceur a maintenant une passe qui écarte les deux portes du filet ;
-  la ligne reste à au moins 2,5 m.
+  la ligne reste à au moins 2,5 m (8,7 m sur le tracé final).
+- La descente DH pilotée s'arrête contre le filet à z ≈ 272 m après avoir manqué le virage
+  de la porte 6 à 44 km/h. Le filet y est droit (demi-largeur 16 m, normale régulière) :
+  c'est la sortie de virage qui est en cause, pas la géométrie.
 
 ### 4. Marquage bleu (`src/render/fis-blue-dye.ts`)
 
@@ -187,16 +193,16 @@ transversales ; DH 54, 23, 3 et 14 ; GS 106 marques ; SL 128.
 |---|---|---|---|---|
 | Portes | 64 (13 dans des combinaisons, 1 retardée) | 53 (1 retardée) | 43 (3 glisse ou retard) | 27 (3 glisse) |
 | Largeurs | 4,2–5,2 m | 5,8–6,7 m | 6,7–7,3 m | 9,5–10,6 m |
-| Écart entre piquets de virage | 6–15,5 m (combinaisons 0,75–1 m) | 16,6–33 m | 21,8–69 m (retard ≥ 15 m) | 36,6–131 m |
-| Irrégularité des écarts (cv) | 0,24 | 0,19 | 0,24 | 0,32 |
-| Rayon de ligne minimal / médian | 4,3 / 5,8 m | 14,3 / 15,5 m | 17,0 / 48 m | 32 / 182 m |
-| Orientation par rapport à la ligne de pente | −102° à +95° (verticales comprises) | −59° à +26° | −37° à +47° | −75° à +77° |
-| Marge minimale au filet (piquets) | 7,5 m | 4,0 m | 5,1 m | 6,0 m |
-| Distance ligne–filet minimale | 11,6 m | 6,9 m | 2,5 m | 4,0 m |
+| Écart entre piquets de virage | 6–15,5 m (combinaisons 0,75–1 m) | 16,6–33 m | 27,6–74 m (retard 27,6 m) | 36,6–131 m |
+| Irrégularité des écarts (cv) | 0,24 | 0,19 | 0,25 | 0,32 |
+| Rayon de ligne minimal / médian | 4,3 / 5,8 m | 14,3 / 15,5 m | 26,9 / 48 m | 32 / 182 m |
+| Orientation par rapport à la ligne de pente | −102° à +95° (verticales comprises) | −59° à +26° | −41° à +41° | −75° à +77° |
+| Marge minimale au filet (piquets) | 7,5 m | 4,0 m | 5,0 m | 6,0 m |
+| Distance ligne–filet minimale | 11,6 m | 6,9 m | 8,7 m | 4,0 m |
 
 - **SL.** Les combinaisons sont 3 épingles, 2 verticales (4 et 3 portes) et 1 retard.
-- **Limites acceptées.** Le rayon de 17 m du SG est la porte retardée 22 : elle est sur une
-  traversée et se passe à 81 km/h à 3 g. C'est documenté, pas caché.
+- **SG.** La porte retardée 22 est sur la traversée de la station 700, à 27,6 m de la
+  précédente ; le rayon de la ligne y est de 33 m.
 
 ## Tests
 
@@ -232,7 +238,6 @@ transversales ; DH 54, 23, 3 et 14 ; GS 106 marques ; SL 128.
 | Test | Ancienne exigence | Nouvelle exigence | Raison |
 |---|---|---|---|
 | `tests/fis-blue-dye.test.ts` | deux voies longitudinales à 5 m de l'axe | pied des piquets, transversales, maillage | la revue demande de remplacer ce dessin |
-| `tests/cortina-measured-course.test.ts` | 25 m partout | 15 m avant une porte retardée | ICR 1003.1.1 ; l'ancien tracé n'avait pas de retard |
 | `tests/measured-courses.test.ts`, géométrie SL | 6–13 m pour toutes les paires | 6–13 m hors combinaisons et retard | ICR 801.2.3 ; les combinaisons (0,75–1 m) sont vérifiées dans `trace-fis` |
 | `tests/measured-courses.test.ts`, retard SL | — | 13–18 m | ajouté, ICR 801.2.3 |
 | `tests/veneto-terrain.test.ts`, SG schématique | parité, ligne de glisse, portes à temps égal | première porte sans virage, largeurs, ordre, ≥ 25 m (15 m en retard), alternance des piquets de virage, irrégularité, écart max | l'ancien test décrivait l'ancien générateur ; les nouveaux contrôles sont ceux de l'ICR |
@@ -259,10 +264,17 @@ En Coupe du monde, ces virages se font à 2 à 3 g.
 | SL plafonné à 8 m/s | 35/64 | idem | idem |
 | GS libre et plafonné à 18 m/s | 3/53 ; porte 4 manquée à 66 km/h, puis chute sur banderole | R 14,4 m à 66 km/h, soit 2,3 g | ≈ 1,1–1,2 g, R min ≈ 30 m |
 | DH plafonné à 20 et 22 m/s | 5/27, course non terminée | R 32 m à la porte 5, vers 100 km/h | ≈ 1 g |
-| SG, trois styles | référence 43/43 en 102,9 s ; prudent 43/43 en 103,1 s ; **rapide 40/43** (portes 30–32 manquées à 77 km/h) | R 42 m à 77 km/h, soit 1,1 g | à la limite (≈ 1,15 g) : le style rapide reste en position de recherche de vitesse et arrive trop vite |
+| SG, trois styles | référence 43/43 en 102,5 s ; prudent 43/43 en 104,5 s ; **rapide : chute après la porte 27** | passage d'une compression à 79 km/h | le style rapide force la position de recherche de vitesse ; il dérape (0,48) au choc de la compression et le critère de chute à la réception se déclenche (limite déjà notée en DH, jalons 3 et 5) |
 
-Le temps de référence SG (102,9 s contre 83,4 s en réel) vient de la même limite : le pilote
-ralentit avant chaque virage que la physique ne tiendrait pas plus vite.
+Avant les derniers réglages du traceur, le même style manquait les portes 30–32 à 77 km/h
+(R 42 m, 1,1 g demandé pour ≈ 1,15 g disponible) : il est à la limite de la physique, et
+son point de rupture change au moindre déplacement de porte.
+
+Le temps de référence SG (102,5 s contre 83,4 s en réel) vient de la limite de virage : le
+pilote ralentit avant chaque virage que la physique ne tiendrait pas plus vite.
+
+Le test navigateur `veneto-lidar.spec.ts` fait courir les mêmes trois styles ; il échoue sur le
+même style rapide.
 
 ## Suppressions (signalées)
 

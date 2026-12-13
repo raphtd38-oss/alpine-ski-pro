@@ -232,6 +232,7 @@ function rhythm(S: SetterSpec, at: (s: number) => Sample, rng: () => number, lip
  * rule of the spec cannot be met. */
 export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined, S: SetterSpec): Gate[] {
   const { at, total, samples } = survey(terrain, corridor, S);
+  const dz = minCentreDz(S);
   const first = S.firstGateM, last = total - S.lastGateBeforeFinishM;
   if (last - first < (S.gates - 1) * S.poleGapM[0] * .9) throw new Error(`Course too short for a ${S.gates}-gate ${S.label}`);
   // Lips and jumps: separated maxima of the change of pitch.
@@ -407,7 +408,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
       const prev = gates.at(-1);
       let k = 1, along = 0;
       gate = openGate(q, 0);
-      while (prev && !ordered(prev, gate)) {
+      while (prev && !ordered(prev, gate, dz)) {
         if (k > 0) k = Math.max(0, k - .1); else along += .5;
         gate = openGate(setterOffset(p) + side * swing * k, along);
         if (along > 20) break;
@@ -429,7 +430,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
   const shift = (i: number, d: number) => {
     const p = station[i], was = gates[i];
     gates[i] = { ...was, x: was.x + d * p.nx, z: was.z + d * p.nz };
-    if ((i && !ordered(gates[i - 1], gates[i])) || (i + 1 < gates.length && !ordered(gates[i], gates[i + 1]))) { gates[i] = was; return false; }
+    if ((i && !ordered(gates[i - 1], gates[i], dz)) || (i + 1 < gates.length && !ordered(gates[i], gates[i + 1], dz))) { gates[i] = was; return false; }
     return true;
   };
   const inside = (i: number) => {
@@ -445,7 +446,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     }
     // Where the piste runs across the downhill axis, the push towards the
     // middle can step back in z: the gate then moves down the piste.
-    for (let k = 0; k < 40 && i && !ordered(gates[i - 1], gates[i]); k++) {
+    for (let k = 0; k < 40 && i && !ordered(gates[i - 1], gates[i], dz); k++) {
       const p = station[i];
       gates[i] = { ...gates[i], x: gates[i].x + .5 * p.tx, z: gates[i].z + .5 * p.tz };
     }
@@ -546,8 +547,13 @@ export const MIN_TURNING_POLE_DZ_M = 2.2;
  * the minimum measured in World Cup slalom, Reid et al. 2020). */
 const STACK_EXIT_STEP_M = 11.5;
 export const MIN_GATE_CENTRE_DZ_M = 1;
-function ordered(a: Gate, b: Gate) {
-  return b.z >= a.z + MIN_GATE_CENTRE_DZ_M && turningPole(b).z >= turningPole(a).z + MIN_TURNING_POLE_DZ_M;
+/** Speed events: each gate centre at least 8 m further down the course
+ * axis than the previous one, also on a traverse (the browser evidence of
+ * the Cortina set checks it). */
+export const SPEED_GATE_CENTRE_DZ_M = 8.2;
+const minCentreDz = (S: SetterSpec) => S.discipline === "SG" || S.discipline === "DH" ? SPEED_GATE_CENTRE_DZ_M : MIN_GATE_CENTRE_DZ_M;
+function ordered(a: Gate, b: Gate, dz = MIN_GATE_CENTRE_DZ_M) {
+  return b.z >= a.z + dz && turningPole(b).z >= turningPole(a).z + MIN_TURNING_POLE_DZ_M;
 }
 
 /** FIS distance range from the previous gate's turning pole to this one's. */
@@ -563,7 +569,7 @@ function validate(gates: Gate[], S: SetterSpec, h: (p: { x: number; z: number })
   for (const [i, g] of gates.entries()) {
     const [lo, hi] = g.vertical ? S.verticalWidthM! : S.openWidthM;
     if (g.width < lo - 1e-9 || g.width > hi + 1e-9) fail(`gate ${i + 1} width ${g.width.toFixed(2)} m`);
-    if (i && !ordered(gates[i - 1], g)) fail(`gates ${i} and ${i + 1} out of downhill order`);
+    if (i && !ordered(gates[i - 1], g, minCentreDz(S))) fail(`gates ${i} and ${i + 1} out of downhill order`);
     for (const pole of gatePoles(g)) if (edge(pole.x, pole.z) > -S.netClearanceM + .1) fail(`gate ${i + 1} outside the nets`);
     if (!i) continue;
     const prev = gates[i - 1];

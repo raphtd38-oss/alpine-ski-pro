@@ -79,7 +79,9 @@ export const CORTINA_SG_SPEC: SetterSpec = Object.freeze({
   gates: 43, directionChanges: 39,
   firstGateM: 52, lastGateBeforeFinishM: 36,
   openWidthM: [6.2, 7.8] as [number, number], verticalWidthM: [8, 12] as [number, number],
-  poleGapM: [25, Infinity] as [number, number], delayGapM: [20, 30] as [number, number],
+  // ICR 1003.1.1 allows a delayed gate from 15 m; this set keeps 25 m
+  // between all poles of successive gates, as everywhere else on it.
+  poleGapM: [25, Infinity] as [number, number], delayGapM: [25, 32] as [number, number],
   rhythm: { kind: "time" as const, short: 1.45, medium: 1.85, long: 2.35 },
   swing: { short: 4.5, medium: 6.5, long: 8.5 }, minSwingM: 2.5,
   sectionGates: [2, 4] as [number, number],
