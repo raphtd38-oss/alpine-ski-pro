@@ -14,7 +14,8 @@ describe("Cortina Olympia delle Tofane Super-G original schematic reconstruction
   const course = COURSES.SG;
 
   it("replaces Glacier Express with FIS verified race dimensions", () => {
-    expect(Object.keys(COURSES)).toEqual(["SG"]);
+    // SL, GS and DH joined the main game on their measured sites.
+    expect(Object.keys(COURSES)).toEqual(["SG", "SL", "GS", "DH"]);
     expect(course.name).toContain("Cortina");
     expect(course.length).toBe(2105);
     expect(Math.round(course.length * course.grade)).toBe(635);

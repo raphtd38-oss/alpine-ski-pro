@@ -480,12 +480,12 @@ export class ElasticGateFlag {
  */
 class FlagPair {
   readonly hinge: pc.Entity;
-  readonly partner: pc.Entity;
+  readonly partner?: pc.Entity;
   readonly inner: DeformableGatePole;
-  readonly outer: DeformableGatePole;
-  readonly flag: ElasticGateFlag;
+  readonly outer?: DeformableGatePole;
+  readonly flag?: ElasticGateFlag;
   private readonly innerTip: pc.Entity;
-  private readonly outerTip: pc.Entity;
+  private readonly outerTip?: pc.Entity;
   private readonly clips: { entity: pc.Entity; outer: boolean; t: number }[] = [];
 
   constructor(
@@ -511,6 +511,22 @@ class FlagPair {
     this.inner = new DeformableGatePole(
       device, this.hinge, poleMaterial, new pc.Vec3(), quality,
     );
+    this.inner.setSnowContact((dx,dz)=>{
+      const p=gateWorld(gate,innerLocal+dx,dz);
+      return terrainHeight(p.x,p.z,course)-innerY;
+    });
+    this.innerTip = shape(
+      this.hinge, "sphere", "Pole elastic upper section",
+      [0, POLE_LENGTH, 0], [0.052, 0.052, 0.052], poleMaterial,
+    );
+    const innerBoot = shape(
+      this.hinge, "cylinder", "Flexible pole rubber joint",
+      [0, 0.08, 0], [0.082, 0.16, 0.082], clipMaterial,
+    );
+    innerBoot.render!.castShadows = false;
+    // Slalom: one bare flexible pole on each side of the gate (turning and
+    // outside pole), no panel (FIS ICR, slalom gates).
+    if (gate.gateKind === "slalom") return;
     this.partner = new pc.Entity("Second pole of flag pair");
     this.hinge.addChild(this.partner);
     const otherBase = new pc.Vec3(
@@ -522,12 +538,8 @@ class FlagPair {
       device, this.partner, poleMaterial, new pc.Vec3(), quality,
     );
     this.partner.setLocalPosition(otherBase);
-    // At maximum collision bend, the tip lies on the local Cortina slope
+    // At maximum collision bend, the tip lies on the local slope
     // including downhill elevation, camber, and snow bank variation.
-    this.inner.setSnowContact((dx,dz)=>{
-      const p=gateWorld(gate,innerLocal+dx,dz);
-      return terrainHeight(p.x,p.z,course)-innerY;
-    });
     this.outer.setSnowContact((dx,dz)=>{
       const p=gateWorld(gate,outerLocal+dx,EXTRA_PANEL_Z+dz);
       return terrainHeight(p.x,p.z,course)-outerY;
@@ -548,19 +560,10 @@ class FlagPair {
     );
 
     // Conservons les noms attendus par les tests et le debug du jeu.
-    this.innerTip = shape(
-      this.hinge, "sphere", "Pole elastic upper section",
-      [0, POLE_LENGTH, 0], [0.052, 0.052, 0.052], poleMaterial,
-    );
     this.outerTip = shape(
       this.partner, "sphere", "Outer pole protective cap",
       [0, POLE_LENGTH, 0], [0.052, 0.052, 0.052], poleMaterial,
     );
-    const innerBoot = shape(
-      this.hinge, "cylinder", "Flexible pole rubber joint",
-      [0, 0.08, 0], [0.082, 0.16, 0.082], clipMaterial,
-    );
-    innerBoot.render!.castShadows = false;
     shape(this.partner, "cylinder", "Partner flexible pole rubber joint",
       [0, 0.08, 0], [0.082, 0.16, 0.082], clipMaterial);
 
@@ -585,8 +588,8 @@ class FlagPair {
   }
 
   private flagOuterPoint(t: number): Vec3 {
-    const pos = this.outer.sample(t);
-    const offset = this.partner.getLocalPosition();
+    const pos = this.outer!.sample(t);
+    const offset = this.partner!.getLocalPosition();
     return [pos[0] + offset.x, pos[1] + offset.y, pos[2] + offset.z];
   }
 
@@ -599,6 +602,9 @@ class FlagPair {
       state.impactHeight,
       state.flatten,
     );
+    const inTip = this.inner.sample(1);
+    this.innerTip.setLocalPosition(inTip[0], inTip[1], inTip[2]);
+    if (!this.outer || !this.outerTip || !this.flag) return;
     this.outer.bend(
       state.partnerAngleX,
       state.partnerAngleZ,
@@ -607,9 +613,7 @@ class FlagPair {
       state.impactHeight,
       state.partnerFlatten,
     );
-    const inTip = this.inner.sample(1);
     const outTip = this.outer.sample(1);
-    this.innerTip.setLocalPosition(inTip[0], inTip[1], inTip[2]);
     // La pointe extérieure est déjà parente du piquet décalé.
     this.outerTip.setLocalPosition(outTip[0], outTip[1], outTip[2]);
     this.updateStraps();
@@ -618,8 +622,8 @@ class FlagPair {
 
   destroy(): void {
     this.inner.destroy();
-    this.outer.destroy();
-    this.flag.destroy();
+    this.outer?.destroy();
+    this.flag?.destroy();
   }
 }
 

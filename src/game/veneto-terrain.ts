@@ -1,10 +1,27 @@
 import { groomV4Raster } from "./course-v4";
+/** Measured race sites. Each one is a 5 m elevation raster plus the piste
+ * axis, exported by tools/terrain (Cortina: export-cortina-veneto.py; the
+ * others: export-site.py). The expected elevations are the documented start
+ * and finish of the modelled race; an asset that does not match is refused.
+ * `files` is the base name of the raster, `context` of the regional relief. */
+export const MEASURED_SITES = Object.freeze({
+  cortina: { crs: "EPSG:7795", startElevation: 2195, finishElevation: 1560, files: "cortina-veneto", context: "cortina" },
+  planai: { crs: "EPSG:32633", startElevation: 963.9, finishElevation: 749.9, files: "planai", context: "planai" },
+  adelboden: { crs: "EPSG:2056", startElevation: 1729.1, finishElevation: 1309.1, files: "adelboden", context: "adelboden" },
+  wengen: { crs: "EPSG:2056", startElevation: 1870, finishElevation: 1287, files: "wengen", context: "wengen" },
+});
+export type MeasuredSite = keyof typeof MEASURED_SITES;
+export const isMeasuredSite = (s: unknown): s is MeasuredSite =>
+  typeof s === "string" && Object.prototype.hasOwnProperty.call(MEASURED_SITES, s);
+
 /** Native 5 m terrain: one triangular surface for drawing and contact.
- * Coordinates are metres, rigidly rotated from EPSG:7795 (no length scaling).
- * The OSM axis is a piste proxy, not the Olympic survey. */
+ * Coordinates are metres, rigidly rotated from the site CRS (no length
+ * scaling). The OSM axis is a piste proxy, not the race survey. */
 export interface VenetoMeta {
   version: 1;
-  crs: "EPSG:7795";
+  /** Absent in the original Cortina asset. */
+  site?: MeasuredSite;
+  crs: string;
   columns: number; rows: number; spacing: 5;
   east: number; north: number; // centre of north-west raster cell
   start: [number, number]; direction: [number, number];
@@ -19,29 +36,33 @@ export class VenetoTerrain {
    * The raw asset must match to 0.1 m; the prepared surface carries the
    * start deck, dug up to ~2 m into the slope (see carveStartPlatform). */
   constructor(public readonly meta: VenetoMeta, private readonly data: Float32Array, startToleranceM = .1) {
-    const m = meta;
-    if (m.version !== 1 || m.crs !== "EPSG:7795" || m.spacing !== 5 ||
+    const m = meta, site = m.site ?? "cortina";
+    if (!isMeasuredSite(site)) throw new Error(`Unknown measured site ${String(site)}`);
+    const expected = MEASURED_SITES[site];
+    if (m.version !== 1 || m.crs !== expected.crs || m.spacing !== 5 ||
         !Number.isInteger(m.columns) || !Number.isInteger(m.rows) ||
-        m.columns < 2 || m.rows < 2 || m.columns > 1200 || m.rows > 800 ||
+        m.columns < 2 || m.rows < 2 || m.columns > 1200 || m.rows > 1200 ||
         data.length !== m.columns * m.rows ||
         ![m.east,m.north,...m.start,...m.direction,m.startElevation,m.finishElevation].every(Number.isFinite) ||
         Math.abs(Math.hypot(...m.direction)-1) > 1e-6 ||
-        Math.abs(m.startElevation-2195) > .1 || Math.abs(m.finishElevation-1560) > .1 ||
+        Math.abs(m.startElevation-expected.startElevation) > .1 ||
+        Math.abs(m.finishElevation-expected.finishElevation) > .1 ||
         m.axis.length < 2 || m.axis.some(([z,x],i) =>
           !Number.isFinite(z) || !Number.isFinite(x) || (i > 0 && z <= m.axis[i-1][0])) ||
         Math.abs(m.axis[0][0]) > 1e-6 || Math.abs(m.axis[0][1]) > 1e-6 ||
         Math.abs(m.axis.at(-1)![1]) > 1e-5 ||
-        data.some(h => !Number.isFinite(h) || h < 1000 || h > 4000))
-      throw new Error("Invalid Cortina Veneto terrain asset");
+        data.some(h => !Number.isFinite(h) || h < 300 || h > 4500))
+      throw new Error(`Invalid ${site} terrain asset`);
     if(m.nativeWindow) {
       const [a,b,c,d]=m.nativeWindow;
       if(!m.nativeWindow.every(Number.isInteger)||a<0||b<0||c>=m.columns||d>=m.rows||a>=c||b>=d)
         throw new Error("Invalid native race window");
     }
     if (Math.abs(this.height(0,0)) > startToleranceM ||
-        Math.abs(this.height(0,this.finishZ)+635) > .1)
+        Math.abs(this.height(0,this.finishZ)+m.startElevation-m.finishElevation) > .1)
       throw new Error("Terrain does not match the start and finish elevations");
   }
+  get site(): MeasuredSite { return this.meta.site ?? "cortina"; }
   get finishZ() { return this.meta.axis.at(-1)![0]; }
   /** Heading (skier convention: 0 = +z, negative towards -x) at which the
    * measured piste leaves the start: the axis over its first 20 m, one
@@ -152,24 +173,31 @@ export class VenetoTerrain {
 }
 
 let active: VenetoTerrain | undefined;
-export const activeVenetoTerrain = () => active;
-export async function loadVenetoTerrain(base: URL): Promise<VenetoTerrain> {
+/** The measured site loaded last. Pass `site` to read it only when it is
+ * that site: the game draws and simulates one site at a time. */
+export const activeVenetoTerrain = (site?: MeasuredSite) =>
+  site === undefined || active?.site === site ? active : undefined;
+export async function loadVenetoTerrain(base: URL, site: MeasuredSite = "cortina"): Promise<VenetoTerrain> {
+  const name = MEASURED_SITES[site].files;
   const [meta,bin] = await Promise.all([
-    fetch(new URL("cortina-veneto.json",base)), fetch(new URL("cortina-veneto.f32",base)),
+    fetch(new URL(`${name}.json`,base)), fetch(new URL(`${name}.f32`,base)),
   ]);
-  if(!meta.ok || !bin.ok) throw new Error("MNT Veneto absent : générer les actifs avec tools/terrain/export-cortina-veneto.py");
+  if(!meta.ok || !bin.ok) throw new Error(site === "cortina"
+    ? "MNT Veneto absent : générer les actifs avec tools/terrain/export-cortina-veneto.py"
+    : `MNT ${site} absent : générer les actifs avec tools/terrain/export-site.py ${site}`);
   const buffer=await bin.arrayBuffer();
   if(buffer.byteLength%4) throw new Error("Invalid Veneto binary length");
   const view=new DataView(buffer), values=new Float32Array(buffer.byteLength/4);
   for(let i=0;i<values.length;i++) values[i]=view.getFloat32(i*4,true);
   const metadata: VenetoMeta = await meta.json();
+  if((metadata.site ?? "cortina") !== site) throw new Error(`Terrain asset ${name} is not ${site}`);
   const raw = new VenetoTerrain(metadata, values);
   const groomed = groomV4Raster(raw, values);
   const candidate = new VenetoTerrain(metadata,
     carveStartPlatform(new VenetoTerrain(metadata, groomed), groomed), START_PLATFORM.maxCutM);
   // Never start the measured experiment with a truncated racing corridor.
   for(let z=-90;z<=candidate.finishZ+130;z+=5) for(const offset of [-70,70])
-    if(!candidate.contains(candidate.center(z)+offset,z)) throw new Error("MNT Veneto : couverture insuffisante du corridor");
+    if(!candidate.contains(candidate.center(z)+offset,z)) throw new Error(`MNT ${site} : couverture insuffisante du corridor`);
   if(candidate.meta.nativeWindow) {
     const [c0,r0,c1,r1]=candidate.meta.nativeWindow;
     for(let z=-90;z<=candidate.finishZ+130;z+=5) for(const offset of [-60,60]) {

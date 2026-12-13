@@ -25,7 +25,7 @@ import { cameraShake, speedFov } from "../game/camera-rig";
 import { trainingLineX } from "../game/guide";
 import { planSuperGBroadcastShot, broadcastFlightFraming } from "./superg-broadcast-shot";
 import { planStartBroadcast } from "./worldcup-start-broadcast";
-import { fromStartFrame, toStartFrame } from "../game/start-gate";
+import { fromStartFrame, hasStartHouse, toStartFrame } from "../game/start-gate";
 import { HUMAN_START_ASSETS } from "./start-human-actors";
 export const CAMERAS = ["Poursuite", "Rapprochée", "Subjective", "Télévision"];
 /** Super-G chase on the schematic Cortina track. The HM08 racer holds a low,
@@ -266,7 +266,7 @@ export class Renderer {
     this.athlete.update(f, this.course, dt);
     this.world.updateCortinaLights(f.z);
     this.physics?.sync(f, this.course);
-    if (this.course.id === "SG") {
+    if (hasStartHouse(this.course.id)) {
       this.world.updateStartWands(f.startGateAngle ?? 0, dt);
       this.world.updateStartProduction(f.startPhase, f.t, dt);
     }
@@ -291,8 +291,8 @@ export class Renderer {
     let broadcastFov = 42;
     let broadcastCut = false;
     const tvStart = !this.menu && !this.skipStartFilm && this.cameraMode !== 2 &&
-      this.course.id === "SG" && f.fallen <= 0
-      ? planStartBroadcast(f.startPhase, toStartFrame("SG", f.x, f.z)[1]) : null;
+      hasStartHouse(this.course.id) && f.fallen <= 0
+      ? planStartBroadcast(f.startPhase, toStartFrame(this.course.id, f.x, f.z)[1]) : null;
     const previousStartShot = this.lastTVStartShotId;
     document.body.classList.toggle("tv-start-active", Boolean(tvStart));
     document.body.classList.toggle("tv-prestart", Boolean(tvStart && tvStart.name !== "launch"));
@@ -312,7 +312,7 @@ export class Renderer {
       if (previousStartShot >= 0 && previousStartShot !== 5) broadcastCut = true;
       this.startTVOverlay.classList.remove("active");
     }
-    if (this.menu && activeVenetoTerrain() && this.course.id === "SG") {
+    if (this.menu && activeVenetoTerrain() && hasStartHouse(this.course.id)) {
       // Establishing shot on the measured course: from the right-hand nets
       // below the start, down the Schuss towards Cortina and the Dolomites.
       this.orbit += dt * 0.02;
@@ -332,7 +332,7 @@ export class Renderer {
     } else if (tvStart) {
       // Shots are authored in the start frame (house facing +z).
       const onSnow = (lateral: number, along: number, above: number) => {
-        const [x, z] = fromStartFrame("SG", lateral, along);
+        const [x, z] = fromStartFrame(this.course.id, lateral, along);
         return new pc.Vec3(x, terrainHeight(x, z, this.course) + above, z);
       };
       eye = onSnow(tvStart.cameraX, tvStart.cameraZ, tvStart.heightAboveSnowM);
@@ -392,14 +392,14 @@ export class Renderer {
         f.z + forwardZ * shot.focusAheadM,
       );
     } else {
-      const inStartHouse = this.course.id === "SG" && toStartFrame("SG", f.x, f.z)[1] < 12;
-      const speedChase = this.course.id === "SG" && this.cameraMode === 0;
+      const inStartHouse = hasStartHouse(this.course.id) && toStartFrame(this.course.id, f.x, f.z)[1] < 12;
+      const speedChase = hasStartHouse(this.course.id) && this.cameraMode === 0;
       const measuredChase = speedChase && !!activeVenetoTerrain();
       // Leave space around the silhouette for the upcoming line and spray.
       const distance = inStartHouse ? 3.95 :
         measuredChase ? 4.65 + Math.min(speed, 45) * .028 :
         speedChase ? SPEED_CHASE.distanceM + Math.min(speed, 45) * 0.012 :
-        this.course.id === "SG" ? 2.85 :
+        hasStartHouse(this.course.id) ? 2.85 :
         this.cameraMode === 1 ? 3.65 :
         8.6 + speed * 0.065;
       eye = target.clone().sub(forward.clone().mulScalar(distance));
@@ -479,7 +479,7 @@ export class Renderer {
     // deterministic physics ticks at once, the camera must cut to the racer
     // rather than smoothing across hundreds of metres for several seconds.
     // In normal 60Hz gameplay the position delta is only a few centimetres.
-    const tracking = this.course.id === "SG" && !this.menu && !tvStart && !tvFinish && !crashCam && this.cameraMode < 2;
+    const tracking = hasStartHouse(this.course.id) && !this.menu && !tvStart && !tvFinish && !crashCam && this.cameraMode < 2;
     const travel = tracking && this.chaseAnchor ? target.clone().sub(this.chaseAnchor) : null;
     const cutTracking = tracking && ((!travel && previousStartShot !== 5) || (travel !== null && travel.lengthSq() > 12 * 12));
     this.chaseAnchor = tracking ? target : null;
@@ -512,7 +512,7 @@ export class Renderer {
     // smoothing can carry the camera THROUGH a fast rising relief, exposing
     // the blue clear background below the piste (visible in V1.8 screenshots).
     // Reapply contact clearance after smoothing, before camera shake.
-    if (this.course.id === "SG" && (this.cameraMode !== 2 || crashCam) && !this.menu) {
+    if (hasStartHouse(this.course.id) && (this.cameraMode !== 2 || crashCam) && !this.menu) {
       const pos = this.camera.getPosition().clone();
       const floor = terrainHeight(pos.x, pos.z, this.course) + (tvStart ? .75 : 1.9);
       if (pos.y < floor) {
@@ -529,7 +529,7 @@ export class Renderer {
       const jitter = cameraShake(s.chatter, s.pressure, speed, f.t);
       this.camera.translateLocal(jitter.x, jitter.y, jitter.z);
     }
-    const liveSpeedChase = this.course.id === "SG" && this.cameraMode === 0 &&
+    const liveSpeedChase = hasStartHouse(this.course.id) && this.cameraMode === 0 &&
       f.z >= 12 && !activeVenetoTerrain();
     const targetFov = this.menu ? 62 : this.cameraMode === 2
       ? (crashCam ? 56 : 76) :

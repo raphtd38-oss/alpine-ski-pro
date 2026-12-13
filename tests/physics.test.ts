@@ -18,8 +18,10 @@ function simulate(control: Controls, seconds = 12) {
 
 describe("Super-G-only 120Hz simulation", () => {
   it("has one live race with the authored 42 gates and speed equipment", () => {
-    expect(Object.keys(COURSES)).toEqual(["SG"]);
-    expect(Object.keys(EQUIPMENT)).toEqual(["SG"]);
+    // SL, GS and DH now run in the main game on their measured sites (see
+    // tests/measured-courses.test.ts); the Super-G keeps its 42 authored gates.
+    expect(Object.keys(COURSES)).toEqual(["SG", "SL", "GS", "DH"]);
+    expect(Object.keys(EQUIPMENT)).toEqual(["SG", "SL", "GS", "DH"]);
     expect(sg.gates).toHaveLength(42);
     expect(sg.length).toBe(2105);
     expect(gear.length).toBeGreaterThan(2);

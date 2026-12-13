@@ -54,8 +54,15 @@ export function startPose(course: string) {
   return { x, z, heading: startHeading(course) };
 }
 
+/** Courses raced from a start house with a timed wand: the Super-G, and
+ * every course set on a measured site (registered by configureMeasuredCourse).
+ * Elsewhere the clock starts on GO. */
+const startHouses = new Set<string>(["SG"]);
+export function registerStartHouse(course: string) { startHouses.add(course); }
+export const hasStartHouse = (course: string) => startHouses.has(course);
+
 export function startGateAngle(course: string, worldZ: number, worldX = 0): number {
-  if (course !== "SG" || !Number.isFinite(worldZ) || !Number.isFinite(worldX)) return 0;
+  if (!startHouses.has(course) || !Number.isFinite(worldZ) || !Number.isFinite(worldX)) return 0;
   const [x, z] = toStartFrame(course, worldX, worldZ);
   if (Math.abs(x) > ALPINE_START_GATE.lateralClearance) return 0;
   return Math.max(0, Math.min(ALPINE_START_GATE.maximumAngle,
@@ -71,7 +78,7 @@ export function startGateImpulseFraction(
   fromWorldZ: number, toWorldZ: number,
   fromWorldX = 0, toWorldX = 0,
 ): number | null {
-  if (course !== "SG") return null;
+  if (!startHouses.has(course)) return null;
   const [fromX, fromZ] = toStartFrame(course, fromWorldX, fromWorldZ);
   const [toX, toZ] = toStartFrame(course, toWorldX, toWorldZ);
   if (!(toZ > fromZ)) return null;

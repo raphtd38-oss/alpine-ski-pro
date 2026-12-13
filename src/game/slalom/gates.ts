@@ -1,4 +1,4 @@
-import type { Point, SlGate } from "./planai";
+import type { Point, SlGate } from "./types";
 export const SLALOM_DT = 1 / 120;
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 export type SkiTips = { left: Point; right: Point; feet: Point };

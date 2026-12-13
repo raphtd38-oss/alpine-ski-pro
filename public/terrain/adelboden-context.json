@@ -1,0 +1,43 @@
+{
+ "version": 1,
+ "site": "adelboden",
+ "crs": "EPSG:2056",
+ "spacing": 50.0,
+ "columns": 720,
+ "rows": 720,
+ "east": 2590680.0,
+ "north": 1165410.0,
+ "layers": [
+  "height:u16:0.1m",
+  "tree:u8:fraction",
+  "rock:u8:fraction"
+ ],
+ "blendM": 600.0,
+ "lidarInner": [
+  333,
+  330,
+  388,
+  390
+ ],
+ "landcover": {
+  "file": "adelboden-landcover.u8",
+  "spacing": 10.0,
+  "columns": 276,
+  "rows": 303,
+  "east": 2607330,
+  "north": 1148910,
+  "classes": {
+   "10": "tree cover",
+   "20": "shrubland",
+   "30": "grassland",
+   "40": "cropland",
+   "50": "built-up",
+   "60": "bare / sparse vegetation",
+   "70": "snow and ice",
+   "80": "permanent water",
+   "90": "herbaceous wetland",
+   "100": "moss and lichen"
+  }
+ },
+ "attribution": "Relief: Mapzen/AWS Terrain Tiles (EU-DEM, SRTM, DGM Österreich; produced using Copernicus data and information funded by the European Union). Land cover: ESA WorldCover 10 m 2021 v200, © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0."
+}

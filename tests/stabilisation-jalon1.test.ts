@@ -10,8 +10,8 @@ import { PoleSimulation } from "../src/game/poles";
 import { raceLineControls } from "../src/game/race-line-driver";
 import { sampleSnowSurface } from "../src/game/surface";
 import { START_STANCE_Z, startGateImpulseFraction } from "../src/game/start-gate";
-import { SL_EQUIPMENT } from "../src/game/slalom/planai";
-import { SPEED_EQUIPMENT } from "../src/game/speed/courses";
+// SL and GS skis moved from the removed beta modules into EQUIPMENT, same values.
+const SL_EQUIPMENT = EQUIPMENT.SL, SPEED_EQUIPMENT = { GS: EQUIPMENT.GS };
 
 const flat = vi.hoisted(() => ({ on: false }));
 vi.mock("../src/game/course", async (orig) => {

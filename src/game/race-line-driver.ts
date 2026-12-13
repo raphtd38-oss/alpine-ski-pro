@@ -1,7 +1,7 @@
 import { guardGateSteer } from "./gate-steer-guard";
 import { gradient } from "./course";
 import { gateLocal } from "./gate-frame";
-import { raceSpline } from "./race-spline";
+import { measuredRacingTargets, raceSpline } from "./race-spline";
 import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
 
 type Point = { x: number; z: number };
@@ -61,7 +61,13 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   const line = courseLine(course, s.z + speed*lead, nextGate);
   let desiredAcceleration = speed*speed*line.curvature +
     3.5*(line.x - s.x - s.vx*lead) + 2.0*(speed*line.slope - s.vx);
-  const gate=course.gates[nextGate];
+  let gate=course.gates[nextGate];
+  if(gate?.gateKind==="slalom"&&gate.heading!==undefined){
+    // Aim at the racing point next to the turning pole (a 1 m window),
+    // not at the middle of the gate.
+    const p=measuredRacingTargets(course.gates,course.length)[nextGate+1];
+    if(p) gate={...gate,x:p.x,z:p.z,width:Math.min(gate.width,2.5)};
+  }
   if(gate) desiredAcceleration=gateApproachAcceleration(desiredAcceleration,gate,s);
   const narrow=gate?.heading!==undefined&&gate.width<=8;
   if(narrow){

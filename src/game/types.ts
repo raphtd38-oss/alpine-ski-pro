@@ -1,6 +1,7 @@
 import type { AthleteSample } from "./athlete/anatomy";
 import type { Mechanics } from "./athlete/dynamics";
-export type Discipline = "SG";
+import type { MeasuredSite } from "./veneto-terrain";
+export type Discipline = "SG" | "SL" | "GS" | "DH";
 export type Quality = "low" | "medium" | "high" | "ultra";
 export type Weather = "clear" | "overcast" | "snow";
 export type CrashCause = "banner" | "pole" | "edge" | "landing" | "boundary";
@@ -17,8 +18,11 @@ export interface Gate {
 }
 export interface Course<D extends string = Discipline> {
   id: D;
-  /** Isolated SL terrain profile; SG ignores this optional field. */
+  /** Run number of a two-run race (SL, GS). */
   slalomRun?: 1 | 2;
+  /** Measured terrain of this course. While that site is loaded, the course
+   * is drawn and simulated on it (see configureMeasuredCourse). */
+  site?: MeasuredSite;
   name: string;
   subtitle: string;
   length: number;

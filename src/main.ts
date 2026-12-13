@@ -7,9 +7,9 @@ import "@fontsource/barlow-condensed/latin-500.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
-import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse, courseCenterX, gradient } from "./game/course";
+import { COURSES, EQUIPMENT, terrainHeight, configureMeasuredCourse, configureVenetoCourse, courseCenterX, gradient } from "./game/course";
 
-import { startPose, startGateImpulseFraction, startGateAngle } from "./game/start-gate";
+import { hasStartHouse, startPose, startGateImpulseFraction, startGateAngle } from "./game/start-gate";
 import { finishPoseReach } from "./game/finish-timing";
 import { stepFinishRunout, finishStanding, finishReactionAmount, finishBoardLook, type FinishMood } from "./game/finish-runout";
 import { sampleSnowSurface } from "./game/surface";
@@ -26,25 +26,32 @@ import { PoleSimulation } from "./game/poles";
 import { gateWorld } from "./game/gate-frame";
 import { Input } from "./game/input";
 import { readSettings, writeSettings } from "./game/settings";
-import { Progress, useVenetoProgressNamespace, useFinishTimingNamespace } from "./game/storage";
+import { Progress, useMeasuredProgressNamespace, useVenetoProgressNamespace, useFinishTimingNamespace } from "./game/storage";
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
 import { AthleteInspection, inspectionCamera } from "./render/athlete-inspection";
 import { createRenderer } from "./render/engine";
 import { LAYERID_SKYBOX, Vec3 } from "playcanvas";
 import { UI, type Settings } from "./ui/ui";
-import type { Frame, Controls, CrashCause } from "./game/types";
+import type { Frame, Controls, CrashCause, Discipline } from "./game/types";
 
-async function boot() {
+async function boot(discipline: Discipline = "SG") {
   const terrainMode=new URLSearchParams(location.search).get("terrain");
-  if(terrainMode==="veneto" || (import.meta.env.PROD && terrainMode!=="profile")) {
-    await configureVenetoCourse(new URL("terrain/",new URL(import.meta.env.BASE_URL,document.baseURI)));
+  const terrainBase=new URL("terrain/",new URL(import.meta.env.BASE_URL,document.baseURI));
+  // Slalom, giant slalom and downhill exist only on their measured sites.
+  if(discipline !== "SG") {
+    await configureMeasuredCourse(terrainBase,discipline);
+    useMeasuredProgressNamespace(discipline);
+  }
+  else if(terrainMode==="veneto" || (import.meta.env.PROD && terrainMode!=="profile")) {
+    await configureVenetoCourse(terrainBase);
     useVenetoProgressNamespace("v4");
   }
   useFinishTimingNamespace();
   let inspecting = false;
   let wasPlanting = false;
   const settings = readSettings();
+  settings.course = settings.equipment = discipline;
   const requestedQuality = new URLSearchParams(location.search).get("quality");
   if (
     requestedQuality &&
@@ -112,11 +119,11 @@ async function boot() {
     gateCrashSeverity: state.gateCrashSeverity,
     landingShock: state.landingShock,
 
-    startPhase: race.course.id === "SG"
+    startPhase: hasStartHouse(race.course.id)
       ? race.phase === "countdown" ? -Math.max(0.001, race.countdown) :
         race.phase === "ready" ? -11 : race.launchTime : undefined,
     startGateAngle: startGateAngle(race.course.id, state.z, state.x),
-    finishReach: !state.crashCause && race.course.id === "SG"
+    finishReach: !state.crashCause && hasStartHouse(race.course.id)
       ? race.phase === "racing"
         ? finishPoseReach(state,race.course)
         : race.phase === "finished"
@@ -146,7 +153,7 @@ async function boot() {
   function start(training = false, skipFilm = false) {
     wasPlanting = false;
     state = initialState();
-    if (COURSES[settings.course].id === "SG") Object.assign(state, startPose("SG"));
+    if (hasStartHouse(settings.course)) Object.assign(state, startPose(settings.course));
     previous = { ...state };
     race = new Race(COURSES[settings.course], settings.equipment, training);
     race.start(skipFilm);
@@ -176,9 +183,9 @@ async function boot() {
       "split",
       training
         ? "Entraînement · sans classement"
-        : race.course.id === "SG"
-          ? "Cortina · Super-G"
-          : "Passez entre les portes du Super-G",
+        : hasStartHouse(race.course.id)
+          ? race.course.name
+          : "Passez entre les portes",
     );
     void audio
       .start()
@@ -302,7 +309,7 @@ async function boot() {
     if (race.phase === "countdown") {
       const before = race.countdown;
       race.tickCountdown(dt);
-      if (race.course.id === "SG" && [7.4, 1.1].some(cue => before > cue && race.countdown <= cue))
+      if (hasStartHouse(race.course.id) && [7.4, 1.1].some(cue => before > cue && race.countdown <= cue))
         audio.polePlant();
       const count = Math.ceil(race.countdown);
       if (count !== lastCountdown) {
@@ -339,13 +346,13 @@ async function boot() {
       snow.ice,
       snow.depth,
     );
-    if (race.course.id === "SG") {
+    if (hasStartHouse(race.course.id)) {
       race.launchTime += dt;
       const planted=state.mechanics?.skis.some(s=>s.poleForce>15) ?? false;
       if(planted && !wasPlanting) audio.polePlant();
       wasPlanting=planted;
-      race.startGateDegrees = startGateAngle("SG", state.z, state.x);
-      const fraction = startGateImpulseFraction("SG",
+      race.startGateDegrees = startGateAngle(race.course.id, state.z, state.x);
+      const fraction = startGateImpulseFraction(race.course.id,
         previous.z, state.z, previous.x, state.x);
       if (fraction !== null && !race.startGateOpened) {
         race.openStartGate(fraction, dt);
@@ -532,7 +539,7 @@ async function boot() {
       finishStartReach=finishPoseReach(state,race.course);
       best = !anatomy && !race.training && progress.record(race.result!, race.frames);
       audio.tone(race.result?.retirement ? 150 : 1100, 0.5);
-      if (race.course.id === "SG" && !race.result?.retirement) {
+      if (hasStartHouse(race.course.id) && !race.result?.retirement) {
         // Hold the photofinish reach and low hand briefly after crossing.
         celebrationPending = true;
         celebrationTime = 0;
@@ -578,7 +585,7 @@ async function boot() {
         depth: sampleSnowSurface(state.x, state.z, race.course, settings.weather).depth,
       },
     );
-    audio.startAmbience(playing && !paused && !replaying && race.phase === "countdown" && race.course.id === "SG");
+    audio.startAmbience(playing && !paused && !replaying && race.phase === "countdown" && hasStartHouse(race.course.id));
     audio.menu(!playing);
     audio.crowd(
       playing && !paused ? 1 - Math.abs(race.course.length - state.z) / 100 : 0,
@@ -910,11 +917,8 @@ async function boot() {
   }
 }
 const requestedDiscipline = new URLSearchParams(location.search).get("discipline");
-const launch = requestedDiscipline === "SL"
-  ? import("./slalom-preview").then(m => m.bootSlalom())
-  : requestedDiscipline === "GS" || requestedDiscipline === "DH"
-    ? import("./speed-preview").then(m => m.bootSpeed(requestedDiscipline))
-    : boot();
+const launch = boot(requestedDiscipline === "SL" || requestedDiscipline === "GS" || requestedDiscipline === "DH"
+  ? requestedDiscipline : "SG");
 launch.catch((error) => {
   console.error(error);
   const loading = document.querySelector("#loading")!;

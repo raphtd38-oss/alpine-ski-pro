@@ -12,6 +12,13 @@ export function useFinishTimingNamespace() {
   if(KEY===VENETO_V4_KEY || priorTimingKey!==null) return;
   priorTimingKey=KEY; KEY += ":finish-v4";
 }
+/** Each measured course (SL Planai, GS Adelboden, DH Wengen) keeps its own
+ * times and ghost; career totals are migrated from the previous save. */
+export function useMeasuredProgressNamespace(course: Exclude<Discipline, "SG">) {
+  priorTimingKey=null;
+  ACTIVE=course;
+  KEY = `alpine-ski-pro:${course.toLowerCase()}-measured:v1`;
+}
 /** Opt in only when the V4 course is active, not for the historical layout. */
 export function useVenetoProgressNamespace(layout: "v2" | "v4" = "v2") {
   priorTimingKey=null;
@@ -43,7 +50,9 @@ const defaults = (): Save => ({
   records: {},
   ghosts: {},
 });
-const disciplines: Discipline[] = ["SG"];
+const disciplines: Discipline[] = ["SG", "SL", "GS", "DH"];
+/** Course whose oversized ghost may overflow to IndexedDB in this namespace. */
+let ACTIVE: Discipline = "SG";
 const validResult = (r: Result) =>
   r &&
   r.valid === true &&
@@ -132,7 +141,7 @@ export class Progress {
     }
   }
   save() {
-    const ghost = this.data.ghosts.SG;
+    const ghost = this.data.ghosts[ACTIVE];
     if (!ghost || ghost !== this.externalGhost) {
       try {
         localStorage.setItem(KEY, JSON.stringify(this.data));
@@ -141,7 +150,7 @@ export class Progress {
       } catch { /* Persist the result separately when the replay does not fit. */ }
     }
     try {
-      const ghosts = ghost ? { SG: { time: ghost.time, external: true } } : {};
+      const ghosts = ghost ? { [ACTIVE]: { time: ghost.time, external: true } } : {};
       localStorage.setItem(KEY, JSON.stringify({ ...this.data, ghosts }));
       this.available = true;
     } catch {
@@ -150,7 +159,7 @@ export class Progress {
     }
     if (ghost && ghost !== this.externalGhost) {
       this.externalGhost = ghost;
-      this.replayReady = overflowGhost("SG", ghost).then(() => {}).catch(() => {
+      this.replayReady = overflowGhost(ACTIVE, ghost).then(() => {}).catch(() => {
         // Keep the in-memory ghost and allow another write on a later save.
         if (this.externalGhost === ghost) this.externalGhost = undefined;
       });

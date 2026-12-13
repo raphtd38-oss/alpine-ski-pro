@@ -1,4 +1,4 @@
-import type { Run } from "./planai";
+import type { Run } from "./types";
 export type RunResult = { bib: number; status: "OK" | "DNF" | "DSQ"; time: number };
 export type Standing = { bib: number; rank: number; first: number; second: number; total: number };
 const valid = (r: RunResult) => r.status === "OK" && Number.isFinite(r.time) && r.time > 0;

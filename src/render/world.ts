@@ -23,7 +23,7 @@ import { FlexiblePoleMesh } from "./flexible-pole";
 import { RealisticSuperGGate } from "./realistic-gates";
 import { SUPER_G_ROLLERS, superGSector } from "../game/superg";
 import { WorldCupStartCompound } from "./worldcup-start-compound";
-import { ALPINE_START_GATE } from "../game/start-gate";
+import { ALPINE_START_GATE, hasStartHouse } from "../game/start-gate";
 import { addCortinaScenery } from "./cortina-scenery";
 import { createCortinaAtmosphere } from "./cortina-atmosphere";
 import { addCortinaCinematicDetails } from "./cortina-cinematic-detail";
@@ -842,7 +842,8 @@ export class World {
   /** The V2 physically deformable gate rig, while preserving legacyGates() for rollback. */
   gates() {
     for (const gate of this.course.gates) {
-      const red = gate.id % 2 === 0;
+      // FIS: downhill gates are all red; the other disciplines alternate.
+      const red = this.course.id === "DH" || gate.id % 2 === 0;
       const rig = new RealisticSuperGGate(
         this.app.graphicsDevice, this.root, this.course, gate,
         red ? this.redPole : this.bluePole,
@@ -852,7 +853,7 @@ export class World {
       this.realGateRigs.push(rig);
       this.gateEntities.push(rig.entity);
     }
-    if (this.course.id === "SG") this.superGStartBooth();
+    if (hasStartHouse(this.course.id)) this.superGStartBooth();
     this.arch(this.course.length, "ARRIVÉE", true);
   }
 
@@ -911,7 +912,7 @@ export class World {
       }
       this.gateEntities.push(parent);
     }
-    if (this.course.id === "SG") this.superGStartBooth();
+    if (hasStartHouse(this.course.id)) this.superGStartBooth();
 
     this.arch(this.course.length, "ARRIVÉE", true);
   }

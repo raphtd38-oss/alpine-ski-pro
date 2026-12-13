@@ -1,5 +1,5 @@
 import type { CourseCorridor } from "./types";
-import type { VenetoTerrain } from "./veneto-terrain";
+import { MEASURED_SITES, type MeasuredSite, type VenetoTerrain } from "./veneto-terrain";
 
 /** Measured surroundings of the Cortina LiDAR window (see
  * tools/terrain/export-cortina-context.py and public/terrain/NOTICE.txt).
@@ -8,7 +8,9 @@ import type { VenetoTerrain } from "./veneto-terrain";
  * Land cover: ESA WorldCover 2021 (10 m) — the measured forest edges. */
 export interface CortinaContextMeta {
   version: 1;
-  crs: "EPSG:7795";
+  /** Absent in the original Cortina asset. */
+  site?: MeasuredSite;
+  crs: string;
   spacing: number; columns: number; rows: number;
   east: number; north: number; // centre of the north-west node
   blendM: number;
@@ -30,13 +32,14 @@ export class CortinaSurroundings {
   ) {
     const m = meta, l = m.landcover;
     const cells = m.columns * m.rows;
-    if (m.version !== 1 || m.crs !== "EPSG:7795" || !(m.spacing > 0) ||
+    const site = MEASURED_SITES[m.site ?? "cortina"];
+    if (m.version !== 1 || !site || m.crs !== site.crs || !(m.spacing > 0) ||
         heights.length !== cells || trees.length !== cells || rocks.length !== cells ||
         classes.length !== l.columns * l.rows || !(l.spacing > 0) ||
         m.lidarInner?.length !== 4 || !m.lidarInner.every(Number.isInteger) ||
         m.lidarInner[0] >= m.lidarInner[2] || m.lidarInner[1] >= m.lidarInner[3] ||
         m.lidarInner[2] >= m.columns || m.lidarInner[3] >= m.rows)
-      throw new Error("Invalid Cortina surroundings asset");
+      throw new Error(`Invalid ${m.site ?? "cortina"} surroundings asset`);
   }
   private bilinear(layer: ArrayLike<number>, e: number, n: number, scale: number) {
     const m = this.meta;
@@ -46,6 +49,7 @@ export class CortinaSurroundings {
     return scale * (layer[k] * (1 - fu) * (1 - fv) + layer[k + 1] * fu * (1 - fv) +
       layer[k + m.columns] * (1 - fu) * fv + layer[k + m.columns + 1] * fu * fv);
   }
+  get site(): MeasuredSite { return this.meta.site ?? "cortina"; }
   /** Regional surface, metres above sea level. */
   elevation(e: number, n: number) { return this.bilinear(this.heights, e, n, .1); }
   treeFraction(e: number, n: number) { return this.bilinear(this.trees, e, n, 1 / 255); }
@@ -137,18 +141,23 @@ export function measuredCorridor(terrain: Pick<VenetoTerrain, "center" | "finish
 }
 
 let active: CortinaSurroundings | undefined;
-export const activeCortinaSurroundings = () => active;
+export const activeCortinaSurroundings = (site?: MeasuredSite) =>
+  site === undefined || active?.site === site ? active : undefined;
 
-export async function loadCortinaSurroundings(base: URL): Promise<CortinaSurroundings> {
-  const metaResponse = await fetch(new URL("cortina-context.json", base));
-  if (!metaResponse.ok) throw new Error("Environs de Cortina absents : tools/terrain/export-cortina-context.py");
+export async function loadCortinaSurroundings(base: URL, site: MeasuredSite = "cortina"): Promise<CortinaSurroundings> {
+  const name = MEASURED_SITES[site].context;
+  const metaResponse = await fetch(new URL(`${name}-context.json`, base));
+  if (!metaResponse.ok) throw new Error(site === "cortina"
+    ? "Environs de Cortina absents : tools/terrain/export-cortina-context.py"
+    : `Environs de ${site} absents : tools/terrain/export-site.py ${site}`);
   const meta: CortinaContextMeta = await metaResponse.json();
+  if ((meta.site ?? "cortina") !== site) throw new Error(`Context asset ${name} is not ${site}`);
   const [bin, cover] = await Promise.all([
-    fetch(new URL("cortina-context.bin", base)), fetch(new URL(meta.landcover.file, base)),
+    fetch(new URL(`${name}-context.bin`, base)), fetch(new URL(meta.landcover.file, base)),
   ]);
-  if (!bin.ok || !cover.ok) throw new Error("Environs de Cortina incomplets");
+  if (!bin.ok || !cover.ok) throw new Error(`Environs de ${site} incomplets`);
   const raw = new Uint8Array(await bin.arrayBuffer()), cells = meta.columns * meta.rows;
-  if (raw.byteLength !== cells * 4) throw new Error("Invalid Cortina surroundings length");
+  if (raw.byteLength !== cells * 4) throw new Error(`Invalid ${site} surroundings length`);
   const heights = new Uint16Array(cells);
   for (let i = 0; i < cells; i++) heights[i] = raw[2 * i] | raw[2 * i + 1] << 8;
   active = new CortinaSurroundings(meta, heights, raw.slice(2 * cells, 3 * cells),

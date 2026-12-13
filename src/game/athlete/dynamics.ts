@@ -1,5 +1,4 @@
-import { gradient, terrainHeight } from "../course";
-import { activeVenetoTerrain } from "../veneto-terrain";
+import { gradient, measuredTerrain, terrainHeight } from "../course";
 import { DISCIPLINE_PHYSICS, type PhysicsDiscipline } from "../discipline-physics";
 import { angleDiff, clamp, type Controls, type Course, type SkierState } from "../types";
 import { ATHLETE_MASS, GRAVITY, JOINT, RAD, STANCE_HALF, THIGH, SHANK, drive,
@@ -159,7 +158,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   const oldAir=s.height>0 || (s.normalForceLeft+s.normalForceRight===0), previousVy=m.vy;
   const tuck = input.tuck && !input.brake ? 1 : 0;
   const steer = clamp(input.steer,-1,1);
-  const measured=discipline==="SG"?activeVenetoTerrain():undefined;
+  const measured=measuredTerrain(c);
   function groundPlane(x:number,z:number,triangle=measured?.triangleId(x,z)) {
     const [gx,gz]=gradient(x,z,c);
     const invN=1/Math.hypot(gx,1,gz);

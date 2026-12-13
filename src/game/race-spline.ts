@@ -8,6 +8,8 @@ const racingTargets=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
  * and scoring remain completely independent of this visual/driving line.
  * The initial gate-heading construction (unoriented gates) is unchanged.
  */
+/** Distance kept between a slalom racer's line and the turning pole. */
+export const SLALOM_POLE_CLEARANCE_M = .9;
 export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] {
   const cached=racingTargets.get(gates);
   if(cached?.end===end)return cached.points;
@@ -39,11 +41,14 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
       // Other gates keep the proven racing-line optimization.
       const prev=gates[k-1],next=gates[k+1];
       const reversal=prev&&next?Math.abs(Math.atan2(g.x-prev.x,g.z-prev.z)-Math.atan2(next.x-g.x,next.z-g.z)):0;
-      const maxOffset=g.width*(g.width<=8&&reversal>1.35?.13:.34);
+      // Slalom gates have no panel: the racer passes just inside the
+      // turning pole, keeping SLALOM_POLE_CLEARANCE_M for the body.
+      const slalom=g.gateKind==="slalom";
+      const maxOffset=slalom?Math.max(0,g.width/2-SLALOM_POLE_CLEARANCE_M):g.width*(g.width<=8&&reversal>1.35?.13:.34);
       // Narrow open gates: keep at least 0.38 w (2.5-3 m) from the turning
       // pole (local +x for even ids, see turningPole), so the line never
       // grazes the panel; the full margin stays available on the open side.
-      const inward=g.width<=8&&g.turning!==false?Math.min(maxOffset,g.width*.12):maxOffset;
+      const inward=slalom?maxOffset:g.width<=8&&g.turning!==false?Math.min(maxOffset,g.width*.12):maxOffset;
       const towardPole=g.id%2===0?1:-1;
       const old=offsets[k];
       let best=old,bestCost=Infinity;
