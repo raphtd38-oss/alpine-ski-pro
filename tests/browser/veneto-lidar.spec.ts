@@ -3,7 +3,7 @@ import { writeFileSync, mkdirSync } from "node:fs";
 
 test.skip(process.env.VENETO_LIDAR !== "1", "Requires verified native Veneto asset");
 
-test("V4 course geometry and independent evidence",async ({page})=>{
+test("measured course: 43-gate FIS Super-G set and independent evidence",async ({page})=>{
   await page.goto("/?terrain=veneto&quality=low&renderer=webgl2");
   await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
   const data=await page.evaluate(async()=>{
@@ -28,7 +28,7 @@ test("V4 course geometry and independent evidence",async ({page})=>{
     });
     return {rows,samples,width:course.width,length:course.length};
   });
-  const dir="test-results/v4-course";mkdirSync(dir,{recursive:true});
+  const dir="test-results/cortina-course";mkdirSync(dir,{recursive:true});
   writeFileSync(dir+"/geometry.json",JSON.stringify(data,null,2));
   writeFileSync(dir+"/gates.csv",["id,x_m,z_m,lateral_offset_m,elevation_m,width_m,heading_deg,min_pole_gap_m,center_gap_3d_m,turning,grade_pct,crossfall_pct",...data.rows.map((r:any)=>[r.id,r.x,r.z,r.lateralOffset,r.elevation,r.width,r.headingDeg,r.minPoleGap??"",r.centerGap3D??"",r.turning,r.grade,r.crossfall].join(","))].join("\n"));
   const W=900,H=650;
@@ -38,11 +38,11 @@ test("V4 course geometry and independent evidence",async ({page})=>{
   const x=(v:number)=>W/2+(v-(minX+maxX)/2)*scale,z=(v:number)=>50+v*scale;
   const path=(side:number)=>data.samples.map((p:any)=>x(p.x+side*data.width/2)+","+z(p.z)).join(" ");
   const svg=(title:string,body:string)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><rect width="100%" height="100%" fill="#f3f6f9"/><text x="20" y="28" font-size="18" font-family="sans-serif">'+title+'</text>'+body+'</svg>';
-  const map=svg("Cortina V4 — plan en projection (axe OSM)",[-1,1].map(s=>'<polyline points="'+path(s)+'" fill="none" stroke="#2478b9" stroke-width="2"/>').join("")+
+  const map=svg("Cortina — plan en projection (axe OSM, filets mesurés)",[-1,1].map(s=>'<polyline points="'+path(s)+'" fill="none" stroke="#2478b9" stroke-width="2"/>').join("")+
     data.rows.map((r:any)=>{const a=r.headingDeg*Math.PI/180,dx=Math.cos(a)*r.width/2,dz=-Math.sin(a)*r.width/2;return '<line x1="'+x(r.x-dx)+'" y1="'+z(r.z-dz)+'" x2="'+x(r.x+dx)+'" y2="'+z(r.z+dz)+'" stroke="'+(r.id%2?"#cb3232":"#1565ba")+'" stroke-width="3"/><text x="'+(x(r.x)+9)+'" y="'+z(r.z)+'" font-size="9">'+r.id+'</text>';}).join(""));
   writeFileSync(dir+"/map.svg",map);
   const px=(v:number)=>60+v/data.length*790,py=(h:number)=>60+(2195-h)/635*520;
-  writeFileSync(dir+"/profile.svg",svg("Profil altimétrique V4 — altitude en mètres / station projetée",Array.from({length:7},(_,i)=>{const h=2195-i*100;return '<line x1="60" x2="850" y1="'+py(h)+'" y2="'+py(h)+'" stroke="#ccd4de"/><text x="8" y="'+(py(h)+4)+'" font-size="12">'+h+'</text>';}).join("")+
+  writeFileSync(dir+"/profile.svg",svg("Profil altimétrique Cortina — altitude en mètres / station projetée",Array.from({length:7},(_,i)=>{const h=2195-i*100;return '<line x1="60" x2="850" y1="'+py(h)+'" y2="'+py(h)+'" stroke="#ccd4de"/><text x="8" y="'+(py(h)+4)+'" font-size="12">'+h+'</text>';}).join("")+
     '<polyline points="'+data.samples.map((p:any)=>px(p.z)+","+py(p.h)).join(" ")+'" fill="none" stroke="#196f9f" stroke-width="3"/>'+data.rows.map((r:any)=>'<circle cx="'+px(r.z)+'" cy="'+py(r.elevation)+'" r="2" fill="#c33232"/>').join("")));
   await page.evaluate(()=> (window as any).__ski.start());
   for(const [name,fraction] of [["start",0],["schuss",.10],["delta",.31],["curvone",.45],["scarpadon",.55],["rumerlo",.83],["finish",1]] as const){
@@ -73,16 +73,15 @@ test("V4 course geometry and independent evidence",async ({page})=>{
     return runs;
   });
   writeFileSync(dir+"/descents.json",JSON.stringify(results,null,2));
-  await test.info().attach("V4 descent results",{body:JSON.stringify(results,null,2),contentType:"application/json"});
-  expect(data.rows.length).toBeGreaterThanOrEqual(26);
-  expect(data.rows.length).toBeLessThanOrEqual(34);
-  expect(data.rows.slice(1).every((r:any,i:number)=>r.z-data.rows[i].z>=43-1e-8)).toBe(true);
-  expect(data.rows.filter((r:any)=>r.lateralOffset>=6).length).toBeGreaterThanOrEqual(8);
-  expect(data.rows.filter((r:any)=>r.lateralOffset<=-6).length).toBeGreaterThanOrEqual(8);
-  expect(data.rows.slice(1).filter((r:any,i:number)=>Math.abs(r.lateralOffset-data.rows[i].lateralOffset)>=12).length).toBeGreaterThanOrEqual(12);
+  await test.info().attach("Cortina descent results",{body:JSON.stringify(results,null,2),contentType:"application/json"});
+  // Women's Olympic Super-G, Cortina 2026: 43 gates, 39 direction changes
+  // (src/game/cortina-superg-set.ts); stations in order down the course.
+  expect(data.rows.length).toBe(43);
+  expect(data.rows.filter((r:any)=>r.turning).length).toBe(39);
+  expect(data.rows.slice(1).every((r:any,i:number)=>r.z>data.rows[i].z+8)).toBe(true);
   expect(data.rows.every((r:any)=>r.width>=6&&r.width<=8&&(r.minPoleGap===null||r.minPoleGap>=25))).toBe(true);
   expect(results.every((r:any)=>r.state.phase==="finished"&&r.state.gate===data.rows.length)).toBe(true);
-  expect(results.some((r:any)=>r.state.missed===0)).toBe(true);
+  expect(results.every((r:any)=>r.state.missed===0)).toBe(true);
 });
 
 test("measured course: descent, natural flight, landing and timed runout", async ({page})=>{
@@ -91,9 +90,9 @@ test("measured course: descent, natural flight, landing and timed runout", async
   await page.goto("/?terrain=veneto&quality=low&renderer=webgl2");
   await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
   const course=await page.evaluate(()=> (window as any).__ski.getCourse());
-  expect(course.gates.length).toBeGreaterThanOrEqual(26);
-  expect(course.gates.length).toBeLessThanOrEqual(34);
-  expect(course.width).toBe(76);
+  expect(course.gates.length).toBe(43);
+  // Nets measured on the forest edges and rock walls, at most 36 m each side.
+  expect(course.width).toBe(72);
   expect(course.gates.every((g:any)=>g.width>=6&&g.width<=8&&Number.isFinite(g.heading))).toBe(true);
   for(let i=1;i<course.gates.length;i++){
     const pole=(g:any)=>({x:g.x+Math.cos(g.heading)*(g.id%2===0?1:-1)*g.width/2,z:g.z-Math.sin(g.heading)*(g.id%2===0?1:-1)*g.width/2});

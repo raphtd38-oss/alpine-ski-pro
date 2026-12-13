@@ -3,9 +3,10 @@ import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import { loadAmmoPhysics, AmmoGateSensors } from "./ammo-physics";
 import { Athlete, RACER_URL } from "./athlete";
 import { World, configureWeather } from "./world";
+import { installFarRelief, type FarRelief } from "./far-relief";
 import { AlpineAssets } from "./alpine-assets";
 import { SnowEffects } from "./effects";
-import { terrainHeight } from "../game/course";
+import { terrainHeight, courseCenterX, courseNetX } from "../game/course";
 import { activeVenetoTerrain } from "../game/veneto-terrain";
 import type {
   Course,
@@ -24,6 +25,7 @@ import { cameraShake, speedFov } from "../game/camera-rig";
 import { trainingLineX } from "../game/guide";
 import { planSuperGBroadcastShot, broadcastFlightFraming } from "./superg-broadcast-shot";
 import { planStartBroadcast } from "./worldcup-start-broadcast";
+import { fromStartFrame, toStartFrame } from "../game/start-gate";
 import { HUMAN_START_ASSETS } from "./start-human-actors";
 export const CAMERAS = ["Poursuite", "Rapprochée", "Subjective", "Télévision"];
 /** Super-G chase on the schematic Cortina track. The HM08 racer holds a low,
@@ -37,6 +39,7 @@ export class Renderer {
   physics: AmmoGateSensors | null = null;
   camera: pc.Entity;
   sun: pc.Entity;
+  farRelief!: FarRelief;
   world!: World;
   alpineAssets!: AlpineAssets;
   athlete!: Athlete;
@@ -131,6 +134,7 @@ export class Renderer {
     const sun=measuredSun(lightingMode);
     this.sun.setEulerAngles(sun.pitch,sun.yaw,0);
     this.app.root.addChild(this.sun);
+    this.farRelief = installFarRelief(this.app, this.camera, this.sun);
     window.addEventListener("resize", () => this.app.resizeCanvas());
     this.app.resizeCanvas();
   }
@@ -222,6 +226,7 @@ export class Renderer {
     this.world = new World(this.app, c, quality, this.alpineAssets,
       this.asset,
       this.realCoachAsset,this.assetSmithWaitingSkierAsset);
+    this.farRelief.setEnabled(this.world.farRelief);
     if (this.ammoEnabled) this.physics = new AmmoGateSensors(this.app, c);
     this.athlete = new Athlete(this.app, this.asset, e);
     this.ghost = new Athlete(this.app, this.asset, e, true);
@@ -287,7 +292,7 @@ export class Renderer {
     let broadcastCut = false;
     const tvStart = !this.menu && !this.skipStartFilm && this.cameraMode !== 2 &&
       this.course.id === "SG" && f.fallen <= 0
-      ? planStartBroadcast(f.startPhase, f.z) : null;
+      ? planStartBroadcast(f.startPhase, toStartFrame("SG", f.x, f.z)[1]) : null;
     const previousStartShot = this.lastTVStartShotId;
     document.body.classList.toggle("tv-start-active", Boolean(tvStart));
     document.body.classList.toggle("tv-prestart", Boolean(tvStart && tvStart.name !== "launch"));
@@ -307,7 +312,16 @@ export class Renderer {
       if (previousStartShot >= 0 && previousStartShot !== 5) broadcastCut = true;
       this.startTVOverlay.classList.remove("active");
     }
-    if (this.menu) {
+    if (this.menu && activeVenetoTerrain() && this.course.id === "SG") {
+      // Establishing shot on the measured course: from the right-hand nets
+      // below the start, down the Schuss towards Cortina and the Dolomites.
+      this.orbit += dt * 0.02;
+      const ez = 70 + Math.sin(this.orbit) * 12, lz = 520;
+      const ex = courseCenterX(ez, this.course) + courseNetX(ez, 1, this.course) - 4;
+      eye = new pc.Vec3(ex, terrainHeight(ex, ez, this.course) + 9, ez);
+      const lx = courseCenterX(lz, this.course);
+      look = new pc.Vec3(lx, terrainHeight(lx, lz, this.course) + 25, lz);
+    } else if (this.menu) {
       this.orbit += dt * 0.025;
       eye = new pc.Vec3(
         18 + Math.sin(this.orbit) * 4,
@@ -316,18 +330,13 @@ export class Renderer {
       );
       look = new pc.Vec3(-5, -9, 44);
     } else if (tvStart) {
-      eye = new pc.Vec3(
-        tvStart.cameraX,
-        terrainHeight(tvStart.cameraX, tvStart.cameraZ, this.course) +
-          tvStart.heightAboveSnowM,
-        tvStart.cameraZ,
-      );
-      look = new pc.Vec3(
-        tvStart.focusX,
-        terrainHeight(tvStart.focusX, tvStart.focusZ, this.course) +
-          tvStart.focusAboveSnowM,
-        tvStart.focusZ,
-      );
+      // Shots are authored in the start frame (house facing +z).
+      const onSnow = (lateral: number, along: number, above: number) => {
+        const [x, z] = fromStartFrame("SG", lateral, along);
+        return new pc.Vec3(x, terrainHeight(x, z, this.course) + above, z);
+      };
+      eye = onSnow(tvStart.cameraX, tvStart.cameraZ, tvStart.heightAboveSnowM);
+      look = onSnow(tvStart.focusX, tvStart.focusZ, tvStart.focusAboveSnowM);
       broadcastFov = tvStart.fovDeg;
       // A portrait iPhone has less than half the horizontal framing of a
       // landscape TV camera. The previous 390px screenshot showed only the
@@ -341,12 +350,8 @@ export class Renderer {
           // On portrait phones, an enormous 19.5 m camera distance
           // made the athlete a 20-pixel speck. Frame the START GATE,
           // not the entire tiny prefab cabin in an empty landscape.
-          eye = new pc.Vec3(
-            0, terrainHeight(0, 8.55, this.course) + 4.1, 8.55,
-          );
-          look = new pc.Vec3(
-            0, terrainHeight(0, 3.1, this.course) + 1.65, 3.1,
-          );
+          eye = onSnow(0, 8.55, 4.1);
+          look = onSnow(0, 3.1, 1.65);
           broadcastFov = 61;
         } else {
           broadcastFov = Math.min(68, tvStart.fovDeg + 11);
@@ -387,7 +392,7 @@ export class Renderer {
         f.z + forwardZ * shot.focusAheadM,
       );
     } else {
-      const inStartHouse = this.course.id === "SG" && f.z < 12;
+      const inStartHouse = this.course.id === "SG" && toStartFrame("SG", f.x, f.z)[1] < 12;
       const speedChase = this.course.id === "SG" && this.cameraMode === 0;
       const measuredChase = speedChase && !!activeVenetoTerrain();
       // Leave space around the silhouette for the upcoming line and spray.
@@ -410,11 +415,14 @@ export class Renderer {
         measuredChase ? 2.6 : speedChase ? SPEED_CHASE.heightM : this.cameraMode === 1 ? 2.2 : 5);
       const lookAhead = inStartHouse ? 1.05 :
         measuredChase ? 2.8 : speedChase ? 1.25 : this.cameraMode === 1 ? 1.35 : 6.5;
-      look = target.clone().add(new pc.Vec3(
-        s.vx * (speedChase ? 0.07 : 0.12),
-        speedChase ? SPEED_CHASE.lookDropM : -0.3,
-        lookAhead,
-      ));
+      look = target.clone().add(inStartHouse
+        // Look down the start axis, through the doorway.
+        ? new pc.Vec3(forward.x * lookAhead, -0.3, forward.z * lookAhead)
+        : new pc.Vec3(
+          s.vx * (speedChase ? 0.07 : 0.12),
+          speedChase ? SPEED_CHASE.lookDropM : -0.3,
+          lookAhead,
+        ));
       if (speedChase && !inStartHouse) {
         // Lead the eyes toward the line visible beyond the tips of the skis.
         // The player can ski away from it without rotating the camera sideways.

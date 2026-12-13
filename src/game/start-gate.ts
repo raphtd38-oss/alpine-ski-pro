@@ -22,9 +22,42 @@ export const ALPINE_START_GATE = Object.freeze({
  * beyond it; the first push opens the gate. */
 export const START_STANCE_Z = ALPINE_START_GATE.contactBeginZ - 0.05;
 
-export function startGateAngle(course: string, z: number, x = 0): number {
-  if (course !== "SG" || !Number.isFinite(z) || !Number.isFinite(x) ||
-      Math.abs(x) > ALPINE_START_GATE.lateralClearance) return 0;
+/** Orientation of each course's start house about the vertical axis through
+ * the course origin, as a skier heading in radians: 0 faces +z, negative
+ * turns towards -x. The house, its wand, the racer's stance and the TV start
+ * shots are authored in this frame. Measured courses set it from the piste
+ * axis (see configureVenetoCourse); every other course keeps 0. */
+const startHeadings = new Map<string, number>();
+export function setStartHeading(course: string, heading: number) {
+  if (!Number.isFinite(heading) || Math.abs(heading) > Math.PI / 2)
+    throw new Error("Start house must face down the course");
+  if (heading === 0) startHeadings.delete(course); else startHeadings.set(course, heading);
+}
+export const startHeading = (course: string) => startHeadings.get(course) ?? 0;
+
+/** World (x, z) -> start frame [lateral, along]: along runs down the start
+ * axis from the course origin; lateral is +x when the house faces +z
+ * (the chase camera's `right` vector). */
+export function toStartFrame(course: string, x: number, z: number): [number, number] {
+  const h = startHeading(course), c = Math.cos(h), s = Math.sin(h);
+  return [x * c - z * s, x * s + z * c];
+}
+export function fromStartFrame(course: string, lateral: number, along: number): [number, number] {
+  const h = startHeading(course), c = Math.cos(h), s = Math.sin(h);
+  return [lateral * c + along * s, -lateral * s + along * c];
+}
+
+/** Where the racer waits in the start house: boots just behind the wand,
+ * facing down the start axis. */
+export function startPose(course: string) {
+  const [x, z] = fromStartFrame(course, 0, START_STANCE_Z);
+  return { x, z, heading: startHeading(course) };
+}
+
+export function startGateAngle(course: string, worldZ: number, worldX = 0): number {
+  if (course !== "SG" || !Number.isFinite(worldZ) || !Number.isFinite(worldX)) return 0;
+  const [x, z] = toStartFrame(course, worldX, worldZ);
+  if (Math.abs(x) > ALPINE_START_GATE.lateralClearance) return 0;
   return Math.max(0, Math.min(ALPINE_START_GATE.maximumAngle,
     (z - ALPINE_START_GATE.contactBeginZ) * ALPINE_START_GATE.degreesPerMetre));
 }
@@ -35,10 +68,13 @@ export function startGateAngle(course: string, z: number, x = 0): number {
  */
 export function startGateImpulseFraction(
   course: string,
-  fromZ: number, toZ: number,
-  fromX = 0, toX = 0,
+  fromWorldZ: number, toWorldZ: number,
+  fromWorldX = 0, toWorldX = 0,
 ): number | null {
-  if (course !== "SG" || !(toZ > fromZ)) return null;
+  if (course !== "SG") return null;
+  const [fromX, fromZ] = toStartFrame(course, fromWorldX, fromWorldZ);
+  const [toX, toZ] = toStartFrame(course, toWorldX, toWorldZ);
+  if (!(toZ > fromZ)) return null;
   const threshold = ALPINE_START_GATE.contactBeginZ +
     ALPINE_START_GATE.triggerAngle / ALPINE_START_GATE.degreesPerMetre;
   if (fromZ >= threshold || toZ < threshold) return null;

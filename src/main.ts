@@ -9,7 +9,7 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
 import { COURSES, EQUIPMENT, terrainHeight, configureVenetoCourse, courseCenterX, gradient } from "./game/course";
 
-import { START_STANCE_Z, startGateImpulseFraction, startGateAngle } from "./game/start-gate";
+import { startPose, startGateImpulseFraction, startGateAngle } from "./game/start-gate";
 import { finishPoseReach } from "./game/finish-timing";
 import { stepFinishRunout, finishStanding, finishReactionAmount, finishBoardLook, type FinishMood } from "./game/finish-runout";
 import { sampleSnowSurface } from "./game/surface";
@@ -146,7 +146,7 @@ async function boot() {
   function start(training = false, skipFilm = false) {
     wasPlanting = false;
     state = initialState();
-    if (COURSES[settings.course].id === "SG") state.z = START_STANCE_Z;
+    if (COURSES[settings.course].id === "SG") Object.assign(state, startPose("SG"));
     previous = { ...state };
     race = new Race(COURSES[settings.course], settings.equipment, training);
     race.start(skipFilm);
@@ -606,7 +606,15 @@ async function boot() {
     let modelShot: ModelShot | null = null;
     // Freeze settled photographic poses independently of render frequency.
     let modelShotSteps = 0;
+    // Free landscape camera for map QA (position and target in game metres).
+    let landscape: { x:number; y:number; z:number; tx:number; ty:number; tz:number; fov:number } | null = null;
     renderer.app.on("update", () => {
+      if (landscape) {
+        renderer.camera.setPosition(landscape.x, landscape.y, landscape.z);
+        renderer.camera.lookAt(landscape.tx, landscape.ty, landscape.tz);
+        renderer.camera.camera!.fov = landscape.fov;
+        return;
+      }
       if (!inspection || (modelShot && modelShotSteps >= 2)) return;
       if (modelShot) modelShotSteps++;
       renderer.athlete.update(inspection, race.course, 0.1);
@@ -674,6 +682,11 @@ async function boot() {
           paused = !!frame;
           clock.reset();
           renderer.cameraReady = false;
+        },
+        /** DEV ONLY: hold the camera at a landscape viewpoint (null releases it). */
+        viewLandscape: (view: typeof landscape) => {
+          landscape = view; paused = !!view; renderer.cameraReady = false;
+          if (view) { inspection = null; modelShot = null; }
         },
         getSceneryMaterials: () => ({
           venetoSnow: !!renderer.world.root.findByName("Veneto native LiDAR terrain"),

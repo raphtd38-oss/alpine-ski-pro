@@ -15,7 +15,10 @@ export interface VenetoMeta {
 }
 
 export class VenetoTerrain {
-  constructor(public readonly meta: VenetoMeta, private readonly data: Float32Array) {
+  /** `startToleranceM`: how far z = 0 may lie from the 2195 m start altitude.
+   * The raw asset must match to 0.1 m; the prepared surface carries the
+   * start deck, dug up to ~2 m into the slope (see carveStartPlatform). */
+  constructor(public readonly meta: VenetoMeta, private readonly data: Float32Array, startToleranceM = .1) {
     const m = meta;
     if (m.version !== 1 || m.crs !== "EPSG:7795" || m.spacing !== 5 ||
         !Number.isInteger(m.columns) || !Number.isInteger(m.rows) ||
@@ -35,11 +38,15 @@ export class VenetoTerrain {
       if(!m.nativeWindow.every(Number.isInteger)||a<0||b<0||c>=m.columns||d>=m.rows||a>=c||b>=d)
         throw new Error("Invalid native race window");
     }
-    if (Math.abs(this.height(0,0)) > .1 ||
+    if (Math.abs(this.height(0,0)) > startToleranceM ||
         Math.abs(this.height(0,this.finishZ)+635) > .1)
       throw new Error("Terrain does not match the start and finish elevations");
   }
   get finishZ() { return this.meta.axis.at(-1)![0]; }
+  /** Heading (skier convention: 0 = +z, negative towards -x) at which the
+   * measured piste leaves the start: the axis over its first 20 m, one
+   * straight segment of the OSM way (-41.6 deg). The start house faces it. */
+  get startHeading() { return Math.atan2(this.center(20), 20); }
   project(e: number, n: number): [number,number] {
     const [de,dn] = this.meta.direction;
     e -= this.meta.start[0]; n -= this.meta.start[1];
@@ -99,9 +106,14 @@ export class VenetoTerrain {
     const [a,x] = axis[lo], [b,y] = axis[hi];
     return x+(y-x)*(z-a)/(b-a);
   }
-  *chunks(size = 64, farStep = 8) {
+  /** Render chunks. `extent` crops the outer strips to [lastColumn, lastRow]
+   * so that they end on whole cells of the regional relief (50 m). */
+  *chunks(size = 64, farStep = 8, extent?: [number, number]) {
     const m=this.meta;
     const [c0,r0,c1,r1]=m.nativeWindow??[0,0,m.columns-1,m.rows-1];
+    const lastColumn=Math.min(m.columns-1,extent?.[0]??m.columns-1);
+    const lastRow=Math.min(m.rows-1,extent?.[1]??m.rows-1);
+    if(lastColumn<c1||lastRow<r1) throw new Error("Render extent crops the native race window");
     const range=(a:number,b:number,step:number)=>{
       const out:number[]=[];
       for(let i=a;i<b;i+=step) out.push(i);
@@ -109,7 +121,7 @@ export class VenetoTerrain {
       return out;
     };
     const xNear=range(c0,c1,1),yNear=range(r0,r1,1);
-    const yTop=range(0,r0,farStep),yBottom=range(r1,m.rows-1,farStep);
+    const yTop=range(0,r0,farStep),yBottom=range(r1,lastRow,farStep);
     const yAll=[...yTop.slice(0,-1),...yNear,...yBottom.slice(1)];
     // The four outer strips use exactly the same vertices at each shared
     // edge, preventing cracks. No approximate cells inside the racing window.
@@ -118,7 +130,7 @@ export class VenetoTerrain {
       {xs:xNear,ys:yTop,native:false},
       {xs:xNear,ys:yBottom,native:false},
       {xs:range(0,c0,farStep),ys:yAll,native:false},
-      {xs:range(c1,m.columns-1,farStep),ys:yAll,native:false},
+      {xs:range(c1,lastColumn,farStep),ys:yAll,native:false},
     ];
     for(const {xs,ys,native} of areas)
       for(let j=0;j<ys.length-1;j+=size) for(let i=0;i<xs.length-1;i+=size) {
@@ -152,7 +164,9 @@ export async function loadVenetoTerrain(base: URL): Promise<VenetoTerrain> {
   for(let i=0;i<values.length;i++) values[i]=view.getFloat32(i*4,true);
   const metadata: VenetoMeta = await meta.json();
   const raw = new VenetoTerrain(metadata, values);
-  const candidate = new VenetoTerrain(metadata, groomV4Raster(raw, values));
+  const groomed = groomV4Raster(raw, values);
+  const candidate = new VenetoTerrain(metadata,
+    carveStartPlatform(new VenetoTerrain(metadata, groomed), groomed), START_PLATFORM.maxCutM);
   // Never start the measured experiment with a truncated racing corridor.
   for(let z=-90;z<=candidate.finishZ+130;z+=5) for(const offset of [-70,70])
     if(!candidate.contains(candidate.center(z)+offset,z)) throw new Error("MNT Veneto : couverture insuffisante du corridor");
@@ -166,4 +180,45 @@ export async function loadVenetoTerrain(base: URL): Promise<VenetoTerrain> {
   }
   active=candidate;
   return candidate;
+}
+
+/** Level snow deck of the start house, dug into the measured slope. It is
+ * laid out in the start frame (see start-gate.ts): `backZ`/`frontZ` run along
+ * the start axis, which faces the piste (`startHeading`), and `halfWidth`
+ * across it. The deck is flush with the measured snow just past the start
+ * wand (`levelAtZ`; wand at 4.05 m). It covers the house (-1.12..3.33 m deep,
+ * +/-4.05 m wide) plus about one raster cell diagonal (7 m) behind and beside
+ * it, because the 5 m raster is interpolated between nodes and a deck turned
+ * across the grid would otherwise tilt; in front, 4 m past the wand, where
+ * the start ramp begins (measured: house floor level within 0.15 m, then
+ * 5 %, 25 % and the natural 40-48 % at 6, 7 and 8+ m).
+ * Built into the one raster used for drawing and contact, so both stay
+ * identical. Around the deck, the earthwork offset (deck minus measured snow
+ * at its nearest point) fades out quadratically over `bankM`. */
+export const START_PLATFORM = Object.freeze({
+  backZ: -9.6, frontZ: 8.3, halfWidth: 11.1, levelAtZ: 4.3, bankM: 8, maxCutM: 2.5,
+});
+
+export function carveStartPlatform(terrain: VenetoTerrain, original: Float32Array): Float32Array {
+  const { columns, rows, east, north } = terrain.meta;
+  const p = START_PLATFORM, output = original.slice(), heading = terrain.startHeading;
+  const c = Math.cos(heading), s = Math.sin(heading);
+  const world = (lateral: number, along: number): [number, number] =>
+    [lateral * c + along * s, -lateral * s + along * c];
+  const level = terrain.height(...world(0, p.levelAtZ));
+  if (-level > p.maxCutM) throw new Error("Start deck deeper than the documented cut");
+  const reach = Math.hypot(Math.max(-p.backZ, p.frontZ), p.halfWidth) + p.bankM + 5;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+    const [x, z] = terrain.project(east + i * 5, north - j * 5);
+    if (Math.abs(x) > reach || Math.abs(z) > reach) continue;
+    const lateral = x * c - z * s, along = x * s + z * c;
+    const an = Math.max(p.backZ, Math.min(p.frontZ, along));
+    const ln = Math.max(-p.halfWidth, Math.min(p.halfWidth, lateral));
+    const d = Math.hypot(lateral - ln, along - an);
+    if (d >= p.bankM) continue;
+    const k = j * columns + i;
+    output[k] = d === 0 ? level + terrain.meta.startElevation
+      : original[k] + (level - terrain.height(...world(ln, an))) * (1 - d / p.bankM) ** 2;
+  }
+  return output;
 }

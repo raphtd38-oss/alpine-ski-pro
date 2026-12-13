@@ -88,7 +88,9 @@ export function glideLine(terrain: Terrain, corridor?: CourseCorridor) {
     let x = a.x + (b.x - a.x) * t;
     const centre = terrain.center(z), m = Math.hypot(1, (terrain.center(z + 1) - terrain.center(z - 1)) / 2);
     const lo = centre - (halfWidthAt(corridor, z, -1) - 12) * m, hi = centre + (halfWidthAt(corridor, z, 1) - 12) * m;
-    x = clamp(x, Math.min(lo, centre), Math.max(hi, centre));
+    // Where a rock wall brings one net close to the axis, the line moves away
+    // from it; on a piste narrower than 24 m it keeps to the middle.
+    x = lo <= hi ? clamp(x, lo, hi) : (lo + hi) / 2;
     // Start and finish stay on the measured axis (start wand and finish beam).
     const f = clamp(Math.min(z / 40, (end - z) / 40), 0, 1), k = f * f * (3 - 2 * f);
     xs.push(centre * (1 - k) + x * k);
@@ -125,12 +127,19 @@ export function buildCortinaSuperG(terrain: Terrain, corridor?: CourseCorridor):
   const speedAt = (s: number) => speed[Math.max(0, samples.findIndex(p => p.s >= s))] ?? speed.at(-1)!;
   // Equal TIME between gates (about 2 s in the 2026 race: 83.4 s / 43),
   // i.e. distance proportional to speed; normalised to exactly 42 intervals.
+  // Time is counted at the speed in PLAN (horizontal) projection: on steep
+  // pitches (up to 70 %) gates then stand further apart along the slope and
+  // the FIS 25 m between turning poles, checked in plan (gateSpacing), holds.
+  const planPerMetre = (s: number) => {
+    const a = at(s - 1), b = at(s + 1);
+    return Math.hypot(b.z - a.z, b.x - a.x) / 2;
+  };
   const fine = 2000, cumulative = [0];
   for (let k = 1; k <= fine; k++) {
     const s = first + (last - first) * (k - .5) / fine;
     // Below 22 m/s (start acceleration) spacing keeps its 22 m/s value, so
     // the first turning poles stay well beyond the FIS 25 m minimum.
-    cumulative.push(cumulative[k - 1] + 1 / Math.max(22, speedAt(s)));
+    cumulative.push(cumulative[k - 1] + planPerMetre(s) / Math.max(22, speedAt(s)));
   }
   const stations = Array.from({ length: S.gates }, (_, id) => {
     const target = cumulative[fine] * id / (S.gates - 1);

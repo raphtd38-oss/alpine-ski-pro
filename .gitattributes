@@ -4,3 +4,6 @@ data/terrain/cortina-veneto/osm/*.xml text eol=lf
 data/terrain/cortina-veneto/SHA256SUMS text eol=lf
 public/terrain/*.f32 binary
 public/terrain/cortina-veneto.json text eol=lf
+public/terrain/*.u8 binary
+public/terrain/*.bin binary
+public/terrain/cortina-context.json text eol=lf

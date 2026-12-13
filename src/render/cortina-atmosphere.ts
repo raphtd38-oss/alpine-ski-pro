@@ -3,6 +3,7 @@ import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import type { Course, Quality } from "../game/types";
 import { courseCenterX, terrainHeight } from "../game/course";
 import { activeVenetoTerrain } from "../game/veneto-terrain";
+import { activeFarRelief } from "./far-relief";
 import { beam, color, material, meshEntity, shape } from "./geometry";
 import { cortinaLightingMode, cortinaSkyRGB, type CortinaLightMode } from "./cortina-sky-profile";
 
@@ -89,7 +90,10 @@ function panoramicSky(app:pc.Application,mode:CortinaLightMode,quality:Quality) 
 function olympicSky(app:pc.Application,root:pc.Entity,course:Course,mode:CortinaLightMode,quality:Quality) {
   const p:number[]=[],colors:number[]=[],idx:number[]=[],uv:number[]=[];
   const measured=!!activeVenetoTerrain();
-  const latitude=48,longitude=96,radius=measured?9500:1650;
+  // With the measured regional relief, the dome lies beyond its 25 km reach
+  // and is drawn by the far relief camera (see far-relief.ts).
+  const far=measured?activeFarRelief():null;
+  const latitude=48,longitude=96,radius=far?40000:measured?9500:1650;
   const cx=0,cy=-310,cz=course.length*.5;
   for(let j=0;j<=latitude;j++){
     const phi=-Math.PI/2+j/latitude*Math.PI;
@@ -115,6 +119,7 @@ function olympicSky(app:pc.Application,root:pc.Entity,course:Course,mode:Cortina
   const sky=meshEntity(app.graphicsDevice,root,
     "Cortina sunset sky dome — original color gradient",p,idx,mat,colors,texture?uv:undefined);
   sky.render!.castShadows=false;
+  if(far) sky.render!.layers=[far.layer.id];
   return {mat,texture};
 }
 

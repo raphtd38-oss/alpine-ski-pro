@@ -5,7 +5,11 @@ import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
 import { AlpineAssets } from "./alpine-assets";
-import { terrainHeight, courseCenterX } from "../game/course";
+import { terrainHeight, courseCenterX, courseEdgeDistance, courseHalfWidth } from "../game/course";
+import { activeCortinaSurroundings } from "../game/cortina-surroundings";
+import { buildCortinaRelief, reliefAlbedo, reliefBareness } from "./cortina-relief";
+import { activeFarRelief } from "./far-relief";
+import { appendConiferCards, cardMesh, coniferAtlas, coniferMaterial, emptyCardBatch, type CardBatch } from "./conifer-cards";
 import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
@@ -64,6 +68,10 @@ export class World {
   private forestBatches: { coarse:pc.Entity; fine:pc.Entity; bounds:[number,number,number,number] }[]=[];
   private forestLastZ=Infinity;
   blueBorderDye = false;
+  /** True when the measured regional relief is drawn by the far camera. */
+  farRelief = false;
+  /** Trees placed from the measured land cover (Veneto world). */
+  forestTreeCount = 0;
   constructor(
     public app: pc.Application,
     public course: Course,
@@ -104,6 +112,14 @@ export class World {
     this.snow.update();
     this.terrain();
     if(activeVenetoTerrain()) {
+      // Measured Dolomites beyond the LiDAR, drawn by the far relief camera.
+      const env=activeCortinaSurroundings(), far=activeFarRelief();
+      if(env&&far) {
+        const relief=buildCortinaRelief(this.app,this.root,far.layer,activeVenetoTerrain()!,env,this.quality,
+          measuredSun(cortinaLightingMode(window.location.search,true)));
+        this.materials.push(relief.material);
+        this.farRelief=true;
+      }
       // No synthetic cliffs, floating ridge groups, or schematic landmarks.
       // Keep race objects on the real surface until surveyed placements exist.
       this.buildTrainingGuide();
@@ -280,54 +296,80 @@ export class World {
       // Preserve native 5 m geometry and refine distant mountains on high quality.
       const farStep={low:9,medium:6,high:5,ultra:4}[this.quality];
       const sun=measuredSun(cortinaLightingMode(window.location.search,true));
+      const env=activeCortinaSurroundings();
+      const m=measured.meta;
+      // With the regional relief, the LiDAR strips end on whole 50 m cells.
+      const extent:[number,number]|undefined=env?[10*(env.meta.lidarInner[2]-env.meta.lidarInner[0]),
+        10*(env.meta.lidarInner[3]-env.meta.lidarInner[1])]:undefined;
+      // Mountain shadows continue on the regional relief beyond the LiDAR.
+      const lightSurface=env?{
+        contains:(x:number,z:number)=>{
+          const [e,n]=measured.unproject(x,z),r=env.meta;
+          return e>=r.east&&n<=r.north&&e<=r.east+r.spacing*(r.columns-1)&&n>=r.north-r.spacing*(r.rows-1);
+        },
+        height:(x:number,z:number)=>measured.contains(x,z)?measured.height(x,z):
+          env.elevation(...measured.unproject(x,z))-m.startElevation,
+      }:measured;
+      const reach=ENVIRONMENT_PROFILES[this.quality].forestReach;
+      const native=m.nativeWindow??[0,0,m.columns-1,m.rows-1];
       // Cache shared edge vertices so adjacent chunks use identical shadows.
       const shadowCache=new Map<string,readonly [number,number,number]>();
-      for(const chunk of measured.chunks(64,farStep)) {
+      for(const chunk of measured.chunks(64,farStep,extent)) {
         const colors:number[]=[], rockColors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
         const exposure:number[]=[], surfaceNormals:number[]=[], edges:number[]=[], iceField:number[]=[];
         const powderIndices:number[]=[],iceIndices:number[]=[];
         for(let i=0;i<chunk.positions.length;i+=3) {
           const [x,y,z]=chunk.positions.slice(i,i+3);
-          const edge=Math.abs(x-measured.center(z))-this.course.width/2;
-          const dx=(measured.height(x+5,z)-measured.height(x-5,z))/10;
-          const dz=(measured.height(x,z+5)-measured.height(x,z-5))/10;
-          const slope=Math.hypot(dx,dz);
+          // Perpendicular distance outside the measured nets (negative inside).
+          const edge=courseEdgeDistance(x,z,this.course);
+          // Gradient at the chunk's own sampling: decimated strips must not
+          // alternate snow and rock between vertices (comb artefacts).
+          const h=chunk.native?5:5*farStep;
+          const grad=(px:number,pz:number)=>Math.hypot(
+            (measured.height(px+h,pz)-measured.height(px-h,pz))/(2*h),
+            (measured.height(px,pz+h)-measured.height(px,pz-h))/(2*h));
+          const dx=(measured.height(x+h,z)-measured.height(x-h,z))/(2*h);
+          const dz=(measured.height(x,z+h)-measured.height(x,z-h))/(2*h);
+          // Decimated strips: slope low-passed over two cells, so a wall top
+          // fades over ~50 m instead of drawing one-cell saw teeth.
+          const slope=chunk.native?Math.hypot(dx,dz):(2*Math.hypot(dx,dz)+grad(x+h,z)+grad(x-h,z)+
+            grad(x,z+h)+grad(x,z-h))/6;
           const length=Math.hypot(dx,1,dz);
           // Continuous heightfield normals across materials and chunk edges.
           surfaceNormals.push(-dx/length,1/length,-dz/length);
-          const broad=.5+.5*Math.sin(x*.027+z*.018)*Math.cos(x*.019-z*.031);
           const n=.5+.5*Math.sin(x*.17+z*.09)*Math.cos(x*.07-z*.13);
           const off=Math.max(0,Math.min(1,edge/24));
           const icy=sampleSnowSurface(x,z,this.course).ice*(1-off);
           edges.push(edge); iceField.push(icy);
-          const shade=.98-off*(.09+.13*broad)+n*.045;
-          // Natural green-grey distant woodland tint; the racing lane and
-          // its immediate shoulder remain groomed white snow.
-          const elevation=y+measured.meta.startElevation;
-          const treeBand=Math.max(0,Math.min(1,(2250-elevation)/260));
-          const stand=.5+.24*Math.sin(x*.021+z*.017)+.26*Math.cos(x*.013-z*.025);
-          const woodland=Math.max(0,Math.min(1,(edge-100)/120))*treeBand*
-            Math.max(0,Math.min(1,(.94-slope)/.36))*
-            Math.max(0,Math.min(1,(stand-.18)*1.55));
-          const snowR=shade-icy*.085-off*.025,snowG=shade-icy*.035,snowB=Math.min(1,shade+.012);
+          const shade=.98-off*.11+n*.045;
           const shadowKey=x.toFixed(3)+":"+z.toFixed(3);
           let tint=shadowCache.get(shadowKey);
           if(!tint){
-            tint=terrainLightTint(mountainSunVisibility(measured,x,y,z,sun));
+            tint=terrainLightTint(mountainSunVisibility(lightSurface,x,y,z,sun));
             shadowCache.set(shadowKey,tint);
           }
-          const snow=[snowR*(1-woodland)+.28*woodland,
-            snowG*(1-woodland)+.35*woodland,snowB*(1-woodland)+.30*woodland];
-          const stone=limestoneTint(x,y,z,broad,n);
-          const bare=rockExposure(edge,slope,y,n);
-          // Both material batches share a soft snow/stone colour transition.
-          // Keep the piste pristine; reduce visible triangular colour islands.
+          // Off the piste: the same measured winter albedo as the regional
+          // relief (WorldCover forest and bare ground, slope-driven walls),
+          // so both surfaces meet without a colour seam. Where spruce meshes
+          // stand (native window, forest reach) the ground stays snowy.
+          const [east,north]=measured.unproject(x,z);
+          const u=(east-m.east)/5,v=(m.north-north)/5;
+          const treesHere=u>native[0]&&u<native[2]&&v>native[1]&&v<native[3]&&
+            Math.abs(x-measured.center(z))<reach-30;
+          const forest=env?env.forest(east,north):0, rock=env?env.rockFraction(east,north):0;
+          const wild=reliefAlbedo({slope,tree:forest*(treesHere?.18:1),rock,
+            elevation:y+m.startElevation,noise:n});
+          const bare=reliefBareness(slope,rock)*Math.max(0,Math.min(1,(edge-6)/10));
+          const piste=[shade-icy*.085,shade-icy*.035,Math.min(1,shade+.012)];
+          const blend=Math.max(0,Math.min(1,(edge+2)/14));
           for(let channel=0;channel<3;channel++){
-            colors.push((snow[channel]*(1-bare*.30)+stone[channel]*bare*.30)*tint[channel]);
-            rockColors.push((snow[channel]*(1-bare)+stone[channel]*bare)*tint[channel]);
+            const c=(piste[channel]*(1-blend)+wild[channel]*blend)*tint[channel];
+            colors.push(c); rockColors.push(c);
           }
           colors.push(1); rockColors.push(1);
-          exposure.push(bare>.5?1:0);
+          // Textured limestone only on true walls (> ~51 deg): its edge then
+          // follows the cliff tops and feet, as on the real Tofane faces.
+          exposure.push(bare>.9&&slope>1.25?1:0);
         }
         for(let i=0;i<chunk.indices.length;i+=3) {
           const a=chunk.indices[i],b=chunk.indices[i+1],c=chunk.indices[i+2];
@@ -542,71 +584,56 @@ export class World {
   forest() {
     const measured=activeVenetoTerrain();
     if(measured) {
-      // Grounded, irregular stands: dense lower forests, a thinning tree line
-      // and exposed upper slopes. Use native triangles for every trunk base.
-      const random=rng(406),mat=this.mat("Snow-laden spruce","#ffffff");
-      mat.diffuseVertexColor=true;mat.update();
-      const nearDetail=ENVIRONMENT_PROFILES[this.quality].treeDetail;
-      const spacing={low:10,medium:8,high:7,ultra:6.5}[this.quality];
-      const farSpacing={low:32,medium:26,high:22,ultra:18}[this.quality];
+      // Measured forest: ESA WorldCover 10 m tree cover decides where trees
+      // stand (no invented stands); species and size follow altitude bands.
+      // Trees stand on the exact 5 m surface (native window), outside the nets.
+      const env=activeCortinaSurroundings();
+      const atlas=coniferAtlas(this.app.graphicsDevice);
+      this.resources.push(atlas);
+      const mat=coniferMaterial(atlas);
+      this.materials.push(mat);
+      const random=rng(406);
+      const spacing={low:11,medium:9,high:7.5,ultra:6.5}[this.quality];
       const reach=ENVIRONMENT_PROFILES[this.quality].forestReach;
-      for(let station=-60;station<this.course.length+100;station+=120){
-        for(const side of [-1,1]) for(const band of [0,1]) {
-          const coarse={p:[] as number[],i:[] as number[],colors:[] as number[]};
-          const fine={p:[] as number[],i:[] as number[],colors:[] as number[]};
-          const bounds:[number,number,number,number]=[Infinity,Infinity,-Infinity,-Infinity];
-          const nearLimit=this.course.width/2+130;
-          for(let offset=band===0?this.course.width/2+7:nearLimit;offset<(band===0?nearLimit:reach);){
-            const near=offset<this.course.width/2+130;
-            const step=near?spacing:farSpacing;
-            for(let zz=station;zz<station+120;zz+=step){
-              const z=zz+(random()-.5)*step*.8;
-              const x=courseCenterX(z,this.course)+side*(offset+(random()-.5)*step*.8);
-              if(z< -60||z>this.course.length+100||!measured.contains(x,z))continue;
-              if(Math.abs(x-courseCenterX(z,this.course))<this.course.width/2+4)continue;
-              // Clear the race start/finish compounds, and avoid far LOD
-              // floating trees by restricting to the native raster window.
-              if((z<30||z>this.course.length-55)&&Math.abs(x-courseCenterX(z,this.course))<90)continue;
-              const y=measured.height(x,z);
-              const [east,north]=measured.unproject(x,z);
-              const m=measured.meta;
-              const u=(east-m.east)/5,v=(m.north-north)/5;
-              if(m.nativeWindow&&(u<m.nativeWindow[0]+1||u>m.nativeWindow[2]-1||v<m.nativeWindow[1]+1||v>m.nativeWindow[3]-1))continue;
-              const slope=Math.hypot((measured.height(x+3,z)-measured.height(x-3,z))/6,
-                (measured.height(x,z+3)-measured.height(x,z-3))/6);
-              if(slope>.92)continue;
-              const elevation=y+m.startElevation;
-              const patch=.52+.26*Math.sin(x*.038+z*.017)+.22*Math.cos(x*.023-z*.031);
-              const eco=forestEcology(elevation,slope,patch);
-              if(random()>eco.density)continue;
-              const species=random();
-              const larch=species<eco.larch, pine=!larch&&species<eco.larch+eco.pine;
-              const height=(7+random()*12)*(.62+.38*eco.treeline)*(pine?.72:1);
-              const seed=Math.floor(random()*4294967296);
-              // Independent geometry seeds keep placements stable when detail changes.
-              appendSnowSpruce(coarse,x,y-.20,z,height,rng(seed),1,larch,pine);
-              if(band===0&&this.quality!=="low"){
-                appendNaturalConifer(fine,x,y-.20,z,height,rng(seed),Math.max(3,nearDetail),larch,pine);
-                bounds[0]=Math.min(bounds[0],x-5);bounds[1]=Math.min(bounds[1],z-5);
-                bounds[2]=Math.max(bounds[2],x+5);bounds[3]=Math.max(bounds[3],z+5);
-              }
-            }
-            offset+=step;
-          }
-          if(coarse.i.length){
-            const tree=meshEntity(this.app.graphicsDevice,this.root,
-              "Batched spruce forest",coarse.p,coarse.i,mat,coarse.colors);
-            tree.render!.castShadows=false;
-            if(fine.i.length){
-              const nearTree=meshEntity(this.app.graphicsDevice,this.root,
-                "Foreground natural conifers",fine.p,fine.i,mat,fine.colors);
-              nearTree.enabled=false;
-              nearTree.render!.castShadows=this.quality==="high"||this.quality==="ultra";
-              this.forestBatches.push({coarse:tree,fine:nearTree,bounds});
-            }
-          }
+      const m=measured.meta,nw=m.nativeWindow??[0,0,m.columns-1,m.rows-1];
+      const tile=150,tiles=new Map<string,CardBatch>();
+      let count=0;
+      for(let zz=-200;zz<this.course.length+260;zz+=spacing)
+        for(let off=-reach;off<=reach;off+=spacing){
+          const z=zz+(random()-.5)*spacing*.9;
+          const x=measured.center(z)+off+(random()-.5)*spacing*.9;
+          const roll=random(),pick=random(),grow=random(),seed=random();
+          if(!measured.contains(x,z)||courseEdgeDistance(x,z,this.course)<3)continue;
+          // Clear the start and finish compounds.
+          if((z<30||z>this.course.length-55)&&Math.abs(x-measured.center(z))<90)continue;
+          const [east,north]=measured.unproject(x,z);
+          const u=(east-m.east)/5,v=(m.north-north)/5;
+          if(u<nw[0]+1||u>nw[2]-1||v<nw[1]+1||v>nw[3]-1)continue;
+          const y=measured.height(x,z);
+          const slope=Math.hypot((measured.height(x+3,z)-measured.height(x-3,z))/6,
+            (measured.height(x,z+3)-measured.height(x,z-3))/6);
+          if(slope>.95)continue;
+          const elevation=y+m.startElevation;
+          const eco=forestEcology(elevation,slope,.6);
+          const cover=env?env.forest(east,north):eco.density;
+          if(roll>=cover*.94)continue;
+          const kind=pick<eco.larch?"larch":pick<eco.larch+eco.pine?"pine":pick<.62?"spruce":"snowySpruce";
+          // Norway spruce in the Ampezzo forests: 18-32 m, shorter near the tree line.
+          const height=(kind==="pine"?9:kind==="larch"?14:16)*(1+grow*.75)*(.55+.45*eco.treeline);
+          const key=Math.floor(x/tile)+":"+Math.floor(z/tile);
+          let batch=tiles.get(key);
+          if(!batch){batch=emptyCardBatch();tiles.set(key,batch);}
+          appendConiferCards(batch,x,y,z,height,kind,rng(Math.floor(seed*4294967296)));
+          count++;
         }
+      for(const batch of tiles.values()){
+        const entity=new pc.Entity("Batched spruce forest");
+        entity.addComponent("render",{meshInstances:[new pc.MeshInstance(cardMesh(this.app.graphicsDevice,batch),mat)]});
+        entity.render!.castShadows=this.quality!=="low";
+        entity.render!.receiveShadows=true;
+        this.root.addChild(entity);
       }
+      this.forestTreeCount=count;
       this.updateForestLod(0);
       return;
     }
@@ -1577,9 +1604,17 @@ export function configureWeather(
   const sky = clear ? cortinaHorizonHex(lightingMode) :
     weather === "snow" ? "#bcccd6" : "#a8bbc9";
   camera.camera!.clearColor = color(sky);
-  app.scene.fog.type = pc.FOG_LINEAR;
   app.scene.fog.color = color(sky);
   const measured=!!activeVenetoTerrain();
+  if (clear && measured) {
+    // Clear alpine winter air: exponential aerial perspective, ~7 % at 3 km,
+    // ~23 % at 10 km and ~48 % at 25 km (Antelao, Civetta), so the measured
+    // Dolomites stay legible like on a race broadcast.
+    app.scene.fog.type = pc.FOG_EXP;
+    app.scene.fog.density = 2.6e-5;
+    return;
+  }
+  app.scene.fog.type = pc.FOG_LINEAR;
   app.scene.fog.start = clear ? (measured ? 1250 : 360) : 35;
   app.scene.fog.end = clear ? (measured ? 7800 : 2400) : weather === "snow" ? 260 : 600;
 }

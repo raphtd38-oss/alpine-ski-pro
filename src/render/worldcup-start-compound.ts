@@ -7,7 +7,7 @@ import * as pc from "playcanvas";
 import type {Course,Quality} from "../game/types";
 import {terrainHeight,EQUIPMENT} from "../game/course";
 import {material,shape,meshEntity,beam} from "./geometry";
-import {ALPINE_START_GATE} from "../game/start-gate";
+import {ALPINE_START_GATE,fromStartFrame,startHeading} from "../game/start-gate";
 import {waitingAthletePose,startStaffPose} from "./worldcup-start-motion";
 import {staffTVClip,type HumanTVClip,type StaffTVRole} from "./start-human-actors";
 import {addRealSkiWinterUniform} from "./winter-rig-outfit";
@@ -57,13 +57,18 @@ export class WorldCupStartCompound {
     readonly userSkierAsset:pc.Asset|null=null,
   ){
     parent.addChild(this.root);
+    // Authored in the start frame: the house faces down the start axis.
+    this.root.setLocalEulerAngles(0,startHeading(course.id)*pc.math.RAD_TO_DEG,0);
     this.structure();
     this.furniture();
     this.production();
     this.people();
     this.wand=this.makeWand();
   }
-  private h(x:number,z:number){return terrainHeight(x,z,this.course);}
+  /** Snow height under a point of the start frame (lateral x, along z). */
+  private h(x:number,z:number){
+    return terrainHeight(...fromStartFrame(this.course.id,x,z),this.course);
+  }
   private mat(name:string,hex:string,metal=0,gloss=.3){
     const m=material(name,hex,metal,gloss);this.materials.push(m);return m;
   }
@@ -501,7 +506,10 @@ export class WorldCupStartCompound {
     const athlete=new Athlete(this.app,this.racerAsset,EQUIPMENT.SG,false,num);
     athlete.root.reparent(this.root);
     athlete.root.name="Waiting athlete number "+num;
-    const frame:Frame={x,z,t:0,heading:yaw*Math.PI/180,height:0,edge:0,tuck:0,fallen:0};
+    // Athlete.update places its root in world space.
+    const [wx,wz]=fromStartFrame(this.course.id,x,z);
+    const frame:Frame={x:wx,z:wz,t:0,heading:yaw*Math.PI/180+startHeading(this.course.id),
+      height:0,edge:0,tuck:0,fallen:0};
     frame.athlete=archivedStance(frame,this.course);
     this.waiting={athlete,frame};
     athlete.update(frame,this.course,0);

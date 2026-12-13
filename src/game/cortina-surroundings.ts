@@ -76,16 +76,25 @@ export class CortinaSurroundings {
   }
 }
 
-/** FIS-scale bounds of the netted piste, in metres from the centre line. */
-export const CORRIDOR_LIMITS = { min: 16, max: 36, forestMargin: 5, step: 5 } as const;
+/** FIS-scale bounds of the netted piste, in metres from the centre line.
+ * `min` applies to forest edges; a rock wall can bring the nets down to
+ * `wallMin`, at its foot. */
+export const CORRIDOR_LIMITS = {
+  min: 16, max: 36, forestMargin: 5, step: 5,
+  /** Lateral grade (rise over run, away from the piste) of a rock wall: 45 deg. */
+  wallGrade: 1, wallMargin: 2, wallMin: 6,
+} as const;
 
-/** Race envelope from the measured forest edges along the OSM axis.
- * On each side, the nets stand `forestMargin` inside the first continuous
- * tree cover, bounded to 16..36 m (a 32..72 m wide piste), and the envelope
- * is smoothed so the nets never kink. Open meadows keep the 36 m limit. */
-export function measuredCorridor(terrain: Pick<VenetoTerrain, "center" | "finishZ" | "unproject">,
+/** Race envelope from the measured forest edges and rock walls along the
+ * OSM axis. On each side, the nets stand `forestMargin` inside the first
+ * continuous tree cover, bounded to 16..36 m (a 32..72 m wide piste), or
+ * `wallMargin` before the foot of a rock wall (the measured relief rising
+ * steeper than 45 deg, as along the Tofane Schuss), down to `wallMin`. The
+ * envelope is smoothed so the nets never kink. Open meadows keep the 36 m
+ * limit. */
+export function measuredCorridor(terrain: Pick<VenetoTerrain, "center" | "finishZ" | "unproject" | "height">,
   surroundings: Pick<CortinaSurroundings, "forest">): CourseCorridor {
-  const { min, max, forestMargin, step } = CORRIDOR_LIMITS;
+  const { min, max, forestMargin, step, wallGrade, wallMargin, wallMin } = CORRIDOR_LIMITS;
   const start = -90, end = terrain.finishZ + 140;
   const count = Math.ceil((end - start) / step) + 1;
   const raw = [[] as number[], [] as number[]];
@@ -94,14 +103,21 @@ export function measuredCorridor(terrain: Pick<VenetoTerrain, "center" | "finish
     const tx = terrain.center(z + 2.5) - terrain.center(z - 2.5), length = Math.hypot(tx, 5);
     const nx = 5 / length, nz = -tx / length; // unit normal towards +x
     for (const [s, side] of [[0, -1], [1, 1]] as const) {
+      const at = (r: number): [number, number] => [x + side * nx * r, z + side * nz * r];
       let edge = max + forestMargin;
       // Two consecutive forested samples: a single 10 m pixel is not a forest edge.
       for (let r = 4, run = 0; r <= max + forestMargin; r += 2) {
-        const [e, n] = terrain.unproject(x + side * nx * r, z + side * nz * r);
-        run = surroundings.forest(e, n) > .5 ? run + 1 : 0;
+        run = surroundings.forest(...terrain.unproject(...at(r))) > .5 ? run + 1 : 0;
         if (run >= 2) { edge = r - 2; break; }
       }
-      raw[s].push(Math.max(min, Math.min(max, edge - forestMargin)));
+      let net = Math.max(min, Math.min(max, edge - forestMargin));
+      // Foot of a rock wall: the relief rises steeper than wallGrade over 4 m.
+      for (let r = 4; r <= net + wallMargin; r += 2)
+        if ((terrain.height(...at(r + 2)) - terrain.height(...at(r - 2))) / 4 > wallGrade) {
+          net = Math.max(wallMin, Math.min(net, r - 2 - wallMargin));
+          break;
+        }
+      raw[s].push(net);
     }
   }
   // Minimum filter (nets never cross the forest edge) then a 40 m smoothing.

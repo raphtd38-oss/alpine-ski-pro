@@ -4,6 +4,7 @@ import { speedCenter, speedHeight } from "./speed/courses";
 import { activeVenetoTerrain, loadVenetoTerrain } from "./veneto-terrain";
 import { CORRIDOR_LIMITS, loadCortinaSurroundings, measuredCorridor } from "./cortina-surroundings";
 import { buildCortinaSuperG, halfWidthAt } from "./cortina-superg-set";
+import { setStartHeading } from "./start-gate";
 import {
   CORTINA_2026, SUPER_G_GATE_COUNT, superGRelief, superGCenterX,
   superGGateZ, superGGateCenterX, superGGateWidth, cortinaReferenceElevation,
@@ -73,7 +74,9 @@ export async function configureVenetoCourse(base: URL) {
   c.width=2*CORRIDOR_LIMITS.max;
   c.corridor=measuredCorridor(terrain,surroundings);
   c.gates=buildCortinaSuperG(terrain,c.corridor);
-  c.subtitle=`V4 · MNT Veneto 5 m préparé · ${c.gates.length} portes adaptées au relief`;
+  // The start house faces the measured piste, not the start-finish chord.
+  setStartHeading(c.id,terrain.startHeading);
+  c.subtitle=`MNT Veneto 5 m · ${c.gates.length} portes FIS · ${c.gates.filter(g=>g.turning!==false).length} changements de direction`;
 }
 
 /** Same height field for visible snow, slope normals, physics, jumps and snow dye.
