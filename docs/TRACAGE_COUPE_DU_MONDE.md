@@ -128,8 +128,9 @@ La CI navigateur a montré que le 43/43 du SG en test unitaire était un cas iso
 jeu, avec les mêmes règles mais des arrondis différents, le pilote de référence manquait la
 porte 28 de 14 m.
 
-- **Mesure** (`diag/robust.test.ts`, non versionné). Le départ est décalé de 0 à 10 cm
-  latéralement (20 valeurs, de 10⁻¹² m à 10 cm), et le SG est couru avec les trois styles.
+- **Mesure** (`node scripts/sg-robustness.mjs`, environ 70 s). Le départ est décalé
+  latéralement (20 valeurs, de 0 à ±20 cm), et le SG est couru avec les trois styles du test
+  navigateur, dans la même boucle à 120 Hz que le jeu.
   - Ancien tracé (`2f247ed`) et ancien pilote : 43/43 à chaque fois.
   - Nouveau tracé, pilote de `ed13914` : **5 descentes propres sur 30** (10 décalages). Un
     décalage de 10⁻⁹ m suffisait à faire manquer une porte.
@@ -154,6 +155,55 @@ porte 28 de 14 m.
     la réception, pas de la vitesse seule (limite de la physique, jalons 3 et 5).
 - **Autres disciplines, même pilote :** SL 39 → 43/64 portes à 7 m/s, 35 → 41/64 à 8 m/s ;
   DH 5 → 26/27 ; GS inchangé (3/53).
+
+**Mesure à jour (`e4caa5e`, `scripts/sg-robustness.mjs`) : 57 descentes propres sur 60.**
+
+| Style | Propres | Temps | Faute |
+|---|---|---|---|
+| référence | 19/20 | 101,5–102,9 s | décalage 7 cm : porte 28 manquée |
+| prudent | 19/20 | 102,4–103,8 s | décalage 3 mm : chute à la réception, z 963 (après la porte 27) |
+| rapide | 19/20 | 101,2–102,3 s | décalage −1 cm : porte 4 manquée |
+
+En CI, le style de référence a manqué les portes 28 et 30 (79 et 71 km/h), alors qu'il les
+passe en local. Le test navigateur avance la physique pas à pas dans la page (`api.step`) :
+l'écart ne vient pas de la cadence d'images, mais d'arrondis différents entre les deux
+Chromium. Une course aussi chaotique les amplifie.
+
+**Cause de la porte 28 (trace d'une descente ratée).** Comparaison, après la porte 27,
+d'une descente propre et d'une descente ratée (décalage 7 cm) :
+
+- Dans les deux cas, le pilote braque à fond vers la porte 28.
+- Dans la descente propre, le dérapage reste vers 0,4–0,6 et le skieur se déplace de 4 m
+  vers la porte en 12 m.
+- Dans la descente ratée, les skis dérapent à 0,93–0,99 (glissement latéral de 3 m/s,
+  `s.skid = slip/3`). Les skis ne tiennent plus et la trajectoire ne tourne pas : le
+  skieur dérive même de 1,3 m dans l'autre sens pendant 20 m, à 80–85 km/h. Il croise la
+  porte 28 à 5,3 m à l’intérieur du piquet de virage (5,8 m en CI).
+
+**Correction essayée puis abandonnée : relâcher la carre quand les skis dérapent.** Un
+coureur le ferait. Le pilote réduit le braquage d'un facteur `1/(1 + gain × (slip − seuil))`.
+
+| Seuil (m/s) | Gain | Minimum | Propres /60 |
+|---|---|---|---|
+| (aucun) | – | – | **57** |
+| 1,5 | 1 | 0,3 | 49 |
+| 2 | 0,7 | 0,35 | 49 |
+| 1 | 0,5 | 0,4 | 42 |
+| 3 | 1 | 0,3 | 46 |
+| 2,5 | 0,5 | 0,5 | 50 |
+| 3,5 | 2 | 0,3 | 45 |
+
+Le skieur garde plus de vitesse et chute à la réception : rampe de départ (z 65), bosses de
+z 846 et z 950, fin de piste (z 1655). Les fautes changent de place sans disparaître.
+
+Deux limites de la physique actuelle en sont la cause :
+
+- Des skis qui dérapent à saturation ne donnent presque plus de force latérale.
+- Le critère de chute à la réception (`physics.ts`, `skid > 0,70`) compte un dérapage que
+  le freinage gonfle de 0,46 (`dynamics.ts`).
+
+Les deux relèvent du jalon 3 (PR 98). Le pilote reste celui de `e4caa5e`, et le test
+navigateur n'est pas assoupli : s'il échoue en CI, il signale cette limite.
 
 ### 3. Une seule géométrie de filets (`src/game/corridor-geometry.ts`, nouveau)
 
@@ -323,7 +373,7 @@ En Coupe du monde, ces virages se font à 2 à 3 g.
 | SL plafonné à 8 m/s | 41/64 | idem | idem |
 | GS libre et plafonné à 18 m/s | 3/53 ; porte 4 manquée à 66 km/h, puis chute sur banderole | R 14,4 m à 66 km/h, soit 2,3 g | ≈ 1,1–1,2 g, R min ≈ 30 m |
 | DH plafonné à 20 et 22 m/s | 26/27 ; le virage de la porte 5 n'est pas tenu, le skieur s'arrête contre le filet, repart et manque la porte 6 | R 32 m à la porte 5 | ≈ 1 g |
-| SG, trois styles | **passe** : référence 43/43 en 102,5 s, prudent et rapide 43/43 | — | sur 60 départs décalés, 4 fautes : portes 29–30, et départ du style rapide (voir « Robustesse du pilote ») |
+| SG, trois styles | **passe** : référence 43/43 en 102,5 s, prudent et rapide 43/43 | — | sur 60 départs décalés, 3 fautes : porte 28, réception après la porte 27, porte 4 du style rapide (voir « Robustesse du pilote ») |
 
 La compression des portes 27–28 du SG reste le point faible : une réception en dérapage
 y déclenche le critère de chute (limite déjà notée en DH, jalons 3 et 5).
