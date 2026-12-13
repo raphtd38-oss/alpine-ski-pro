@@ -13,7 +13,8 @@ import { gateSpacing } from "./course-v4";
  *
  * Method, as a course setter would:
  * - a "glide line" follows the measured piste (OSM axis smoothed over 50 m of
- *   arc length, kept 12 m inside the nets measured on the forest edges);
+ *   arc length, kept 12 m inside the nets measured on the forest edges and
+ *   rock walls, or midway where the piste is narrower than 24 m);
  * - gates are spaced by equal TIME at the expected race speed (about 2 s,
  *   as in the 2026 race: 83.4 s for 43 gates), i.e. longer where it is fast;
  * - gates alternate around the line; the amplitude is the largest that keeps

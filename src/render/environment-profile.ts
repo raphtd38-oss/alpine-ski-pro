@@ -9,9 +9,12 @@ export const ENVIRONMENT_PROFILES = {
 } as const satisfies Record<Quality, Record<string, number>>;
 
 export type WinterSurface = "groomed" | "powder" | "ice" | "rock";
-/** Majority face classification; never edits the DEM, gates or friction. */
-export function winterSurface(edgeM: number, ice: number, rockVotes: number): WinterSurface {
-  if (rockVotes >= 2 && edgeM > 18) return "rock";
+/** Majority face classification; never edits the DEM, gates or friction.
+ * `rockFromM`: how far beyond the nets exposed rock may start. Measured
+ * terrain flags only true walls (> 51 deg), which are never groomed, so it
+ * lets them start just past the nets. */
+export function winterSurface(edgeM: number, ice: number, rockVotes: number, rockFromM = 18): WinterSurface {
+  if (rockVotes >= 2 && edgeM > rockFromM) return "rock";
   if (edgeM > 5) return "powder";
   if (edgeM < -5 && ice > .72) return "ice";
   return "groomed";

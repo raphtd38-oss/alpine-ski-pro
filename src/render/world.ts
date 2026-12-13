@@ -357,14 +357,25 @@ export class World {
           const treesHere=u>native[0]&&u<native[2]&&v>native[1]&&v<native[3]&&
             Math.abs(x-measured.center(z))<reach-30;
           const forest=env?env.forest(east,north):0, rock=env?env.rockFraction(east,north):0;
+          // 5 m nodes: horizontal bedding of the Dolomia (2-4 m strata) and
+          // a finer mottle, so a close cliff is not one flat tone.
+          const strata=.5+.5*Math.sin(y*1.9+Math.sin(x*.23-z*.19)*1.6);
           const wild=reliefAlbedo({slope,tree:forest*(treesHere?.18:1),rock,
-            elevation:y+m.startElevation,noise:n});
-          const bare=reliefBareness(slope,rock)*Math.max(0,Math.min(1,(edge-6)/10));
+            elevation:y+m.startElevation,noise:chunk.native?.35*n+.65*strata:n});
+          // Gentle ground beside the nets is still prepared snow; a rock wall
+          // (steeper than 45 deg, where the measured nets now stop) shows
+          // its own colour right past the net.
+          const wall=Math.max(0,Math.min(1,(slope-.8)/.4));
+          const bare=reliefBareness(slope,rock)*Math.max(0,Math.min(1,(edge-6*(1-wall))/(10-8*wall)));
           const piste=[shade-icy*.085,shade-icy*.035,Math.min(1,shade+.012)];
-          const blend=Math.max(0,Math.min(1,(edge+2)/14));
+          const blend=Math.max(0,Math.min(1,(edge+2)/(14-10*wall)));
+          // The snow material is brighter than the textured limestone; on a
+          // wall its vertices take the limestone's apparent tone, so the
+          // triangle-wise material border at the cliff foot does not show.
+          const stoneShade=1-.42*wall*blend*reliefBareness(slope,rock);
           for(let channel=0;channel<3;channel++){
             const c=(piste[channel]*(1-blend)+wild[channel]*blend)*tint[channel];
-            colors.push(c); rockColors.push(c);
+            colors.push(c*stoneShade); rockColors.push(c);
           }
           colors.push(1); rockColors.push(1);
           // Textured limestone only on true walls (> ~51 deg): its edge then
@@ -373,7 +384,13 @@ export class World {
         }
         for(let i=0;i<chunk.indices.length;i+=3) {
           const a=chunk.indices[i],b=chunk.indices[i+1],c=chunk.indices[i+2];
-          const kind=winterSurface((edges[a]+edges[b]+edges[c])/3,(iceField[a]+iceField[b]+iceField[c])/3,exposure[a]+exposure[b]+exposure[c]);
+          // Limestone texture only on triangles bare at all three corners: the
+          // rock material stays beige even where a corner is snow-white, which
+          // drew saw teeth along the cliff foot. Partly bare triangles keep the
+          // snow material with stone-toned corners, i.e. a smooth gradient.
+          // (Measured walls are never groomed: limestone may start 2 m past the nets.)
+          const votes=exposure[a]+exposure[b]+exposure[c];
+          const kind=winterSurface((edges[a]+edges[b]+edges[c])/3,(iceField[a]+iceField[b]+iceField[c])/3,votes===3?votes:0,2);
           const target=kind==="rock"?rockIndices:kind==="ice"&&chunk.native&&(this.quality==="high"||this.quality==="ultra")?iceIndices:kind==="powder"?powderIndices:snowIndices;
           target.push(a,b,c);
         }
