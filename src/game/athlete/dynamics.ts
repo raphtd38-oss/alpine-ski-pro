@@ -10,6 +10,8 @@ type Track = Course<PhysicsDiscipline>;
 export interface Contact {
   x:number; y:number; z:number; penetration:number; normal:number;
   fx:number; fy:number; fz:number;
+  /** Sideslip velocity of the edge point across the runner (m/s). */
+  vSide?:number; shear?:number; limit?:number; vLong?:number;
 }
 interface Runner {
   y:number; vy:number; pitch:number; pitchRate:number; pitchReference:number; yaw:number; yawRate:number;
@@ -25,6 +27,8 @@ export interface Mechanics {
   course:number;
   skis:[Runner,Runner]; extension:number; speedChange:number;
   fall?: { angle:number; rate:number; legReach:number };
+  /** Seconds without snow contact, and the edge intention admitted (0 flat .. 1). */
+  airTime?:number; edgeReady?:number;
 }
 const TOTAL_MASS = ATHLETE_MASS + 2*SKI_SYSTEM_MASS;
 const stanceSign = (index:number) => index === 0 ? -1 : 1;
@@ -196,7 +200,9 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   let sideForce=0, slip=0, maxShock=0, impactSpeed=0;
   for(let n=0;n<steps;n++) {
     // The trunk supplies balance and modifies drag through its actual flexion.
-    const desiredBank = steer*Math.min(.78,.08+oldSpeed*oldSpeed/540)*(.60+.40*e.stability);
+    const speedBank=Math.min(.78,.08+oldSpeed*oldSpeed/540);
+    const balanceBank=Math.atan(Math.max(0,Math.sign(steer)*s.lateralAcceleration)/GRAVITY);
+    const desiredBank = steer*Math.max(speedBank,Math.min(.78,balanceBank))*(.60+.40*e.stability);
     drive(m.bank,JOINT.bank,desiredBank,clamp(-s.lateralAcceleration*.85,-17,17),h);
     drive(m.trunk,JOINT.trunk,.39+.70*tuck-.16*Math.abs(m.bank.angle),
       clamp(-m.speedChange*.37,-8,8),h);
@@ -209,6 +215,13 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // the reaction. The shorter events allow a larger pelvic dissociation.
     const short=discipline==="SL"?1:discipline==="GS"?.55:.12;
     const grounded=m.skis[0].load+m.skis[1].load>15;
+    // Airborne for more than a bump, the athlete flattens the skis and sets
+    // the edges again over about 0.1 s after landing (DH jump technique),
+    // instead of touching down on a carving edge.
+    m.airTime=grounded?0:(m.airTime??0)+h;
+    const readyGoal=m.airTime>.06?0:1, ready=m.edgeReady??1;
+    const edgeReady=ready+(readyGoal-ready)*(1-Math.exp(-h/(readyGoal<ready?.08:.06)));
+    m.edgeReady=edgeReady;
     // The pelvis keeps facing the mean direction of the rhythm while the skis
     // swing beneath it (counter-rotation). Tying the target to the steering
     // command made it reverse at every edge change and saturate the 36° stop,
@@ -220,7 +233,11 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const rate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5-m.axial.speed;
     const slipAngle=angleDiff(s.heading,travel);
     const steeringMoment=grounded && oldSpeed>2 ? short*120*(steer*.28-slipAngle) : 0;
-    const yawDemand=clamp(200*(goal-skew)-29*rate+steeringMoment,-95,95);
+    // In flight the hip rotators turn the skis back toward the direction of
+    // travel; the pelvis takes the reaction, so total angular momentum holds.
+    const skiRate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5;
+    const flightAlign=-(160*angleDiff(s.heading,travel)+25*skiRate);
+    const yawDemand=clamp(!grounded?flightAlign:200*(goal-skew)-29*rate+steeringMoment,-95,95);
     m.axial.torque+=(yawDemand-m.axial.torque)*(1-Math.exp(-h/.035));
     m.axial.speed-=h*m.axial.torque/5.5;
 
@@ -229,8 +246,14 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       const axial=legForce(m,ski,side,tuck,s.heading,h,input.brake,closing[i]);
       bodySupport+=axial;
       const speedAuthority=.20+.80*clamp((oldSpeed-1)/8,0,1);
-      const edgeGoal=steer*speedAuthority*profile.maxEdgeRad*(input.brake ? (discipline==='SL' || discipline==='GS' ? .95 : .82) : 1)*(side*steer>0?.90:1);
-      drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+edgeGoal, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h);
+      const edgeGoal=edgeReady*steer*speedAuthority*profile.maxEdgeRad*(input.brake ? (discipline==='SL' || discipline==='GS' ? .95 : .82) : 1)*(side*steer>0?.90:1);
+      // A trained athlete does not tip onto the edge the skis are still
+      // sliding toward (the old turn's skid): that edge would catch. The new
+      // edge is set as the sideslip toward it dies out.
+      let towardEdge=0;
+      for(const c of ski.contacts) towardEdge+=(c.vSide??0)*Math.sign(edgeGoal)/ski.contacts.length;
+      const catchGuard=!input.brake?clamp(1-(towardEdge-.3)/1.2,0,1):1;
+      drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*edgeGoal, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h);
       drive(ski.cuff,JOINT.cuff,.013+.000048*ski.axialForce+.035*tuck,0,h);
       const plant=(input.push||input.tuck) && oldSpeed<5.5 && !input.brake;
       const armDrive=plant?(ski.anchor?-.25:.56):.57+.30*tuck-side*.24*m.bank.angle;
@@ -278,7 +301,8 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       // Medial axial hip moment under braking. Both feet receive equal
       // and opposite moments; transferring support changes the resultant turn.
       const wedge=input.brake ? .045 : 0;
-      let yawMoment=.5*m.axial.torque+side*(22*(separation-2*wedge)+5.9*relativeRate);
+      const axialShare=(ski.load+40)/(m.skis[0].load+m.skis[1].load+80);
+      let yawMoment=axialShare*m.axial.torque+side*(22*(separation-2*wedge)+5.9*relativeRate);
       for(const [j,u] of STATIONS.entries()) {
         const along=u*.5*e.length*RUNNING_FRACTION;
         const roll=sectionRoll(along,e.length,ski.roll.angle,ski.twist.angle);
@@ -318,10 +342,10 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         // Orthonormal tangent basis on this triangle. Both friction components
         // oppose the actual 3D point velocity, including pitch and yaw.
         const rollSlope=2*Math.sign(along)*ski.twist.angle/e.length;
-        // The base slides along the ski centreline. As the ski tips onto
-        // its edge the loaded sidecut contributes more to the shear direction.
-        const edgeFraction=Math.abs(Math.sin(edgeAngle));
-        const edgeSlope=edgeFraction*engagement*along/Math.sqrt(e.radius**2-along**2);
+        // An engaged edge follows the sidecut arc (bent into contact), so a
+        // carved turn has R = R_sidecut·cos(edge) (Howe; Jentschura & Fahrbach
+        // 2004). Weighting it by sin(edge) gave radii 1.6-6.7 times too large.
+        const edgeSlope=engagement*along/Math.sqrt(e.radius**2-along**2);
         const bendSlope=4*u*(ski.bend-CAMBER)/(e.length*RUNNING_FRACTION);
         const acrossSlope=edgeSlope*cr+bendSlope*sr+up*rollSlope;
         const upSlope=bendSlope*cr-edgeSlope*sr-lateral*rollSlope;
@@ -374,7 +398,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
           +nz*(bx*contactFy-by*contactFx);
         bendForce+=u*u*(sr*(sz*contactFx-sx*contactFz)+cr*(cs*contactFy-sn*(sx*contactFx+sz*contactFz)));
         edgeTorque-=normal*Math.sin(edgeAngle)*width*.28*Math.abs(u);
-        Object.assign(ski.contacts[j],{x:px,y:surface,z:pz,normal,penetration,fx:contactFx,fy:contactFy,fz:contactFz});
+        Object.assign(ski.contacts[j],{x:px,y:surface,z:pz,normal,penetration,fx:contactFx,fy:contactFy,fz:contactFz,vSide,shear,limit,vLong});
       }
       ski.load=support;
       slip+=support*Math.abs(across);

@@ -1,5 +1,6 @@
 import { guardGateSteer } from "./gate-steer-guard";
-import { gradient } from "./course";
+import { EQUIPMENT, gradient } from "./course";
+import { DISCIPLINE_PHYSICS } from "./discipline-physics";
 import { gateLocal } from "./gate-frame";
 import { measuredRacingTargets, raceSpline } from "./race-spline";
 import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
@@ -54,13 +55,37 @@ export function gateApproachAcceleration(
   return desired+clamp(constrained-desired,-12,12)*blend;
 }
 
+/** Friction angle of the base on prepared snow (BASE_FRICTION in the athlete). */
+const BASE_FRICTION_ANGLE=Math.atan(.08);
+/** Share of the platform limit tan(edge + friction) a steady turn delivers
+ * once tip/tail torsion and the load spread along the ski are included
+ * (measured on flat snow, docs/JALON3_PHYSIQUE.md). */
+const PLATFORM_SHARE=.89;
+/** Carved radius over the ideal R_sidecut·cos(edge) with the bend the ski reaches. */
+const CARVE_RATIO=1.2;
+/** Inverse of the athlete's steady turn: the edge angle whose snow platform
+ * holds the requested lateral acceleration (balance: tan Φ = a/g), or whose
+ * carved radius R_sc·cos(edge) is short enough at this speed, whichever is larger. */
+export function steerForLateral(lateral:number,speed:number,discipline:keyof typeof DISCIPLINE_PHYSICS){
+  const a=Math.abs(lateral);
+  if(a<1e-3) return 0;
+  const platform=Math.max(0,Math.atan(a/(PLATFORM_SHARE*9.81))-BASE_FRICTION_ANGLE);
+  const radius=speed*speed/a, sidecut=CARVE_RATIO*EQUIPMENT[discipline].radius;
+  const carve=radius<sidecut?Math.acos(radius/sidecut):0;
+  const edge=Math.max(platform,carve);
+  return clamp(Math.sign(lateral)*edge/DISCIPLINE_PHYSICS[discipline].maxEdgeRad,-.97,.97);
+}
+
 /** Test skier, explicitly enabled in the inspector. It has the same four inputs as a player. */
 export function raceLineControls(s: SkierState, course: Course, nextGate: number): Controls {
   const speed = Math.max(3, s.vz);
   const lead = .4;
   const line = courseLine(course, s.z + speed*lead, nextGate);
+  // Position and heading gains. The steering command below is the inverse of
+  // the carving athlete (a stronger plant than before milestone 3), so the
+  // gains were lowered from 3.5 and 2.0 to keep the loop damped.
   let desiredAcceleration = speed*speed*line.curvature +
-    3.5*(line.x - s.x - s.vx*lead) + 2.0*(speed*line.slope - s.vx);
+    2.5*(line.x - s.x - s.vx*lead) + 1.4*(speed*line.slope - s.vx);
   let gate=course.gates[nextGate];
   if(gate?.gateKind==="slalom"&&gate.heading!==undefined){
     // Aim at the racing point next to the turning pole (a 1 m window),
@@ -85,7 +110,7 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
     desiredAcceleration+=headingError*Math.hypot(s.vx,s.vz)*.9;
   }
   const effectiveSpeed=narrow?Math.max(3,Math.hypot(s.vx,s.vz)):speed;
-  let steer = clamp(Math.atan(desiredAcceleration*36 / Math.max(36,effectiveSpeed*effectiveSpeed)) / 1.10, -.97, .97);
+  let steer = steerForLateral(desiredAcceleration,effectiveSpeed,course.id);
   steer=guardGateSteer(steer,gate,s);
   // Slow down in advance if the following gate asks for more grip than the snow supplies.
   const nextBend = courseLine(course, s.z + speed*1.8, nextGate);
