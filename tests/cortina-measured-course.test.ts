@@ -93,6 +93,12 @@ describe("Measured Cortina Super-G (milestone 2)", () => {
     expect(gates.filter(g => g.turning)).toHaveLength(39);
     expect(gates.every(g => g.width >= 6 && g.width <= 8)).toBe(true);
     expect(gateSpacing(gates).slice(1).every(g => g.turningPoleDistanceM! >= CORTINA_SG_SET.minTurningPoleGapM)).toBe(true);
+    // Stricter than FIS: no pair of poles of successive gates closer than
+    // 25 m, even when a gate is turned to follow a bend.
+    for (let i = 1; i < gates.length; i++) for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      const p = gateWorld(gates[i - 1], a * gates[i - 1].width / 2, 0), q = gateWorld(gates[i], b * gates[i].width / 2, 0);
+      expect(Math.hypot(p.x - q.x, p.z - q.z), `gates ${i} and ${i + 1}`).toBeGreaterThanOrEqual(CORTINA_SG_SET.minTurningPoleGapM);
+    }
     for (const g of gates) for (const side of [-1, 1]) {
       const pole = gateWorld(g, side * g.width / 2, 0);
       expect(courseEdgeDistance(pole.x, pole.z, c)).toBeLessThan(-(CORTINA_SG_SET.netClearanceM - 1));

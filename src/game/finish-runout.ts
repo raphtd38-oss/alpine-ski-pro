@@ -12,10 +12,18 @@ export function finishStanding(result:Result, records:readonly Result[], trainin
 }
 /** Same race surface solver, followed by static snow friction only at walking
  * pace and on a sufficiently gentle slope. Never zero race-speed momentum. */
-export function canHoldFinishSlope(gx:number,gz:number,grip:number,ice:number){
+export function canHoldFinishSlope(gx:number,gz:number,grip:number,ice:number,heading?:number){
   // Engaged steel edges can hold a larger grade than flat sliding bases.
   // Conservative effective static coefficient, reduced on ice.
-  return Math.hypot(gx,gz)<=.48*clamp(grip,.55,1.15)*(1-.35*clamp(ice,0,1));
+  const k=clamp(grip,.55,1.15)*(1-.35*clamp(ice,0,1)), grade=Math.hypot(gx,gz);
+  if(heading===undefined) return grade<=.48*k;
+  // With the ski direction known: the grade along the skis is held by the
+  // snowplough edges (same .48), the grade across them by the uphill edges,
+  // as a skier standing across a 40 deg piste (tan 40 = .84) on hard snow.
+  // Skis down the fall line reduce to the rule above.
+  const along=Math.abs(Math.sin(heading)*gx+Math.cos(heading)*gz);
+  const across=Math.abs(Math.cos(heading)*gx-Math.sin(heading)*gz);
+  return along<=.48*k&&across<=.84*k;
 }
 /** Additional low-speed snowplough edge resistance (Coulomb-like, not
  * proportional to velocity). A viscous drag alone leaves a terminal crawl
@@ -34,7 +42,7 @@ export function finishLowSpeedBrake(vx:number,vz:number,gx:number,gz:number,dt:n
 export function stepFinishRunout(s:SkierState,c:Course,e:Equipment,dt:number,elapsed:number,grip=1,ice=0,depth=0){
   if(elapsed>=.18 && s.height<=.005 && Math.hypot(s.vx,s.vz)<1.15 && s.fallen<=0){
     const [gx,gz]=gradient(s.x,s.z,c);
-    if(canHoldFinishSlope(gx,gz,grip,ice)){
+    if(canHoldFinishSlope(gx,gz,grip,ice,s.heading)){
       s.vx=0;s.vz=0;s.slip=0;s.skid=0;s.chatter=0;s.yawRate=0;s.lateralAcceleration=0;
       return true;
     }

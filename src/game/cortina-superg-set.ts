@@ -1,6 +1,7 @@
 import type { CourseCorridor, Gate } from "./types";
 import { raceSpline } from "./race-spline";
 import { gateSpacing } from "./course-v4";
+import { gateWorld } from "./gate-frame";
 
 /** Super-G course setting on the measured Olympia delle Tofane terrain.
  *
@@ -155,7 +156,7 @@ export function buildCortinaSuperG(terrain: Terrain, corridor?: CourseCorridor):
   };
   const half = Math.floor(S.gates / 2);
   const flow = new Set([0, S.gates - 1, flatIn(4, half - 2), flatIn(half + 2, S.gates - 5)]);
-  const gates: Gate[] = stations.map((s, id) => {
+  const place = (stations: number[]) => stations.map((s, id): Gate => {
     const p = at(s), width = 7 + .5 * Math.sin(id * .83);
     // Even ids turn around a pole on +x (see turningPole): the gate opens on -x.
     const side = id % 2 === 0 ? -1 : 1;
@@ -178,9 +179,26 @@ export function buildCortinaSuperG(terrain: Terrain, corridor?: CourseCorridor):
     if (side * glideOffset + amplitude > room) amplitude = Math.max(0, room - side * glideOffset);
     return { id, x: p.x + side * amplitude / norm, z: p.z - side * amplitude * m / norm, width, turning: !flow.has(id), estimated: true };
   });
-  for (let i = 1; i < gates.length; i++)
-    if (gates[i].z <= gates[i - 1].z + 8) throw new Error(`Cortina SG: gates ${i - 1} and ${i} overlap in station`);
-  const oriented = gates.map(g => ({ ...g, heading: Math.atan(raceSpline(gates, end, g.z).slope) }));
+  const orient = (gates: Gate[]) => {
+    for (let i = 1; i < gates.length; i++)
+      if (gates[i].z <= gates[i - 1].z + 8) throw new Error(`Cortina SG: gates ${i - 1} and ${i} overlap in station`);
+    return gates.map(g => ({ ...g, heading: Math.atan(raceSpline(gates, end, g.z).slope) }));
+  };
+  // A gate turned to follow a bend of the piste can bring the OUTER pole of
+  // the previous gate closer than the turning poles. Keep every pair of poles
+  // of successive gates at least 25 m apart in plan (stricter than the FIS
+  // turning-pole rule) by moving that gate down the glide line.
+  const poleGap = (a: Gate, b: Gate) => Math.min(...[-1, 1].flatMap(i => [-1, 1].map(j => {
+    const p = gateWorld(a, i * a.width / 2, 0), q = gateWorld(b, j * b.width / 2, 0);
+    return Math.hypot(p.x - q.x, p.z - q.z);
+  })));
+  let oriented = orient(place(stations));
+  for (let pass = 0; pass < 12; pass++) {
+    const i = oriented.findIndex((g, k) => k > 0 && poleGap(oriented[k - 1], g) < S.minTurningPoleGapM);
+    if (i < 0) break;
+    stations[i] += S.minTurningPoleGapM - poleGap(oriented[i - 1], oriented[i]) + .5;
+    oriented = orient(place(stations));
+  }
   // FIS: at least 25 m between the turning poles of successive gates.
   const tight = gateSpacing(oriented).find(g => g.turningPoleDistanceM !== null && g.turningPoleDistanceM < S.minTurningPoleGapM);
   if (tight) throw new Error(`Cortina SG: turning poles of gate ${tight.gate} closer than ${S.minTurningPoleGapM} m`);

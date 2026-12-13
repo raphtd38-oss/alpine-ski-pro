@@ -92,6 +92,13 @@ FIS de 25 m. Ils sont maintenant à 26,5 m au plus près. Amplitude limitée par
 une accélération au sommet de 1,1 g ; Schuss presque droit ; 4 portes sans
 changement de direction, soit 39 changements de direction.
 
+**Écart entre piquets.** La règle FIS porte sur les piquets de virage. Une
+porte tournée pour suivre une courbe de la piste peut cependant rapprocher le
+piquet extérieur de la porte précédente : portes 8 et 9, 24,85 m, alors que
+leurs piquets de virage étaient à 26,51 m. Le traceur garde désormais 25 m
+entre **toutes** les paires de piquets de deux portes successives ; il descend
+la porte fautive le long de la ligne de glisse (ici de 0,6 m).
+
 ### 5. Départ orienté vers la piste (`src/game/start-gate.ts`)
 
 **Cause du problème « le départ n'a pas de rapport avec le tracé ».** Le
@@ -125,7 +132,27 @@ rampe passe par 5 % et 25 %, avant la pente naturelle de 40 à 48 % à partir de
 8 m. Le palier est creusé de 1,44 m sous le point de départ mesuré à 2195 m
 (maximum documenté : 2,5 m).
 
-### 6. Suppressions (signalées)
+### 6. Arrêt dans l'aire d'arrivée mesurée
+
+L'aire d'arrivée du LiDAR n'est pas nivelée : 6 m à droite de l'axe, elle tombe
+de 3,5 m sur 8 m (pente latérale de 50 %). Le pilote de test passait la ligne
+en piquant vers la droite et le contrôleur le ramenait vers l'axe. À basse
+vitesse, il se retrouvait skis tournés vers l'amont sur ce talus et reculait de
+quelques centimètres par seconde. La règle de maintien (pente ≤ 0,48) refusait
+donc l'arrêt pendant 12 s ; diagnostic dans `diag/finish-stop.test.ts`, local.
+
+- `canHoldFinishSlope` accepte en option le cap des skis. La pente dans l'axe
+  des skis garde le seuil de 0,48. La pente en travers est tenue par les carres
+  amont jusqu'à 0,84 (un skieur arrêté en travers d'une piste de 40°). Sans cap,
+  la règle est inchangée.
+- `finishRunoutControls`, sur terrain mesuré seulement : sous 4 m/s et sur une
+  pente de plus de 20 %, le skieur met ses skis en travers de la ligne de
+  pente, comme en fin de dérapage.
+
+Résultat : arrêt 4,6 s après la ligne, 49 m plus loin, skis à 45° de la ligne
+de pente.
+
+### 7. Suppressions (signalées)
 
 - Générateur de portes V4 (`course-v4.ts`) : remplacé par le tracé de 43
   portes. `gateSpacing` est conservé.
@@ -138,14 +165,15 @@ rampe passe par 5 % et 25 %, avant la pente naturelle de 40 à 48 % à partir de
 
 | Grandeur | Valeur |
 |---|---|
-| Descentes du pilote de test (`raceLineControls`, accélération latérale plafonnée à 0,6 g) | référence 103,77 s, prudent 105,90 s, rapide 103,46 s ; **43/43 portes** dans les trois styles |
+| Descentes du pilote de test (`raceLineControls`, accélération latérale plafonnée à 0,6 g) | référence 103,82 s, prudent 105,90 s, rapide 103,48 s ; **43/43 portes** dans les trois styles |
 | Vitesse maximale | 94 km/h |
 | Course réelle 2026 | 1:23.41 (83,4 s). Le pilote de test reste à moins de 25 % : il ne coupe pas les trajectoires comme une coureuse |
-| Piquets de virage, distance minimale en plan | 26,5 m (FIS : ≥ 25 m) |
+| Piquets de virage, distance minimale en plan | 26,5 m (FIS : ≥ 25 m) ; toutes paires de piquets ≥ 25 m |
 | Filets au pied d'une paroi | 11 échantillons tous les 10 m (Schuss) |
 | Filets bornés par une lisière ou une paroi | 68 % des échantillons entre les limites ; 100 % dans le dégagé |
 | Raccord LiDAR / relief régional | écart ≤ 0,051 m sur le bord ; marche médiane < 25 m par maille de 50 m |
 | Palier de départ | couloir ≤ 2 cm, cabane ≤ 15 cm, creusement 1,44 m |
+| Arrêt après l'arrivée (pilote de référence) | 4,6 s, 49 m après la ligne, sur une pente latérale de 50 % |
 
 ## Tests
 
@@ -173,8 +201,17 @@ rampe passe par 5 % et 25 %, avant la pente naturelle de 40 à 48 % à partir de
   compte réel de 2026 : 39 changements de direction, piquets de virage à
   25 m au moins, couloir de 72 m au plus. Les trois descentes doivent être
   propres.
+- `tests/cortina-measured-course.test.ts` vérifie aussi les 25 m entre
+  toutes les paires de piquets (plus strict que la règle FIS).
 - Suite unitaire : 290/303. Les 13 échecs (SL × 10, GS × 3) sont déjà
   présents sur `main` ; voir `docs/STABILISATION_JALON1.md`.
+- Playwright par défaut : 22 réussis, 1 échec, 7 ignorés (tests LiDAR). L'échec
+  est `ultimate-realism`, qui exige les textures CC0, inaccessibles ici ; il
+  était déjà présent au jalon 1.
+- Playwright `VENETO_LIDAR=1` : **3/3**. Les deux tests du parcours mesuré
+  échouaient depuis avant le jalon 1. Désormais : 43 portes conformes, trois
+  descentes propres, vol, réception, chronométrage et arrêt dans l'aire
+  d'arrivée.
 
 ## Limites connues
 
