@@ -41,6 +41,7 @@
     }
    ],
    "width": 7.296017053425312,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": null,
    "turningPoleDistancePlan": null,
@@ -100,6 +101,7 @@
     }
    ],
    "width": 6.825882684588432,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 30.358190852189736,
    "turningPoleDistancePlan": 25.897249809391102,
@@ -159,6 +161,7 @@
     }
    ],
    "width": 6.9604353833198545,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 40.040531944174965,
    "turningPoleDistancePlan": 32.9517650059356,
@@ -218,6 +221,7 @@
     }
    ],
    "width": 6.78092620998621,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 37.86577646994582,
    "turningPoleDistancePlan": 34.023755001834544,
@@ -277,6 +281,7 @@
     }
    ],
    "width": 7.251660727262497,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 41.545160870672774,
    "turningPoleDistancePlan": 39.43184634662616,
@@ -336,6 +341,7 @@
     }
    ],
    "width": 6.7278656901419165,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 42.302963165243085,
    "turningPoleDistancePlan": 41.529992096475304,
@@ -395,6 +401,7 @@
     }
    ],
    "width": 7.089715578407049,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 50.83410107178812,
    "turningPoleDistancePlan": 50.03240404021656,
@@ -454,6 +461,7 @@
     }
    ],
    "width": 6.997684902250767,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 37.89557742760012,
    "turningPoleDistancePlan": 37.665317096389934,
@@ -513,6 +521,7 @@
     }
    ],
    "width": 6.9908109317719935,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 34.5500495963731,
    "turningPoleDistancePlan": 34.475948431628765,
@@ -572,6 +581,7 @@
     }
    ],
    "width": 7.065252002477646,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 28.587956338764336,
    "turningPoleDistancePlan": 27.547714539546906,
@@ -631,6 +641,7 @@
     }
    ],
    "width": 7.104425503611565,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 31.13238859413365,
    "turningPoleDistancePlan": 29.979358483184896,
@@ -690,6 +701,7 @@
     }
    ],
    "width": 6.700551663637161,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 32.94905017824479,
    "turningPoleDistancePlan": 31.867979003715554,
@@ -749,6 +761,7 @@
     }
    ],
    "width": 6.775807656347752,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 42.937178223658584,
    "turningPoleDistancePlan": 41.59172707447052,
@@ -808,6 +821,7 @@
     }
    ],
    "width": 6.912292551249266,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 54.316497291912,
    "turningPoleDistancePlan": 53.72310222735906,
@@ -867,6 +881,7 @@
     }
    ],
    "width": 7.2548359711468215,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 48.75444861796927,
    "turningPoleDistancePlan": 44.057398502575225,
@@ -926,6 +941,7 @@
     }
    ],
    "width": 6.8264962457120415,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 36.99467489692535,
    "turningPoleDistancePlan": 33.772317821684304,
@@ -985,6 +1001,7 @@
     }
    ],
    "width": 6.727311379611492,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 50.811009718158644,
    "turningPoleDistancePlan": 48.893325311184235,
@@ -1044,6 +1061,7 @@
     }
    ],
    "width": 6.936330737471581,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 40.0680610469344,
    "turningPoleDistancePlan": 37.23407914141098,
@@ -1103,6 +1121,7 @@
     }
    ],
    "width": 6.992248489111662,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 41.72155904363679,
    "turningPoleDistancePlan": 37.55512014843872,
@@ -1162,6 +1181,7 @@
     }
    ],
    "width": 6.967462148368359,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 72.82272786122827,
    "turningPoleDistancePlan": 67.00080177012245,
@@ -1221,6 +1241,7 @@
     }
    ],
    "width": 7.048588655591011,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 74.2668453797252,
    "turningPoleDistancePlan": 68.64259341837939,
@@ -1280,6 +1301,7 @@
     }
    ],
    "width": 7.02218218922615,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 27.554148608212603,
    "turningPoleDistancePlan": 25.10709061972788,
@@ -1339,6 +1361,7 @@
     }
    ],
    "width": 6.9242768169939515,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 44.394333037956834,
    "turningPoleDistancePlan": 40.823545532965305,
@@ -1398,6 +1421,7 @@
     }
    ],
    "width": 7.302197190970182,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 45.64386956828056,
    "turningPoleDistancePlan": 42.899299050053145,
@@ -1457,6 +1481,7 @@
     }
    ],
    "width": 7.02973733946681,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 46.02543205720975,
    "turningPoleDistancePlan": 42.82674389436719,
@@ -1516,6 +1541,7 @@
     }
    ],
    "width": 6.864791461676359,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 59.154598070665664,
    "turningPoleDistancePlan": 56.001838789957894,
@@ -1575,6 +1601,7 @@
     }
    ],
    "width": 7.147059240043164,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 58.12251190939723,
    "turningPoleDistancePlan": 53.15416387650038,
@@ -1634,6 +1661,7 @@
     }
    ],
    "width": 7.025755811929702,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 58.90066836702593,
    "turningPoleDistancePlan": 55.154789390181286,
@@ -1693,6 +1721,7 @@
     }
    ],
    "width": 6.7509697322547435,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 46.65067764095651,
    "turningPoleDistancePlan": 43.998180442350275,
@@ -1752,6 +1781,7 @@
     }
    ],
    "width": 6.739048687070608,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 46.06968843734391,
    "turningPoleDistancePlan": 43.83456551603285,
@@ -1811,6 +1841,7 @@
     }
    ],
    "width": 6.879524822682142,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 58.548302856298264,
    "turningPoleDistancePlan": 56.52042066952724,
@@ -1870,6 +1901,7 @@
     }
    ],
    "width": 7.108287806808948,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 58.48148113678362,
    "turningPoleDistancePlan": 56.50220937379252,
@@ -1929,6 +1961,7 @@
     }
    ],
    "width": 6.881085669398308,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 44.18037400965417,
    "turningPoleDistancePlan": 43.942299629234114,
@@ -1988,6 +2021,7 @@
     }
    ],
    "width": 6.805985261499882,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 50.81730014776037,
    "turningPoleDistancePlan": 48.68810032528496,
@@ -2047,6 +2081,7 @@
     }
    ],
    "width": 7.01199117526412,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 51.46288306287431,
    "turningPoleDistancePlan": 49.016755844397586,
@@ -2106,6 +2141,7 @@
     }
    ],
    "width": 7.20236436188221,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 41.75837239854368,
    "turningPoleDistancePlan": 40.30221449845002,
@@ -2165,6 +2201,7 @@
     }
    ],
    "width": 6.739090484678745,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 40.772371861050694,
    "turningPoleDistancePlan": 39.113014213624105,
@@ -2224,6 +2261,7 @@
     }
    ],
    "width": 7.120222251415253,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 40.99564904236062,
    "turningPoleDistancePlan": 38.49437294789172,
@@ -2283,6 +2321,7 @@
     }
    ],
    "width": 6.958947252780199,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 69.05926639700284,
    "turningPoleDistancePlan": 64.96667924091373,
@@ -2342,6 +2381,7 @@
     }
    ],
    "width": 6.93976936891675,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 71.73710774387857,
    "turningPoleDistancePlan": 69.61243279028513,
@@ -2401,6 +2441,7 @@
     }
    ],
    "width": 6.9233937169611455,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 67.70651777757676,
    "turningPoleDistancePlan": 65.61554346312391,
@@ -2460,6 +2501,7 @@
     }
    ],
    "width": 6.989517288058996,
+   "singlePole": false,
    "turn": "right",
    "turningPoleDistance": 40.98437017404281,
    "turningPoleDistancePlan": 39.18146060241263,
@@ -2519,6 +2561,7 @@
     }
    ],
    "width": 6.854000944197178,
+   "singlePole": false,
    "turn": "left",
    "turningPoleDistance": 40.72076019176762,
    "turningPoleDistancePlan": 39.056284907657115,

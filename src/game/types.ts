@@ -23,6 +23,11 @@ export interface Gate {
   vertical?: boolean;
   /** Gate combination this gate belongs to (ICR 801.2.3, 803.2, 1003.1.1). */
   combination?: { kind: "hairpin" | "vertical" | "delay"; index: number; size: number; position: number };
+  /** Single Pole Slalom (ICR 804): only the turning pole stands. `width` is
+   * then the distance to where the outside pole would be: it keeps the gate
+   * centre and the race line, but nothing is drawn, hit or judged there.
+   * The racer must pass the turning pole on its outside (ICR 804.3). */
+  singlePole?: boolean;
 }
 export interface Course<D extends string = Discipline> {
   id: D;

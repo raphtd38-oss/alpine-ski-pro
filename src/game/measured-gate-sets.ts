@@ -12,9 +12,13 @@ import { SUPER_G_GLIDE } from "./setter-line";
  *   delayed gate 13-18 m from turning pole to turning pole. ICR 803.2: at
  *   least three hairpins, one to three vertical combinations of three or four
  *   gates, one to three delayed gates. ICR 801.2.4: 30-35 % of the vertical
- *   drop +/- 3 direction changes.
+ *   drop +/- 3 direction changes. ICR 804: set as Single Pole Slalom, as in
+ *   the World Cup: only the turning pole, except at the first and last
+ *   gates, delayed gates and combinations (804.2).
  * - GS, ICR 901.2.3: gates 4-8 m wide, at least 10 m between the nearest
  *   turning poles. ICR 903.1.3: long, medium and short turns, full width.
+ *   Two full gates everywhere: Single Gate GS (ICR 904) is permitted only in
+ *   FIS-level races (904.1), not in the World Cup.
  * - SG, ICR 1001.3.3: open gates 6-8 m, vertical gates 8-12 m. ICR
  *   1001.3.4 / 1003.1.1: at least 25 m between turning poles, 15 m for a
  *   delayed gate. ICR 1003.1.2: long and medium turns, not only down the
@@ -56,6 +60,8 @@ export const PLANAI_SL_SPEC: SetterSpec = Object.freeze({
   netClearanceM: 3, traverseShare: .45, traverseWavelengthM: 220, deversShiftM: 1.5,
   approachWeight: 0, schussGrade: .9, schussSwingM: 2,
   glide: { mu: .22, cda: .55, vMax: 13 }, lineSigmaM: 20, lineInsetM: 8, seed: 2026_01_28,
+  // World Cup slaloms are set as Single Pole Slalom (ICR 804).
+  singlePole: true,
 });
 
 export const ADELBODEN_GS_SPEC: SetterSpec = Object.freeze({

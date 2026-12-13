@@ -38,6 +38,8 @@ export class World {
   root = new pc.Entity("Alpine world");
   gateEntities: pc.Entity[] = [];
   realGateRigs: RealisticSuperGGate[] = [];
+  private gatePoleSource?: PoleState[];
+  private gatePoleSides = new Map<number, { left?: PoleState; right?: PoleState }>();
   /** Order follows PoleSimulation: 2 raced shafts and 2 partners per gate. */
   flexPoleMeshes: FlexiblePoleMesh[] = [];
   partnerPoleMeshes: FlexiblePoleMesh[] = [];
@@ -1524,8 +1526,20 @@ export class World {
       const cheering=focusZ>=this.course.length;
       for(const {arm,phase} of this.finishCrowd) arm.setLocalEulerAngles((cheering?-75:-18)+Math.sin(this.gateVisualTime*(cheering?5:1.6)+phase)*(cheering?35:7),0,12*Math.sin(phase));
     }
+    // Poles by gate and side: a Single Pole Slalom gate (ICR 804) has only
+    // its turning pole, so the list is not two poles per gate.
+    if (this.gatePoleSource !== poles) {
+      this.gatePoleSource = poles;
+      this.gatePoleSides = new Map();
+      for (const p of poles) {
+        const e = this.gatePoleSides.get(p.gate) ?? {};
+        if (p.side < 0) e.left = p; else e.right = p;
+        this.gatePoleSides.set(p.gate, e);
+      }
+    }
     this.realGateRigs.forEach((rig, i) => {
-      rig.update(poles[i * 2], poles[i * 2 + 1], dt, this.gateVisualTime, focusZ);
+      const sides = this.gatePoleSides.get(this.course.gates[i]?.id ?? -1);
+      rig.update(sides?.left, sides?.right, dt, this.gateVisualTime, focusZ);
       if (status[i] === "passed") this.gateEntities[i]?.tags.add("passed");
     });
   }

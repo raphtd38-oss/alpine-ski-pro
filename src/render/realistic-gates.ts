@@ -1,5 +1,5 @@
 import { gateWorld } from "../game/gate-frame";
-import { PANEL_OUTER_POLE_Z_M, PANEL_POLE_SPACING_M } from "../game/gate-geometry";
+import { gatePoles, PANEL_OUTER_POLE_Z_M, PANEL_POLE_SPACING_M } from "../game/gate-geometry";
 import * as pc from "playcanvas";
 import type { Course, Gate, Quality } from "../game/types";
 import type { PoleState } from "../game/poles";
@@ -525,8 +525,8 @@ class FlagPair {
       [0, 0.08, 0], [0.082, 0.16, 0.082], clipMaterial,
     );
     innerBoot.render!.castShadows = false;
-    // Slalom: one bare flexible pole on each side of the gate (turning and
-    // outside pole), no panel (FIS ICR, slalom gates).
+    // Slalom: a bare flexible pole, no panel (ICR 801.2.1); in Single Pole
+    // Slalom only on the turning side (ICR 804).
     if (gate.gateKind === "slalom") return;
     this.partner = new pc.Entity("Second pole of flag pair");
     this.hinge.addChild(this.partner);
@@ -630,12 +630,14 @@ class FlagPair {
 
 /**
  * Adaptateur prêt pour World.gates() et World.updateGates().
- * Chaque porte conserve ses deux fanions et ses deux paires de piquets.
+ * Un FlagPair par piquet intérieur de gatePoles() : deux pour une porte
+ * complète, un seul (le piquet de virage) en slalom à piquet unique.
  */
 export class RealisticSuperGGate {
   readonly entity: pc.Entity;
-  private readonly left: FlagPair;
-  private readonly right: FlagPair;
+  /** Absent on the outside of a Single Pole Slalom gate (ICR 804). */
+  private readonly left?: FlagPair;
+  private readonly right?: FlagPair;
   private readonly gateZ: number;
   private readonly drawRange: number;
 
@@ -656,11 +658,13 @@ export class RealisticSuperGGate {
     this.entity.setLocalPosition(gate.x, baseY, gate.z);
     this.entity.setLocalEulerAngles(0,(gate.heading??0)*180/Math.PI,0);
     parent.addChild(this.entity);
-    this.left = new FlagPair(
+    // One flag pair per inner pole of the shared gate geometry.
+    const sides = new Set(gatePoles(gate).filter(p => p.panel === "inner").map(p => p.side));
+    if (sides.has(-1)) this.left = new FlagPair(
       device, this.entity, course, gate, -1, poleMaterial,
       clothMaterial, clipMaterial, quality, baseY,
     );
-    this.right = new FlagPair(
+    if (sides.has(1)) this.right = new FlagPair(
       device, this.entity, course, gate, +1, poleMaterial,
       clothMaterial, clipMaterial, quality, baseY,
     );
@@ -679,12 +683,12 @@ export class RealisticSuperGGate {
     const margin = this.entity.enabled ? 15 : -15;
     this.entity.enabled = distance <= this.drawRange + margin;
     if (!this.entity.enabled || distance > MAX_RENDER_DISTANCE) return;
-    if (leftPole) this.left.update(leftPole, dt, time);
-    if (rightPole) this.right.update(rightPole, dt, time);
+    if (leftPole) this.left?.update(leftPole, dt, time);
+    if (rightPole) this.right?.update(rightPole, dt, time);
   }
 
   destroy(): void {
-    this.left.destroy();
-    this.right.destroy();
+    this.left?.destroy();
+    this.right?.destroy();
   }
 }

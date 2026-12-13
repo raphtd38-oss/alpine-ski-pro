@@ -73,6 +73,9 @@ export interface SetterSpec {
   netClearanceM: number;
   /** Share of the free half-width used by slow traverses of the setter line. */
   traverseShare: number;
+  /** Single Pole Slalom (ICR 804): outside poles only at the first and last
+   * gates, delayed gates and combinations (see markSinglePole). */
+  singlePole?: boolean;
   traverseWavelengthM: number;
   /** Uphill shift of the setter line on a side slope, metres at 30 % devers. */
   deversShiftM: number;
@@ -530,8 +533,20 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     }
     if (!changed) break;
   }
+  if (S.singlePole) markSinglePole(gates);
   validate(gates, S, h, (x, z) => edge(x, z).edge);
   return gates;
+}
+
+/** ICR 804.2: "A Single Pole Slalom has no outside pole except the first
+ * gate and the last gate, a delayed gate and combinations (hairpin,
+ * vertical)." The gates keep their place and width (the distance to where
+ * the outside pole would stand): only that pole disappears. */
+export function markSinglePole(gates: Gate[]): void {
+  gates.forEach((g, i) => {
+    if (i === 0 || i === gates.length - 1 || g.vertical || g.combination) delete g.singlePole;
+    else g.singlePole = true;
+  });
 }
 /** Closest the racer's line may come to a net (body half-width, the
  * physics' 0.7 m net compliance and a margin). */

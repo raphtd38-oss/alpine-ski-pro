@@ -40,6 +40,8 @@ Raphaël. Il doit suffire à une autre session pour reprendre sans contexte.
   | 801.2.3 | SL : portes de 4 à 6 m ; 6 à 13 m entre piquets de virage ; combinaisons à 0,75–1 m ; porte retardée à 13–18 m |
   | 801.2.4 | SL : changements de direction égaux à 30–35 % du dénivelé, ± 3 |
   | 803.2 | SL : au moins 3 épingles (2 portes), 1 à 3 verticales (3 à 4 portes), 1 à 3 retards |
+  | 804.2, 804.3 | SL à piquet unique : pas de piquet extérieur, sauf aux première et dernière portes, aux portes retardées et aux combinaisons (épingle, verticale) ; le coureur passe le piquet de virage du bon côté, pieds et spatules |
+  | 904.1 | GS à porte unique : permis seulement en courses de niveau FIS, donc pas en Coupe du monde |
   | 901.2.3, 901.2.4 | GS : portes de 4 à 8 m, au moins 10 m entre piquets de virage ; changements de direction égaux à 11–15 % du dénivelé |
   | 903 | GS : virages longs, moyens et courts |
   | 1001.3.3, 1001.3.4 | SG : portes ouvertes de 6 à 8 m, verticales de 8 à 12 m ; au moins 25 m entre piquets de virage ; au moins 6 % de changements de direction (JO) |
@@ -80,6 +82,15 @@ lissée. Les paramètres par discipline sont dans `src/game/measured-gate-sets.t
    ligne qui traverse lentement la piste et remonte sur un dévers. Le piquet extérieur vient
    ensuite, une largeur de porte plus loin.
    - Une porte retardée ou de glisse ne change pas le côté du virage.
+   - **SL à piquet unique (ICR 804), demandé à la revue de PR 97.** Une fois les portes
+     placées, `markSinglePole` (`course-setter.ts`) retire le piquet extérieur de toutes les
+     portes, sauf la première, la dernière, la porte retardée et les portes des épingles et
+     des verticales (ICR 804.2). La porte garde sa place et sa largeur (la distance où se
+     tiendrait le piquet extérieur) : la ligne de course et les distances entre piquets de
+     virage ne changent pas. Sur le tracé de Schladming : 48 portes à piquet unique,
+     16 portes complètes (1, 64, la porte retardée 33 et les 13 portes de combinaison).
+   - GS : portes complètes partout. Le GS à porte unique (ICR 904) n'est permis qu'en
+     courses de niveau FIS (904.1), pas en Coupe du monde.
 6. **Orientation locale.**
    - SL : les portes ouvertes sont horizontales (en travers de la ligne de pente locale) et
      les verticales suivent la ligne de pente.
@@ -181,7 +192,7 @@ moins la demi-largeur lue à la station du point le plus proche. Elle est utilis
 
 | Discipline | Ce qui est peint |
 |---|---|
-| Toutes | Le trou des deux piquets d'ouverture, sur les piquets intérieurs seulement (ICR 614.1.2.2) |
+| Toutes | Le trou de chaque piquet intérieur debout (ICR 614.1.2.2) : deux par porte, un seul (le piquet de virage) sur une porte de SL à piquet unique |
 | SL, GS | Rien d'autre : pas de lignes de vitesse |
 | SG, DH | Ligne intérieure, liaison, transversales (ICR 614.1.2.4, détail ci-dessous) |
 
@@ -205,7 +216,8 @@ moins la demi-largeur lue à la station du point le plus proche. Elle est utilis
   - Un biais de profondeur évite le scintillement.
 
 Nombre de traits : SG 86 marques de piquet, 39 lignes intérieures, 3 liaisons, 11
-transversales ; DH 54, 23, 3 et 14 ; GS 106 marques ; SL 128.
+transversales ; DH 54, 23, 3 et 14 ; GS 106 marques ; SL 80 (48 portes à piquet unique,
+16 portes complètes ; 128 avant le passage en piquet unique).
 
 ### 5. Audit et export par porte
 
@@ -225,15 +237,17 @@ transversales ; DH 54, 23, 3 et 14 ; GS 106 marques ; SL 128.
 | | SL Schladming | GS Adelboden | SG Cortina | DH Wengen |
 |---|---|---|---|---|
 | Portes | 64 (13 dans des combinaisons, 1 retardée) | 53 (1 retardée) | 43 (3 glisse ou retard) | 27 (3 glisse) |
-| Largeurs | 4,2–5,2 m | 5,8–6,7 m | 6,7–7,3 m | 9,5–10,6 m |
+| Largeurs | 4,2–5,2 m (16 portes complètes ; 48 à piquet unique) | 5,8–6,7 m | 6,7–7,3 m | 9,5–10,6 m |
 | Écart entre piquets de virage | 6–15,5 m (combinaisons 0,75–1 m) | 16,6–33 m | 27,6–74 m (retard 27,6 m) | 36,6–131 m |
 | Irrégularité des écarts (cv) | 0,24 | 0,19 | 0,25 | 0,32 |
 | Rayon de ligne minimal / médian | 4,3 / 5,8 m | 14,3 / 15,5 m | 26,9 / 48 m | 32 / 182 m |
 | Orientation par rapport à la ligne de pente | −102° à +95° (verticales comprises) | −59° à +26° | −41° à +41° | −75° à +77° |
-| Marge minimale au filet (piquets) | 7,5 m | 4,0 m | 5,0 m | 6,0 m |
+| Marge minimale au filet (piquets) | 12,1 m (7,5 m avec les anciens piquets extérieurs) | 4,0 m | 5,0 m | 6,0 m |
 | Distance ligne–filet minimale | 11,6 m | 6,9 m | 8,7 m | 4,0 m |
 
 - **SL.** Les combinaisons sont 3 épingles, 2 verticales (4 et 3 portes) et 1 retard.
+  Tracé en piquet unique (ICR 804) : la colonne `piquet_unique` de l'export le dit porte par
+  porte ; pour ces portes, la largeur et le piquet extérieur sont vides.
 - **SG.** La porte retardée 22 est sur la traversée de la station 700, à 27,6 m de la
   précédente ; le rayon de la ligne y est de 33 m.
 
@@ -242,8 +256,8 @@ transversales ; DH 54, 23, 3 et 14 ; GS 106 marques ; SL 128.
 ### Lancés pour cette reprise
 
 - **Unitaires** (`npx vitest run --exclude 'tests/browser/**' --exclude 'diag/**'`) :
-  **321/327** après la correction du pilote (320/327 en CI sur `ed13914`, avant cette
-  correction). Les 6 échecs sont les descentes pilotées SL, GS et DH de la section
+  **327/333** après le passage du SL en piquet unique (321/327 avant l'ajout de ses 6 tests ;
+  320/327 en CI sur `ed13914`, avant la correction du pilote). Les 6 échecs sont les descentes pilotées SL, GS et DH de la section
   suivante ; le SG passe avec ses trois styles.
 - **`tests/trace-fis.test.ts`** (nouveau, 37/37). C'est un audit ICR indépendant du
   traceur : les limites sont saisies depuis l'ICR et non lues dans les paramètres. Il porte
@@ -258,6 +272,15 @@ transversales ; DH 54, 23, 3 et 14 ; GS 106 marques ; SL 128.
   - l'absence de tracé droit et de rythme régulier ;
   - la cinématique (< 3 g à 85 % de la vitesse moyenne de référence) ;
   - les combinaisons de slalom.
+- **`tests/single-pole-slalom.test.ts`** (nouveau, 6 tests). Il déduit de l'ICR 804.2,
+  porte par porte, quelles portes gardent un piquet extérieur, puis vérifie sur ce que le
+  jeu dessine (`gatePoles`), simule (`PoleSimulation`), juge (`gateCrossing`) et peint
+  (`courseDye`) :
+  - un seul piquet, celui de virage, sur les autres portes ;
+  - rien de simulé ni de peint là où se tiendrait le piquet extérieur ;
+  - juge : passer du côté intérieur du piquet de virage est une faute ; passer très au large
+    est valable sans piquet extérieur et une faute avec (ICR 804.3) ;
+  - GS, SG et DH gardent des portes complètes (ICR 904.1).
 - **`tests/fis-blue-dye.test.ts`** (réécrit) :
   - la ligne passe par le piquet de virage, à moins de 5 mm ;
   - aucune teinture à moins de 1,2 m de la ligne de course ;
@@ -273,6 +296,7 @@ transversales ; DH 54, 23, 3 et 14 ; GS 106 marques ; SL 128.
 | Test | Ancienne exigence | Nouvelle exigence | Raison |
 |---|---|---|---|
 | `tests/fis-blue-dye.test.ts` | deux voies longitudinales à 5 m de l'axe | pied des piquets, transversales, maillage | la revue demande de remplacer ce dessin |
+| `tests/fis-blue-dye.test.ts`, marquage SL/GS | deux trous par porte | deux trous par porte, un seul sur une porte de SL à piquet unique (ICR 804.2) | le propriétaire a demandé le SL à piquet unique ; le nombre attendu est recalculé depuis la règle 804.2, pas depuis le traceur |
 | `tests/measured-courses.test.ts`, géométrie SL | 6–13 m pour toutes les paires | 6–13 m hors combinaisons et retard | ICR 801.2.3 ; les combinaisons (0,75–1 m) sont vérifiées dans `trace-fis` |
 | `tests/measured-courses.test.ts`, retard SL | — | 13–18 m | ajouté, ICR 801.2.3 |
 | `tests/veneto-terrain.test.ts`, SG schématique | parité, ligne de glisse, portes à temps égal | première porte sans virage, largeurs, ordre, ≥ 25 m (15 m en retard), alternance des piquets de virage, irrégularité, écart max | l'ancien test décrivait l'ancien générateur ; les nouveaux contrôles sont ceux de l'ICR |

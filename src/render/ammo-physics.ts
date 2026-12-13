@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import { terrainHeight } from "../game/course";
+import { gatePoles } from "../game/gate-geometry";
 import type { Course, Frame } from "../game/types";
 
 /**
@@ -74,10 +75,11 @@ export class AmmoGateSensors {
     this.root.addChild(this.skier);
 
     for (const gate of course.gates) {
-      for (const side of [-1, 1]) {
-        const x = gate.x + (side * gate.width) / 2;
-        const sensor = new pc.Entity(`Ammo gate ${gate.id} / ${side}`);
-        sensor.setPosition(x, terrainHeight(x, gate.z, course) + 0.92, gate.z);
+      // Inner poles of the shared gate geometry (one on a Single Pole
+      // Slalom gate, ICR 804).
+      for (const pole of gatePoles(gate).filter(p => p.panel === "inner")) {
+        const sensor = new pc.Entity(`Ammo gate ${gate.id} / ${pole.side}`);
+        sensor.setPosition(pole.x, terrainHeight(pole.x, pole.z, course) + 0.92, pole.z);
         // A collision shape with no rigidbody is an Ammo trigger volume.
         sensor.addComponent("collision", {
           type: "box",

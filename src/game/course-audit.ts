@@ -23,8 +23,11 @@ export interface GateAudit {
   combinationIndex: number;
   /** Poles of the gate: role, panel, plan position (m) and height (m, relative to the start). */
   poles: { role: "turning" | "outside"; panel: "inner" | "outer"; x: number; z: number; y: number }[];
-  /** Distance between the two inner poles (m). */
+  /** Distance between the two inner poles (m). On a Single Pole Slalom
+   * gate, the distance to where the outside pole would stand. */
   width: number;
+  /** Single Pole Slalom gate (ICR 804): only the turning pole stands. */
+  singlePole: boolean;
   /** Side of the turning pole as seen by the racer: "left" or "right". */
   turn: "left" | "right";
   /** From the previous gate's turning pole to this one's: on the snow (3D) and in plan (m). */
@@ -97,7 +100,7 @@ export function auditCourse(course: Course): GateAudit[] {
       type: g.vertical ? "vertical" : i > 0 && g.turning === false ? "glide" : "open",
       combination: c ? `${c.kind} ${c.position + 1}/${c.size}` : "",
       combinationKind: c?.kind ?? "", combinationIndex: c?.index ?? -1,
-      poles, width: g.width,
+      poles, width: g.width, singlePole: !!g.singlePole,
       // Local +X points to the racer's left (crossing direction rotated +90°).
       turn: side === 1 ? "left" : "right",
       turningPoleDistance: d3, turningPoleDistancePlan: d2, nearestPoleDistance: dn, lateralOffset: lateral,

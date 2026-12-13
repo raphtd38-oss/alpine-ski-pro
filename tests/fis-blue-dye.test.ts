@@ -73,10 +73,15 @@ describe.each(["SG", "DH"] as const)("%s speed marking", { timeout: 60000 }, d =
 });
 
 describe.each(["SL", "GS"] as const)("%s marking", d => {
-  it("marks only the holes of the two opening poles, no speed lines", async () => {
+  it("marks only the holes of the standing poles, no speed lines", async () => {
     const { c, strokes } = await dye(d);
     expect(strokes.every(s => s.kind === "pole")).toBe(true);
-    expect(strokes).toHaveLength(2 * c.gates.length);
+    // Two holes per gate, one on a Single Pole Slalom gate (ICR 804.2: the
+    // SL keeps its outside pole only at the first and last gates, delayed
+    // gates and combinations). Until the owner's review of PR 97 the SL was
+    // set with two poles everywhere and this test expected 2 per gate.
+    const outside = (i: number) => d === "GS" || i === 0 || i === c.gates.length - 1 || !!c.gates[i].combination || !!c.gates[i].vertical;
+    expect(strokes).toHaveLength(c.gates.reduce((n, _, i) => n + (outside(i) ? 2 : 1), 0));
     for (const s of strokes) {
       const centre = s.points[Math.floor(s.points.length / 2)];
       const hole = gatePoles(c.gates.find(g => g.id === s.gate)!).filter(p => p.panel === "inner")

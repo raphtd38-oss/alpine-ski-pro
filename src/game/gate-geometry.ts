@@ -15,7 +15,10 @@ import { gateWorld, type PointXZ } from "./gate-frame";
  *
  * Speed gates (GS, SG, DH, ICR 901.2.1, 1001.3.1, 701.3.1) have four poles and
  * two panels: on each side an inner pole on the opening and a second pole
- * one panel width further out. Slalom gates (ICR 801.2.1) have two poles. */
+ * one panel width further out. Slalom gates (ICR 801.2.1) have two poles,
+ * except in Single Pole Slalom (ICR 804, `Gate.singlePole`): there only the
+ * turning pole stands, and the outside pole is kept only at the first and
+ * last gates, delay gates and combinations (ICR 804.2). */
 
 /** Distance between the two poles of one speed-gate panel (a 0.75 m panel,
  * ICR 701.3.2, plus its fastenings). Also the banner collision width. */
@@ -42,10 +45,11 @@ export interface GatePole extends PointXZ {
   localZ: number;
 }
 
-/** Every pole of a gate, inner poles first. */
+/** Every pole of a gate, inner poles first, in increasing local X. */
 export function gatePoles(g: Gate): GatePole[] {
   const turning = turnSide(g), poles: GatePole[] = [];
   const add = (side: -1 | 1, panel: "inner" | "outer") => {
+    if (g.singlePole && side !== turning) return;
     const localX = side * (g.width / 2 + (panel === "outer" ? PANEL_POLE_SPACING_M : 0));
     const localZ = panel === "outer" ? PANEL_OUTER_POLE_Z_M : 0;
     poles.push({ ...gateWorld(g, localX, localZ), gate: g.id, side, role: side === turning ? "turning" : "outside", panel, localX, localZ });

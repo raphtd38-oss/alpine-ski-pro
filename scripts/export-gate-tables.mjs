@@ -22,7 +22,8 @@ function fis(d, g, prev) {
   const notes = [];
   const width = d === "SL" ? [4, 6] : d === "GS" ? [4, 8] : d === "SG" ? (g.type === "vertical" ? [8, 12] : [6, 8]) : [8, Infinity];
   const article = { SL: "801.2.3", GS: "901.2.3", SG: "1001.3.3", DH: "701.3.3" }[d];
-  if (g.width < width[0] - 1e-6 || g.width > width[1] + 1e-6) notes.push(`largeur ${g.width.toFixed(2)} m hors ${width[0]}-${width[1]} m (ICR ${article})`);
+  // ICR 804: a Single Pole Slalom gate has no outside pole, so no width.
+  if (!g.singlePole && (g.width < width[0] - 1e-6 || g.width > width[1] + 1e-6)) notes.push(`largeur ${g.width.toFixed(2)} m hors ${width[0]}-${width[1]} m (ICR ${article})`);
   let rule = "";
   if (prev) {
     if (d === "SL" && combined(prev, g)) {
@@ -46,7 +47,7 @@ function fis(d, g, prev) {
 }
 
 const SITE = { SL: "planai-schladming", GS: "adelboden", SG: "cortina", DH: "wengen" };
-const columns = ["porte", "type", "combinaison", "virage", "largeur_m",
+const columns = ["porte", "type", "piquet_unique", "combinaison", "virage", "largeur_m",
   "piquet_virage_x", "piquet_virage_z", "piquet_virage_alt_m", "piquet_ext_x", "piquet_ext_z", "piquet_ext_alt_m",
   "dist_piquets_virage_3d_m", "dist_piquets_virage_plan_m", "dist_piquets_proches_m", "decalage_lateral_m",
   "pente_deg", "devers_deg", "cap_deg", "ligne_de_pente_deg", "orientation_vs_pente_deg", "marge_filet_m",
@@ -61,8 +62,9 @@ for (const d of ["SL", "GS", "SG", "DH"]) {
   const csv = [columns.join(",")];
   for (const g of rows) {
     const tp = g.poles.find(p => p.role === "turning" && p.panel === "inner"), op = g.poles.find(p => p.role === "outside" && p.panel === "inner");
-    csv.push([g.n, g.type, g.combination, g.turn === "left" ? "gauche" : "droite", f(g.width),
-      f(tp.x), f(tp.z), f(tp.y), f(op.x), f(op.z), f(op.y),
+    // Single Pole Slalom gate (ICR 804): no outside pole, no width.
+    csv.push([g.n, g.type, g.singlePole ? "oui" : "non", g.combination, g.turn === "left" ? "gauche" : "droite", f(op ? g.width : null),
+      f(tp.x), f(tp.z), f(tp.y), f(op?.x), f(op?.z), f(op?.y),
       f(g.turningPoleDistance, 1), f(g.turningPoleDistancePlan, 1), f(g.nearestPoleDistance), f(g.lateralOffset, 1),
       f(g.slopeDeg, 1), f(g.deversDeg, 1), f(g.headingDeg, 1), f(g.fallLineDeg, 1), f(g.orientationDeg, 1), f(g.netClearance, 1),
       f(g.lineRadius, 1), f(g.lineToTurningPole), f(g.speedAt3gKmh, 0), f(g.dyeToTurningPole, 3), g.poleMarks,
