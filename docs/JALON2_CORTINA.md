@@ -213,6 +213,15 @@ de pente.
   descentes propres, vol, réception, chronométrage et arrêt dans l'aire
   d'arrivée.
 
+## Captures
+
+`docs/captures/jalon2/avant` (code du jalon 1) et `docs/captures/jalon2/apres` :
+mêmes scènes et même pilote de test (`values.json` : position, vitesse,
+portes manquées). Avant, la porte 1 est manquée et le parcours disqualifié dès
+le départ. Après : aucune porte manquée. `apres/` contient aussi les plans TV
+du départ, la falaise du Schuss, quatre paysages, et les preuves du test
+LiDAR (`map.svg`, `profile.svg`, `gates.csv`, `descents.json`).
+
 ## Limites connues
 
 - Les sommets régionaux sont lisses (EU-DEM d'environ 25 m rééchantillonné à
