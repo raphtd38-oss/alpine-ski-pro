@@ -106,8 +106,16 @@ test("holding Schuss tucks the racer and matches keyboard speed on the same desc
   await touch("touchStart", tuck);
   expect(await page.evaluate(() => (window as any).__ski.getControls().tuck)).toBe(true);
   const tucked = await descend();
-  expect(tucked).toMatchObject({ missed: 0, height: 0 });
-  expect(coasting).toMatchObject({ missed: 0, height: 0 });
+  // Both runs stay in the race and on the snow: no takeoff, which the game
+  // counts from 2 cm of clearance (dynamics.ts, lastTakeoffZ). The measured
+  // Cortina roll at z 158-166 (convex, radius about 185 m, 120 km/h along the
+  // slope) leaves a passive skier almost unloaded: 11 N on one ski before
+  // milestone 3, 6 mm of clearance for 70 ms after it. An exact zero at this
+  // tick is not a physical requirement.
+  expect(tucked.missed).toBe(0);
+  expect(coasting.missed).toBe(0);
+  expect(tucked.height).toBeLessThan(0.02);
+  expect(coasting.height).toBeLessThan(0.02);
   expect(tucked.speedKmh).toBeGreaterThan(coasting.speedKmh);
   expect(tucked.distanceZ).toBeGreaterThan(coasting.distanceZ);
   await expect.poll(visualTuck, { timeout: 15000 }).toBeGreaterThan(0.80);
