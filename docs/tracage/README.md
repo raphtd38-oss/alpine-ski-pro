@@ -64,6 +64,10 @@ passer `docs/tracage/avant`. `ONLY=3,8` ne refait que les vues 3 et 8.
 
 ## Vidéo d'une descente
 
+`video/SG-cortina-1a55ba0.mp4` : la descente SG complète filmée sur `1a55ba0` (pilote de
+référence), 43 portes sur 43, 1:45.77, 122 s de vidéo en 960×540. Elle montre encore le
+damier d'arrivée, remplacé ensuite par la ligne de teinture (voir `arrivee/`).
+
 `scripts/film-race-run.cjs` filme une descente complète avec la caméra du jeu. Le temps de
 la page est l'horloge simulée de Playwright : exactement 1/30 s de jeu par image, quelle
 que soit la vitesse du rendu logiciel. Les commandes viennent du pilote de test
