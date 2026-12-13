@@ -1,4 +1,5 @@
 import { gateWorld, gateLocal } from "./gate-frame";
+import { gatePoles } from "./gate-geometry";
 import type { Course, SkierState } from "./types";
 import { clamp } from "./types";
 import { detectBannerContact } from "./banner-contact";
@@ -119,9 +120,12 @@ export class PoleSimulation {
   constructor(private readonly course: Course) {
     this.gatesById=new Map(course.gates.map(g=>[g.id,g]));
     for (const gate of course.gates) {
-      for (const side of [-1, 1]) {
+      // Inner poles of the opening, from the shared gate geometry; the second
+      // pole of a speed panel moves with its partner (partnerAngle*).
+      for (const pole of gatePoles(gate).filter(p => p.panel === "inner")) {
+        const side = pole.side;
         this.poles.push({
-          ...gateWorld(gate,side*gate.width/2,0),
+          x: pole.x, z: pole.z,
           heading:gate.heading,
           gate: gate.id,
           side,

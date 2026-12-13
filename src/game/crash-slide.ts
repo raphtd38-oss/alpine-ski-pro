@@ -24,7 +24,10 @@ export function slideVelocity(vx:number,vz:number,gx:number,gz:number,ice:number
  * Reflection is in the normal only, with bounded restitution. */
 export function netVelocity(vx:number,vz:number,side:number,slope:number){
   const length=Math.hypot(1,slope);
-  const nx=side/length,nz=-side*slope/length;
+  return netVelocityAlong(vx,vz,side/length,-side*slope/length);
+}
+/** Same response against a net of outward unit normal (nx, nz). */
+export function netVelocityAlong(vx:number,vz:number,nx:number,nz:number){
   const normal=vx*nx+vz*nz;
   if(normal<=0)return {vx,vz,normal:0};
   return {vx:(vx-normal*nx)*.72-normal*nx*.10,

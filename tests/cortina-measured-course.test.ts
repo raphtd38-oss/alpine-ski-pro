@@ -92,12 +92,18 @@ describe("Measured Cortina Super-G (milestone 2)", () => {
     expect(gates).toHaveLength(43);
     expect(gates.filter(g => g.turning)).toHaveLength(39);
     expect(gates.every(g => g.width >= 6 && g.width <= 8)).toBe(true);
-    expect(gateSpacing(gates).slice(1).every(g => g.turningPoleDistanceM! >= CORTINA_SG_SET.minTurningPoleGapM)).toBe(true);
+    // ICR 1001.3.4: 25 m between turning poles; ICR 1003.1.1: at least 15 m
+    // before a delayed gate. (Before the PR 97 review this test asked 25 m
+    // everywhere: the old set had no delayed gate. The course setter now
+    // places one, as World Cup setters do; tests/trace-fis.test.ts checks
+    // the same limits on the 3D distance along the snow.)
+    const gap = (g: (typeof gates)[number]) => g.combination?.kind === "delay" ? 15 : CORTINA_SG_SET.minTurningPoleGapM;
+    expect(gateSpacing(gates).slice(1).every((g, i) => g.turningPoleDistanceM! >= gap(gates[i + 1]))).toBe(true);
     // Stricter than FIS: no pair of poles of successive gates closer than
-    // 25 m, even when a gate is turned to follow a bend.
+    // that distance, even when a gate is turned to follow a bend.
     for (let i = 1; i < gates.length; i++) for (const a of [-1, 1]) for (const b of [-1, 1]) {
       const p = gateWorld(gates[i - 1], a * gates[i - 1].width / 2, 0), q = gateWorld(gates[i], b * gates[i].width / 2, 0);
-      expect(Math.hypot(p.x - q.x, p.z - q.z), `gates ${i} and ${i + 1}`).toBeGreaterThanOrEqual(CORTINA_SG_SET.minTurningPoleGapM);
+      expect(Math.hypot(p.x - q.x, p.z - q.z), `gates ${i} and ${i + 1}`).toBeGreaterThanOrEqual(gap(gates[i]));
     }
     for (const g of gates) for (const side of [-1, 1]) {
       const pole = gateWorld(g, side * g.width / 2, 0);

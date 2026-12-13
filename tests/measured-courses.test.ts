@@ -11,7 +11,7 @@ import { gateSpacing } from "../src/game/course-v4";
 import { gateWorld } from "../src/game/gate-frame";
 import { GATE_SETS } from "../src/game/measured-gate-sets";
 import { MEASURED_SITES } from "../src/game/veneto-terrain";
-import type { Discipline } from "../src/game/types";
+import type { Discipline, Gate } from "../src/game/types";
 
 /** Replaces the beta-scene acceptance tests removed with src/slalom-preview.ts
  * and src/speed-preview.ts (tests/gs-dh.test.ts, slalom-clean-runs,
@@ -93,9 +93,21 @@ for (const d of ["SL", "GS", "DH"] as const) describe(`Measured ${d} course`, ()
         expect(Math.abs(local)).toBeLessThan(courseHalfWidth(p.z, local, c) * 1.6);
       }
     }
-    const spacing = gateSpacing(c.gates).slice(1).map(x => x.turningPoleDistanceM!);
+    // ICR 801.2.3 exceptions (added after the PR 97 review, which asked for
+    // the hairpins, vertical combinations and delayed gates of a World Cup
+    // slalom, ICR 803.2): gates of one combination stand 0.75-1 m apart and
+    // are checked in tests/trace-fis.test.ts; a delayed gate is 13-18 m from
+    // the previous turning pole. Every other pair keeps the 6-13 m rule.
+    const combined = (a: Gate, b: Gate) => !!a.vertical && !!b.vertical && a.combination?.index === b.combination?.index;
+    const spacing = gateSpacing(c.gates).slice(1).filter((_, i) => !combined(c.gates[i], c.gates[i + 1])
+      && !(d === "SL" && c.gates[i + 1].combination?.kind === "delay")).map(x => x.turningPoleDistanceM!);
     expect(Math.min(...spacing)).toBeGreaterThanOrEqual(g.pole[0]);
     expect(Math.max(...spacing)).toBeLessThanOrEqual(g.pole[1]);
+    for (const [i, gate] of c.gates.entries()) if (i && gate.combination?.kind === "delay" && d === "SL") {
+      const delay = gateSpacing(c.gates)[i].turningPoleDistanceM!;
+      expect(delay).toBeGreaterThanOrEqual(13);
+      expect(delay).toBeLessThanOrEqual(18);
+    }
   });
 });
 

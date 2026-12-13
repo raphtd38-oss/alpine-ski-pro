@@ -15,6 +15,14 @@ export interface Gate {
   heading?: number; // radians, downhill normal in world X/Z
   turning?: boolean;
   estimated?: boolean;
+  /** Local-X side of the turning pole (see gate-geometry.ts). Absent: by id
+   * parity, as in the older gate sets. */
+  turnSide?: -1 | 1;
+  /** Vertical (closed) gate: the pole-to-pole line runs down the fall line
+   * and the racer crosses it sideways (ICR 803.3). */
+  vertical?: boolean;
+  /** Gate combination this gate belongs to (ICR 801.2.3, 803.2, 1003.1.1). */
+  combination?: { kind: "hairpin" | "vertical" | "delay"; index: number; size: number; position: number };
 }
 export interface Course<D extends string = Discipline> {
   id: D;

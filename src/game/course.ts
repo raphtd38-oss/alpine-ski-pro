@@ -1,7 +1,9 @@
 import type { Course, Discipline, Equipment } from "./types";
 import { activeVenetoTerrain, loadVenetoTerrain, MEASURED_SITES, type MeasuredSite, type VenetoTerrain } from "./veneto-terrain";
 import { CORRIDOR_LIMITS, loadCortinaSurroundings, measuredCorridor } from "./cortina-surroundings";
-import { buildGateSet, halfWidthAt } from "./cortina-superg-set";
+import { setCourse } from "./course-setter";
+import { halfWidthAt } from "./setter-line";
+import { corridorEdge, corridorNetX, pisteAxis, type PisteAxis } from "./corridor-geometry";
 import { GATE_SETS } from "./measured-gate-sets";
 import { registerStartHouse, setStartHeading } from "./start-gate";
 import {
@@ -30,19 +32,41 @@ export const courseCenterX = (z: number, c: AnyCourse): number =>
 export function courseHalfWidth(z: number, side: number, c: Course<"SG" | "SL" | "GS" | "DH">): number {
   return halfWidthAt(c.corridor, z, side, c.width / 2);
 }
-/** Lateral (x) offset of a net from the centre at station z. The corridor is
- * measured perpendicular to the piste, so a traverse widens it in x. */
+/** The piste axis polyline of a course (cached per centre-line source:
+ * the loaded measured terrain, or the discipline's schematic line). */
+const axes = new WeakMap<object, Map<number, PisteAxis>>();
+const schematicAxisKeys: Record<string, object> = {};
+export function courseAxis(c: AnyCourse): PisteAxis {
+  const key = measuredTerrain(c) ?? (schematicAxisKeys[c.id] ??= {});
+  let byLength = axes.get(key);
+  if (!byLength) axes.set(key, byLength = new Map());
+  let axis = byLength.get(c.length);
+  if (!axis) byLength.set(c.length, axis = pisteAxis(z => courseCenterX(z, c), -200, c.length + 200, 1));
+  return axis;
+}
+/** Lateral (x) offset of a net from the centre at station z: where the row
+ * of constant z meets it (see corridor-geometry.ts). */
 export function courseNetX(z: number, side: number, c: Course<"SG" | "SL" | "GS" | "DH">): number {
   if (!c.corridor) return c.width / 2;
-  const m = (courseCenterX(z + 1, c) - courseCenterX(z - 1, c)) / 2;
-  return courseHalfWidth(z, side, c) * Math.hypot(1, m);
+  return corridorNetX(courseAxis(c), c.corridor, c.width / 2, courseCenterX(z, c), z, side);
 }
-/** Perpendicular distance outside (+) or inside (-) the safety nets. */
+/** Perpendicular distance outside (+) or inside (-) the safety nets: the
+ * true distance to the piste axis minus the corridor half-width. */
 export function courseEdgeDistance(x: number, z: number, c: Course<"SG" | "SL" | "GS" | "DH">): number {
-  const local = x - courseCenterX(z, c);
-  if (!c.corridor) return Math.abs(local) - c.width / 2;
-  const m = (courseCenterX(z + 1, c) - courseCenterX(z - 1, c)) / 2;
-  return Math.abs(local) / Math.hypot(1, m) - courseHalfWidth(z, local, c);
+  return courseNet(x, z, c).edge;
+}
+/** The nets near (x, z): distance outside (+) or inside (-), the outward
+ * unit normal and the side (-1: towards -x). Physics and rendering use it. */
+export function courseNet(x: number, z: number, c: Course<"SG" | "SL" | "GS" | "DH">) {
+  if (!c.corridor) {
+    // Unmeasured courses (schematic Super-G, placeholders) keep their nets
+    // at width / 2 across x from the centre line, as before.
+    const local = x - courseCenterX(z, c), side = Math.sign(local) || 1;
+    const slope = courseCenterX(z + .5, c) - courseCenterX(z - .5, c), scale = 1 / Math.hypot(1, slope);
+    return { edge: Math.abs(local) - c.width / 2, side, nx: side * scale, nz: -side * slope * scale };
+  }
+  const { edge, frame, side } = corridorEdge(courseAxis(c), c.corridor, c.width / 2, x, z);
+  return { edge, side, nx: frame.nx, nz: frame.nz };
 }
 
 /** Race skis. FIS minimum radii (Alpine equipment rules, men): SL 1.65 m
@@ -132,7 +156,7 @@ export async function configureMeasuredCourse(base: URL, discipline: Discipline)
   // Nets follow the measured forest edges (ESA WorldCover); width is the maximum.
   c.width=2*CORRIDOR_LIMITS.max;
   c.corridor=measuredCorridor(terrain,surroundings);
-  c.gates=buildGateSet(terrain,c.corridor,GATE_SETS[discipline]);
+  c.gates=setCourse(terrain,c.corridor,GATE_SETS[discipline]);
   // The start house faces the measured piste, not the start-finish chord.
   registerStartHouse(c.id);
   setStartHeading(c.id,terrain.startHeading);

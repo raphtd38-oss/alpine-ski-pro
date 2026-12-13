@@ -105,23 +105,30 @@ describe("Native Veneto geometry",()=>{
     const gates=buildCortinaSuperG(terrain);
     expect(gates).toHaveLength(CORTINA_SG_SET.gates);
     expect(gates.filter(g=>g.turning)).toHaveLength(CORTINA_SG_SET.directionChanges);
-    expect(gates[0].turning).toBe(false);expect(gates.at(-1)!.turning).toBe(false);
+    // The first gate leaves the start straight. (Until the PR 97 review the
+    // set came from an equal-time builder: last gate gliding too, turning
+    // gates alternating by id parity around the glide line, every interval
+    // within half to twice the mean. The review asked for a World Cup
+    // setter instead: gates are not spaced evenly, a delayed gate keeps the
+    // turn direction, so those three checks are replaced by the FIS rules.)
+    expect(gates[0].turning).toBe(false);
     expect(gates.every(g=>g.width>=6&&g.width<=8&&Number.isFinite(g.heading))).toBe(true);
     expect(gates.every((g,i)=>!i||g.z>gates[i-1].z)).toBe(true);
-    expect(gateSpacing(gates).slice(1).every(g=>g.turningPoleDistanceM!>=25)).toBe(true);
-    // Turning gates alternate around the glide line: even ids on -x, odd on +x.
-    const line=glideLine(terrain);
-    for(const g of gates.filter(g=>g.turning)){
-      const offset=g.x-line(g.z);
-      expect(Math.sign(offset)).toBe(g.id%2===0?-1:1);
-      expect(Math.abs(offset)).toBeGreaterThanOrEqual(2-1e-9);
-      expect(Math.abs(offset)).toBeLessThanOrEqual(CORTINA_SG_SET.maxAmplitudeM*1.5);
+    // ICR 1001.3.4 and 1003.1.1: 25 m between turning poles, 15 m before a delayed gate.
+    expect(gateSpacing(gates).slice(1).every((g,i)=>g.turningPoleDistanceM!>=(gates[i+1].combination?.kind==="delay"?15:25))).toBe(true);
+    // Turning gates alternate their turning pole: a direction change at each one.
+    const turns=gates.filter(g=>g.turning);
+    for(let i=1;i<turns.length;i++){
+      const between=gates.slice(gates.indexOf(turns[i-1])+1,gates.indexOf(turns[i]));
+      const sideOf=(g:typeof gates[number])=>{const p=gateWorld(g,(g.turnSide??1)*g.width/2,0),q=gateWorld(g,-(g.turnSide??1)*g.width/2,0);return Math.sign(p.x-q.x);};
+      if(!between.some(g=>g.combination?.kind==="delay"))expect(sideOf(turns[i]),`gates ${turns[i-1].id + 1}-${turns[i].id + 1}`).toBe(-sideOf(turns[i-1]));
     }
-    // Equal time spacing: no interval shorter than half or longer than twice the mean.
-    const gaps=gates.slice(1).map((g,i)=>Math.hypot(g.x-gates[i].x,g.z-gates[i].z));
+    // ICR 1003.1.2: a variety of long and medium turns, not an even rhythm.
+    const gaps=gateSpacing(gates).slice(1).map(g=>g.turningPoleDistanceM!);
     const mean=gaps.reduce((a,b)=>a+b,0)/gaps.length;
-    expect(Math.min(...gaps)).toBeGreaterThan(mean/2);
-    expect(Math.max(...gaps)).toBeLessThan(mean*2);
+    const sd=Math.sqrt(gaps.reduce((a,b)=>a+(b-mean)**2,0)/gaps.length);
+    expect(sd/mean).toBeGreaterThan(.1);
+    expect(Math.max(...gaps)).toBeLessThan(mean*3);
   });
   it("keeps every gate inside a measured corridor",()=>{
     const terrain={finishZ:1754,center:(z:number)=>35*Math.sin(z/1754*2*Math.PI),height:(x:number,z:number)=>-z*.36+x*.04};

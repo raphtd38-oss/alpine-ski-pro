@@ -1,4 +1,5 @@
 import { gateWorld } from "../game/gate-frame";
+import { PANEL_OUTER_POLE_Z_M, PANEL_POLE_SPACING_M } from "../game/gate-geometry";
 import * as pc from "playcanvas";
 import type { Course, Gate, Quality } from "../game/types";
 import type { PoleState } from "../game/poles";
@@ -21,8 +22,8 @@ import { shape } from "./geometry";
 const POLE_LENGTH = 1.98;
 const FLAG_BOTTOM = 1.13 / POLE_LENGTH;
 const FLAG_TOP = 1.76 / POLE_LENGTH;
-const PARTNER_DISTANCE = 1.03;
-const EXTRA_PANEL_Z = -0.08;
+const PARTNER_DISTANCE = PANEL_POLE_SPACING_M;
+const EXTRA_PANEL_Z = PANEL_OUTER_POLE_Z_M;
 const MAX_RENDER_DISTANCE = 190;
 const GATE_DRAW_RANGE: Record<Quality, number> = { low: 240, medium: 350, high: 500, ultra: 650 };
 const TWO_PI = Math.PI * 2;

@@ -1,11 +1,11 @@
 import { finishGeometry, beamY } from "../game/finish-timing";
-import { speedCourseDye, blueDyeAlpha } from "./fis-blue-dye";
+import { courseDye, dyeMesh, blueDyeAlpha } from "./fis-blue-dye";
 import { appendAlpineTree, appendSnowSpruce, appendNaturalConifer } from "./alpine-tree-geometry";
 import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
 import { AlpineAssets } from "./alpine-assets";
-import { terrainHeight, courseCenterX, courseEdgeDistance, courseHalfWidth } from "../game/course";
+import { terrainHeight, courseCenterX, courseEdgeDistance, courseHalfWidth, courseNetX } from "../game/course";
 import { activeCortinaSurroundings } from "../game/cortina-surroundings";
 import { buildCortinaRelief, reliefAlbedo, reliefBareness } from "./cortina-relief";
 import { activeFarRelief } from "./far-relief";
@@ -965,26 +965,13 @@ export class World {
    * All triangles are combined into one mesh / one dye material. */
   superGBlueDye() {
     this.blueBorderDye = true;
-    const p:number[]=[], indices:number[]=[], uv:number[]=[], rgba:number[]=[];
-    const strokes=speedCourseDye(this.course,
-      (x,z)=>terrainHeight(x,z,this.course),z=>courseCenterX(z,this.course));
-    for(const stroke of strokes){
-      const base=p.length/3,points=stroke.points;
-      let distance=0;
-      for(let j=0;j<points.length;j++){
-        const a=points[Math.max(0,j-1)],b=points[Math.min(points.length-1,j+1)],c=points[j];
-        const dx=b.x-a.x,dz=b.z-a.z,length=Math.max(.001,Math.hypot(dx,dz));
-        if(j)distance+=Math.hypot(c.x-a.x,c.z-a.z);
-        const fade=Math.min(1,(j+1)/4,(points.length-j)/4);
-        for(const side of [-1,1]){
-          const x=c.x+side*dz/length*c.width/2,z=c.z-side*dx/length*c.width/2;
-          p.push(x,terrainHeight(x,z,this.course)+(activeVenetoTerrain()?.032:.064),z);
-          uv.push(side<0?0:1,distance/1.6);
-          rgba.push(1,1,1,fade);
-        }
-        if(j<points.length-1){const n=base+j*2;indices.push(n,n+2,n+1,n+1,n+2,n+3);}
-      }
-    }
+    const ground=(x:number,z:number)=>terrainHeight(x,z,this.course);
+    const strokes=courseDye(this.course,ground,(x,z)=>courseEdgeDistance(x,z,this.course));
+    // Draped on the same triangles as the physics and the terrain mesh.
+    const measured=activeVenetoTerrain();
+    const {positions:p,indices,uvs:uv,colors:rgba}=dyeMesh(strokes,ground,
+      measured?measured.creaseFields():[]);
+    if(!indices.length)return;
     const source=document.createElement("canvas");
     source.width=128;source.height=256;
     const ctx=source.getContext("2d")!,img=ctx.createImageData(128,256);
@@ -1009,6 +996,8 @@ export class World {
     mat.opacityMap=texture;mat.opacityMapChannel="a";
     mat.opacityVertexColor=true;mat.opacityVertexColorChannel="a";
     mat.blendType=pc.BLEND_NORMAL;mat.depthWrite=false;mat.cull=pc.CULLFACE_NONE;
+    // Coplanar with the snow: a depth offset instead of a visible gap.
+    mat.depthBias=-2;mat.slopeDepthBias=-2;
     mat.opacity=.86;mat.update();
     const mesh=meshEntity(this.app.graphicsDevice,this.root,
       "FIS inspired sprayed blue piste edges gate approaches and jump lines",p,indices,mat,rgba,uv);
@@ -1138,20 +1127,20 @@ export class World {
       idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
     };
     const segment=measured?2:6;
+    // The nets stand where the physics and the course setter put them
+    // (courseNetX: the measured corridor, perpendicular to the axis).
+    const netX = (z: number, side: number) => courseCenterX(z, this.course) + side * courseNetX(z, side, this.course);
     for (const side of [-1, 1]) {
       for (let z = 0; z < this.course.length + 30; z += segment) {
-        const x = courseCenterX(z, this.course) +
-          side * this.course.width / 2;
-        const nextX = courseCenterX(z + segment, this.course) +
-          side * this.course.width / 2;
+        const x = netX(z, side);
+        const nextX = netX(z + segment, side);
         const a = terrainHeight(x, z, this.course);
         const b = terrainHeight(nextX, z + segment, this.course);
         for (let y = 0.25; y <= 1.25; y += measured ? .125 : .25)
           quad([x, a + y, z], [nextX, b + y, z + segment], measured ? .045 : .025);
         // Flexible safety net strands trace the serpentine piste, not x=const.
         for (let dz = 0; dz < segment; dz += measured ? 0.5 : 0.75) {
-          const xx = courseCenterX(z + dz, this.course) +
-            side * this.course.width / 2;
+          const xx = netX(z + dz, side);
           const y = terrainHeight(xx, z + dz, this.course);
           const n = p.length / 3;
           p.push(xx, y + 0.2, z + dz,
