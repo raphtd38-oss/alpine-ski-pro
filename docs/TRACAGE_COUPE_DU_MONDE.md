@@ -111,6 +111,39 @@ tient le skieur simulé.
 - Le pilote de test (`race-line-driver.ts`) suit cette ligne. Il dispose des quatre
   commandes d'un joueur, sans téléportation ni assistance.
 
+#### Robustesse du pilote
+
+La CI navigateur a montré que le 43/43 du SG en test unitaire était un cas isolé. Dans le
+jeu, avec les mêmes règles mais des arrondis différents, le pilote de référence manquait la
+porte 28 de 14 m.
+
+- **Mesure** (`diag/robust.test.ts`, non versionné). Le départ est décalé de 0 à 10 cm
+  latéralement (20 valeurs, de 10⁻¹² m à 10 cm), et le SG est couru avec les trois styles.
+  - Ancien tracé (`2f247ed`) et ancien pilote : 43/43 à chaque fois.
+  - Nouveau tracé, pilote de `ed13914` : **5 descentes propres sur 30** (10 décalages). Un
+    décalage de 10⁻⁹ m suffisait à faire manquer une porte.
+- **Cause.** Le pilote basculait de plein braquage à gauche à plein braquage à droite tous
+  les 5 m environ. Les carres mettent quelques dixièmes de seconde à changer de côté, et le
+  pilote corrigeait l'écart du moment au lieu de l'écart à venir. Il s'écartait jusqu'à
+  2,7 m de la ligne, alors que la ligne passe à 2 m du piquet de virage : au moindre écart,
+  il touchait la banderole de la porte 3 à 92 km/h.
+- **Correction (pilote seulement ; physique et tracé inchangés).**
+  - Le pilote corrige l'écart qu'il aura dans 0,35 s à son cap actuel
+    (`LATERAL_PREVIEW_S`).
+  - La constante de temps de la correction de cap passe de 0,45 à 0,75 s par m/s
+    (`HEADING_TIME`).
+  - Le garde-fou de porte de l'ancien pilote (`guardGateSteer`) est rétabli. Il ne fait que
+    ramener le braquage quand la trajectoire sortirait de l'ouverture de la porte.
+- **Résultat : 56 descentes propres sur 60** (20 décalages × 3 styles) ; référence en
+  102,2–102,9 s.
+  - Restent : 1 porte manquée en 29 ou 30 (référence, prudent), et 2 fautes au départ
+    (portes 4–5) pour le style rapide.
+  - Planifier plus lentement (`TURN_MARGIN` 0,64 ou 0,68) donne 50/60 : plus de chutes à la
+    réception de la compression des portes 27–28. Cette chute dépend du critère de chute à
+    la réception, pas de la vitesse seule (limite de la physique, jalons 3 et 5).
+- **Autres disciplines, même pilote :** SL 39 → 43/64 portes à 7 m/s, 35 → 41/64 à 8 m/s ;
+  DH 5 → 26/27 ; GS inchangé (3/53).
+
 ### 3. Une seule géométrie de filets (`src/game/corridor-geometry.ts`, nouveau)
 
 Deux défauts trouvés pendant l'audit :
@@ -171,7 +204,7 @@ moins la demi-largeur lue à la station du point le plus proche. Elle est utilis
   - La peinture est donc exactement 8 mm au-dessus de la neige : ni flottement ni trou.
   - Un biais de profondeur évite le scintillement.
 
-Nombre de traits : SG 86 marques de piquet, 39 lignes intérieures, 3 liaisons, 12
+Nombre de traits : SG 86 marques de piquet, 39 lignes intérieures, 3 liaisons, 11
 transversales ; DH 54, 23, 3 et 14 ; GS 106 marques ; SL 128.
 
 ### 5. Audit et export par porte
@@ -209,7 +242,9 @@ transversales ; DH 54, 23, 3 et 14 ; GS 106 marques ; SL 128.
 ### Lancés pour cette reprise
 
 - **Unitaires** (`npx vitest run --exclude 'tests/browser/**' --exclude 'diag/**'`) :
-  **312/319**. Les 7 échecs sont décrits dans la section suivante.
+  **321/327** après la correction du pilote (320/327 en CI sur `ed13914`, avant cette
+  correction). Les 6 échecs sont les descentes pilotées SL, GS et DH de la section
+  suivante ; le SG passe avec ses trois styles.
 - **`tests/trace-fis.test.ts`** (nouveau, 37/37). C'est un audit ICR indépendant du
   traceur : les limites sont saisies depuis l'ICR et non lues dans les paramètres. Il porte
   sur les piquets dessinés (`gate-geometry.ts`), le juge (`gate-frame.ts`), la simulation des
@@ -246,7 +281,7 @@ Aucun test n'a été désactivé ni marqué « échec attendu ».
 
 ## Limites de la physique (à corriger au jalon 3, sans toucher au tracé)
 
-Les 7 tests unitaires en échec sont des descentes pilotées. Le pilote tourne au maximum de
+Les 6 tests unitaires en échec sont des descentes pilotées (SL, GS, DH). Le pilote tourne au maximum de
 ce que la physique donne ; c'est la capacité de virage du skieur simulé qui manque.
 
 Accélération latérale à fond de braquage, mesurée à vitesse constante (table
@@ -260,21 +295,20 @@ En Coupe du monde, ces virages se font à 2 à 3 g.
 
 | Test | Où il échoue | Demandé par le tracé | Ce que donne la physique |
 |---|---|---|---|
-| SL plafonné à 7 m/s | 39/64 ; les portes 4–6, puis les épingles, sont manquées de 0,1 à 0,5 m côté piquet | R 4,3–5,8 m (Reid 2020 : 4–5 m) | R min ≈ 12 m à 7 m/s (≈ 0,4 g) |
-| SL plafonné à 8 m/s | 35/64 | idem | idem |
+| SL plafonné à 7 m/s | 43/64 ; les épingles et les portes serrées sont manquées de 0,1 à 0,5 m côté piquet | R 4,3–5,8 m (Reid 2020 : 4–5 m) | R min ≈ 12 m à 7 m/s (≈ 0,4 g) |
+| SL plafonné à 8 m/s | 41/64 | idem | idem |
 | GS libre et plafonné à 18 m/s | 3/53 ; porte 4 manquée à 66 km/h, puis chute sur banderole | R 14,4 m à 66 km/h, soit 2,3 g | ≈ 1,1–1,2 g, R min ≈ 30 m |
-| DH plafonné à 20 et 22 m/s | 5/27, course non terminée | R 32 m à la porte 5, vers 100 km/h | ≈ 1 g |
-| SG, trois styles | référence 43/43 en 102,5 s ; prudent 43/43 en 104,5 s ; **rapide : chute après la porte 27** | passage d'une compression à 79 km/h | le style rapide force la position de recherche de vitesse ; il dérape (0,48) au choc de la compression et le critère de chute à la réception se déclenche (limite déjà notée en DH, jalons 3 et 5) |
+| DH plafonné à 20 et 22 m/s | 26/27 ; le virage de la porte 5 n'est pas tenu, le skieur s'arrête contre le filet, repart et manque la porte 6 | R 32 m à la porte 5 | ≈ 1 g |
+| SG, trois styles | **passe** : référence 43/43 en 102,5 s, prudent et rapide 43/43 | — | sur 60 départs décalés, 4 fautes : portes 29–30, et départ du style rapide (voir « Robustesse du pilote ») |
 
-Avant les derniers réglages du traceur, le même style manquait les portes 30–32 à 77 km/h
-(R 42 m, 1,1 g demandé pour ≈ 1,15 g disponible) : il est à la limite de la physique, et
-son point de rupture change au moindre déplacement de porte.
+La compression des portes 27–28 du SG reste le point faible : une réception en dérapage
+y déclenche le critère de chute (limite déjà notée en DH, jalons 3 et 5).
 
 Le temps de référence SG (102,5 s contre 83,4 s en réel) vient de la limite de virage : le
 pilote ralentit avant chaque virage que la physique ne tiendrait pas plus vite.
 
-Le test navigateur `veneto-lidar.spec.ts` fait courir les mêmes trois styles ; il échoue sur le
-même style rapide.
+Le test navigateur `veneto-lidar.spec.ts` fait courir les mêmes trois styles dans le jeu :
+résultat dans la description de la PR.
 
 ## Suppressions (signalées)
 

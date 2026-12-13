@@ -70,8 +70,14 @@ const BRAKE_DECEL = 3;
 const PREVIEW_S = .35;
 /** Heading correction per metre off the line, scaled by speed (1/m·m/s). */
 const LINE_GAIN = 3;
-/** Heading error gain and its time constant (s per m/s of speed). */
-const HEADING_GAIN = 1.6, HEADING_TIME = .45;
+/** Heading error gain and its time constant (s per m/s of speed). The
+ * edges take a few tenths of a second to change sides: a shorter constant
+ * made the racer swing from full steer to full steer across the line
+ * (docs/TRACAGE_COUPE_DU_MONDE.md, « Robustesse du pilote »). */
+const HEADING_GAIN = 1.6, HEADING_TIME = .75;
+/** The racer corrects the gap to the line it will have after this time
+ * at its present heading, not the gap it has now (s). */
+const LATERAL_PREVIEW_S = .35;
 /** Speed margins (m/s): tuck below the planned speed, brake above it (only
  * while not at full steer: braking skids the skis and spends grip). */
 const TUCK_MARGIN = 1, BRAKE_MARGIN = .3, BRAKE_MAX_STEER = .85;
@@ -117,13 +123,17 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   let feedForward = 0;
   for (let k = 1; k <= 4; k++) feedForward += sampleAt(line, here.s + lead * k / 4).curvature / 4;
   const ahead = sampleAt(line, here.s + lead);
-  // Signed distance to the line, positive on its +x side when heading downhill.
-  const lateral = (s.x - here.x) * Math.cos(here.heading) - (s.z - here.z) * Math.sin(here.heading);
+  // Signed distance to the line, positive on its +x side when heading
+  // downhill, a short time ahead at the present heading.
+  const lateral = (s.x - here.x) * Math.cos(here.heading) - (s.z - here.z) * Math.sin(here.heading)
+    + LATERAL_PREVIEW_S * v * Math.sin(psi - here.heading);
   const goal = ahead.heading - Math.atan(LINE_GAIN * lateral / Math.max(4, v));
   const error = Math.atan2(Math.sin(goal - psi), Math.cos(goal - psi));
   const curvature = feedForward + HEADING_GAIN * error / Math.max(3, v * HEADING_TIME);
   const full = fullSteerAccel(v) / Math.max(9, v * v);
-  const steer = clamp(curvature / full, -.97, .97);
+  // Same gate guard as the earlier driver: it only unwinds a steer that
+  // would carry the skier out of the opening of the next gate.
+  const steer = guardGateSteer(clamp(curvature / full, -.97, .97), course.gates[nextGate], s);
   const allowed = plannedSpeed(course, s);
   return { steer, push: v < 4.5, tuck: v < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
     brake: v > allowed + BRAKE_MARGIN && Math.abs(steer) < BRAKE_MAX_STEER, jump: false };
