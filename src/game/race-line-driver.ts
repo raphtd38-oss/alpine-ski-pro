@@ -1,5 +1,5 @@
 import { guardGateSteer } from "./gate-steer-guard";
-import { EQUIPMENT, gradient } from "./course";
+import { EQUIPMENT, gradient, terrainHeight } from "./course";
 import { DISCIPLINE_PHYSICS } from "./discipline-physics";
 import { gateLocal } from "./gate-frame";
 import { measuredRacingLine, measuredRacingTargets, raceSpline } from "./race-spline";
@@ -161,6 +161,52 @@ export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx
   return allowed;
 }
 
+/** Preview a possible loss of snow contact from the actual terrain. A
+ * tangent ballistic path is sampled ahead of the skier, including slopes
+ * that steepen rather than only local curvature. This is a conservative
+ * warning for the inspector pilot, not a change to the contact solver. */
+export function flightPreview(
+  height: (x: number, z: number) => number,
+  s: Pick<SkierState, "x" | "z" | "vx" | "vz">,
+): { takeoff: number; duration: number } | undefined {
+  const v = Math.hypot(s.vx, s.vz);
+  if (v < 10) return undefined;
+  const h = (t: number) => height(s.x + s.vx * t, s.z + s.vz * t);
+  // Start candidates before the crest; a tangent estimated over 0.12 s
+  // smooths the triangle boundaries of the measured height field.
+  for (let t = 0; t <= .9 + 1e-8; t += .15) {
+    const y = h(t), vy = (y - h(t - .12)) / .12;
+    let duration = 0;
+    for (let dt = .12; dt <= 1.8 + 1e-8; dt += .12) {
+      const clearance = y + vy * dt - 4.905 * dt * dt - h(t + dt);
+      if (clearance <= .08) break;
+      duration = dt;
+    }
+    if (duration >= .36) return { takeoff: t, duration };
+  }
+  return undefined;
+}
+
+/** Predict the gate-plane intersection of a ballistic horizontal track.
+ * A skier can steer before takeoff but cannot redirect momentum in flight.
+ * Use the real opening, with no modification to collision or race scoring. */
+function flightGateHeading(s: SkierState, gate: Gate, target: Point, psi: number,
+  flight: {takeoff:number; duration:number}): number | undefined {
+  if (gate.heading === undefined || gate.vertical) return undefined;
+  const p = gateLocal(gate,s);
+  const ahead = gateLocal(gate,{x:s.x+s.vx,z:s.z+s.vz});
+  const normalSpeed = ahead.z-p.z;
+  if (p.z >= 0 || normalSpeed <= 1) return undefined;
+  const t = -p.z/normalSpeed;
+  if (t < Math.max(.18, flight.takeoff-.15) || t > flight.takeoff+flight.duration+.35) return undefined;
+  const predicted = p.x+(ahead.x-p.x)*t;
+  if (Math.abs(predicted) <= gate.width*.30) return undefined;
+  // Aim for the existing racing point rather than the centre of an
+  // arbitrary gate. The angular difference is wrapped across +/- pi.
+  const goal = Math.atan2(target.x-s.x,target.z-s.z);
+  return Math.atan2(Math.sin(goal-psi),Math.cos(goal-psi));
+}
+
 /** Test skier, explicitly enabled in the inspector. It has the same four
  * inputs as a player: it reads the racing line ahead (curvature over its
  * steering response time), corrects its heading towards the line, and
@@ -195,13 +241,56 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   // The steer that holds this curvature at this speed, read from the
   // athlete's measured steady-turn response (not a straight line: the
   // edge grips more than in proportion near full steer).
-  const lateralWanted = Math.max(9, v * v) * curvature;
+  let lateralWanted = Math.max(9, v * v) * curvature;
+  // Technical disciplines use a short-horizon gate-plane guard in addition
+  // to the line follower. Single-pole slalom has no outside limit: only
+  // constrain the prediction when it threatens the actual turning pole.
+  const gate = course.gates[nextGate];
+  if ((course.id === "SL" || course.id === "GS") && gate && !gate.vertical && s.height <= .005) {
+    const p = gateLocal(gate,s), q = gateLocal(gate,{x:s.x+s.vx,z:s.z+s.vz});
+    const normal = q.z-p.z;
+    if (p.z < 0 && normal > 1) {
+      const t = -p.z/normal, projected = p.x+(q.x-p.x)*t;
+      const side = gate.turnSide ?? (gate.id%2===0?1:-1);
+      const threatened = gate.singlePole ? side*projected > gate.width*.35 : Math.abs(projected)>gate.width*.35;
+      if (threatened && t < 2.2 && t > .18) {
+        // Convert snow-normal acceleration to the gate's lateral axis.
+        const projection = Math.cos(psi-(gate.heading??0));
+        if (projection > .35) {
+          const bound = gate.width*.30;
+          const destination = gate.singlePole ? side*Math.min(side*projected,bound) : clamp(projected,-bound,bound);
+          const correction = 2*(destination-projected)/(Math.max(.45,t)**2*projection);
+          const weight = clamp((2.2-t)/.8,0,1);
+          // Keep the existing turn when it already corrects the risk.
+          if (correction*lateralWanted <= 0 || Math.abs(correction)>Math.abs(lateralWanted))
+            lateralWanted += (correction-lateralWanted)*weight;
+        }
+      }
+    }
+  }
+  const flight = (course.id === "GS" || course.id === "DH") && gate && s.height <= .02
+    ? flightPreview((x,z)=>terrainHeight(x,z,course),s) : undefined;
+  let flightError: number | undefined;
+  if (flight && gate) {
+    const target = measuredRacingTargets(course.gates,course.length)[nextGate+1] ?? gate;
+    flightError = flightGateHeading(s,gate,target,psi,flight);
+    if (flightError !== undefined) {
+      // Correct launch heading while the skis still have snow contact.
+      const turnTime = Math.max(.30,flight.takeoff);
+      const demand = v*flightError/turnTime;
+      lateralWanted = clamp(demand,-fullSteerAcceleration(course.id,v),fullSteerAcceleration(course.id,v));
+    }
+  }
   const wanted = steerForAcceleration(course.id, v, lateralWanted);
   // A bend tighter than the carved arc holds is skidded: the racer brakes
   // while steering, which pivots the skis (src/game/athlete/dynamics.ts).
-  const allowed = plannedSpeed(course, s);
+  let allowed = plannedSpeed(course, s);
+  if (flightError !== undefined && flight && flight.takeoff > .3 && Math.abs(flightError) > .10) {
+    // Give the approach time to align, but do not cap a correctly aimed jump.
+    allowed = Math.min(allowed, Math.max(10, v - 1.2));
+  }
   const skid = Math.abs(lateralWanted) > PIVOT_DEMAND * fullSteerAcceleration(course.id, v) && v > PIVOT_MIN_SPEED
-    && v < pivotEnvelope(course.id).top && v > PIVOT_SPEED_SHARE * allowed;
+    && v < pivotEnvelope(course.id).top && (course.id === "SL" || course.id === "GS" || v > PIVOT_SPEED_SHARE * allowed);
   // Same gate guard as the earlier driver: it only unwinds a steer that
   // would carry the skier out of the opening of the next gate.
   const raw = clamp(skid ? pivotSteer(course.id, v, lateralWanted) : wanted, -.97, .97);
