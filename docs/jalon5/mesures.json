@@ -1,0 +1,449 @@
+{
+ "note": "Jalon 5. Banc tests/diag-collisions.test.ts (DIAG=1 FALL_SECONDS=60) sur la base 0ef9d31 et sur la branche ; audit tests/browser (auditCrash, 30 s, un échantillon sur 3 pas). before = 0ef9d31 (jalon 4).",
+ "sweepLegend": "Passage droit à côté du piquet intérieur d une porte de SG isolée. Colonnes : distance centre des fixations → piquet (m), positive vers l intérieur de la porte ; écartement des pieds ±0,192 m. l = contact léger puis % de vitesse perdue ; X = chute (cause).",
+ "sweep": {
+  "before": [
+   {
+    "0": "l0.1",
+    "v": "12",
+    "-0.9": "X:banner",
+    "-0.6": "X:banner",
+    "-0.4": "X:banner",
+    "-0.25": "l6.2",
+    "-0.15": "l6.1",
+    "-0.05": "l0.1",
+    "0.05": "l0.1",
+    "0.15": "l0.1",
+    "0.25": "l0.1",
+    "0.4": "l0.1",
+    "0.6": "l0.1",
+    "0.9": ""
+   },
+   {
+    "0": "l0.1",
+    "v": "18",
+    "-0.9": "X:banner",
+    "-0.6": "X:banner",
+    "-0.4": "X:banner",
+    "-0.25": "l6.2",
+    "-0.15": "l6.1",
+    "-0.05": "l6.1",
+    "0.05": "l0.1",
+    "0.15": "l0.1",
+    "0.25": "l0.1",
+    "0.4": "l0.1",
+    "0.6": "l0.1",
+    "0.9": ""
+   },
+   {
+    "0": "X:pole",
+    "v": "24",
+    "-0.9": "X:banner",
+    "-0.6": "X:banner",
+    "-0.4": "X:banner",
+    "-0.25": "l6.2",
+    "-0.15": "l6.1",
+    "-0.05": "l6.1",
+    "0.05": "X:pole",
+    "0.15": "l0.1",
+    "0.25": "l0.1",
+    "0.4": "l0.1",
+    "0.6": "l0.1",
+    "0.9": ""
+   },
+   {
+    "0": "X:pole",
+    "v": "30",
+    "-0.9": "X:banner",
+    "-0.6": "X:banner",
+    "-0.4": "X:banner",
+    "-0.25": "X:banner",
+    "-0.15": "l6.1",
+    "-0.05": "X:pole",
+    "0.05": "X:pole",
+    "0.15": "l0.1",
+    "0.25": "l0.1",
+    "0.4": "l0.1",
+    "0.6": "l0.1",
+    "0.9": ""
+   }
+  ],
+  "after": [
+   {
+    "0": "X:pole",
+    "v": "12",
+    "-0.9": "X:banner",
+    "-0.6": "X:banner",
+    "-0.4": "X:banner",
+    "-0.25": "l6.2",
+    "-0.15": "X:pole",
+    "-0.05": "X:pole",
+    "0.05": "X:pole",
+    "0.15": "X:pole",
+    "0.25": "l0.1",
+    "0.4": "l0.1",
+    "0.6": "l0.1",
+    "0.9": ""
+   },
+   {
+    "0": "X:pole",
+    "v": "18",
+    "-0.9": "X:banner",
+    "-0.6": "X:banner",
+    "-0.4": "X:banner",
+    "-0.25": "l6.2",
+    "-0.15": "X:pole",
+    "-0.05": "X:pole",
+    "0.05": "X:pole",
+    "0.15": "X:pole",
+    "0.25": "l0.1",
+    "0.4": "l0.1",
+    "0.6": "l0.1",
+    "0.9": ""
+   },
+   {
+    "0": "X:pole",
+    "v": "24",
+    "-0.9": "X:banner",
+    "-0.6": "X:banner",
+    "-0.4": "X:banner",
+    "-0.25": "l6.2",
+    "-0.15": "X:pole",
+    "-0.05": "X:pole",
+    "0.05": "X:pole",
+    "0.15": "X:pole",
+    "0.25": "l0.1",
+    "0.4": "l0.1",
+    "0.6": "l0.1",
+    "0.9": ""
+   },
+   {
+    "0": "X:pole",
+    "v": "30",
+    "-0.9": "X:banner",
+    "-0.6": "X:banner",
+    "-0.4": "X:banner",
+    "-0.25": "X:banner",
+    "-0.15": "X:pole",
+    "-0.05": "X:pole",
+    "0.05": "X:pole",
+    "0.15": "X:pole",
+    "0.25": "l0.1",
+    "0.4": "l0.1",
+    "0.6": "l0.1",
+    "0.9": ""
+   }
+  ]
+ },
+ "fallsLegend": "Chutes déclenchées sur la descente pilotée du SG de Cortina à 15/35/55/75/90 % du tracé. stop = temps jusqu à crashSettled (fin de course, abandon) ; path = distance glissée jusque-là (m).",
+ "falls": {
+  "before": [
+   {
+    "z": 149,
+    "slopeDeg": 17,
+    "v0": 21.1,
+    "path": 25.2,
+    "straight": 25.2,
+    "stop": 3.5,
+    "vBefore8s": 0,
+    "meanDecel": 6.03
+   },
+   {
+    "z": 479,
+    "slopeDeg": 26.4,
+    "v0": 18.2,
+    "path": 30.8,
+    "straight": 30.8,
+    "stop": 5.58,
+    "vBefore8s": 0,
+    "meanDecel": 3.25
+   },
+   {
+    "z": 814,
+    "slopeDeg": 24.2,
+    "v0": 22.8,
+    "path": 34.8,
+    "straight": 34.4,
+    "stop": 5.38,
+    "vBefore8s": 0,
+    "meanDecel": 4.23
+   },
+   {
+    "z": 1243,
+    "slopeDeg": 9.7,
+    "v0": 18,
+    "path": 19.8,
+    "straight": 19.5,
+    "stop": 3.73,
+    "vBefore8s": 0,
+    "meanDecel": 4.83
+   },
+   {
+    "z": 1551,
+    "slopeDeg": 15.5,
+    "v0": 23.1,
+    "path": 27.8,
+    "straight": 27.6,
+    "stop": 3.83,
+    "vBefore8s": 0,
+    "meanDecel": 6.03
+   }
+  ],
+  "after": [
+   {
+    "z": 149,
+    "slopeDeg": 17,
+    "v0": 21.1,
+    "path": 96,
+    "straight": 95.8,
+    "stop": 10.08,
+    "vBefore8s": 2.98,
+    "meanDecel": 2.09
+   },
+   {
+    "z": 479,
+    "slopeDeg": 26.4,
+    "v0": 18.2,
+    "path": 145.8,
+    "straight": 142.3,
+    "stop": 22.27,
+    "vBefore8s": 5.11,
+    "meanDecel": 0.82
+   },
+   {
+    "z": 814,
+    "slopeDeg": 24.2,
+    "v0": 22.8,
+    "path": 208.2,
+    "straight": 198.9,
+    "stop": 12.67,
+    "vBefore8s": 17.63,
+    "meanDecel": 1.8
+   },
+   {
+    "z": 1243,
+    "slopeDeg": 9.7,
+    "v0": 18,
+    "path": 135.7,
+    "straight": 134.2,
+    "stop": 16.28,
+    "vBefore8s": 8.33,
+    "meanDecel": 1.11
+   },
+   {
+    "z": 1551,
+    "slopeDeg": 15.5,
+    "v0": 23.1,
+    "path": 142.2,
+    "straight": 140.5,
+    "stop": 11.23,
+    "vBefore8s": 9.74,
+    "meanDecel": 2.06
+   }
+  ]
+ },
+ "fallAudit": {
+  "before": {
+   "banner": {
+    "samples": 229,
+    "violations": 400,
+    "endS": 5.5,
+    "snowClearanceM": -0.41,
+    "skiClearanceM": 0.025,
+    "bodyClearanceM": -0.052,
+    "kneeFlexionMaxDeg": 135,
+    "hipAbductionMinDeg": -9.3,
+    "hipRotationDeg": [
+     -34.3,
+     38.1
+    ]
+   },
+   "pole": {
+    "samples": 244,
+    "violations": 400,
+    "endS": 6,
+    "snowClearanceM": -0.522,
+    "skiClearanceM": 0.021,
+    "bodyClearanceM": -0.044,
+    "kneeFlexionMaxDeg": 121.7,
+    "hipAbductionMinDeg": -8.7,
+    "hipRotationDeg": [
+     -33.2,
+     7.2
+    ]
+   },
+   "edge": {
+    "samples": 227,
+    "violations": 400,
+    "endS": 5.5,
+    "snowClearanceM": -0.473,
+    "skiClearanceM": 0.011,
+    "bodyClearanceM": -0.059,
+    "kneeFlexionMaxDeg": 120,
+    "hipAbductionMinDeg": -9.6,
+    "hipRotationDeg": [
+     -23.9,
+     11.9
+    ]
+   },
+   "landing": {
+    "samples": 231,
+    "violations": 400,
+    "endS": 5.5,
+    "snowClearanceM": -0.473,
+    "skiClearanceM": 0.027,
+    "bodyClearanceM": -0.057,
+    "kneeFlexionMaxDeg": 135,
+    "hipAbductionMinDeg": -6.9,
+    "hipRotationDeg": [
+     -43.4,
+     38.5
+    ]
+   },
+   "boundary": {
+    "samples": 236,
+    "violations": 400,
+    "endS": 5.5,
+    "snowClearanceM": -0.474,
+    "skiClearanceM": 0.005,
+    "bodyClearanceM": -0.059,
+    "kneeFlexionMaxDeg": 120.1,
+    "hipAbductionMinDeg": -10,
+    "hipRotationDeg": [
+     -24.3,
+     13.7
+    ]
+   }
+  },
+  "after": {
+   "banner": {
+    "samples": 879,
+    "violations": 0,
+    "endS": 21.5,
+    "snowClearanceM": 0,
+    "skiClearanceM": 0.049,
+    "bodyClearanceM": 0.02,
+    "kneeFlexionMaxDeg": 133.9,
+    "hipAbductionMinDeg": -16.2,
+    "hipRotationDeg": [
+     -34.4,
+     37.1
+    ]
+   },
+   "pole": {
+    "samples": 531,
+    "violations": 0,
+    "endS": 13,
+    "snowClearanceM": 0,
+    "skiClearanceM": 0.051,
+    "bodyClearanceM": 0.014,
+    "kneeFlexionMaxDeg": 133.1,
+    "hipAbductionMinDeg": -18.9,
+    "hipRotationDeg": [
+     -40.9,
+     39.5
+    ]
+   },
+   "edge": {
+    "samples": 697,
+    "violations": 0,
+    "endS": 17,
+    "snowClearanceM": 0,
+    "skiClearanceM": 0.052,
+    "bodyClearanceM": 0.01,
+    "kneeFlexionMaxDeg": 124.9,
+    "hipAbductionMinDeg": -17.3,
+    "hipRotationDeg": [
+     -27.3,
+     12.9
+    ]
+   },
+   "landing": {
+    "samples": 549,
+    "violations": 0,
+    "endS": 13.5,
+    "snowClearanceM": 0,
+    "skiClearanceM": 0.051,
+    "bodyClearanceM": 0.02,
+    "kneeFlexionMaxDeg": 133.9,
+    "hipAbductionMinDeg": -15.8,
+    "hipRotationDeg": [
+     -39.6,
+     37.5
+    ]
+   },
+   "boundary": {
+    "samples": 505,
+    "violations": 0,
+    "endS": 12.5,
+    "snowClearanceM": 0,
+    "skiClearanceM": 0.057,
+    "bodyClearanceM": 0.02,
+    "kneeFlexionMaxDeg": 124.2,
+    "hipAbductionMinDeg": -17.3,
+    "hipRotationDeg": [
+     -36,
+     17.3
+    ]
+   }
+  }
+ },
+ "measuredCourseStraddles": [
+  {
+   "course": "GS",
+   "cap": null,
+   "passed": 4,
+   "gates": 53,
+   "straddles": 1,
+   "first": {
+    "gate": 4,
+    "v": 16.3,
+    "t": 15.59,
+    "crash": "pole",
+    "status": "pending"
+   }
+  },
+  {
+   "course": "GS",
+   "cap": 18,
+   "passed": 4,
+   "gates": 53,
+   "straddles": 1,
+   "first": {
+    "gate": 4,
+    "v": 16.3,
+    "t": 15.59,
+    "crash": "pole",
+    "status": "pending"
+   }
+  },
+  {
+   "course": "SL",
+   "cap": 7,
+   "passed": 55,
+   "gates": 64,
+   "straddles": 11,
+   "first": {
+    "gate": 14,
+    "v": 7,
+    "t": 19.06,
+    "crash": null,
+    "status": "pending"
+   }
+  },
+  {
+   "course": "SL",
+   "cap": 8,
+   "passed": 51,
+   "gates": 64,
+   "straddles": 6,
+   "first": {
+    "gate": 20,
+    "v": 4.4,
+    "t": 28.96,
+    "crash": null,
+    "status": "pending"
+   }
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 import type { AthleteSample } from "./athlete/anatomy";
 import type { Mechanics } from "./athlete/dynamics";
-export type Discipline = "SG";
+import type { MeasuredSite } from "./veneto-terrain";
+export type Discipline = "SG" | "SL" | "GS" | "DH";
 export type Quality = "low" | "medium" | "high" | "ultra";
 export type Weather = "clear" | "overcast" | "snow";
 export type CrashCause = "banner" | "pole" | "edge" | "landing" | "boundary";
@@ -14,17 +15,42 @@ export interface Gate {
   heading?: number; // radians, downhill normal in world X/Z
   turning?: boolean;
   estimated?: boolean;
+  /** Local-X side of the turning pole (see gate-geometry.ts). Absent: by id
+   * parity, as in the older gate sets. */
+  turnSide?: -1 | 1;
+  /** Vertical (closed) gate: the pole-to-pole line runs down the fall line
+   * and the racer crosses it sideways (ICR 803.3). */
+  vertical?: boolean;
+  /** Gate combination this gate belongs to (ICR 801.2.3, 803.2, 1003.1.1). */
+  combination?: { kind: "hairpin" | "vertical" | "delay"; index: number; size: number; position: number };
+  /** Single Pole Slalom (ICR 804): only the turning pole stands. `width` is
+   * then the distance to where the outside pole would be: it keeps the gate
+   * centre and the race line, but nothing is drawn, hit or judged there.
+   * The racer must pass the turning pole on its outside (ICR 804.3). */
+  singlePole?: boolean;
 }
 export interface Course<D extends string = Discipline> {
   id: D;
-  /** Isolated SL terrain profile; SG ignores this optional field. */
+  /** Run number of a two-run race (SL, GS). */
   slalomRun?: 1 | 2;
+  /** Measured terrain of this course. While that site is loaded, the course
+   * is drawn and simulated on it (see configureMeasuredCourse). */
+  site?: MeasuredSite;
   name: string;
   subtitle: string;
   length: number;
   grade: number;
   width: number;
+  /** Measured piste envelope: net distance from the centre line on each side,
+   * sampled every `step` metres of station from `start`. Absent: width/2. */
+  corridor?: CourseCorridor;
   gates: Gate[];
+}
+export interface CourseCorridor {
+  start: number;
+  step: number;
+  left: number[];
+  right: number[];
 }
 export interface Equipment<D extends string = Discipline> {
   id: D;

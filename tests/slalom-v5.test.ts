@@ -1,32 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { buildPlanai, validatePlanai, planaiHeight, PLANAI_LENGTH, SL_EQUIPMENT } from "../src/game/slalom/planai";
+import { EQUIPMENT } from "../src/game/course";
+import type { SlGate } from "../src/game/slalom/types";
 import { SlalomGateJudge, newSlalomPole, poleImpulse, stepSlalomPole, SLALOM_DT } from "../src/game/slalom/gates";
 import { SlalomCompetition } from "../src/game/slalom/competition";
 import { DISCIPLINE_PHYSICS } from "../src/game/discipline-physics";
 
-describe("V5 Planai course data (not a playability certificate)", () => {
-  for (const run of [1,2] as const) {
-    it("validates layout structure for run "+run, () => {
-      const gates = buildPlanai(run);
-      expect(validatePlanai(gates)).toEqual([]);
-      expect(gates).toHaveLength(64);
-      expect(gates.filter(g=>g.figure==="hairpin")).toHaveLength(4);
-      expect(gates.filter(g=>g.figure==="vertical")).toHaveLength(3);
-      expect(gates.filter(g=>!g.changesDirection)).toHaveLength(2);
-      expect(gates[gates.length-1].turning.z).toBeLessThan(PLANAI_LENGTH);
-      expect(planaiHeight(0,0,run)-planaiHeight(0,PLANAI_LENGTH,run)).toBeCloseTo(run===1?214:218,8);
-    });
-  }
-  it("uses independent deterministic layouts and an SL ski profile", () => {
-    expect(buildPlanai(1)).toEqual(buildPlanai(1));
-    expect(buildPlanai(1)).not.toEqual(buildPlanai(2));
-    expect(SL_EQUIPMENT.length).toBe(1.65);
+// The analytic Planai layout (buildPlanai) was removed with the beta slalom
+// scene; the slalom is now set on the measured Planai terrain and checked in
+// tests/measured-courses.test.ts. The ski profile check stays here.
+describe("SL ski profile", () => {
+  it("uses an SL ski and a more responsive edge than SG", () => {
+    expect(EQUIPMENT.SL.length).toBe(1.65);
     expect(DISCIPLINE_PHYSICS.SL.edgeResponse).toBeGreaterThan(DISCIPLINE_PHYSICS.SG.edgeResponse);
     expect(SLALOM_DT).toBe(1/120);
   });
 });
 describe("slalom gate judge", () => {
-  const gate=buildPlanai(1)[0];
+  // First gate of the former Planai layout: turning pole at x 0, 5 m gate.
+  const gate:SlGate={id:0,color:"red",figure:"open",group:0,turning:{x:0,z:20},outside:{x:5,z:20},width:5,changesDirection:false};
   const x=(gate.turning.x+gate.outside.x)/2,z=gate.turning.z;
   const pose=(dz:number, bad=false)=>({
     left:{x:bad?gate.turning.x-.3:x-.15,z:z+dz},

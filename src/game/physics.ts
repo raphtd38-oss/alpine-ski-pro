@@ -6,13 +6,13 @@ import {
   type Course,
   type Equipment,
 } from "./types";
-import { gradient, terrainHeight, courseCenterX } from "./course";
+import { gradient, terrainHeight, courseNet } from "./course";
 import { stepAthlete, stepFallenAthlete } from "./athlete/dynamics";
 import { ATHLETE_MASS } from "./athlete/anatomy";
 import { SKI_SYSTEM_MASS } from "./athlete/ski";
 import { type PhysicsDiscipline } from "./discipline-physics";
-import { beginMajorCrash, secondaryImpact, CRASH_MAX_SECONDS, CRASH_SETTLE_SECONDS } from "./crash";
-import { slideVelocity,netVelocity } from "./crash-slide";
+import { beginMajorCrash, secondaryImpact, CRASH_SETTLE_SECONDS } from "./crash";
+import { slideVelocity,netVelocityAlong } from "./crash-slide";
 import { gateLocal, gateWorld } from "./gate-frame";
 import { BANNER_PANEL_WIDTH_M } from "./banner-contact";
 export const FIXED_DT = 1 / 120;
@@ -93,14 +93,12 @@ export function stepPhysics(
     s.x += s.vx*dt; s.z += s.vz*dt;
     // The racing branch used to bypass ALL safety nets after the first fall.
     // Keep the sliding body within the same curved piste envelope.
-    const centre=courseCenterX(s.z,c),bound=Math.max(.5,c.width/2-.7);
-    if(Math.abs(s.x-centre)>bound){
-      const side=Math.sign(s.x-centre)||1;
-      const slope=(courseCenterX(s.z+.5,c)-courseCenterX(s.z-.5,c));
-      const v=netVelocity(s.vx,s.vz,side,slope);
-      s.x=centre+side*(bound-.025);
+    const net=courseNet(s.x,s.z,c);
+    if(net.edge>-.7){
+      const v=netVelocityAlong(s.vx,s.vz,net.nx,net.nz),back=net.edge+.7+.025;
+      s.x-=net.nx*back;s.z-=net.nz*back;
       s.vx=v.vx;s.vz=v.vz;
-      secondaryImpact(s,side,v.normal/18);
+      secondaryImpact(s,net.side,v.normal/18);
     }
     const barrier=s.crashBarrier;
     if(barrier){
@@ -126,7 +124,6 @@ export function stepPhysics(
     s.heading += s.yawRate*dt;
     s.yawRate *= Math.exp(-2.2*dt);
     stepFallenAthlete(s,c,dt);
-    if (s.gateCrashElapsed >= CRASH_MAX_SECONDS && s.height <= 0) s.vx = s.vz = 0;
     s.slip = Math.hypot(s.vx,s.vz);
     return;
   }
@@ -143,16 +140,15 @@ export function stepPhysics(
 
   // The safety net applies an impact impulse only on entry. Its compliance
   // removes penetration over time even if a test starts across the boundary.
-  const centre = courseCenterX(s.z, c);
-  const side = Math.sign(s.x - centre);
-  const penetration = Math.abs(s.x - centre) - (c.width / 2 - .7);
+  // Same net geometry as the rendered nets and the course setter: the true
+  // distance to the piste axis, pushed back along its outward normal.
+  const net = courseNet(s.x, s.z, c), side = net.side;
+  const penetration = net.edge + .7;
   if (penetration > 0) {
-    const slope = courseCenterX(s.z + .5, c) - courseCenterX(s.z - .5, c);
-    const scale = 1 / Math.hypot(1, slope);
-    const nx = side * scale, nz = -side * slope * scale;
+    const nx = net.nx, nz = net.nz;
     const into = s.vx * nx + s.vz * nz;
     const impulse = Math.max(0, 1.30 * into) + Math.min(20, penetration * 46) * dt;
-    const startGap = side * (entryX - courseCenterX(entryZ, c)) - (c.width / 2 - .7);
+    const startGap = courseNet(entryX, entryZ, c).edge + .7;
     const remaining = dt * clamp(penetration / Math.max(1e-8, penetration - startGap), 0, 1);
     // Finish the fraction AFTER impact at the outgoing velocity.
     s.x -= impulse * nx * remaining;

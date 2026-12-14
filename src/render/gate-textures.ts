@@ -32,7 +32,8 @@ export function gatePoleCanvas(tone: GateColour): HTMLCanvasElement {
 
 export function gateBannerCanvas(tone: GateColour): HTMLCanvasElement {
   // Inspired by the user's photograph: coloured, slightly wrinkled speed-gate fabric.
-  // Red and blue variants share geometry, with white interlocking rings.
+  // Red and blue variants share geometry. The panel carries the game's own
+  // mark (no Olympic rings: a protected emblem, and not used on FIS gates).
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 512;
@@ -71,15 +72,21 @@ export function gateBannerCanvas(tone: GateColour): HTMLCanvasElement {
   ctx.setLineDash([12, 10]);
   ctx.strokeRect(23, 27, 978, 459);
   ctx.setLineDash([]);
-  // Five white overlapping rings, centred on the textile panel.
-  ctx.strokeStyle = "rgba(255,255,255,.98)";
-  ctx.lineWidth = 14;
+  // The game's mountain mark and name, printed white like a sponsor panel.
+  ctx.strokeStyle = "rgba(255,255,255,.97)";
+  ctx.lineWidth = 16;
+  ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  for (const [x, y] of [[340,226],[512,226],[684,226],[426,282],[598,282]]) {
-    ctx.beginPath();
-    ctx.arc(x, y, 80, 0, 2 * Math.PI);
-    ctx.stroke();
-  }
+  ctx.beginPath();
+  ctx.moveTo(178, 318); ctx.lineTo(262, 178); ctx.lineTo(318, 262);
+  ctx.lineTo(352, 214); ctx.lineTo(420, 318);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.97)";
+  ctx.font = "800 104px 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.fillText("ALPINE", 452, 214);
+  ctx.font = "600 74px 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif";
+  ctx.fillText("SKI PRO", 456, 300);
   // Four metal-backed webbing strips to hold the panel to both poles.
   for (const x of [20, 966]) {
     for (const y of [35, 425]) {

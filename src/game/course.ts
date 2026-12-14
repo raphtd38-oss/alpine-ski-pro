@@ -1,23 +1,102 @@
 import type { Course, Discipline, Equipment } from "./types";
-import { planaiCenter, planaiHeight } from "./slalom/planai";
-import { speedCenter, speedHeight } from "./speed/courses";
-import { activeVenetoTerrain, estimatedVenetoGates, loadVenetoTerrain } from "./veneto-terrain";
+import { activeVenetoTerrain, loadVenetoTerrain, MEASURED_SITES, type MeasuredSite, type VenetoTerrain } from "./veneto-terrain";
+import { CORRIDOR_LIMITS, loadCortinaSurroundings, measuredCorridor } from "./cortina-surroundings";
+import { setCourse } from "./course-setter";
+import { halfWidthAt } from "./setter-line";
+import { corridorEdge, corridorNetX, pisteAxis, type PisteAxis } from "./corridor-geometry";
+import { GATE_SETS } from "./measured-gate-sets";
+import { registerStartHouse, setStartHeading } from "./start-gate";
 import {
   CORTINA_2026, SUPER_G_GATE_COUNT, superGRelief, superGCenterX,
   superGGateZ, superGGateCenterX, superGGateWidth, cortinaReferenceElevation,
 } from "./superg";
 
-/** Cortina 2026 inspired course; waypoints are a schematic reconstruction,
- * not surveyed GPS. Gate visuals/physics and blue dye stay unchanged. */
-export const courseCenterX = (z: number, _course: Course<"SG" | "SL" | "GS" | "DH">): number =>
-  _course.id === "SL" ? planaiCenter(z) : _course.id === "GS" || _course.id === "DH" ? speedCenter(_course.id,z) : (activeVenetoTerrain()?.center(z) ?? superGCenterX(z));
+type AnyCourse = Course<"SG" | "SL" | "GS" | "DH">;
+/** Measured site of a course: its own, or Cortina for any Super-G. */
+export const courseSite = (c: AnyCourse): MeasuredSite | undefined =>
+  c.site ?? (c.id === "SG" ? "cortina" : undefined);
+/** The measured terrain this course is drawn and simulated on, if loaded. */
+export const measuredTerrain = (c: AnyCourse): VenetoTerrain | undefined => {
+  const site = courseSite(c);
+  return site ? activeVenetoTerrain(site) : undefined;
+};
 
+/** Centre line. Measured courses follow the OSM piste axis; the unmeasured
+ * Super-G keeps the schematic Cortina reconstruction (not surveyed GPS);
+ * any other unmeasured course is straight. */
+export const courseCenterX = (z: number, c: AnyCourse): number =>
+  measuredTerrain(c)?.center(z) ?? (c.id === "SG" ? superGCenterX(z) : 0);
+
+/** Distance from the centre line to the safety nets on one side (side < 0:
+ * towards -x). Measured courses carry a corridor; others keep width / 2. */
+export function courseHalfWidth(z: number, side: number, c: Course<"SG" | "SL" | "GS" | "DH">): number {
+  return halfWidthAt(c.corridor, z, side, c.width / 2);
+}
+/** The piste axis polyline of a course (cached per centre-line source:
+ * the loaded measured terrain, or the discipline's schematic line). */
+const axes = new WeakMap<object, Map<number, PisteAxis>>();
+const schematicAxisKeys: Record<string, object> = {};
+export function courseAxis(c: AnyCourse): PisteAxis {
+  const key = measuredTerrain(c) ?? (schematicAxisKeys[c.id] ??= {});
+  let byLength = axes.get(key);
+  if (!byLength) axes.set(key, byLength = new Map());
+  let axis = byLength.get(c.length);
+  if (!axis) byLength.set(c.length, axis = pisteAxis(z => courseCenterX(z, c), -200, c.length + 200, 1));
+  return axis;
+}
+/** Lateral (x) offset of a net from the centre at station z: where the row
+ * of constant z meets it (see corridor-geometry.ts). */
+export function courseNetX(z: number, side: number, c: Course<"SG" | "SL" | "GS" | "DH">): number {
+  if (!c.corridor) return c.width / 2;
+  return corridorNetX(courseAxis(c), c.corridor, c.width / 2, courseCenterX(z, c), z, side);
+}
+/** Perpendicular distance outside (+) or inside (-) the safety nets: the
+ * true distance to the piste axis minus the corridor half-width. */
+export function courseEdgeDistance(x: number, z: number, c: Course<"SG" | "SL" | "GS" | "DH">): number {
+  return courseNet(x, z, c).edge;
+}
+/** The nets near (x, z): distance outside (+) or inside (-), the outward
+ * unit normal and the side (-1: towards -x). Physics and rendering use it. */
+export function courseNet(x: number, z: number, c: Course<"SG" | "SL" | "GS" | "DH">) {
+  if (!c.corridor) {
+    // Unmeasured courses (schematic Super-G, placeholders) keep their nets
+    // at width / 2 across x from the centre line, as before.
+    const local = x - courseCenterX(z, c), side = Math.sign(local) || 1;
+    const slope = courseCenterX(z + .5, c) - courseCenterX(z - .5, c), scale = 1 / Math.hypot(1, slope);
+    return { edge: Math.abs(local) - c.width / 2, side, nx: side * scale, nz: -side * slope * scale };
+  }
+  const { edge, frame, side } = corridorEdge(courseAxis(c), c.corridor, c.width / 2, x, z);
+  return { edge, side, nx: frame.nx, nz: frame.nz };
+}
+
+/** Race skis. FIS minimum radii (Alpine equipment rules, men): SL 1.65 m
+ * (no radius rule), GS 30 m, SG 45 m, DH 50 m. */
 export const EQUIPMENT: Record<Discipline, Equipment> = {
   SG: {
     id: "SG", name: "Super-G 212", length: 2.12, radius: 46,
     stiffness: 0.92, grip: 1.07, response: 3.8, stability: 0.94,
   },
+  SL: {
+    id: "SL", name: "Precision 165", length: 1.65, radius: 12.5,
+    stiffness: .78, grip: 1.08, response: 6.8, stability: .78,
+  },
+  GS: {
+    id: "GS", name: "Giant 193", length: 1.93, radius: 30,
+    stiffness: .88, grip: 1.09, response: 5.5, stability: .90,
+  },
+  DH: {
+    id: "DH", name: "Downhill 218", length: 2.18, radius: 50,
+    stiffness: .96, grip: 1.05, response: 3.3, stability: .96,
+  },
 };
+
+/** Placeholder until configureMeasuredCourse has loaded the site: a straight
+ * course of the documented length and drop, with no gates. */
+const unmeasured = (id: "SL" | "GS" | "DH", site: MeasuredSite, name: string, subtitle: string, length: number): Course => ({
+  id, site, name, subtitle, length,
+  grade: (MEASURED_SITES[site].startElevation - MEASURED_SITES[site].finishElevation) / length,
+  width: 2 * CORRIDOR_LIMITS.max, gates: [],
+});
 
 export const COURSES: Record<Discipline, Course> = {
   SG: {
@@ -39,26 +118,59 @@ export const COURSES: Record<Discipline, Course> = {
       };
     }),
   },
+  SL: unmeasured("SL", "planai", "Schladming — Planai",
+    "Slalom · WM-Herrenstrecke · Nightrace", 466),
+  GS: unmeasured("GS", "adelboden", "Adelboden — Chuenisbärgli",
+    "Slalom géant · Weltcup-Piste", 1225),
+  DH: unmeasured("DH", "wengen", "Wengen — Lauberhorn",
+    "Descente · départ réduit au Hundschopf (2026)", 2080),
 };
 
-/** Opt-in experiment only; the production profile remains the default. */
+/** Site of each discipline's course. */
+export const DISCIPLINE_SITE: Readonly<Record<Discipline, MeasuredSite>> = Object.freeze({
+  SG: "cortina", SL: "planai", GS: "adelboden", DH: "wengen",
+});
+/** Disciplines whose terrain is always the measured site (no analytic course). */
+export const measuredOnly = (d: Discipline) => d !== "SG";
+
+/** Cortina Super-G on the Veneto 5 m terrain. */
 export async function configureVenetoCourse(base: URL) {
-  const terrain=await loadVenetoTerrain(base);
-  const c=COURSES.SG;
+  return configureMeasuredCourse(base, "SG");
+}
+
+const SOURCE: Readonly<Record<MeasuredSite, string>> = Object.freeze({
+  cortina: "MNT Veneto 5 m", planai: "DGM Österreich 10 m → 5 m",
+  adelboden: "swissALTI3D 2 m → 5 m", wengen: "swissALTI3D 2 m → 5 m",
+});
+
+/** Loads a discipline's measured site and sets its course on it: centre
+ * line, nets on the measured forest edges and rock walls, FIS gate set and
+ * start house facing the piste. Only one site is loaded at a time. */
+export async function configureMeasuredCourse(base: URL, discipline: Discipline) {
+  const site = DISCIPLINE_SITE[discipline];
+  const [terrain,surroundings]=await Promise.all([loadVenetoTerrain(base,site),loadCortinaSurroundings(base,site)]);
+  const c=COURSES[discipline];
+  c.site=site;
   c.length=terrain.finishZ; // projected station, NOT the FIS course length
-  c.grade=635/c.length;
-  c.width=76;
-  c.gates=estimatedVenetoGates(terrain);
-  c.subtitle=`V4 · MNT Veneto 5 m préparé · ${c.gates.length} portes adaptées au relief`;
+  c.grade=(terrain.meta.startElevation-terrain.meta.finishElevation)/c.length;
+  // Nets follow the measured forest edges (ESA WorldCover); width is the maximum.
+  c.width=2*CORRIDOR_LIMITS.max;
+  c.corridor=measuredCorridor(terrain,surroundings);
+  c.gates=setCourse(terrain,c.corridor,GATE_SETS[discipline]);
+  // The start house faces the measured piste, not the start-finish chord.
+  registerStartHouse(c.id);
+  setStartHeading(c.id,terrain.startHeading);
+  const turns=c.gates.filter(g=>g.turning!==false).length;
+  c.subtitle=`${SOURCE[site]} · ${c.gates.length} portes FIS · ${turns} changements de direction`;
+  return c;
 }
 
 /** Same height field for visible snow, slope normals, physics, jumps and snow dye.
  * z denotes nominal course station, not surveyed 3D arc length. */
 export function terrainHeight(x: number, z: number, c: Course<"SG" | "SL" | "GS" | "DH">): number {
-  if (c.id === "SL") return planaiHeight(x, z, c.slalomRun ?? 1);
-  if(c.id==="GS"||c.id==="DH")return speedHeight(c.id,x,z);
-  const measured=activeVenetoTerrain();
+  const measured=measuredTerrain(c);
   if(measured) return measured.height(x,z);
+  if(c.id!=="SG") return -c.grade*z;
   const localX = x - courseCenterX(z, c);
   const shoulder = c.width / 2;
   const outside = Math.max(0, Math.abs(localX) - shoulder);
@@ -80,7 +192,7 @@ export function terrainHeight(x: number, z: number, c: Course<"SG" | "SL" | "GS"
 }
 
 export function gradient(x: number, z: number, c: Course<"SG" | "SL" | "GS" | "DH">): [number, number] {
-  const measured = c.id === "SG" && activeVenetoTerrain();
+  const measured = measuredTerrain(c);
   if (measured) return measured.slope(x, z);
   const d = 0.15;
   return [

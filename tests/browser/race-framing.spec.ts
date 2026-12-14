@@ -34,7 +34,9 @@ test("the live chase keeps the racer and gate in sight at 15 and 60 rendered fra
         api.step(120 / hz, schuss);
         app.fire("update", 1 / hz);
       }
-      const head = project("Head"), left = project("LeftFoot"), right = project("RightFoot");
+      // HM08 competitor rig (PR 93): the former "Head"/"LeftFoot"/"RightFoot"
+      // bones of the removed 25-bone rig are now "head", "foot.L" and "foot.R".
+      const head = project("head"), left = project("foot.L"), right = project("foot.R");
       const s = api.getState();
       const next = course.gates.find(g => g.z > s.z)!;
       const gate = camera.worldToScreen(new pc.Vec3(next.x, terrain.terrainHeight(next.x, next.z, course) + 1, next.z));

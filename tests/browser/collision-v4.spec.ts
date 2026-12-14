@@ -19,7 +19,10 @@ test("real WebGL banner impact, fall and persistent retirement",async({page},inf
     await waitForGameFrame(page);await page.screenshot({path:info.outputPath(name+".png")});
     expect((await read()).fallen).toBeGreaterThan(0);
   }
-  await step(120*8);await waitForGameFrame(page);
+  // The body slides until suit friction and air drag stop it (physical slide,
+  // docs/JALON5_COLLISIONS.md), at most 30 s.
+  for(let i=0;i<30&&(await read()).phase!=="finished";i++)await step(120);
+  await waitForGameFrame(page);
   expect((await read()).phase).toBe("finished");
   expect((await read()).crashCause).toBe("banner");
   expect((await read()).competitionTime).toBeLessThan((await read()).time);
@@ -45,7 +48,8 @@ for(const cause of ["pole","edge","landing","boundary"] as const){
       for(let i=0;i<n;i+=6){await step(Math.min(6,n-i));await waitForGameFrame(page);}
       await page.screenshot({path:info.outputPath(name+".png")});
     }
-    await step(120*8);await waitForGameFrame(page);
+    for(let i=0;i<30&&(await read()).phase!=="finished";i++)await step(120);
+    await waitForGameFrame(page);
     const final=await read();
     expect(final.phase).toBe("finished");expect(final.crashCause).toBe(cause);
     expect(final.fallen).toBeGreaterThan(0);expect(Math.hypot(final.vx,final.vz)).toBeLessThan(.6);
@@ -54,3 +58,28 @@ for(const cause of ["pole","edge","landing","boundary"] as const){
     expect(errors).toEqual([]);
   });
 }
+
+// Milestone 5 with the milestone 4 criterion: a fallen athlete keeps every
+// joint within its anatomical range and no limb goes through the body, the
+// skis or the snow, from the impact until the body stops.
+test("fallen athlete stays within anatomical ranges and on the snow for every fall cause",async({page})=>{
+  test.setTimeout(300000);
+  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("/?quality=low&renderer=webgl2");
+  await expect(page.locator("#loading")).toHaveCount(0,{timeout:120000});
+  await page.locator("#play").click();
+  for(const cause of ["banner","pole","edge","landing","boundary"] as const){
+    const audit=await page.evaluate(c=>{const a=(window as any).__ski;a.start();a.freezeSimulation(true);return a.auditCrash(c,120*30,3);},cause);
+    expect(audit.cause).toBe(cause);
+    expect(audit.phase,`${cause}: the body stops and the race ends`).toBe("finished");
+    expect(audit.samples).toBeGreaterThan(200);
+    for(const [measure,[low,high]] of Object.entries(audit.ranges as Record<string,[number,number]>)) {
+      expect(audit.min[measure].value,`${cause}: ${measure} at z ${audit.min[measure].z.toFixed(0)} m`).toBeGreaterThanOrEqual(low);
+      expect(audit.max[measure].value,`${cause}: ${measure} at z ${audit.max[measure].z.toFixed(0)} m`).toBeLessThanOrEqual(high);
+    }
+    for(const clearance of ["snowClearance","skiClearance","bodyClearance"])
+      expect(audit.min[clearance].value,`${cause}: ${clearance} at z ${audit.min[clearance].z.toFixed(0)} m`).toBeGreaterThanOrEqual(0);
+    expect(audit.violations,cause).toEqual([]);
+  }
+  expect(errors).toEqual([]);
+});

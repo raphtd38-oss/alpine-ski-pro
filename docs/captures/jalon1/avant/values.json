@@ -1,0 +1,81 @@
+{
+  "1-depart-avant-go": {
+    "z": 3,
+    "x": 0,
+    "speedKmh": 0,
+    "phase": "countdown",
+    "launch": 0,
+    "gateOpened": false,
+    "impulse": null,
+    "wandDeg": 0,
+    "missed": 0,
+    "fallen": 0,
+    "gate": 0
+  },
+  "2-depart-go-plus-0s50": {
+    "z": 3.201,
+    "x": -0.001,
+    "speedKmh": 3.6,
+    "phase": "racing",
+    "launch": 0.5000000000000007,
+    "gateOpened": false,
+    "impulse": null,
+    "wandDeg": 0,
+    "missed": 0,
+    "fallen": 0,
+    "gate": 0
+  },
+  "3-depart-go-plus-0s92": {
+    "z": 3.763,
+    "x": -0.001,
+    "speedKmh": 5.8,
+    "phase": "racing",
+    "launch": 0.9166666666666659,
+    "gateOpened": false,
+    "impulse": null,
+    "wandDeg": 0,
+    "missed": 0,
+    "fallen": 0,
+    "gate": 0
+  },
+  "4-camera-schuss": {
+    "z": 150.04,
+    "x": -5.253,
+    "speedKmh": 95.9,
+    "phase": "racing",
+    "launch": 13.141666666666561,
+    "gateOpened": true,
+    "impulse": 1.101103843863737,
+    "wandDeg": 0,
+    "missed": 0,
+    "fallen": 0,
+    "gate": 3
+  },
+  "5-passage-porte-7": {
+    "z": 287.039,
+    "x": 11.344,
+    "speedKmh": 56.7,
+    "phase": "racing",
+    "launch": 19.499999999999535,
+    "gateOpened": true,
+    "impulse": 1.101103843863737,
+    "wandDeg": 0,
+    "missed": 0,
+    "fallen": 0,
+    "gate": 6
+  },
+  "6-apres-porte-7": {
+    "z": 300.062,
+    "x": 9.741,
+    "speedKmh": 53.5,
+    "phase": "racing",
+    "launch": 20.35833333333282,
+    "gateOpened": true,
+    "impulse": 1.101103843863737,
+    "wandDeg": 0,
+    "missed": 0,
+    "fallen": 0,
+    "gate": 7
+  },
+  "errors": []
+}

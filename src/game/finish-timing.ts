@@ -181,7 +181,21 @@ export function finishRunoutControls(s:PoseState,c:Course,elapsed:number) {
   // Preserve the previously validated synthetic profile controller; native
   // crossfall requires stronger anticipation. Both use the same physics.
   const native=Boolean(activeVenetoTerrain());
-  const desired=native?target:Math.atan2(g.x-s.x,Math.max(14,speed*1.5));
+  let desired=native?target:Math.atan2(g.x-s.x,Math.max(14,speed*1.5));
+  // Measured finish: the apron is not levelled (up to 50 % crossfall beside
+  // the line). Below walking pace a skier stops with the skis across the
+  // fall line, held by the uphill edges, not pointing up the bank toward the
+  // centre, where they only creep backwards.
+  const measured=activeVenetoTerrain();
+  if(measured&&speed<4){
+    const [gx,gz]=measured.slope(s.x,s.z), grade=Math.hypot(gx,gz);
+    const w=clamp((4-speed)/2,0,1)*clamp((grade-.2)/.15,0,1);
+    if(w>0){
+      const fall=Math.atan2(-gx,-gz), turn=(a:number)=>Math.atan2(Math.sin(a-s.heading),Math.cos(a-s.heading));
+      const across=Math.abs(turn(fall+Math.PI/2))<Math.abs(turn(fall-Math.PI/2))?fall+Math.PI/2:fall-Math.PI/2;
+      desired+=w*Math.atan2(Math.sin(across-desired),Math.cos(across-desired));
+    }
+  }
   const steer=clamp(Math.atan2(Math.sin(desired-s.heading),Math.cos(desired-s.heading))*(native?2.2:1.6),native?-1:-.65,native?1:.65);
   return {steer,tuck:false,brake:elapsed>=.18,jump:false};
 }

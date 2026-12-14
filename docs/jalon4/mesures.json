@@ -1,0 +1,40 @@
+{
+ "values": {
+  "virage": {
+   "z": 2078.7874675707026,
+   "kmh": 52.48861258333468,
+   "reactionDeg": -55.33970956369189,
+   "loadBW": 0.9591922529879211,
+   "inclineDeg": -60.452813252460814,
+   "bankDeg": -36.172069300556906,
+   "pelvisShiftM": -0.6082080862113137,
+   "pelvisHeightM": 0.5217456592219382,
+   "mechanicalPelvisHeightM": 0.8692827771441216
+  },
+  "compression": {
+   "z": 1329.8063500279716,
+   "kmh": 90.26350770023846,
+   "reactionDeg": 19.96689440981888,
+   "loadBW": 3.7691178468359454,
+   "inclineDeg": 20.38255004085089,
+   "bankDeg": 11.600243705328667,
+   "pelvisShiftM": 0.17716092140556816,
+   "pelvisHeightM": 0.4558011551445363,
+   "mechanicalPelvisHeightM": 0.41085413724704267
+  },
+  "recherche": {
+   "z": 1195.5553314211234,
+   "kmh": 114.66640082766071,
+   "reactionDeg": -10.459658613194902,
+   "loadBW": 1.0766092827271314,
+   "inclineDeg": -1.017455061555392,
+   "bankDeg": -2.7466985818806986,
+   "pelvisShiftM": 0.006477468847026951,
+   "pelvisHeightM": 0.6040520526774497,
+   "mechanicalPelvisHeightM": 0.6025031549992832
+  }
+ },
+ "time": 103.13555637390101,
+ "valid": true,
+ "errors": []
+}

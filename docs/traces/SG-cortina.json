@@ -1,0 +1,2588 @@
+{
+ "discipline": "SG",
+ "site": "cortina",
+ "course": "Cortina d'Ampezzo — Olympia delle Tofane",
+ "source": "Positions calculées par src/game/course-setter.ts sur le terrain mesuré ; positions réelles des portes 2026 non publiées.",
+ "gates": [
+  {
+   "n": 1,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -35.52691034963968,
+     "z": 32.056203908614435,
+     "y": -19.238627481549884
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -29.924718333788448,
+     "z": 36.73031446158659,
+     "y": -21.2712478423432
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -36.26653703808821,
+     "z": 31.334918693366916,
+     "y": -18.875150821508214
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -29.08258946051779,
+     "z": 37.328744875923874,
+     "y": -21.485565941405184
+    }
+   ],
+   "width": 7.296017053425312,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": null,
+   "turningPoleDistancePlan": null,
+   "nearestPoleDistance": null,
+   "lateralOffset": null,
+   "slopeDeg": 29.972398975413995,
+   "deversDeg": -16.74430705904578,
+   "headingDeg": -39.839458904683596,
+   "fallLineDeg": -8.394404723044607,
+   "orientationDeg": -31.44505418163899,
+   "netClearance": 8.837703613376835,
+   "lineRadius": 242.81647297112656,
+   "lineToTurningPole": 2.0976049028597723,
+   "speedAt3gKmh": 304.32435137865934,
+   "dyeToTurningPole": null,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 2,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -52.98745625580326,
+     "z": 53.06911222735441,
+     "y": -32.48168013508666
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -46.5970522829818,
+     "z": 55.46815609688075,
+     "y": -35.080098503142835
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -53.923627133288726,
+     "z": 52.63220939130491,
+     "y": -31.985254459840235
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -45.60464735682291,
+     "z": 55.755266637501556,
+     "y": -35.34064307791732
+    }
+   ],
+   "width": 6.825882684588432,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 30.358190852189736,
+   "turningPoleDistancePlan": 25.897249809391102,
+   "nearestPoleDistance": 28.63141255745261,
+   "lateralOffset": 9.818853465861578,
+   "slopeDeg": 36.1881259233014,
+   "deversDeg": 17.49015769242512,
+   "headingDeg": -20.576812881551977,
+   "fallLineDeg": 4.9371095815631385,
+   "orientationDeg": -25.513922463115115,
+   "netClearance": 18.983375002788947,
+   "lineRadius": 26.859854191325276,
+   "lineToTurningPole": 2.2364726569094064,
+   "speedAt3gKmh": 101.21606688023948,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 3,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -49.50101767490465,
+     "z": 88.29171169356948,
+     "y": -57.827084707167614
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -42.5408008209751,
+     "z": 88.23655671513526,
+     "y": -57.65013941869938
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -50.53161926270371,
+     "z": 88.2198759975259,
+     "y": -57.74102878482927
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -41.51146708440424,
+     "z": 88.14839743452875,
+     "y": -57.414800966626444
+    }
+   ],
+   "width": 6.9604353833198545,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 40.040531944174965,
+   "turningPoleDistancePlan": 32.9517650059356,
+   "nearestPoleDistance": 39.99534975383202,
+   "lateralOffset": 4.870760698207035,
+   "slopeDeg": 30.92700090727829,
+   "deversDeg": -2.202027455690931,
+   "headingDeg": 0.4540205291374068,
+   "fallLineDeg": 4.1337482865824775,
+   "orientationDeg": -3.6797277574450695,
+   "netClearance": 5.050362911910934,
+   "lineRadius": 58.759879852441905,
+   "lineToTurningPole": 1.9980553279875186,
+   "speedAt3gKmh": 149.7056121265447,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 4,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -57.576507744564864,
+     "z": 121.26869165798408,
+     "y": -74.13069115159351
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -50.872601480116856,
+     "z": 122.28780944448997,
+     "y": -74.44638442908854
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -58.582785326440344,
+     "z": 121.0347997423161,
+     "y": -73.98850914123932
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -49.842277205976714,
+     "z": 122.36351869172955,
+     "y": -74.41316554089644
+    }
+   ],
+   "width": 6.78092620998621,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 37.86577646994582,
+   "turningPoleDistancePlan": 34.023755001834544,
+   "nearestPoleDistance": 37.663010109832,
+   "lateralOffset": 4.187795847120514,
+   "slopeDeg": 21.771931850191894,
+   "deversDeg": 0.5103682502041216,
+   "headingDeg": -8.643838713126526,
+   "fallLineDeg": -7.365872205849873,
+   "orientationDeg": -1.2779665072766526,
+   "netClearance": 25.02079625264614,
+   "lineRadius": 47.655345661399075,
+   "lineToTurningPole": 2.2307437878365333,
+   "speedAt3gKmh": 134.81972713101771,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 5,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -54.621459169227144,
+     "z": 161.54104590125533,
+     "y": -87.52804661193613
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -47.47565377579465,
+     "z": 162.77556952699618,
+     "y": -87.30496792072972
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -55.622804645564315,
+     "z": 161.28686636427588,
+     "y": -87.53878054133065
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -46.44706987952203,
+     "z": 162.87208464668555,
+     "y": -87.26579211473427
+    }
+   ],
+   "width": 7.251660727262497,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 41.545160870672774,
+   "turningPoleDistancePlan": 39.43184634662616,
+   "nearestPoleDistance": 41.545160870672774,
+   "lateralOffset": -7.069521606780214,
+   "slopeDeg": 14.889906291133927,
+   "deversDeg": 1.8103529524189583,
+   "headingDeg": -9.801780696730077,
+   "fallLineDeg": -16.628824152400508,
+   "orientationDeg": 6.827043455670429,
+   "netClearance": 26.80871460650913,
+   "lineRadius": 47.655345661399075,
+   "lineToTurningPole": 2.0818755848109296,
+   "speedAt3gKmh": 134.81972713101771,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 6,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -76.36862844392157,
+     "z": 198.18721904243972,
+     "y": -95.28406249055115
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -69.93214389671972,
+     "z": 200.14574997612976,
+     "y": -95.57791922127672
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -77.33073097495263,
+     "z": 197.81084327305015,
+     "y": -95.26925877234908
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -68.9234641948855,
+     "z": 200.36905528083076,
+     "y": -95.62598146294567
+    }
+   ],
+   "width": 6.7278656901419165,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 42.302963165243085,
+   "turningPoleDistancePlan": 41.529992096475304,
+   "nearestPoleDistance": 42.302963165243085,
+   "lateralOffset": 6.261462307964939,
+   "slopeDeg": 9.017282352740107,
+   "deversDeg": 3.440050951969468,
+   "headingDeg": -16.9242611362957,
+   "fallLineDeg": 5.334840514411203,
+   "orientationDeg": -22.259101650706903,
+   "netClearance": 5.052653460565267,
+   "lineRadius": 60.013993092084434,
+   "lineToTurningPole": 2.220195677746837,
+   "speedAt3gKmh": 151.29476244877938,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 7,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -83.3475806258378,
+     "z": 248.3460353633607,
+     "y": -104.57038149438586
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -76.4108610091036,
+     "z": 249.81095445379626,
+     "y": -104.64496235656634
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -84.3388231658637,
+     "z": 248.05493705205848,
+     "y": -104.54180393049137
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -75.38655831992537,
+     "z": 249.9455055628302,
+     "y": -104.6315324372249
+    }
+   ],
+   "width": 7.089715578407049,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 50.83410107178812,
+   "turningPoleDistancePlan": 50.03240404021656,
+   "nearestPoleDistance": 50.83410107178812,
+   "lateralOffset": 11.891760860513353,
+   "slopeDeg": 13.353100878067199,
+   "deversDeg": -0.7012015593244599,
+   "headingDeg": -11.924696155667212,
+   "fallLineDeg": -8.969178283073402,
+   "orientationDeg": -2.95551787259381,
+   "netClearance": 28.858094888957275,
+   "lineRadius": 55.450165076869986,
+   "lineToTurningPole": 2.0312773439728398,
+   "speedAt3gKmh": 145.4283422254108,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 8,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -102.43009507578607,
+     "z": 282.28292128781624,
+     "y": -108.61608408458551
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -95.63414281738032,
+     "z": 283.9510420546248,
+     "y": -108.74155358381495
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -103.41133119326327,
+     "z": 281.95969430602435,
+     "y": -108.60318072817745
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -94.6147656108976,
+     "z": 284.11888159377907,
+     "y": -108.76235879319802
+    }
+   ],
+   "width": 6.997684902250767,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 37.89557742760012,
+   "turningPoleDistancePlan": 37.665317096389934,
+   "nearestPoleDistance": 37.89557742760012,
+   "lateralOffset": 2.9516709199647124,
+   "slopeDeg": 1.9782434948728893,
+   "deversDeg": 1.3083210835730168,
+   "headingDeg": -13.791052923690048,
+   "fallLineDeg": 27.600939969140985,
+   "orientationDeg": -41.391992892831034,
+   "netClearance": 25.42679257663208,
+   "lineRadius": 39.720472217121326,
+   "lineToTurningPole": 2.007372261687195,
+   "speedAt3gKmh": 123.08491591439812,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 9,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -94.71845408598128,
+     "z": 318.41482789436554,
+     "y": -111.00316956614142
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -88.02499671883035,
+     "z": 316.3976353012016,
+     "y": -111.46488114247859
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -95.72772705366404,
+     "z": 318.6354363182864,
+     "y": -110.90761451836397
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -87.06189161608575,
+     "z": 316.02383246404366,
+     "y": -111.5163671375376
+    }
+   ],
+   "width": 6.9908109317719935,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 34.5500495963731,
+   "turningPoleDistancePlan": 34.475948431628765,
+   "nearestPoleDistance": 33.43795793181244,
+   "lateralOffset": 21.760525711072855,
+   "slopeDeg": 12.149939251091938,
+   "deversDeg": -4.475848685802736,
+   "headingDeg": 16.771116023536056,
+   "fallLineDeg": 38.091697681317115,
+   "orientationDeg": -21.320581657781062,
+   "netClearance": 16.108266484109993,
+   "lineRadius": 160.12749017368947,
+   "lineToTurningPole": 1.99445335197551,
+   "speedAt3gKmh": 247.13290833905424,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 10,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -91.87728108804289,
+     "z": 346.3731489750231,
+     "y": -118.3141628254707
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -85.14051768241605,
+     "z": 344.2438757010816,
+     "y": -118.64481018021979
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -92.88350254585046,
+     "z": 346.6072822230841,
+     "y": -118.22353792209424
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -84.18251583853183,
+     "z": 343.8571814198795,
+     "y": -118.66702982829747
+    }
+   ],
+   "width": 7.065252002477646,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 28.587956338764336,
+   "turningPoleDistancePlan": 27.547714539546906,
+   "nearestPoleDistance": 28.587956338764336,
+   "lateralOffset": 7.810960274260639,
+   "slopeDeg": 16.69572625895065,
+   "deversDeg": 2.4989107696105846,
+   "headingDeg": 17.54006254204086,
+   "fallLineDeg": 25.906612113821737,
+   "orientationDeg": -8.366549571780876,
+   "netClearance": 27.102239734389215,
+   "lineRadius": 32.74994524712246,
+   "lineToTurningPole": 1.9907271784115883,
+   "speedAt3gKmh": 111.76425330378076,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 11,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -67.24774615202472,
+     "z": 368.29820300459454,
+     "y": -127.03907515774063
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -61.96147072006423,
+     "z": 363.55181977166677,
+     "y": -126.38910302924478
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -68.06759771505294,
+     "z": 368.9268073432688,
+     "y": -127.10640040831777
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -61.24851327773336,
+     "z": 362.8041623063626,
+     "y": -126.27426459378876
+    }
+   ],
+   "width": 7.104425503611565,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 31.13238859413365,
+   "turningPoleDistancePlan": 29.979358483184896,
+   "nearestPoleDistance": 31.13238859413365,
+   "lateralOffset": -7.870159078194201,
+   "slopeDeg": 16.094154187564865,
+   "deversDeg": 5.141950935489069,
+   "headingDeg": 41.91968628063621,
+   "fallLineDeg": 23.746992333205906,
+   "orientationDeg": 18.172693947430304,
+   "netClearance": 24.383644189384874,
+   "lineRadius": 83.20815915333175,
+   "lineToTurningPole": 2.0425223322883546,
+   "speedAt3gKmh": 178.14785141987508,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 12,
+   "type": "glide",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -46.93889681561647,
+     "z": 392.8566786171468,
+     "y": -135.4099665001986
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -42.044359817217206,
+     "z": 388.28055578571286,
+     "y": -134.98060095873961
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -47.745914387648845,
+     "z": 393.50167678647057,
+     "y": -135.45142394145387
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -41.34661379322809,
+     "z": 387.51868277397966,
+     "y": -134.88406599129894
+    }
+   ],
+   "width": 6.700551663637161,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 32.94905017824479,
+   "turningPoleDistancePlan": 31.867979003715554,
+   "nearestPoleDistance": 32.894004442165475,
+   "lateralOffset": -6.48353425812169,
+   "slopeDeg": 14.985894675731814,
+   "deversDeg": 3.2026531745657496,
+   "headingDeg": 43.07437720754879,
+   "fallLineDeg": 31.008674584307705,
+   "orientationDeg": 12.065702623241087,
+   "netClearance": 17.317801419468893,
+   "lineRadius": 75.61760004485758,
+   "lineToTurningPole": 2.2109919924977604,
+   "speedAt3gKmh": 169.8279145558505,
+   "dyeToTurningPole": null,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 13,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -21.958292979906187,
+     "z": 426.47978776393677,
+     "y": -146.42923460355405
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -17.064008027737234,
+     "z": 421.7938999928956,
+     "y": -146.0743705047821
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -22.75760500248751,
+     "z": 427.1343107127758,
+     "y": -146.49397601407372
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -16.375345846679117,
+     "z": 421.0238062321234,
+     "y": -146.02473897722712
+    }
+   ],
+   "width": 6.775807656347752,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 42.937178223658584,
+   "turningPoleDistancePlan": 41.59172707447052,
+   "nearestPoleDistance": 42.937178223658584,
+   "lateralOffset": -7.353763444553525,
+   "slopeDeg": 8.559896473720725,
+   "deversDeg": -2.139256169124916,
+   "headingDeg": 43.75384333100899,
+   "fallLineDeg": 29.38463497514006,
+   "orientationDeg": 14.369208355868931,
+   "netClearance": 6.310445749358065,
+   "lineRadius": 68.75594053495152,
+   "lineToTurningPole": 2.220976236571402,
+   "speedAt3gKmh": 161.93948189391418,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 14,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": 26.181698085116725,
+     "z": 453.6683508231756,
+     "y": -154.08125286504014
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": 30.660444010452206,
+     "z": 448.4033130027657,
+     "y": -153.27286692414077
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": 25.45338525816346,
+     "z": 454.4010584224916,
+     "y": -154.18576750594525
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": 31.266886120126102,
+     "z": 447.5669351171098,
+     "y": -153.14012664490838
+    }
+   ],
+   "width": 6.912292551249266,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 54.316497291912,
+   "turningPoleDistancePlan": 53.72310222735906,
+   "nearestPoleDistance": 54.316497291912,
+   "lateralOffset": -32.489283090859566,
+   "slopeDeg": 20.347156106009244,
+   "deversDeg": 7.383086478877972,
+   "headingDeg": 49.61358727326,
+   "fallLineDeg": 29.162445450814477,
+   "orientationDeg": 20.45114182244553,
+   "netClearance": 17.832857173313915,
+   "lineRadius": 33.331805583279404,
+   "lineToTurningPole": 2.2096037731430123,
+   "speedAt3gKmh": 112.7527263376555,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 15,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": 28.603382330117963,
+     "z": 497.0340148294863,
+     "y": -173.6986850613614
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": 35.848165585820084,
+     "z": 496.65222883426907,
+     "y": -174.96047452743665
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": 27.570599554216535,
+     "z": 497.00832946787045,
+     "y": -173.37257911197185
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": 36.87252835615865,
+     "z": 496.5181359010313,
+     "y": -175.03596017995596
+    }
+   ],
+   "width": 7.2548359711468215,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 48.75444861796927,
+   "turningPoleDistancePlan": 44.057398502575225,
+   "nearestPoleDistance": 47.65804250352693,
+   "lateralOffset": 10.990378432844738,
+   "slopeDeg": 26.81092545411933,
+   "deversDeg": 6.1141787763986315,
+   "headingDeg": 3.0165858356105786,
+   "fallLineDeg": 15.253827798093948,
+   "orientationDeg": -12.23724196248337,
+   "netClearance": 7.51667243234516,
+   "lineRadius": 44.30099534338686,
+   "lineToTurningPole": 2.085765341704705,
+   "speedAt3gKmh": 129.9883328484066,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 16,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": 29.718601518316675,
+     "z": 529.8636409600915,
+     "y": -190.06135263701503
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": 36.48025299388382,
+     "z": 530.802321052392,
+     "y": -189.90238252073323
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": 28.709385902505325,
+     "z": 529.6427703174011,
+     "y": -190.0418049388768
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": 37.511469473588186,
+     "z": 530.864711532324,
+     "y": -189.83685349042025
+    }
+   ],
+   "width": 6.8264962457120415,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 36.99467489692535,
+   "turningPoleDistancePlan": 33.772317821684304,
+   "nearestPoleDistance": 36.6982963624252,
+   "lateralOffset": 6.805944041641641,
+   "slopeDeg": 20.646450135619528,
+   "deversDeg": 0.3881574009558529,
+   "headingDeg": -7.903520059039856,
+   "fallLineDeg": -8.93373081660612,
+   "orientationDeg": 1.030210757566264,
+   "netClearance": 14.493363141041744,
+   "lineRadius": 44.30099534338686,
+   "lineToTurningPole": 2.203698610337247,
+   "speedAt3gKmh": 129.9883328484066,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 17,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": 2.5460433838105367,
+     "z": 570.6798948357432,
+     "y": -203.34836092442993
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": 8.456954045091491,
+     "z": 573.8920364192675,
+     "y": -203.88891383172768
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": 1.679238456048414,
+     "z": 570.1178012339229,
+     "y": -203.23393677043646
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": 9.400155414814288,
+     "z": 574.3135470076909,
+     "y": -203.93444819158935
+    }
+   ],
+   "width": 6.727311379611492,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 50.811009718158644,
+   "turningPoleDistancePlan": 48.893325311184235,
+   "nearestPoleDistance": 50.80215630506837,
+   "lateralOffset": 15.462781468469132,
+   "slopeDeg": 15.598680216649687,
+   "deversDeg": 4.121073147134519,
+   "headingDeg": -28.520799856502077,
+   "fallLineDeg": -13.564683392062767,
+   "orientationDeg": -14.95611646443931,
+   "netClearance": 15.557763086466867,
+   "lineRadius": 65.19245062401929,
+   "lineToTurningPole": 2.220012755271798,
+   "speedAt3gKmh": 157.68714320251016,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 18,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -8.38457344096511,
+     "z": 607.0995596850164,
+     "y": -218.69002414656575
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -1.9299155842621927,
+     "z": 609.6392596776329,
+     "y": -218.4150631382438
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -9.313756583599403,
+     "z": 606.6479861168747,
+     "y": -218.6665357263796
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -0.9421493067979174,
+     "z": 609.9419439704272,
+     "y": -218.31814679713716
+    }
+   ],
+   "width": 6.936330737471581,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 40.0680610469344,
+   "turningPoleDistancePlan": 37.23407914141098,
+   "nearestPoleDistance": 39.95948003985804,
+   "lateralOffset": 4.4661352655581865,
+   "slopeDeg": 25.504160367661388,
+   "deversDeg": 1.4480659094994703,
+   "headingDeg": -21.478039878044065,
+   "fallLineDeg": -24.515474939768364,
+   "orientationDeg": 3.037435061724299,
+   "netClearance": 21.13257441691827,
+   "lineRadius": 42.436518400974016,
+   "lineToTurningPole": 2.225926434436366,
+   "speedAt3gKmh": 127.22354854965735,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 19,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -38.71633496590153,
+     "z": 629.6501496195555,
+     "y": -235.1530194721197
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -33.86637841346003,
+     "z": 634.6869601552927,
+     "y": -236.86422123111402
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -39.373135194512855,
+     "z": 628.8527077974165,
+     "y": -234.76976734158234
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -33.09432345856533,
+     "z": 635.3734229340524,
+     "y": -236.97091845757222
+    }
+   ],
+   "width": 6.992248489111662,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 41.72155904363679,
+   "turningPoleDistancePlan": 37.55512014843872,
+   "nearestPoleDistance": 41.22590300636918,
+   "lateralOffset": 9.021038903703714,
+   "slopeDeg": 26.580518054223678,
+   "deversDeg": 8.735327622519781,
+   "headingDeg": -46.08272705623228,
+   "fallLineDeg": -28.198304563967593,
+   "orientationDeg": -17.884422492264687,
+   "netClearance": 17.29257515666244,
+   "lineRadius": 42.436518400974016,
+   "lineToTurningPole": 1.9963971390085302,
+   "speedAt3gKmh": 127.22354854965735,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 20,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -74.54278806577629,
+     "z": 687.927331450356,
+     "y": -265.39564698082495
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -69.71108441973617,
+     "z": 692.9473084090469,
+     "y": -264.5692783248801
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -75.19941977776878,
+     "z": 687.1297508620729,
+     "y": -265.4873234259178
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -68.93917453381364,
+     "z": 693.6339343101132,
+     "y": -264.4210698571412
+    }
+   ],
+   "width": 6.967462148368359,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 72.82272786122827,
+   "turningPoleDistancePlan": 67.00080177012245,
+   "nearestPoleDistance": 72.82272786122827,
+   "lateralOffset": -12.690336187374118,
+   "slopeDeg": 22.282764434786433,
+   "deversDeg": 7.018364375601243,
+   "headingDeg": -46.09483383409043,
+   "fallLineDeg": -63.57828978485056,
+   "orientationDeg": 17.483455950760135,
+   "netClearance": 8.471815556448018,
+   "lineRadius": 55.43851292591731,
+   "lineToTurningPole": 1.976490615957961,
+   "speedAt3gKmh": 145.41306145910798,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 21,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -142.87176249150738,
+     "z": 700.8020896867698,
+     "y": -292.99409840818475
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -140.36808607036087,
+     "z": 707.3910354608616,
+     "y": -293.74628527090704
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -143.16283793257827,
+     "z": 699.8108404307271,
+     "y": -292.90398062999975
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -139.9274443295147,
+     "z": 708.3254523144254,
+     "y": -293.844395461188
+    }
+   ],
+   "width": 7.048588655591011,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 74.2668453797252,
+   "turningPoleDistancePlan": 68.64259341837939,
+   "nearestPoleDistance": 74.2668453797252,
+   "lateralOffset": 16.2649097947587,
+   "slopeDeg": 21.78727129633251,
+   "deversDeg": 6.7570700748243455,
+   "headingDeg": -69.19414340559666,
+   "fallLineDeg": -51.95147236806141,
+   "orientationDeg": -17.242671037535256,
+   "netClearance": 16.53324357474872,
+   "lineRadius": 33.181286901398316,
+   "lineToTurningPole": 2.0264692384824614,
+   "speedAt3gKmh": 112.49785573363457,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 22,
+   "type": "glide",
+   "combination": "delay 1/1",
+   "combinationKind": "delay",
+   "combinationIndex": 1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -162.83328715129,
+     "z": 720.8513316765004,
+     "y": -304.4247906098917
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -157.6572517809164,
+     "z": 725.5968243319921,
+     "y": -305.0981620380428
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -163.53843505056307,
+     "z": 720.0963042331907,
+     "y": -304.2572035567696
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -156.84397811611655,
+     "z": 726.2339161198399,
+     "y": -305.1326344447623
+    }
+   ],
+   "width": 7.02218218922615,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 27.554148608212603,
+   "turningPoleDistancePlan": 25.10709061972788,
+   "nearestPoleDistance": 27.554148608212603,
+   "lateralOffset": 0.5946757136897993,
+   "slopeDeg": 25.806781169485113,
+   "deversDeg": 4.392326828490826,
+   "headingDeg": -42.51522008302914,
+   "fallLineDeg": -33.37545084080907,
+   "orientationDeg": -9.139769242220073,
+   "netClearance": 9.879779373151818,
+   "lineRadius": 33.181286901398316,
+   "lineToTurningPole": 2.4501920455518422,
+   "speedAt3gKmh": 112.49785573363457,
+   "dyeToTurningPole": null,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "porte de retard ≥ 15 m (ICR 1003.1.1)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 23,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -168.1272551093973,
+     "z": 765.0549147594785,
+     "y": -322.5422136317218
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -161.44864394106105,
+     "z": 766.8829635281205,
+     "y": -322.1386950571309
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -169.0995913951696,
+     "z": 764.7058271667878,
+     "y": -322.56854825512346
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -160.43406673819186,
+     "z": 767.0777277430526,
+     "y": -322.0231102713144
+    }
+   ],
+   "width": 6.9242768169939515,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 44.394333037956834,
+   "turningPoleDistancePlan": 40.823545532965305,
+   "nearestPoleDistance": 44.394333037956834,
+   "lateralOffset": -9.941968653076163,
+   "slopeDeg": 21.050404171437815,
+   "deversDeg": 3.189182954703091,
+   "headingDeg": -15.307881599641195,
+   "fallLineDeg": -23.63201220392674,
+   "orientationDeg": 8.324130604285545,
+   "netClearance": 5.921979916448652,
+   "lineRadius": 53.011199901024966,
+   "lineToTurningPole": 2.2690312802858204,
+   "speedAt3gKmh": 142.19405819375734,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 24,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -177.40509442516307,
+     "z": 807.6505760331287,
+     "y": -338.71217948957656
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -170.10745332497382,
+     "z": 807.9084872361451,
+     "y": -338.1310869130182
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -178.43162619921912,
+     "z": 807.5342466866449,
+     "y": -338.790890926384
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -169.07527040354344,
+     "z": 807.8649164121057,
+     "y": -338.04945297810605
+    }
+   ],
+   "width": 7.302197190970182,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 45.64386956828056,
+   "turningPoleDistancePlan": 42.899299050053145,
+   "nearestPoleDistance": 44.87566347962861,
+   "lateralOffset": -7.695681723541533,
+   "slopeDeg": 23.396164073715337,
+   "deversDeg": -2.233898110124936,
+   "headingDeg": -2.024089070888045,
+   "fallLineDeg": -7.196913621317435,
+   "orientationDeg": 5.17282455042939,
+   "netClearance": 16.66109193126048,
+   "lineRadius": 42.345533468163325,
+   "lineToTurningPole": 2.074402803326179,
+   "speedAt3gKmh": 127.08709016885187,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 25,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -157.77972789843886,
+     "z": 848.9225967400912,
+     "y": -354.98962787773735
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -150.95587218285374,
+     "z": 847.2337509109018,
+     "y": -353.5620364405145
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -158.7987814857143,
+     "z": 849.09239010351,
+     "y": -355.1734182006485
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -149.97525749018013,
+     "z": 846.9086435063219,
+     "y": -353.3178556700045
+    }
+   ],
+   "width": 7.02973733946681,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 46.02543205720975,
+   "turningPoleDistancePlan": 42.82674389436719,
+   "nearestPoleDistance": 46.02543205720975,
+   "lateralOffset": -17.768338105784235,
+   "slopeDeg": 21.409689230033898,
+   "deversDeg": 11.781676635661153,
+   "headingDeg": 13.90088824439472,
+   "fallLineDeg": -18.237181453567928,
+   "orientationDeg": 32.13806969796264,
+   "netClearance": 7.132674082452068,
+   "lineRadius": 42.345533468163325,
+   "lineToTurningPole": 2.006556909574069,
+   "speedAt3gKmh": 127.08709016885187,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 26,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -164.65888699874247,
+     "z": 903.9008296615397,
+     "y": -376.13679112617547
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -157.87082803266784,
+     "z": 904.9243614321255,
+     "y": -374.04377506530705
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -165.66544608097897,
+     "z": 903.668152172368,
+     "y": -376.46240477592005
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -156.84041315172166,
+     "z": 904.9988273513412,
+     "y": -373.75076469979376
+    }
+   ],
+   "width": 6.864791461676359,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 59.154598070665664,
+   "turningPoleDistancePlan": 56.001838789957894,
+   "nearestPoleDistance": 59.154598070665664,
+   "lateralOffset": -22.512695291867807,
+   "slopeDeg": 24.98217565385299,
+   "deversDeg": -12.60196663812573,
+   "headingDeg": -8.574700957868462,
+   "fallLineDeg": -37.24841509614759,
+   "orientationDeg": 28.673714138279134,
+   "netClearance": 14.568741337269433,
+   "lineRadius": 57.124553853202876,
+   "lineToTurningPole": 2.2120296462183013,
+   "speedAt3gKmh": 147.60770994057492,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 27,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -150.79682133443865,
+     "z": 957.6057012655358,
+     "y": -397.5567768568301
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -143.65856077353985,
+     "z": 957.9602318642196,
+     "y": -396.42802685566244
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -151.82158490276004,
+     "z": 957.4747064983076,
+     "y": -397.700168963976
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -142.62586038898618,
+     "z": 957.9314236059818,
+     "y": -396.24188739219903
+    }
+   ],
+   "width": 7.147059240043164,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 58.12251190939723,
+   "turningPoleDistancePlan": 53.15416387650038,
+   "nearestPoleDistance": 58.12251190939723,
+   "lateralOffset": -27.727748530922888,
+   "slopeDeg": 28.22514360829101,
+   "deversDeg": 10.101147339061997,
+   "headingDeg": -2.8433298504004814,
+   "fallLineDeg": -22.227128979349676,
+   "orientationDeg": 19.3837991289492,
+   "netClearance": 14.14157480642454,
+   "lineRadius": 55.90782478139133,
+   "lineToTurningPole": 2.0547795315124042,
+   "speedAt3gKmh": 146.02725770136155,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 28,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -171.27934692451663,
+     "z": 1009.7517382988176,
+     "y": -417.9517589747543
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -164.37694815069483,
+     "z": 1011.0625151280328,
+     "y": -418.2265117706386
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -172.27633696775231,
+     "z": 1009.4809785276386,
+     "y": -417.8936273987074
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -163.3501073272316,
+     "z": 1011.1760841522837,
+     "y": -418.2479013154434
+    }
+   ],
+   "width": 7.025755811929702,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 58.90066836702593,
+   "turningPoleDistancePlan": 55.154789390181286,
+   "nearestPoleDistance": 58.90066836702593,
+   "lateralOffset": -6.708143239748818,
+   "slopeDeg": 17.560508854531463,
+   "deversDeg": 2.7365993583420596,
+   "headingDeg": -10.752527591401806,
+   "fallLineDeg": -2.065167907366126,
+   "orientationDeg": -8.68735968403568,
+   "netClearance": 28.809146590531252,
+   "lineRadius": 43.754158436654855,
+   "lineToTurningPole": 2.012895440945153,
+   "speedAt3gKmh": 129.18357512071012,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 29,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -160.79053934184643,
+     "z": 1054.9142830980181,
+     "y": -433.7328279715557
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -154.04619750547315,
+     "z": 1054.6152086591828,
+     "y": -433.3550468055171
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -161.82307219609214,
+     "z": 1054.8799916281862,
+     "y": -433.75426087513983
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -153.02075280479818,
+     "z": 1054.4896572121277,
+     "y": -433.2607620620636
+    }
+   ],
+   "width": 6.7509697322547435,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 46.65067764095651,
+   "turningPoleDistancePlan": 43.998180442350275,
+   "nearestPoleDistance": 46.65067764095651,
+   "lateralOffset": -5.1168155114200395,
+   "slopeDeg": 16.462182837232632,
+   "deversDeg": 2.643160187657659,
+   "headingDeg": 2.539089013644016,
+   "fallLineDeg": -6.448914631392619,
+   "orientationDeg": 8.988003645036635,
+   "netClearance": 21.07204160695487,
+   "lineRadius": 42.20177230406429,
+   "lineToTurningPole": 2.2226970175664826,
+   "speedAt3gKmh": 126.87117930978499,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 30,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -173.4008480963173,
+     "z": 1097.1096072603225,
+     "y": -447.8524616646587
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -166.7747835282761,
+     "z": 1098.33844636568,
+     "y": -447.9084076328804
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -174.39899185354514,
+     "z": 1096.8431320458894,
+     "y": -447.83435734382033
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -165.74746439838262,
+     "z": 1098.4476040743173,
+     "y": -447.8999054078906
+    }
+   ],
+   "width": 6.739048687070608,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 46.06968843734391,
+   "turningPoleDistancePlan": 43.83456551603285,
+   "nearestPoleDistance": 46.06968843734391,
+   "lateralOffset": -1.0567723361618961,
+   "slopeDeg": 21.846744036245912,
+   "deversDeg": 1.2697798637148556,
+   "headingDeg": -10.506442199841434,
+   "fallLineDeg": -7.337127627102474,
+   "orientationDeg": -3.169314572738959,
+   "netClearance": 31.357023754827125,
+   "lineRadius": 42.20177230406429,
+   "lineToTurningPole": 2.1630909087341506,
+   "speedAt3gKmh": 126.87117930978499,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 31,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -156.12373871840884,
+     "z": 1153.8462223715562,
+     "y": -463.1840684923163
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -149.3477621217557,
+     "z": 1152.6571038124932,
+     "y": -463.10607234810254
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -157.15206343001586,
+     "z": 1153.9454609099291,
+     "y": -463.1789462567185
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -148.34709324021748,
+     "z": 1152.4002735387303,
+     "y": -463.07443571748877
+    }
+   ],
+   "width": 6.879524822682142,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 58.548302856298264,
+   "turningPoleDistancePlan": 56.52042066952724,
+   "nearestPoleDistance": 58.548302856298264,
+   "lateralOffset": -18.498040448857136,
+   "slopeDeg": 14.54768911077197,
+   "deversDeg": 0.6964597378467361,
+   "headingDeg": 9.953503825924928,
+   "fallLineDeg": 7.268596298858118,
+   "orientationDeg": 2.68490752706681,
+   "netClearance": 16.228370768808574,
+   "lineRadius": 66.04618822613813,
+   "lineToTurningPole": 2.2529816916041305,
+   "speedAt3gKmh": 158.71629273851622,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 32,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -168.25241614696995,
+     "z": 1209.9459202390935,
+     "y": -478.328386839725
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -161.14637820786146,
+     "z": 1210.124750752093,
+     "y": -478.2699550036252
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -169.28007749591598,
+     "z": 1209.8400327899674,
+     "y": -478.3246107230884
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -160.1146915742256,
+     "z": 1210.0706888433485,
+     "y": -478.2611897703814
+    }
+   ],
+   "width": 7.108287806808948,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 58.48148113678362,
+   "turningPoleDistancePlan": 56.50220937379252,
+   "nearestPoleDistance": 58.48148113678362,
+   "lateralOffset": 25.971045757545294,
+   "slopeDeg": 11.328746055484098,
+   "deversDeg": 0.7425776790046588,
+   "headingDeg": -1.4416009989338445,
+   "fallLineDeg": 2.2677563506028835,
+   "orientationDeg": -3.7093573495367282,
+   "netClearance": 6.848929722689508,
+   "lineRadius": 42.50750261827165,
+   "lineToTurningPole": 2.0340989987147933,
+   "speedAt3gKmh": 127.32990848438682,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 33,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -149.10653850905797,
+     "z": 1252.385464857897,
+     "y": -482.8503208108002
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -142.28206414079725,
+     "z": 1251.5046189085103,
+     "y": -481.7425454848317
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -150.1383053866066,
+     "z": 1252.4379730514825,
+     "y": -482.9801877424745
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -141.2707788207634,
+     "z": 1251.2934270490932,
+     "y": -481.5414977043856
+    }
+   ],
+   "width": 6.881085669398308,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 44.18037400965417,
+   "turningPoleDistancePlan": 43.942299629234114,
+   "nearestPoleDistance": 44.18037400965417,
+   "lateralOffset": -36.327250591641224,
+   "slopeDeg": 11.711615021194715,
+   "deversDeg": 7.712449289859365,
+   "headingDeg": 7.354597580608765,
+   "fallLineDeg": -33.435002659233334,
+   "orientationDeg": 40.7896002398421,
+   "netClearance": 5.049187831172764,
+   "lineRadius": 57.08020951754506,
+   "lineToTurningPole": 2.2652898461116293,
+   "speedAt3gKmh": 147.5504067655305,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 34,
+   "type": "glide",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -146.72268338787003,
+     "z": 1301.015171293842,
+     "y": -497.4059685470761
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -139.91714615324432,
+     "z": 1300.9370795024913,
+     "y": -496.8122788340281
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -147.7535335036733,
+     "z": 1300.9469947674686,
+     "y": -497.4684829992318
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -138.88813187547711,
+     "z": 1300.845266561403,
+     "y": -496.7181384015687
+    }
+   ],
+   "width": 6.805985261499882,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 50.81730014776037,
+   "turningPoleDistancePlan": 48.68810032528496,
+   "nearestPoleDistance": 50.81730014776037,
+   "lateralOffset": -17.55552038758992,
+   "slopeDeg": 15.918244305564837,
+   "deversDeg": 4.895471432978505,
+   "headingDeg": 0.6574254966719729,
+   "fallLineDeg": -16.819150610914715,
+   "orientationDeg": 17.476576107586688,
+   "netClearance": 23.874652340822678,
+   "lineRadius": 82.12967704012071,
+   "lineToTurningPole": 2.2459751362949922,
+   "speedAt3gKmh": 176.98957619862293,
+   "dyeToTurningPole": null,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 35,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -148.0560036177143,
+     "z": 1350.7531264147112,
+     "y": -512.7792777677521
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -141.12190124233197,
+     "z": 1349.710895878938,
+     "y": -513.0835314837634
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -149.08645327301264,
+     "z": 1350.8271095742518,
+     "y": -512.7149248626615
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -140.1152332606775,
+     "z": 1349.4786899903136,
+     "y": -513.0960084828753
+    }
+   ],
+   "width": 7.01199117526412,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 51.46288306287431,
+   "turningPoleDistancePlan": 49.016755844397586,
+   "nearestPoleDistance": 51.430441000826825,
+   "lateralOffset": -1.5266046159766482,
+   "slopeDeg": 19.005756104285382,
+   "deversDeg": 2.427768719824149,
+   "headingDeg": 8.54785776569065,
+   "fallLineDeg": 15.61846364339092,
+   "orientationDeg": -7.070605877700269,
+   "netClearance": 21.81459445415304,
+   "lineRadius": 46.201915477099675,
+   "lineToTurningPole": 2.012090545552199,
+   "speedAt3gKmh": 132.74788867429842,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 36,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -126.92297285154035,
+     "z": 1387.4290470270555,
+     "y": -524.0148247236496
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -120.17129704684766,
+     "z": 1384.9212738655358,
+     "y": -524.2326818277197
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -127.9163755138135,
+     "z": 1387.7126861473978,
+     "y": -523.9870068603088
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -119.23360438280324,
+     "z": 1384.4876467586832,
+     "y": -524.2620647136616
+    }
+   ],
+   "width": 7.20236436188221,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 41.75837239854368,
+   "turningPoleDistancePlan": 40.30221449845002,
+   "nearestPoleDistance": 41.75837239854368,
+   "lateralOffset": -0.4594228134336369,
+   "slopeDeg": 13.508650116686436,
+   "deversDeg": -0.24568951792377977,
+   "headingDeg": 20.376493848204547,
+   "fallLineDeg": 21.399244713278893,
+   "orientationDeg": -1.0227508650743442,
+   "netClearance": 26.750247009076702,
+   "lineRadius": 52.2468055142775,
+   "lineToTurningPole": 2.064693934284653,
+   "speedAt3gKmh": 141.16515286095228,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 37,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -126.168396148143,
+     "z": 1426.9728242373944,
+     "y": -535.2737057868799
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -119.52584724604678,
+     "z": 1425.836213202806,
+     "y": -535.5282267534858
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -127.19713352267266,
+     "z": 1427.0676894799537,
+     "y": -535.2346923318437
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -118.52409537734282,
+     "z": 1425.5836400578596,
+     "y": -535.5561062802076
+    }
+   ],
+   "width": 6.739090484678745,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 40.772371861050694,
+   "turningPoleDistancePlan": 39.113014213624105,
+   "nearestPoleDistance": 40.772371861050694,
+   "lateralOffset": 6.940797188533294,
+   "slopeDeg": 19.367696899172437,
+   "deversDeg": 2.878875709941454,
+   "headingDeg": 9.709883551307442,
+   "fallLineDeg": 17.934747045318247,
+   "orientationDeg": -8.224863494010805,
+   "netClearance": 18.492745808201633,
+   "lineRadius": 42.24526647313918,
+   "lineToTurningPole": 2.2132593867031614,
+   "speedAt3gKmh": 126.93654072908298,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 38,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -106.57070470578105,
+     "z": 1462.0850894669438,
+     "y": -549.6288115552954
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -100.01349960343319,
+     "z": 1459.3100892587831,
+     "y": -549.2113190870787
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -107.55043834691628,
+     "z": 1462.412842411138,
+     "y": -549.6946708800913
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -99.09612357103939,
+     "z": 1458.8349879904315,
+     "y": -549.1519769930992
+    }
+   ],
+   "width": 7.120222251415253,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 40.99564904236062,
+   "turningPoleDistancePlan": 38.49437294789172,
+   "nearestPoleDistance": 40.99564904236062,
+   "lateralOffset": -6.513937467553925,
+   "slopeDeg": 21.884299273256374,
+   "deversDeg": 5.078454516797183,
+   "headingDeg": 22.938014734003268,
+   "fallLineDeg": 10.155978324200852,
+   "orientationDeg": 12.782036409802416,
+   "netClearance": 25.24953043025066,
+   "lineRadius": 42.24526647313918,
+   "lineToTurningPole": 2.009100646282292,
+   "speedAt3gKmh": 126.93654072908298,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 39,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -105.74924196221309,
+     "z": 1527.4696240745677,
+     "y": -573.246271195105
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -98.84599826379736,
+     "z": 1526.5908901516648,
+     "y": -573.0491630407116
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -106.78109914726816,
+     "z": 1527.5203266351564,
+     "y": -573.2649370315407
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -97.83434491454636,
+     "z": 1526.3814683262758,
+     "y": -573.0122889134327
+    }
+   ],
+   "width": 6.958947252780199,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 69.05926639700284,
+   "turningPoleDistancePlan": 64.96667924091373,
+   "nearestPoleDistance": 69.05926639700284,
+   "lateralOffset": -10.9276284264302,
+   "slopeDeg": 16.616492573994158,
+   "deversDeg": -0.69650825561565,
+   "headingDeg": 7.254332105371821,
+   "fallLineDeg": 4.919634676527298,
+   "orientationDeg": 2.334697428844524,
+   "netClearance": 14.502754552232933,
+   "lineRadius": 60.168729591145514,
+   "lineToTurningPole": 1.9370400558216192,
+   "speedAt3gKmh": 151.4896815819535,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 40,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -58.88572667258008,
+     "z": 1583.5914821954157,
+     "y": -590.3789590139734
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -52.8314925887844,
+     "z": 1580.1993370699292,
+     "y": -590.0310298599932
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -59.82339943523619,
+     "z": 1584.0251523352372,
+     "y": -590.3934648504833
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -51.97202750007618,
+     "z": 1579.6260834076716,
+     "y": -589.9466898134572
+    }
+   ],
+   "width": 6.93976936891675,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 71.73710774387857,
+   "turningPoleDistancePlan": 69.61243279028513,
+   "nearestPoleDistance": 71.73710774387857,
+   "lateralOffset": -35.36022557279116,
+   "slopeDeg": 12.613797727226773,
+   "deversDeg": 2.0720888298604243,
+   "headingDeg": 29.261605695940926,
+   "fallLineDeg": 19.95720801016563,
+   "orientationDeg": 9.304397685775296,
+   "netClearance": 19.68433060447448,
+   "lineRadius": 64.24317552882856,
+   "lineToTurningPole": 2.284022584429145,
+   "speedAt3gKmh": 156.5348825640534,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 41,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -49.039118408646935,
+     "z": 1649.8065316116322,
+     "y": -606.1749601270662
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -42.63984850848221,
+     "z": 1647.1640469276836,
+     "y": -607.0754558203162
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -50.02167798130567,
+     "z": 1650.1257128864224,
+     "y": -606.071772033117
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -41.71835689854759,
+     "z": 1646.6969781824007,
+     "y": -607.2045990707657
+    }
+   ],
+   "width": 6.9233937169611455,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 67.70651777757676,
+   "turningPoleDistancePlan": 65.61554346312391,
+   "nearestPoleDistance": 67.70651777757676,
+   "lateralOffset": 47.033487587859575,
+   "slopeDeg": 17.351392205228297,
+   "deversDeg": 8.379445122122037,
+   "headingDeg": 22.437460226545305,
+   "fallLineDeg": 50.565140770531,
+   "orientationDeg": -28.1276805439857,
+   "netClearance": 28.24079975458625,
+   "lineRadius": 42.4228046843495,
+   "lineToTurningPole": 2.282281662845478,
+   "speedAt3gKmh": 127.20299021057194,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 42,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -25.00223726561301,
+     "z": 1682.1512092102098,
+     "y": -619.0975913886982
+    },
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -18.930722549333005,
+     "z": 1678.6885424676439,
+     "y": -619.2256859127147
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -25.936589843627342,
+     "z": 1682.5919872268553,
+     "y": -619.0586499730691
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -18.07563534201273,
+     "z": 1678.1087788366035,
+     "y": -619.2435764597267
+    }
+   ],
+   "width": 6.989517288058996,
+   "singlePole": false,
+   "turn": "right",
+   "turningPoleDistance": 40.98437017404281,
+   "turningPoleDistancePlan": 39.18146060241263,
+   "nearestPoleDistance": 40.98437017404281,
+   "lateralOffset": 14.240477734031595,
+   "slopeDeg": 22.144392239819126,
+   "deversDeg": -0.41396972740572513,
+   "headingDeg": 29.69669530445391,
+   "fallLineDeg": 30.713989271444873,
+   "orientationDeg": -1.017293966990963,
+   "netClearance": 24.484386900522512,
+   "lineRadius": 42.4228046843495,
+   "lineToTurningPole": 1.990100556113394,
+   "speedAt3gKmh": 127.20299021057194,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  },
+  {
+   "n": 43,
+   "type": "open",
+   "combination": "",
+   "combinationKind": "",
+   "combinationIndex": -1,
+   "poles": [
+    {
+     "role": "outside",
+     "panel": "inner",
+     "x": -20.29366105769354,
+     "z": 1721.4698783227402,
+     "y": -630.6005463987055
+    },
+    {
+     "role": "turning",
+     "panel": "inner",
+     "x": -13.716555223358716,
+     "z": 1719.54140540693,
+     "y": -630.62091208229
+    },
+    {
+     "role": "outside",
+     "panel": "outer",
+     "x": -21.30455920303094,
+     "z": 1721.6829157367158,
+     "y": -630.5808285358237
+    },
+    {
+     "role": "turning",
+     "panel": "outer",
+     "x": -12.750675406592006,
+     "z": 1719.1748318405578,
+     "y": -630.5994477231525
+    }
+   ],
+   "width": 6.854000944197178,
+   "singlePole": false,
+   "turn": "left",
+   "turningPoleDistance": 40.72076019176762,
+   "turningPoleDistancePlan": 39.056284907657115,
+   "nearestPoleDistance": 40.72076019176762,
+   "lateralOffset": 3.850336600881457,
+   "slopeDeg": 7.185913327886539,
+   "deversDeg": -0.4628616929639594,
+   "headingDeg": 16.34166241651684,
+   "fallLineDeg": 12.667879582992473,
+   "orientationDeg": 3.6737828335243665,
+   "netClearance": 28.300596758641625,
+   "lineRadius": 56.58782301521882,
+   "lineToTurningPole": 2.261820311585018,
+   "speedAt3gKmh": 146.91262717050245,
+   "dyeToTurningPole": 0,
+   "poleMarks": 2,
+   "fis": {
+    "rule": "≥ 25 m (ICR 1001.3.4)",
+    "ok": true,
+    "notes": []
+   }
+  }
+ ]
+}

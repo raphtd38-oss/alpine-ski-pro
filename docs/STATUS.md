@@ -1,3 +1,14 @@
+## Jalon 1 · stabilisation du 12 décembre 2026
+
+Cinq causes corrigées dans le code :
+- le ski intérieur freinait chaque virage (contact symétrique) ;
+- le contact ski-neige oscillait au pas du solveur ;
+- la contre-rotation du bassin renvoyait les skis hors du virage ;
+- au départ, le skieur se tenait 0,88 m derrière la tige du portillon ;
+- les décollages n'étaient jamais enregistrés.
+
+La caméra de poursuite du Super-G est recadrée pour le compétiteur HM08, plus compact en position de recherche de vitesse. Les tests unitaires passent de 279/298 à 286/299 : 7 échecs corrigés, plus un banc de mesure ajouté. Les 13 échecs restants (SL ×10, GS ×3) échouaient déjà et relèvent des jalons 3 et 4. Toutes les manches de Super-G passent. Mesures, causes et références : [Stabilisation, jalon 1](STABILISATION_JALON1.md).
+
 ## Cortina · vérification hors ligne du 12 décembre 2026
 
 Les six ZIP régionaux sont archivés dans Git avec la mosaïque GeoTIFF et le terrain distribué. Les onze empreintes SHA-256 sont vérifiées. La reconstruction locale reproduit les 960 000 altitudes à l’octet près. Un essai de restauration de la dalle 144 a rejeté une réponse corrompue et réussi à la cinquième tentative après quatre réponses HTTP 503 simulées. L’audit des actifs et la compilation passent. La suite locale compte 279 tests réussis sur 298, avec 19 échecs sur les courses et collisions. [Référence terrain](CORTINA_TERRAIN_REFERENCE.md) · [Contrôles de la PR nº 93](https://github.com/raphtd38-oss/alpine-ski-pro/pull/93/checks)

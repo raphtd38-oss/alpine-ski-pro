@@ -10,7 +10,7 @@ import type {
 } from "./types";
 import { angleDiff } from "./types";
 import { crashSettled } from "./crash";
-import { startGateAngle } from "./start-gate";
+import { hasStartHouse, startGateAngle } from "./start-gate";
 import { finishPoseReach, detectFinishBeam, finishPassageValid } from "./finish-timing";
 /** Ten real seconds of PRESTART television coverage before GO on Super-G.
  * Keep the last 3 seconds as the actual starter countdown. The physics,
@@ -50,10 +50,10 @@ export class Race {
   }
   start(skipFilm = false) {
     // One continuous 10-second broadcast; not 3 seconds of slowed gestures.
-    this.countdown = this.course.id === "SG"
+    this.countdown = hasStartHouse(this.course.id)
       ? (skipFilm ? 3 : SUPER_G_START_FILM_SECONDS) : 3;
     this.phase = "countdown";
-    this.startGateOpened = this.course.id !== "SG";
+    this.startGateOpened = !hasStartHouse(this.course.id);
     this.launchTime = 0;
     this.startGateImpulseTime = null;
     this.startGateDegrees = 0;
@@ -61,7 +61,7 @@ export class Race {
   }
   /** Called once by the fixed-step contact detector (never on GO). */
   openStartGate(fractionIntoTick: number, dt: number) {
-    if (this.course.id !== "SG" || this.startGateOpened) return;
+    if (!hasStartHouse(this.course.id) || this.startGateOpened) return;
     this.startGateOpened = true;
     this.startGateImpulseTime = this.launchTime - dt * (1 - fractionIntoTick);
     this.startGateStepRemainder = Math.max(0, Math.min(1, 1 - fractionIntoTick));
@@ -77,6 +77,19 @@ export class Race {
     this.gateStatus[at] = "missed";
     this.missed++;
     if (at === this.nextGate) this.nextGate++;
+  }
+
+  /**
+   * The pole passed between the feet: the FIS rules judge a gate passed only
+   * when both feet and both ski tips cross the gate line, so a straddled gate
+   * is missed, even if the centre of the racer was judged inside it.
+   */
+  registerStraddle(gateId: number): void {
+    const at = this.course.gates.findIndex((gate) => gate.id === gateId);
+    if (this.phase !== "racing" || at < 0 || this.gateStatus[at] === "missed") return;
+    if (this.gateStatus[at] === "pending" && at === this.nextGate) this.nextGate++;
+    this.gateStatus[at] = "missed";
+    this.missed++;
   }
 
   tickCountdown(dt: number) {
@@ -163,7 +176,7 @@ export class Race {
         landingShock: s.landingShock,
         finishReach: finishPoseReach(s,this.course),
 
-        startPhase: this.course.id === "SG" ? this.launchTime : undefined,
+        startPhase: hasStartHouse(this.course.id) ? this.launchTime : undefined,
         startGateAngle: startGateAngle(this.course.id, s.z, s.x),
         skid: s.skid,
         pressure: s.pressure,

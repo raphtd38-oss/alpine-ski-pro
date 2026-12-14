@@ -21,7 +21,9 @@ export function measuredSun(mode:CortinaLightMode) {
 export function mountainSunVisibility(surface:TerrainLightSurface,x:number,y:number,z:number,
   sun:ReturnType<typeof measuredSun>):number {
   let horizon=-Infinity;
-  for(const d of [12,25,48,90,160,280,480,800,1250]){
+  // Beyond 1.25 km the search continues on the regional relief when the
+  // surface provides it (Tofane and Pomagagnon walls across the valley).
+  for(const d of [12,25,48,90,160,280,480,800,1250,2000,3200,5000,8000]){
     const xx=x+sun.x*d,zz=z+sun.z*d;
     if(!surface.contains(xx,zz))break;
     horizon=Math.max(horizon,(surface.height(xx,zz)-y-.35)/d);

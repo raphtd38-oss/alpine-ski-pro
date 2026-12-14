@@ -106,8 +106,16 @@ test("holding Schuss tucks the racer and matches keyboard speed on the same desc
   await touch("touchStart", tuck);
   expect(await page.evaluate(() => (window as any).__ski.getControls().tuck)).toBe(true);
   const tucked = await descend();
-  expect(tucked).toMatchObject({ missed: 0, height: 0 });
-  expect(coasting).toMatchObject({ missed: 0, height: 0 });
+  // Both runs stay in the race and on the snow: no takeoff, which the game
+  // counts from 2 cm of clearance (dynamics.ts, lastTakeoffZ). The measured
+  // Cortina roll at z 158-166 (convex, radius about 185 m, 120 km/h along the
+  // slope) leaves a passive skier almost unloaded: 11 N on one ski before
+  // milestone 3, 6 mm of clearance for 70 ms after it. An exact zero at this
+  // tick is not a physical requirement.
+  expect(tucked.missed).toBe(0);
+  expect(coasting.missed).toBe(0);
+  expect(tucked.height).toBeLessThan(0.02);
+  expect(coasting.height).toBeLessThan(0.02);
   expect(tucked.speedKmh).toBeGreaterThan(coasting.speedKmh);
   expect(tucked.distanceZ).toBeGreaterThan(coasting.distanceZ);
   await expect.poll(visualTuck, { timeout: 15000 }).toBeGreaterThan(0.80);
@@ -117,7 +125,10 @@ test("holding Schuss tucks the racer and matches keyboard speed on the same desc
   await touch("touchEnd", tuck);
   expect(await page.evaluate(() => (window as any).__ski.getControls())).toMatchObject({ steer: 1, tuck: false });
   await touch("touchEnd");
-  // A coasting racer still crouches at this speed. Compare at the same frozen position.
+  // Since PR 93 the rendered posture is the physical trunk joint, not an
+  // input-driven blend, so a frozen simulation cannot change it. Advance
+  // 0.3 s of physics with the released controls before reading the pose.
+  await page.evaluate(() => { const game = (window as any).__ski; game.step(36, game.getControls()); });
   await expect.poll(visualTuck, { timeout: 15000 }).toBeLessThan(heldPose - 0.1);
 
   await reset();

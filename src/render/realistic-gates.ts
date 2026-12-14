@@ -1,4 +1,5 @@
 import { gateWorld } from "../game/gate-frame";
+import { gatePoles, PANEL_OUTER_POLE_Z_M, PANEL_POLE_SPACING_M } from "../game/gate-geometry";
 import * as pc from "playcanvas";
 import type { Course, Gate, Quality } from "../game/types";
 import type { PoleState } from "../game/poles";
@@ -21,8 +22,8 @@ import { shape } from "./geometry";
 const POLE_LENGTH = 1.98;
 const FLAG_BOTTOM = 1.13 / POLE_LENGTH;
 const FLAG_TOP = 1.76 / POLE_LENGTH;
-const PARTNER_DISTANCE = 1.03;
-const EXTRA_PANEL_Z = -0.08;
+const PARTNER_DISTANCE = PANEL_POLE_SPACING_M;
+const EXTRA_PANEL_Z = PANEL_OUTER_POLE_Z_M;
 const MAX_RENDER_DISTANCE = 190;
 const GATE_DRAW_RANGE: Record<Quality, number> = { low: 240, medium: 350, high: 500, ultra: 650 };
 const TWO_PI = Math.PI * 2;
@@ -480,12 +481,12 @@ export class ElasticGateFlag {
  */
 class FlagPair {
   readonly hinge: pc.Entity;
-  readonly partner: pc.Entity;
+  readonly partner?: pc.Entity;
   readonly inner: DeformableGatePole;
-  readonly outer: DeformableGatePole;
-  readonly flag: ElasticGateFlag;
+  readonly outer?: DeformableGatePole;
+  readonly flag?: ElasticGateFlag;
   private readonly innerTip: pc.Entity;
-  private readonly outerTip: pc.Entity;
+  private readonly outerTip?: pc.Entity;
   private readonly clips: { entity: pc.Entity; outer: boolean; t: number }[] = [];
 
   constructor(
@@ -511,6 +512,22 @@ class FlagPair {
     this.inner = new DeformableGatePole(
       device, this.hinge, poleMaterial, new pc.Vec3(), quality,
     );
+    this.inner.setSnowContact((dx,dz)=>{
+      const p=gateWorld(gate,innerLocal+dx,dz);
+      return terrainHeight(p.x,p.z,course)-innerY;
+    });
+    this.innerTip = shape(
+      this.hinge, "sphere", "Pole elastic upper section",
+      [0, POLE_LENGTH, 0], [0.052, 0.052, 0.052], poleMaterial,
+    );
+    const innerBoot = shape(
+      this.hinge, "cylinder", "Flexible pole rubber joint",
+      [0, 0.08, 0], [0.082, 0.16, 0.082], clipMaterial,
+    );
+    innerBoot.render!.castShadows = false;
+    // Slalom: a bare flexible pole, no panel (ICR 801.2.1); in Single Pole
+    // Slalom only on the turning side (ICR 804).
+    if (gate.gateKind === "slalom") return;
     this.partner = new pc.Entity("Second pole of flag pair");
     this.hinge.addChild(this.partner);
     const otherBase = new pc.Vec3(
@@ -522,12 +539,8 @@ class FlagPair {
       device, this.partner, poleMaterial, new pc.Vec3(), quality,
     );
     this.partner.setLocalPosition(otherBase);
-    // At maximum collision bend, the tip lies on the local Cortina slope
+    // At maximum collision bend, the tip lies on the local slope
     // including downhill elevation, camber, and snow bank variation.
-    this.inner.setSnowContact((dx,dz)=>{
-      const p=gateWorld(gate,innerLocal+dx,dz);
-      return terrainHeight(p.x,p.z,course)-innerY;
-    });
     this.outer.setSnowContact((dx,dz)=>{
       const p=gateWorld(gate,outerLocal+dx,EXTRA_PANEL_Z+dz);
       return terrainHeight(p.x,p.z,course)-outerY;
@@ -548,19 +561,10 @@ class FlagPair {
     );
 
     // Conservons les noms attendus par les tests et le debug du jeu.
-    this.innerTip = shape(
-      this.hinge, "sphere", "Pole elastic upper section",
-      [0, POLE_LENGTH, 0], [0.052, 0.052, 0.052], poleMaterial,
-    );
     this.outerTip = shape(
       this.partner, "sphere", "Outer pole protective cap",
       [0, POLE_LENGTH, 0], [0.052, 0.052, 0.052], poleMaterial,
     );
-    const innerBoot = shape(
-      this.hinge, "cylinder", "Flexible pole rubber joint",
-      [0, 0.08, 0], [0.082, 0.16, 0.082], clipMaterial,
-    );
-    innerBoot.render!.castShadows = false;
     shape(this.partner, "cylinder", "Partner flexible pole rubber joint",
       [0, 0.08, 0], [0.082, 0.16, 0.082], clipMaterial);
 
@@ -585,8 +589,8 @@ class FlagPair {
   }
 
   private flagOuterPoint(t: number): Vec3 {
-    const pos = this.outer.sample(t);
-    const offset = this.partner.getLocalPosition();
+    const pos = this.outer!.sample(t);
+    const offset = this.partner!.getLocalPosition();
     return [pos[0] + offset.x, pos[1] + offset.y, pos[2] + offset.z];
   }
 
@@ -599,6 +603,9 @@ class FlagPair {
       state.impactHeight,
       state.flatten,
     );
+    const inTip = this.inner.sample(1);
+    this.innerTip.setLocalPosition(inTip[0], inTip[1], inTip[2]);
+    if (!this.outer || !this.outerTip || !this.flag) return;
     this.outer.bend(
       state.partnerAngleX,
       state.partnerAngleZ,
@@ -607,9 +614,7 @@ class FlagPair {
       state.impactHeight,
       state.partnerFlatten,
     );
-    const inTip = this.inner.sample(1);
     const outTip = this.outer.sample(1);
-    this.innerTip.setLocalPosition(inTip[0], inTip[1], inTip[2]);
     // La pointe extérieure est déjà parente du piquet décalé.
     this.outerTip.setLocalPosition(outTip[0], outTip[1], outTip[2]);
     this.updateStraps();
@@ -618,19 +623,21 @@ class FlagPair {
 
   destroy(): void {
     this.inner.destroy();
-    this.outer.destroy();
-    this.flag.destroy();
+    this.outer?.destroy();
+    this.flag?.destroy();
   }
 }
 
 /**
  * Adaptateur prêt pour World.gates() et World.updateGates().
- * Chaque porte conserve ses deux fanions et ses deux paires de piquets.
+ * Un FlagPair par piquet intérieur de gatePoles() : deux pour une porte
+ * complète, un seul (le piquet de virage) en slalom à piquet unique.
  */
 export class RealisticSuperGGate {
   readonly entity: pc.Entity;
-  private readonly left: FlagPair;
-  private readonly right: FlagPair;
+  /** Absent on the outside of a Single Pole Slalom gate (ICR 804). */
+  private readonly left?: FlagPair;
+  private readonly right?: FlagPair;
   private readonly gateZ: number;
   private readonly drawRange: number;
 
@@ -651,11 +658,13 @@ export class RealisticSuperGGate {
     this.entity.setLocalPosition(gate.x, baseY, gate.z);
     this.entity.setLocalEulerAngles(0,(gate.heading??0)*180/Math.PI,0);
     parent.addChild(this.entity);
-    this.left = new FlagPair(
+    // One flag pair per inner pole of the shared gate geometry.
+    const sides = new Set(gatePoles(gate).filter(p => p.panel === "inner").map(p => p.side));
+    if (sides.has(-1)) this.left = new FlagPair(
       device, this.entity, course, gate, -1, poleMaterial,
       clothMaterial, clipMaterial, quality, baseY,
     );
-    this.right = new FlagPair(
+    if (sides.has(1)) this.right = new FlagPair(
       device, this.entity, course, gate, +1, poleMaterial,
       clothMaterial, clipMaterial, quality, baseY,
     );
@@ -674,12 +683,12 @@ export class RealisticSuperGGate {
     const margin = this.entity.enabled ? 15 : -15;
     this.entity.enabled = distance <= this.drawRange + margin;
     if (!this.entity.enabled || distance > MAX_RENDER_DISTANCE) return;
-    if (leftPole) this.left.update(leftPole, dt, time);
-    if (rightPole) this.right.update(rightPole, dt, time);
+    if (leftPole) this.left?.update(leftPole, dt, time);
+    if (rightPole) this.right?.update(rightPole, dt, time);
   }
 
   destroy(): void {
-    this.left.destroy();
-    this.right.destroy();
+    this.left?.destroy();
+    this.right?.destroy();
   }
 }

@@ -1,9 +1,10 @@
-import { buildV4Gates, gateSpacing, steepApexRelief } from "../src/game/course-v4";
+import { gateSpacing } from "../src/game/course-v4";
+import { buildCortinaSuperG, CORTINA_SG_SET, glideLine } from "../src/game/cortina-superg-set";
 import { raceSpline, measuredRacingTargets } from "../src/game/race-spline";
 import { gateCrossing, gateLocal, gateWorld } from "../src/game/gate-frame";
 import { detectBannerContact } from "../src/game/banner-contact";
 import { describe, expect, it } from "vitest";
-import { VenetoTerrain, estimatedVenetoGates, type VenetoMeta } from "../src/game/veneto-terrain";
+import { VenetoTerrain, type VenetoMeta } from "../src/game/veneto-terrain";
 
 const meta: VenetoMeta = {
   version: 1, crs: "EPSG:7795", spacing: 5, columns: 3, rows: 3,
@@ -97,51 +98,51 @@ describe("Native Veneto geometry",()=>{
     const bad=values.slice();bad[4]=NaN;
     expect(()=>new VenetoTerrain(meta,bad)).toThrow();
   });
-  it("sets an adaptive number of oriented narrow gates on a schematic 2105m test corridor",()=>{
+  // Replaces the V4 builder tests (26-34 game gates, removed with buildV4Gates):
+  // the measured course now follows the 2026 Olympic set (FIS codex 5183).
+  it("sets 43 FIS gates with 39 direction changes on a schematic 2105m test corridor",()=>{
     const terrain={finishZ:2105,center:(z:number)=>40*Math.sin(z/2105*2*Math.PI),height:(x:number,z:number)=>-z*.30+x*.04};
-    const gates=buildV4Gates(terrain);
-    expect(gates).toHaveLength(34);
-    expect(gates.filter(g=>g.turning)).toHaveLength(gates.length-4);
+    const gates=buildCortinaSuperG(terrain);
+    expect(gates).toHaveLength(CORTINA_SG_SET.gates);
+    expect(gates.filter(g=>g.turning)).toHaveLength(CORTINA_SG_SET.directionChanges);
+    // The first gate leaves the start straight. (Until the PR 97 review the
+    // set came from an equal-time builder: last gate gliding too, turning
+    // gates alternating by id parity around the glide line, every interval
+    // within half to twice the mean. The review asked for a World Cup
+    // setter instead: gates are not spaced evenly, a delayed gate keeps the
+    // turn direction, so those three checks are replaced by the FIS rules.)
+    expect(gates[0].turning).toBe(false);
     expect(gates.every(g=>g.width>=6&&g.width<=8&&Number.isFinite(g.heading))).toBe(true);
-    for(const [i,g] of gates.entries()){
-      expect(Math.abs(g.x-terrain.center(g.z))).toBeLessThan(25);
-      if(i)expect(g.z-gates[i-1].z).toBeGreaterThanOrEqual(43-1e-8);
+    expect(gates.every((g,i)=>!i||g.z>gates[i-1].z)).toBe(true);
+    // ICR 1001.3.4 and 1003.1.1: 25 m between turning poles, 15 m before a delayed gate.
+    expect(gateSpacing(gates).slice(1).every((g,i)=>g.turningPoleDistanceM!>=(gates[i+1].combination?.kind==="delay"?15:25))).toBe(true);
+    // Turning gates alternate their turning pole: a direction change at each one.
+    const turns=gates.filter(g=>g.turning);
+    for(let i=1;i<turns.length;i++){
+      const between=gates.slice(gates.indexOf(turns[i-1])+1,gates.indexOf(turns[i]));
+      const sideOf=(g:typeof gates[number])=>{const p=gateWorld(g,(g.turnSide??1)*g.width/2,0),q=gateWorld(g,-(g.turnSide??1)*g.width/2,0);return Math.sign(p.x-q.x);};
+      if(!between.some(g=>g.combination?.kind==="delay"))expect(sideOf(turns[i]),`gates ${turns[i-1].id + 1}-${turns[i].id + 1}`).toBe(-sideOf(turns[i-1]));
     }
-    expect(gateSpacing(gates).slice(1).every(g=>g.turningPoleDistanceM!>=25)).toBe(true);
-    const gaps=gates.slice(1).map((g,i)=>Math.hypot(g.x-gates[i].x,g.z-gates[i].z,terrain.height(g.x,g.z)-terrain.height(gates[i].x,gates[i].z)));
-    expect(Math.min(...gaps)).toBeGreaterThan(50);
-    expect(gaps.reduce((a,b)=>a+b,0)/gaps.length).toBeGreaterThan(60);
-    // Prevent the regression: gate count alone doesn't prove a turning course.
-    const offsets=gates.map(g=>g.x-terrain.center(g.z));
-    expect(offsets.filter(x=>x>=7).length).toBeGreaterThanOrEqual(10);
-    expect(offsets.filter(x=>x<=-7).length).toBeGreaterThanOrEqual(10);
-    expect(offsets.slice(1).filter((x,i)=>Math.abs(x-offsets[i])>=15).length).toBeGreaterThanOrEqual(15);
-    const slopes=gates.slice(1).map((g,i)=>(g.x-gates[i].x)/(g.z-gates[i].z));
-    expect(slopes.slice(1).filter((x,i)=>x*slopes[i]<0&&Math.abs(x-slopes[i])>.2).length).toBeGreaterThanOrEqual(12);
+    // ICR 1003.1.2: a variety of long and medium turns, not an even rhythm.
+    const gaps=gateSpacing(gates).slice(1).map(g=>g.turningPoleDistanceM!);
+    const mean=gaps.reduce((a,b)=>a+b,0)/gaps.length;
+    const sd=Math.sqrt(gaps.reduce((a,b)=>a+(b-mean)**2,0)/gaps.length);
+    expect(sd/mean).toBeGreaterThan(.1);
+    expect(Math.max(...gaps)).toBeLessThan(mean*3);
   });
-  it("relieves a steep near-right-angle apex without widening or eliminating the turn",()=>{
-    const a={id:7,x:-18.65,z:420.81,width:6.77};
-    const g={id:8,x:60.24,z:464.78,width:7.17};
-    const b={id:9,x:33.67,z:512.76,width:7.46};
-    expect(steepApexRelief(a,g,b,54.12,.385)).toBeCloseTo(58.24,8);
-    expect(steepApexRelief(a,g,b,54.12,.034)).toBe(g.x);
-    expect(g.width).toBe(7.17);
-    expect(steepApexRelief(a,g,{...b,x:120},54.12,.385)).toBe(g.x);
-  });
-  it("reduces gate count on a shorter corridor without sacrificing turn rhythm",()=>{
+  it("keeps every gate inside a measured corridor",()=>{
     const terrain={finishZ:1754,center:(z:number)=>35*Math.sin(z/1754*2*Math.PI),height:(x:number,z:number)=>-z*.36+x*.04};
-    const gates=buildV4Gates(terrain);
-    expect(gates.length).toBeGreaterThanOrEqual(26);
-    expect(gates.length).toBeLessThan(34);
-    expect(gates.every((g,i)=>!i||g.z-gates[i-1].z>=43-1e-8)).toBe(true);
-    expect(gateSpacing(gates).slice(1).every(g=>g.turningPoleDistanceM!>=25)).toBe(true);
-    const offsets=gates.map(g=>g.x-terrain.center(g.z));
-    expect(offsets.filter(x=>x>=6).length).toBeGreaterThanOrEqual(8);
-    expect(offsets.filter(x=>x<=-6).length).toBeGreaterThanOrEqual(8);
-    expect(offsets.slice(1).filter((x,i)=>Math.abs(x-offsets[i])>=12).length).toBeGreaterThanOrEqual(12);
+    const corridor={start:-90,step:5,left:Array(420).fill(18),right:Array(420).fill(30)};
+    const gates=buildCortinaSuperG(terrain,corridor);
+    expect(gates).toHaveLength(43);
+    for(const g of gates)for(const side of [-1,1]){
+      const pole=g.x+side*g.width/2*Math.cos(g.heading!)-terrain.center(g.z);
+      expect(pole).toBeGreaterThan(-18+CORTINA_SG_SET.netClearanceM-1);
+      expect(pole).toBeLessThan(30-CORTINA_SG_SET.netClearanceM+1);
+    }
   });
-  it("rejects a course too short for the adaptive safe Super-G set",()=>{
+  it("rejects a course too short for a 43-gate Super-G",()=>{
     const terrain=new VenetoTerrain(meta,values);
-    expect(()=>estimatedVenetoGates(terrain)).toThrow(/too short/);
+    expect(()=>buildCortinaSuperG(terrain)).toThrow(/too short/);
   });
 });
