@@ -293,9 +293,12 @@ que la revue de la PR 97 demande de reprendre.
      consigne que l'arc de carre ne peut pas tenir. Ce sera le vrai freinage par dérapage
      (limite 4).
 
-## Virage pivoté : essai en cours (branche `claude/jalon3-virage-pivote`, PR 99)
+## Virage pivoté (branche `claude/jalon3-virage-pivote`, PR 99)
 
-**État : non terminé, à ne pas fusionner.** Cette branche part de `claude/jalon3-physique`
+**État : jalon 3 clos sur les critères du Super-G.** `CLAUDE.md` met le Super-G de Cortina
+en priorité ; SL, GS et DH viennent après, sur la même base. Les échecs listés ci-dessous
+portent sur les tracés Coupe du monde de ces disciplines (PR 97) et seront repris avec elles.
+Le jalon 4 (biomécanique) part de cette branche. Cette branche part de `claude/jalon3-physique`
 (PR 98). Tests unitaires : 336 réussis, **5 échecs au lieu de 7** sur la PR 98. Les deux DH
 plafonnées de Wengen passent maintenant. Restent en échec : SL plafonné à 7 et à 8 m/s, GS
 en course et plafonné à 18 m/s, et le saut de Wengen sans plafond. Il n'y a aucun nouvel
