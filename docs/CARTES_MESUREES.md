@@ -61,69 +61,46 @@ donc pas inclus. La piste complète demandera un repère curviligne dans le mote
 
 ## Tracés (FIS ICR, nov. 2026)
 
-Source des règles : [FIS ICR](https://assets.fis-ski.com/f/252177/x/aaa441df78/icr-17-11-2026.pdf),
-articles 801.2.2 à 801.2.4 et sections par discipline. Paramètres dans
-`src/game/measured-gate-sets.ts`. Le traceur générique `buildGateSet` (dans
-`src/game/cortina-superg-set.ts`) est celui du Super-G, avec deux ajouts :
+Les tracés ont été refaits après la revue de la PR 97. Le traceur est de type Coupe du
+monde (`src/game/course-setter.ts`), avec le marquage bleu depuis les piquets et une
+géométrie de filets unique.
 
-- Dans une traversée, un décalage perpendiculaire déplace aussi la porte en z. L'amplitude
-  y est limitée pour que les portes restent dans l'ordre de la descente.
-- Quand une porte est repoussée pour respecter l'écart FIS, les suivantes gardent au moins
-  la moitié de cet écart.
-
-Ces deux ajouts ne changent rien au Super-G de Cortina : un test de non-régression a
-comparé les 43 portes avant et après, et elles sont identiques.
+- Description complète, sources, résultats par discipline et tests :
+  [TRACAGE_COUPE_DU_MONDE.md](TRACAGE_COUPE_DU_MONDE.md).
+- Valeurs par porte : `docs/traces/`.
 
 | | SL Planai | GS Adelboden | DH Wengen |
 |---|---|---|---|
 | Course de référence | 28 janv. 2026, codex 0012 : 64 portes, 62 changements | 10 janv. 2026 : 53 portes, 51 changements | 17 janv. 2026, départ réduit |
-| Portes / changements de direction | 64 / 62 | 53 / 51 | 27 / 23 (estimé) |
-| Part du dénivelé (FIS) | 29 % (30 à 35 % ± 3) | 12,1 % (11 à 15 %) | — |
-| Largeur (FIS) | 4,6 à 5,4 m (4 à 6) | 5,4 à 6,6 m (4 à 8) | 9 à 11 m (≥ 8) |
-| Distance entre piquets de virage (FIS) | 6,4 à 9,4 m, moyenne 8,0 (6 à 13) | 17,2 à 26,8 m, moyenne 23,6 (≥ 10) | 63,6 à 108,5 m |
+| Portes | 64, dont 3 épingles, 2 verticales et 1 retard | 53, dont 1 retard | 27, dont 3 de glisse |
+| Largeur (FIS) | 4,2 à 5,2 m (4 à 6) | 5,8 à 6,7 m (4 à 8) | 9,5 à 10,6 m (≥ 8) |
+| Distance entre piquets de virage (FIS) | 6 à 15,5 m ; combinaisons 0,75 à 1 m ; retard 13 à 18 m | 16,6 à 33 m (≥ 10) | 36,6 à 131 m (≥ 30 m ici) |
 | Portes | piquets nus et souples, sans panneau | panneaux | panneaux, toutes rouges |
 
 Le pilote de test du slalom vise un point à 0,9 m à l'intérieur du piquet de virage
-(`SLALOM_POLE_CLEARANCE_M`), pas le milieu de la porte, comme un vrai slalomeur. Le
-Super-G n'est pas concerné : il garde sa marge vis-à-vis des panneaux.
+(`SLALOM_POLE_CLEARANCE_M`), comme un vrai slalomeur. En vitesse, il vise 2 m.
 
 ## Mesures (descentes pilotées, physique inchangée)
 
-Les valeurs viennent de `tests/measured-courses.test.ts`. Le pilote est celui de
-l'inspecteur (`raceLineControls`, quatre commandes de joueur). La vitesse est éventuellement
-plafonnée par freinage.
+Les tracés réalistes demandent des virages à 2 à 3 g ; la physique actuelle en donne 0,4 à
+1,2 g. Les descentes pilotées de SL, GS et DH n'aboutissent donc plus. Les mesures et les
+points de rupture sont dans [TRACAGE_COUPE_DU_MONDE.md](TRACAGE_COUPE_DU_MONDE.md), section
+« Limites de la physique ».
 
-| Course | Plafond | Portes | Temps | Vitesse max | Référence réelle |
-|---|---|---|---|---|---|
-| SL | 7 m/s | 64/64 | 76,9 s | 25 km/h | environ 57 s par manche (Kristoffersen, 1:53.80 sur deux manches) |
-| SL | 8 m/s | 64/64 | 68,0 s | 29 km/h | |
-| SL | 10 m/s | 62/64 | 55,9 s | 36 km/h | (non validé : 2 portes manquées) |
-| GS | aucun | 53/53 | 85,9 s | 75,5 km/h | environ 75,6 s par manche (Odermatt, 2:31.23 sur deux manches) |
-| GS | 18 m/s | 53/53 | 87,1 s | 64,9 km/h | |
-| DH | 20 m/s | 27/27 | 126,1 s | 72,7 km/h | section réduite, environ 80 s estimés |
-| DH | 22 m/s | 27/27 | 118,5 s | 80,7 km/h | |
-| DH | aucun | 26/27 | 105,1 s | 125 km/h | (non validé : voir limite 2) |
+Le tracé n'a pas été adouci pour masquer cette limite : c'est l'objet du jalon 3.
 
 ## Limites connues (pour le jalon 3)
 
-1. **Slalom.** Un vrai virage de slalom atteint 2,5 à 3 g. Avec le pilote, la physique
-   actuelle tient environ 1,3 g de façon fiable. Le tracé est donc plus fermé qu'en Coupe
-   du monde : les centres de porte s'écartent de 1,9 à 3,2 m de la ligne. Les piquets de
-   virage alternent à peine de part et d'autre, et le temps propre est de 68 s au lieu de
-   57 s.
-2. **Réceptions de saut en descente.** Au-dessus d'environ 85 km/h, le skieur décolle
-   sur une bosse réelle à Wengen (z ≈ 366 m). À la réception, il prend un coup de lacet
-   de 20 à 30°, puis tourne encore en l'air sur un second petit saut. Il manque alors la
-   porte 7.
-   - Pour reproduire : `D=DH CAPS=none` dans le banc de réglage, trace entre z 355 et
-     425 m.
-   - Ce problème relève de la physique de contact et de réception (jalons 3 et 5). Le
-     tracé n'est pas en cause.
-3. **GS.** Les amplitudes sont modestes (1,8 à 4,5 m) pour rester à environ 14 % du temps
-   réel.
-4. **Lauberhorn complet** : voir la section Wengen ci-dessus.
-5. Le placement des portes est estimé : ce n'est pas le tracé réel de 2026. Les filets
-   suivent les lisières mesurées, pas les installations réelles.
+1. **Capacité de virage.**
+   - SL : environ 0,4 g à 7 m/s, pour 3 g en réel.
+   - GS : environ 1,1 g à 66 km/h, pour 2,3 g demandés.
+   Voir le document de traçage.
+2. **Réceptions de saut en descente.** Au-dessus d'environ 85 km/h, le skieur décolle sur une
+   bosse réelle de Wengen (z ≈ 366 m) et prend un coup de lacet à la réception. Ce problème
+   relève des jalons 3 et 5.
+3. **Lauberhorn complet** : voir la section Wengen ci-dessus.
+4. **Placement estimé.** Les portes ne reproduisent pas le tracé réel de 2026, qui n'est pas
+   public. Les filets suivent les lisières mesurées, pas les installations réelles.
 
 ## Fichiers
 

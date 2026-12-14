@@ -1,6 +1,6 @@
 import type { Gate } from "./types";
 import type { VenetoTerrain } from "./veneto-terrain";
-import { gateWorld } from "./gate-frame";
+import { turningPole } from "./gate-geometry";
 
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const smooth=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t);};
@@ -28,9 +28,7 @@ export function groomV4Raster(terrain:VenetoTerrain, original:Float32Array):Floa
   }
   return output;
 }
-export function turningPole(g:Gate) {
-  return gateWorld(g,(g.id%2===0?1:-1)*g.width/2,0);
-}
+export { turningPole } from "./gate-geometry";
 export function gateSpacing(gates:readonly Gate[]) {
   return gates.map((g,i)=>{
     const p=turningPole(g),previous=i?turningPole(gates[i-1]):null;

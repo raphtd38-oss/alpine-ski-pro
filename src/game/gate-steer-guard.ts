@@ -8,7 +8,7 @@ import { clamp, type Gate, type SkierState } from "./types";
  * the requested edge change points farther away from that opening. */
 export function guardGateSteer(steer:number,gate:Gate|undefined,
   s:Pick<SkierState,"x"|"z"|"vx"|"vz"|"height"|"heading">):number {
-  if(!gate || gate.heading===undefined || s.height>.005) return steer;
+  if(!gate || gate.heading===undefined || gate.vertical || s.height>.005) return steer;
   const p=gateLocal(gate,s);
   const ahead=gateLocal(gate,{x:s.x+s.vx,z:s.z+s.vz});
   const normalSpeed=ahead.z-p.z, lateralSpeed=ahead.x-p.x;
@@ -16,6 +16,9 @@ export function guardGateSteer(steer:number,gate:Gate|undefined,
   const t=-p.z/normalSpeed;
   if(t>1.8 || Math.cos(s.heading-gate.heading)<.35) return steer;
   const predicted=p.x+lateralSpeed*t;
+  // Single Pole Slalom (ICR 804.3): nothing to miss on the outside.
+  const ts=gate.turnSide??(gate.id%2===0?1:-1);
+  if(gate.singlePole && Math.sign(predicted)!==ts) return steer;
   const safeHalf=gate.width*.40;
   const excess=Math.abs(predicted)-safeHalf;
   if(excess<=0 || steer*Math.sign(predicted)<=0) return steer;

@@ -3,9 +3,22 @@ import { writeFileSync, mkdirSync } from "node:fs";
 
 test.skip(process.env.VENETO_LIDAR !== "1", "Requires verified native Veneto asset");
 
-test("measured course: 43-gate FIS Super-G set and independent evidence",async ({page})=>{
+/** Loads the game and waits for the DEV API. When boot fails after the
+ * loading screen is gone, `__ski` is never defined: report the page's
+ * console errors instead of a bare "reading 'getCourse'" TypeError
+ * (seen intermittently on CI shard 4, PR 97). */
+async function loadGame(page: import("@playwright/test").Page) {
+  const consoleErrors: string[] = [];
+  page.on("console", m => { if (m.type() === "error") consoleErrors.push(m.text()); });
+  page.on("pageerror", e => consoleErrors.push(e.message));
   await page.goto("/?terrain=veneto&quality=low&renderer=webgl2");
   await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
+  const ready = await page.waitForFunction(() => !!(window as any).__ski, null, { timeout: 15000 }).then(() => true, () => false);
+  expect(ready, "window.__ski missing after boot; console errors: " + (consoleErrors.join(" | ") || "none")).toBe(true);
+}
+
+test("measured course: 43-gate FIS Super-G set and independent evidence",async ({page})=>{
+  await loadGame(page);
   const data=await page.evaluate(async()=>{
     const api=(window as any).__ski,course=api.getCourse();
     const path="/src/game/course.ts";
@@ -73,6 +86,10 @@ test("measured course: 43-gate FIS Super-G set and independent evidence",async (
     return runs;
   });
   writeFileSync(dir+"/descents.json",JSON.stringify(results,null,2));
+  // One line per style in the job log (CI artifacts are not always
+  // reachable): where a gate was missed, and how the run ended.
+  for(const r of results as any[]) console.log("SG descent",JSON.stringify({style:r.style,phase:r.state.phase,gate:r.state.gate,missed:r.state.missed,
+    time:r.state.time,crash:r.state.crashCause??null,missedGates:r.turns.filter((t:any)=>t.missed).map((t:any)=>({gate:t.gate,kmh:Math.round(t.speedKmh),x:+t.x.toFixed(2),z:+t.z.toFixed(1)}))}));
   await test.info().attach("Cortina descent results",{body:JSON.stringify(results,null,2),contentType:"application/json"});
   // Women's Olympic Super-G, Cortina 2026: 43 gates, 39 direction changes
   // (src/game/cortina-superg-set.ts); stations in order down the course.
@@ -87,8 +104,7 @@ test("measured course: 43-gate FIS Super-G set and independent evidence",async (
 test("measured course: descent, natural flight, landing and timed runout", async ({page})=>{
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
-  await page.goto("/?terrain=veneto&quality=low&renderer=webgl2");
-  await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
+  await loadGame(page);
   const course=await page.evaluate(()=> (window as any).__ski.getCourse());
   expect(course.gates.length).toBe(43);
   // Nets measured on the forest edges and rock walls, at most 36 m each side.
@@ -217,8 +233,7 @@ test("measured course: descent, natural flight, landing and timed runout", async
 test.describe("Measured mobile controls (Chromium, NOT Safari)",()=>{
   test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
   test("left and brake remain independently held and release on cancellation",async({page})=>{
-    await page.goto("/?terrain=veneto&quality=low&renderer=webgl2");
-    await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
+    await loadGame(page);
     await page.locator("#play").tap();
     await page.evaluate(()=> (window as any).__ski.step(1450,{steer:0,tuck:false,brake:false,jump:false}));
     const session=await page.context().newCDPSession(page);

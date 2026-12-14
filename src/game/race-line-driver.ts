@@ -2,8 +2,10 @@ import { guardGateSteer } from "./gate-steer-guard";
 import { EQUIPMENT, gradient } from "./course";
 import { DISCIPLINE_PHYSICS } from "./discipline-physics";
 import { gateLocal } from "./gate-frame";
-import { measuredRacingTargets, raceSpline } from "./race-spline";
+import { measuredRacingLine, measuredRacingTargets, raceSpline } from "./race-spline";
+import { indexAtZ, nearestSample, sampleAt, type RacingLine } from "./racing-line";
 import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
+import { fullSteerAcceleration, steerForAcceleration } from "./steer-response";
 
 type Point = { x: number; z: number };
 
@@ -35,7 +37,9 @@ function courseLine(course: Course, z: number, gate: number) {
 export function gateApproachAcceleration(
   desired: number, gate: Gate, s: Pick<SkierState,"x"|"z"|"vx"|"vz"|"height">,
 ): number {
-  if(gate.heading===undefined || s.height>.005) return desired;
+  // A vertical gate is crossed sideways: its opening lies along the
+  // piste, so the world-x correction below does not apply.
+  if(gate.heading===undefined || gate.vertical || s.height>.005) return desired;
   const p=gateLocal(gate,s);
   const ahead=gateLocal(gate,{x:s.x+s.vx,z:s.z+s.vz});
   const normalSpeed=ahead.z-p.z, lateralSpeed=ahead.x-p.x;
@@ -76,8 +80,81 @@ export function steerForLateral(lateral:number,speed:number,discipline:keyof typ
   return clamp(Math.sign(lateral)*edge/DISCIPLINE_PHYSICS[discipline].maxEdgeRad,-.97,.97);
 }
 
-/** Test skier, explicitly enabled in the inspector. It has the same four inputs as a player. */
+/** Share of the full-steer acceleration the racer plans to use. The
+ * full-steer acceleration is the athlete's measured steady-turn response
+ * for the discipline's skis (src/game/steer-response.ts). */
+const TURN_MARGIN = .5;
+/** Braking deceleration the racer counts on when it slows before a turn. */
+const BRAKE_DECEL = 3;
+/** Steering response time the racer anticipates (edge set-up, s). */
+const PREVIEW_S = .35;
+/** Heading correction per metre off the line, scaled by speed (1/m·m/s). */
+const LINE_GAIN = 2;
+/** Heading error gain and its time constant (s per m/s of speed). The
+ * edges take a few tenths of a second to change sides: a shorter constant
+ * made the racer swing from full steer to full steer across the line
+ * (docs/TRACAGE_COUPE_DU_MONDE.md, « Robustesse du pilote »). */
+const HEADING_GAIN = 1.1, HEADING_TIME = .75;
+/** The racer corrects the gap to the line it will have after this time
+ * at its present heading, not the gap it has now (s). */
+const LATERAL_PREVIEW_S = .35;
+/** Speed margins (m/s): tuck below the planned speed, brake above it (only
+ * while not at full steer: braking skids the skis and spends grip). */
+const TUCK_MARGIN = 1, BRAKE_MARGIN = .3, BRAKE_MAX_STEER = .85;
+/** The sample of the racing line nearest to the skier, searched around
+ * the skier's z (the line can run across the downhill axis). */
+function nearest(line: RacingLine, s: Pick<SkierState, "x" | "z">) {
+  return nearestSample(line, s.x, s.z, indexAtZ(line, s.z - 15), indexAtZ(line, s.z + 15));
+}
+/** Speed the racer can carry now and still hold every bend ahead. */
+export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx" | "vz">) {
+  const line = measuredRacingLine(course.gates, course.length), k = nearest(line, s);
+  const v = Math.hypot(s.vx, s.vz), from = line.samples[k].s;
+  let allowed = Infinity;
+  for (let d = 2; d <= Math.max(30, v * 3); d += 2) {
+    const c = Math.max(1e-4, Math.abs(sampleAt(line, from + d).curvature));
+    let u = 25;
+    for (let it = 0; it < 5; it++) u = Math.sqrt(TURN_MARGIN * fullSteerAcceleration(course.id, u) / c);
+    allowed = Math.min(allowed, Math.sqrt(u * u + 2 * BRAKE_DECEL * d));
+  }
+  return allowed;
+}
+
+/** Test skier, explicitly enabled in the inspector. It has the same four
+ * inputs as a player: it reads the racing line ahead (curvature over its
+ * steering response time), corrects its heading towards the line, and
+ * plans its speed from the bends ahead and its measured steering limit. */
 export function raceLineControls(s: SkierState, course: Course, nextGate: number): Controls {
+  if (course.gates[0]?.heading === undefined) return legacyRaceLineControls(s, course, nextGate);
+  const line = measuredRacingLine(course.gates, course.length);
+  const v = Math.hypot(s.vx, s.vz);
+  const psi = v > 1.5 ? Math.atan2(s.vx, s.vz) : s.heading;
+  const here = line.samples[nearest(line, s)];
+  const lead = Math.max(1.5, v * PREVIEW_S);
+  let feedForward = 0;
+  for (let k = 1; k <= 4; k++) feedForward += sampleAt(line, here.s + lead * k / 4).curvature / 4;
+  const ahead = sampleAt(line, here.s + lead);
+  // Signed distance to the line, positive on its +x side when heading
+  // downhill, a short time ahead at the present heading.
+  const lateral = (s.x - here.x) * Math.cos(here.heading) - (s.z - here.z) * Math.sin(here.heading)
+    + LATERAL_PREVIEW_S * v * Math.sin(psi - here.heading);
+  const goal = ahead.heading - Math.atan(LINE_GAIN * lateral / Math.max(4, v));
+  const error = Math.atan2(Math.sin(goal - psi), Math.cos(goal - psi));
+  const curvature = feedForward + HEADING_GAIN * error / Math.max(3, v * HEADING_TIME);
+  // The steer that holds this curvature at this speed, read from the
+  // athlete's measured steady-turn response (not a straight line: the
+  // edge grips more than in proportion near full steer).
+  const wanted = steerForAcceleration(course.id, v, Math.max(9, v * v) * curvature);
+  // Same gate guard as the earlier driver: it only unwinds a steer that
+  // would carry the skier out of the opening of the next gate.
+  const steer = guardGateSteer(clamp(wanted, -.97, .97), course.gates[nextGate], s);
+  const allowed = plannedSpeed(course, s);
+  return { steer, push: v < 4.5, tuck: v < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
+    brake: v > allowed + BRAKE_MARGIN && Math.abs(steer) < BRAKE_MAX_STEER, jump: false };
+}
+
+/** The earlier driver, kept for unoriented legacy gate lists. */
+function legacyRaceLineControls(s: SkierState, course: Course, nextGate: number): Controls {
   const speed = Math.max(3, s.vz);
   const lead = .4;
   const line = courseLine(course, s.z + speed*lead, nextGate);
@@ -87,7 +164,7 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   let desiredAcceleration = speed*speed*line.curvature +
     2.5*(line.x - s.x - s.vx*lead) + 1.4*(speed*line.slope - s.vx);
   let gate=course.gates[nextGate];
-  if(gate?.gateKind==="slalom"&&gate.heading!==undefined){
+  if(gate?.gateKind==="slalom"&&gate.heading!==undefined&&!gate.vertical){
     // Aim at the racing point next to the turning pole (a 1 m window),
     // not at the middle of the gate.
     const p=measuredRacingTargets(course.gates,course.length)[nextGate+1];

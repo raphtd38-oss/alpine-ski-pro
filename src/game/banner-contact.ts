@@ -1,4 +1,5 @@
 import { gateLocal, gateWorld } from "./gate-frame";
+import { PANEL_POLE_SPACING_M } from "./gate-geometry";
 import type { Gate, SkierState } from "./types";
 import { clamp } from "./types";
 import { BANNER_CRITICAL_DEPTH, contactLevel, type ContactLevel, type ContactBody } from "./crash";
@@ -12,7 +13,8 @@ import { BANNER_CRITICAL_DEPTH, contactLevel, type ContactLevel, type ContactBod
  * The contact is resolved in the fixed 120 Hz simulation, NEVER from rendered
  * mesh polygons (render FPS and animation LOD must not affect race outcomes).
  */
-export const BANNER_PANEL_WIDTH_M = 1.03;
+/** Same panel as the renderer: see gate-geometry.ts. */
+export const BANNER_PANEL_WIDTH_M = PANEL_POLE_SPACING_M;
 export const BANNER_GRAZE_REACH_M = 0.43;
 /** Gameplay tuning, not a FIS rule. */
 export const BANNER_CRASH_THRESHOLD = BANNER_CRITICAL_DEPTH;

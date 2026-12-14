@@ -107,6 +107,12 @@ export class VenetoTerrain {
     return (u+v <= 1 ? a+u*(b-a)+v*(c-a) :
       d+(1-u)*(c-d)+(1-v)*(b-d))-m.startElevation;
   }
+  /** Affine fields of the ground in game X/Z whose whole-number level sets
+   * are the edges of the B-C triangulation (lines u, v and u+v at whole
+   * cells): a polygon that no level set crosses lies on one triangle. */
+  creaseFields(): ((x:number,z:number)=>number)[] {
+    return [(x,z)=>this.grid(x,z)[0],(x,z)=>this.grid(x,z)[1],(x,z)=>{const [u,v]=this.grid(x,z);return u+v;}];
+  }
   /** Exact gradient of the rendered B-C triangle in game X/Z coordinates. */
   slope(x:number,z:number): [number,number] {
     const m=this.meta;

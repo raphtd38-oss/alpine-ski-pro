@@ -1,11 +1,11 @@
 import { finishGeometry, beamY } from "../game/finish-timing";
-import { speedCourseDye, blueDyeAlpha } from "./fis-blue-dye";
+import { courseDye, dyeMesh, blueDyeAlpha, finishDye } from "./fis-blue-dye";
 import { appendAlpineTree, appendSnowSpruce, appendNaturalConifer } from "./alpine-tree-geometry";
 import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
 import { AlpineAssets } from "./alpine-assets";
-import { terrainHeight, courseCenterX, courseEdgeDistance, courseHalfWidth } from "../game/course";
+import { terrainHeight, courseCenterX, courseEdgeDistance, courseHalfWidth, courseNetX } from "../game/course";
 import { activeCortinaSurroundings } from "../game/cortina-surroundings";
 import { buildCortinaRelief, reliefAlbedo, reliefBareness } from "./cortina-relief";
 import { activeFarRelief } from "./far-relief";
@@ -38,6 +38,8 @@ export class World {
   root = new pc.Entity("Alpine world");
   gateEntities: pc.Entity[] = [];
   realGateRigs: RealisticSuperGGate[] = [];
+  private gatePoleSource?: PoleState[];
+  private gatePoleSides = new Map<number, { left?: PoleState; right?: PoleState }>();
   /** Order follows PoleSimulation: 2 raced shafts and 2 partners per gate. */
   flexPoleMeshes: FlexiblePoleMesh[] = [];
   partnerPoleMeshes: FlexiblePoleMesh[] = [];
@@ -965,26 +967,15 @@ export class World {
    * All triangles are combined into one mesh / one dye material. */
   superGBlueDye() {
     this.blueBorderDye = true;
-    const p:number[]=[], indices:number[]=[], uv:number[]=[], rgba:number[]=[];
-    const strokes=speedCourseDye(this.course,
-      (x,z)=>terrainHeight(x,z,this.course),z=>courseCenterX(z,this.course));
-    for(const stroke of strokes){
-      const base=p.length/3,points=stroke.points;
-      let distance=0;
-      for(let j=0;j<points.length;j++){
-        const a=points[Math.max(0,j-1)],b=points[Math.min(points.length-1,j+1)],c=points[j];
-        const dx=b.x-a.x,dz=b.z-a.z,length=Math.max(.001,Math.hypot(dx,dz));
-        if(j)distance+=Math.hypot(c.x-a.x,c.z-a.z);
-        const fade=Math.min(1,(j+1)/4,(points.length-j)/4);
-        for(const side of [-1,1]){
-          const x=c.x+side*dz/length*c.width/2,z=c.z-side*dx/length*c.width/2;
-          p.push(x,terrainHeight(x,z,this.course)+(activeVenetoTerrain()?.032:.064),z);
-          uv.push(side<0?0:1,distance/1.6);
-          rgba.push(1,1,1,fade);
-        }
-        if(j<points.length-1){const n=base+j*2;indices.push(n,n+2,n+1,n+1,n+2,n+3);}
-      }
-    }
+    const ground=(x:number,z:number)=>terrainHeight(x,z,this.course);
+    // The finish line is painted with the same mesh and pigment (ICR 615.2).
+    const strokes=[...courseDye(this.course,ground,(x,z)=>courseEdgeDistance(x,z,this.course)),
+      finishDye(finishGeometry(this.course))];
+    // Draped on the same triangles as the physics and the terrain mesh.
+    const measured=activeVenetoTerrain();
+    const {positions:p,indices,uvs:uv,colors:rgba}=dyeMesh(strokes,ground,
+      measured?measured.creaseFields():[]);
+    if(!indices.length)return;
     const source=document.createElement("canvas");
     source.width=128;source.height=256;
     const ctx=source.getContext("2d")!,img=ctx.createImageData(128,256);
@@ -1009,6 +1000,8 @@ export class World {
     mat.opacityMap=texture;mat.opacityMapChannel="a";
     mat.opacityVertexColor=true;mat.opacityVertexColorChannel="a";
     mat.blendType=pc.BLEND_NORMAL;mat.depthWrite=false;mat.cull=pc.CULLFACE_NONE;
+    // Coplanar with the snow: a depth offset instead of a visible gap.
+    mat.depthBias=-2;mat.slopeDepthBias=-2;
     mat.opacity=.86;mat.update();
     const mesh=meshEntity(this.app.graphicsDevice,this.root,
       "FIS inspired sprayed blue piste edges gate approaches and jump lines",p,indices,mat,rgba,uv);
@@ -1095,19 +1088,6 @@ export class World {
       [w, finish ? 1.3 : 1, finish ? 1 : 0.32],
       sign.m,
     );
-    if (finish) {
-      for (let i = 0; i < 20; i++) {
-        const x = -w / 2 + (i * w) / 20;
-        shape(
-          archRoot,
-          "box",
-          "Finish checker",
-          [x + w / 40, terrainHeight(x + w / 40, z, this.course) + 0.028, z],
-          [w / 20, 0.02, 1.1],
-          i % 2 ? this.snow : this.dark,
-        );
-      }
-    }
   }
   fences() {
     const measured=activeVenetoTerrain();
@@ -1138,20 +1118,20 @@ export class World {
       idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
     };
     const segment=measured?2:6;
+    // The nets stand where the physics and the course setter put them
+    // (courseNetX: the measured corridor, perpendicular to the axis).
+    const netX = (z: number, side: number) => courseCenterX(z, this.course) + side * courseNetX(z, side, this.course);
     for (const side of [-1, 1]) {
       for (let z = 0; z < this.course.length + 30; z += segment) {
-        const x = courseCenterX(z, this.course) +
-          side * this.course.width / 2;
-        const nextX = courseCenterX(z + segment, this.course) +
-          side * this.course.width / 2;
+        const x = netX(z, side);
+        const nextX = netX(z + segment, side);
         const a = terrainHeight(x, z, this.course);
         const b = terrainHeight(nextX, z + segment, this.course);
         for (let y = 0.25; y <= 1.25; y += measured ? .125 : .25)
           quad([x, a + y, z], [nextX, b + y, z + segment], measured ? .045 : .025);
         // Flexible safety net strands trace the serpentine piste, not x=const.
         for (let dz = 0; dz < segment; dz += measured ? 0.5 : 0.75) {
-          const xx = courseCenterX(z + dz, this.course) +
-            side * this.course.width / 2;
+          const xx = netX(z + dz, side);
           const y = terrainHeight(xx, z + dz, this.course);
           const n = p.length / 3;
           p.push(xx, y + 0.2, z + dz,
@@ -1263,15 +1243,20 @@ export class World {
       screen = this.mat("Timing display", "#071b27", 0.15, 0.2);
     const coats = ["#294458","#bb403a","#e2ad33","#467764","#dedfe5"].map((hex,i)=>this.mat("Winter jacket "+i,hex));
     const skin = this.mat("Spectator face","#c99e81");
-    const dye=this.mat("Continuous finish dye","#156ec2",0,.45);
-    const stripP:number[]=[],stripI:number[]=[];
-    for(let i=0;i<64;i++){
-      const a=finish.x-finish.half+i*finish.half/32,b=a+finish.half/32,n=stripP.length/3;
-      for(const x of [a,b]) for(const zz of [z-.23,z+.23]) stripP.push(x,terrainHeight(x,zz,c)+.045,zz);
-      stripI.push(n,n+1,n+2,n+2,n+1,n+3);
+    // The finish line is part of the blue dye mesh (superGBlueDye,
+    // finishDye). Only a course without that mesh (schematic GS, SL or DH)
+    // still gets this flat strip.
+    if(!this.blueBorderDye){
+      const dye=this.mat("Continuous finish dye","#156ec2",0,.45);
+      const stripP:number[]=[],stripI:number[]=[];
+      for(let i=0;i<64;i++){
+        const a=finish.x-finish.half+i*finish.half/32,b=a+finish.half/32,n=stripP.length/3;
+        for(const x of [a,b]) for(const zz of [z-.23,z+.23]) stripP.push(x,terrainHeight(x,zz,c)+.045,zz);
+        stripI.push(n,n+1,n+2,n+2,n+1,n+3);
+      }
+      dye.cull=pc.CULLFACE_NONE;dye.update();
+      meshEntity(this.app.graphicsDevice,this.root,"Continuous blue finish line",stripP,stripI,dye).render!.castShadows=false;
     }
-    dye.cull=pc.CULLFACE_NONE;dye.update();
-    meshEntity(this.app.graphicsDevice,this.root,"Continuous blue finish line",stripP,stripI,dye).render!.castShadows=false;
     for (const side of [-1, 1]) {
       const x = finish.x + side * (finish.half + 13);
       for (let tier = 0; tier < 4; tier++) {
@@ -1535,8 +1520,20 @@ export class World {
       const cheering=focusZ>=this.course.length;
       for(const {arm,phase} of this.finishCrowd) arm.setLocalEulerAngles((cheering?-75:-18)+Math.sin(this.gateVisualTime*(cheering?5:1.6)+phase)*(cheering?35:7),0,12*Math.sin(phase));
     }
+    // Poles by gate and side: a Single Pole Slalom gate (ICR 804) has only
+    // its turning pole, so the list is not two poles per gate.
+    if (this.gatePoleSource !== poles) {
+      this.gatePoleSource = poles;
+      this.gatePoleSides = new Map();
+      for (const p of poles) {
+        const e = this.gatePoleSides.get(p.gate) ?? {};
+        if (p.side < 0) e.left = p; else e.right = p;
+        this.gatePoleSides.set(p.gate, e);
+      }
+    }
     this.realGateRigs.forEach((rig, i) => {
-      rig.update(poles[i * 2], poles[i * 2 + 1], dt, this.gateVisualTime, focusZ);
+      const sides = this.gatePoleSides.get(this.course.gates[i]?.id ?? -1);
+      rig.update(sides?.left, sides?.right, dt, this.gateVisualTime, focusZ);
       if (status[i] === "passed") this.gateEntities[i]?.tags.add("passed");
     });
   }

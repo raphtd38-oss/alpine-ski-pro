@@ -121,6 +121,33 @@ tient l'accélération demandée (a ≤ 0,89·g·tan(carre + φ)), ou dont l'arc
 assez court, en prenant la plus grande des deux. Les gains de position et de cap passent de 3,5 et
 2,0 à 2,5 et 1,4 parce que la réponse est plus forte. L'ancienne correspondance est supprimée.
 
+### Pilote sur la ligne bi-arcs de la PR 97 (fusion)
+
+La PR 97 (revue du traçage) a remplacé le pilote des parcours orientés par un suiveur de la
+ligne bi-arcs (`raceLineControls`). Il convertissait la courbure voulue en consigne par une
+table d'accélération à fond de braquage mesurée sur l'ancienne physique (environ 1 g). Sur la
+physique du jalon 3, cette table était fausse d'un facteur 2 et la descente SG manquait des
+portes (14/60 descentes propres).
+
+- **Table de réponse mesurée** (`src/game/steer-response-table.ts`, générée par
+  `tests/steer-response.test.ts` avec `GENERATE=1`). C'est l'accélération latérale tenue en
+  virage stationnaire, sur neige plane et à vitesse tenue, pour chaque discipline. Elle couvre
+  11 vitesses (4 à 36 m/s) et 9 consignes (0 à 0,97). Le test revérifie 9 points sur la physique
+  (écart < max(0,4 m/s², 6 %)) : un changement des skis ne peut pas laisser le pilote sur des
+  chiffres périmés.
+- **Inverse exacte** (`steerForAcceleration`) au lieu d'une loi linéaire. La réponse n'est pas
+  linéaire : à 20 m/s, 0,40 donne 29 % de la pleine capacité, 0,70 en donne 54 %, 0,85 en
+  donne 76 % et 0,97 en donne 100 %.
+- **Réglage**, balayé sur `scripts/sg-robustness.mjs` (60 descentes) : marge de planification
+  0,5 (au lieu de 0,72), gain de position 2 (au lieu de 3), gain de cap 1,1 (au lieu de 1,6). La
+  capacité réelle est presque doublée (1,8 g au lieu de 1 g) et l'inverse exacte rend la boucle
+  plus raide : les anciens gains faisaient osciller le skieur.
+  - Balayage : 0,72/3/1,6 → 5/30 ; 0,55/2/1,1 → 24/30 ; 0,5/2/1,1 → 60/60.
+  - Voisins (gains 2,4/1,3, 1,8/1,1, constante de cap 0,9 s) : 60/60.
+  - Marge 0,45 : 30/30, mais 110 s.
+- **Résultat SG Cortina** : 60/60 descentes propres. Référence 101,5–102,0 s, prudent
+  102,8–103,3 s, rapide 101,1–101,7 s. Sur la PR 97 seule : 57/60.
+
 ## Ce qui n'a pas changé
 
 - La physique tourne toujours à 120 Hz, avec 360 Hz de sous-pas.
@@ -213,11 +240,41 @@ que la revue de la PR 97 demande de reprendre.
    de 27° (le reste vient du décalage latéral des jambes). Visuellement, le skieur reste trop
    droit. Faire découler la posture des forces est l'objet du jalon 4.
 
+7. **Virages plus serrés que l'arc de carre (tracé Coupe du monde de la PR 97).** Ces
+   7 tests échouent après la fusion : les 6 descentes pilotées de
+   `tests/measured-courses.test.ts` et le saut de Wengen (`physique-jalon3`). Ils échouaient
+   déjà sur la PR 97 seule. Rayon de la ligne bi-arcs comparé au plus petit arc de carre
+   (R_taille·cos(carre max)·1,2) :
+
+   | Discipline | Arc de carre mini | Ligne : mini | Part de la ligne plus serrée |
+   |---|---|---|---|
+   | SL | 6,0 m | 4,3 m | 27 % |
+   | GS | 15,4 m | 14,3 m | 19 % |
+   | SG | 25,0 m | 26,9 m | 0 % |
+   | DH | 31,4 m | 32,0 m | 0 % (porte 5 de Wengen à la limite) |
+
+   - Les rayons demandés sont réels. Reid et al. (2020) mesurent en SL 3,96 m de rayon
+     minimal avec une carre de 65,7° (piquets à 10 m). L'arc de carre vaut alors
+     12,5·cos(65,7°) = 5,1 m : les coureurs pivotent et dérapent pour tourner plus court.
+   - Le modèle ne sait pas encore le faire. Le moment de pivot (`steer·0,28`, 16° au plus)
+     ne vainc pas l'amortissement en lacet d'une carre engagée. De plus, sous 9 m/s,
+     `speedAuthority` limite la carre (57° en SL à 7 m/s, soit un arc d'environ 8 m).
+   - Essais faits et retirés :
+     - carres SL 71° (Reid, piquets à 13 m) et GS 70° (Φ ≈ 70° pour 3 g, Komissarov
+       d'après LeMaster) : 2,0 à 2,2 g, mais le SL plafonné reste à 8 m de rayon ;
+     - marge du planificateur sur la courbure au lieu de l'accélération ;
+     - freinage autorisé en virage au-delà de 1,5 m/s d'excès.
+   - Prochaine étape : un virage dérapé physique, c'est-à-dire un pivot qui libère la carre,
+     puis une autorité de carre à basse vitesse tirée de l'équilibre (carre ≤ inclinaison +
+     angulation maximale) au lieu de la rampe `speedAuthority`.
+
 ## Fichiers
 
 - `src/game/athlete/dynamics.ts` : corrections 1 à 5. Le contact expose aussi `vSide`, `shear`,
   `limit` et `vLong` par station.
-- `src/game/race-line-driver.ts` : `steerForLateral`, gains.
+- `src/game/race-line-driver.ts` : `steerForLateral` (pilote des listes non orientées) ; le pilote
+  bi-arcs lit `src/game/steer-response.ts` (table mesurée, inverse exacte, gains réglés).
+- `tests/steer-response.test.ts` : génération et vérification de la table de réponse.
 - `tests/physique-jalon3.test.ts` : banc du jalon 3 (contact sur neige plane, saut de Wengen).
 - `tests/browser/touch-controls.spec.ts` : assertion « pas de décollage » au lieu de
   « garde au sol exactement nulle » (voir plus haut).
