@@ -3,6 +3,7 @@ import { DISCIPLINE_PHYSICS, type PhysicsDiscipline } from "../discipline-physic
 import { angleDiff, clamp, type Controls, type Course, type SkierState } from "../types";
 import { ATHLETE_MASS, GRAVITY, JOINT, RAD, STANCE_HALF, THIGH, SHANK, drive,
   kneeFromLength, kneeMomentArm, motor, type Motor, type AthleteSample } from "./anatomy";
+import { type Boot, type PoseState, poseState, updatePose } from "./posture";
 import { ANKLE_ABOVE_BASE, CAMBER, RUNNING_FRACTION, SKI_SYSTEM_MASS, STATIONS,
   sectionHeight, sectionRoll, skiWidth, type RaceEquipment } from "./ski";
 
@@ -36,6 +37,8 @@ export interface Mechanics {
   /** Direction of travel of the last sub-step, its filtered rate, and the
    * skid angle the athlete aims for in a pivoted turn. */
   travel?:number; travelRate?:number; skidAngle?:number; skidMemory?:number;
+  /** Drawn posture solved from the forces (posture.ts). */
+  pose?:PoseState;
 }
 const TOTAL_MASS = ATHLETE_MASS + 2*SKI_SYSTEM_MASS;
 const stanceSign = (index:number) => index === 0 ? -1 : 1;
@@ -631,7 +634,12 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   s.suspensionVelocity=(s.suspension-oldSuspension)/dt;
   m.speedChange=(Math.hypot(s.vx,s.vz)-oldSpeed)/dt;
   s.distance+=Math.hypot(s.x-startX,s.z-startZ);
-  s.athlete={hip:m.pelvisY-ground,bank:m.bank.angle,trunk:m.trunk.angle,counter:m.counter.angle,axial:angleDiff(m.axial.angle,s.heading),
+  // The posture is drawn from these forces; it does not act back on them.
+  const pose=updatePose(m.pose??=poseState(),{dt,lateral:sideForce,loads:[left.load,right.load],steer,
+    edges:[s.edgeLeft,s.edgeRight],
+    knees:[left.knee,right.knee],trunk:m.trunk.angle,compact:clamp((m.trunk.angle-.39)/.70,0,1),
+    boots:m.skis.map((k,i)=>({side:stanceSign(i),heave:k.y-ground,roll:k.roll.angle,pitch:k.pitch,yaw:angleDiff(k.yaw,s.heading)})) as [Boot,Boot]});
+  s.athlete={hip:m.pelvisY-ground,bank:m.bank.angle,trunk:m.trunk.angle,counter:m.counter.angle,axial:angleDiff(m.axial.angle,s.heading),pose:{...pose},
     legs:m.skis.map(k=>({heave:k.y-ground,pitch:k.pitch,roll:k.roll.angle,bend:k.bend,twist:k.twist.angle,cuff:k.cuff.angle,
       shoulder:k.shoulder.angle,elbow:k.elbow.angle,pronation:k.pronation.angle,pole:k.pole.angle})) as AthleteSample["legs"]};
   return {maxShock,impactSpeed};
@@ -642,6 +650,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
  * stays attached. Horizontal slide and secondary collision impulses live in physics.ts. */
 export function stepFallenAthlete(s:SkierState,c:Track,dt:number) {
   const m=s.mechanics??=init(s,c);
+  m.pose=undefined;
   const initialBank=m.bank.angle;
   const fall=m.fall??={angle:initialBank,rate:s.gateCrashSide*(1.6+2.1*s.gateCrashSeverity),
     legReach:clamp((m.pelvisY-(m.skis[0].y+m.skis[1].y)*.5-.14)/Math.cos(initialBank),.46,.75)};

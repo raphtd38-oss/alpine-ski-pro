@@ -30,6 +30,7 @@ import { Progress, useMeasuredProgressNamespace, useVenetoProgressNamespace, use
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
 import { AthleteInspection, inspectionCamera } from "./render/athlete-inspection";
+import { AthleteAudit } from "./render/athlete-audit";
 import { createRenderer } from "./render/engine";
 import { LAYERID_SKYBOX, Vec3 } from "playcanvas";
 import { UI, type Settings } from "./ui/ui";
@@ -333,7 +334,7 @@ async function boot(discipline: Discipline = "SG") {
       return;
     }
     if (race.phase !== "racing") return;
-    if (anatomy?.automatic) control = raceLineControls(state, race.course, race.nextGate);
+    if (anatomy?.automatic || autoDriver) control = raceLineControls(state, race.course, race.nextGate);
     previous = { ...state };
     const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     stepPhysics(
@@ -468,6 +469,8 @@ async function boot(discipline: Discipline = "SG") {
       `${Math.min(100, Math.hypot(state.vx, state.vz) * 3.6)}%`;
   };
   const anatomy = new URLSearchParams(location.search).has("anatomie") ? new AthleteInspection() : null;
+  /** DEV: the race-line driver steers instead of the player (anatomical audit). */
+  let autoDriver = false;
   renderer.app.on("update", (realDt: number) => {
     if (import.meta.env.DEV && inspecting) return;
     const raceDt = anatomy && playing && !paused ? anatomy.seconds(realDt) : realDt;
@@ -912,6 +915,28 @@ async function boot(discipline: Discipline = "SG") {
         },
         getCourse: () => race.course,
         getResult: () => lastResult,
+        /** DEV ONLY: run the started race to its end with the race-line
+         * driver, drawing the athlete every `stride` ticks and measuring the
+         * drawn posture (joint ranges, clearances; see athlete-audit.ts).
+         * `forcePosture: false` draws the mechanical pelvis instead (before
+         * milestone 4), for comparison. */
+        auditDescent: (stride = 6, limit = 40000, forcePosture = true) => {
+          const audit = new AthleteAudit();
+          autoDriver = true;
+          try {
+            for (let tick = 0; tick < limit && (race.phase === "countdown" || race.phase === "racing"); tick++) {
+              const racing = race.phase === "racing";
+              fixed(FIXED_DT, { steer: 0, tuck: false, brake: false, jump: false, push: false });
+              if (racing && race.phase === "racing" && tick % stride === 0 && !state.crashCause) {
+                const frame = snapshot(race.time);
+                if (!forcePosture && frame.athlete) frame.athlete = { ...frame.athlete, pose: undefined };
+                renderer.athlete.update(frame, race.course, FIXED_DT);
+                renderer.athlete.audit(audit, race.course, state.z);
+              }
+            }
+          } finally { autoDriver = false; }
+          return { ...audit.report(), phase: race.phase, result: race.result, course: race.course.id };
+        },
       },
     });
   }

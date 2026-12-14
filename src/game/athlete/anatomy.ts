@@ -1,4 +1,5 @@
 import { clamp } from "../types";
+import type { Pose } from "./posture";
 
 /** Reduced coordinates use radians, seconds, kg m² and N m. Gains are tuning
  * values for this equipped athlete. X is pitch, Y vertical, Z longitudinal. */
@@ -62,6 +63,9 @@ export interface LimbSample {
 export interface AthleteSample {
   fallShift?:number; axial?:number; hip: number; bank: number; trunk: number; counter: number;
   legs: [LimbSample, LimbSample];
+  /** Posture solved from the forces (posture.ts), drawn instead of the
+   * mechanical pelvis while the athlete is on his skis. */
+  pose?: Pose;
 }
 export function interpolateAthlete(a: AthleteSample | undefined, b: AthleteSample | undefined, t: number) {
   if (!a || !b) return a ?? b;
@@ -71,6 +75,8 @@ export function interpolateAthlete(a: AthleteSample | undefined, b: AthleteSampl
       twist:mix(x.twist,y.twist), cuff:mix(x.cuff,y.cuff), shoulder:mix(x.shoulder,y.shoulder),
       elbow:mix(x.elbow,y.elbow), pronation:mix(x.pronation,y.pronation), pole:mix(x.pole,y.pole)};
   }
-  return {axial:mix(a.axial??0,b.axial??0),fallShift:a.fallShift===undefined&&b.fallShift===undefined?undefined:mix(a.fallShift??.50*Math.sin(a.bank),b.fallShift??.50*Math.sin(b.bank)), hip:mix(a.hip,b.hip), bank:mix(a.bank,b.bank), trunk:mix(a.trunk,b.trunk),
+  const pose = a.pose && b.pose ? {incline:mix(a.pose.incline,b.pose.incline), roll:mix(a.pose.roll,b.pose.roll),
+    bend:mix(a.pose.bend,b.pose.bend), shift:mix(a.pose.shift,b.pose.shift), hip:mix(a.pose.hip,b.pose.hip)} : t < .5 ? a.pose : b.pose;
+  return {pose,axial:mix(a.axial??0,b.axial??0),fallShift:a.fallShift===undefined&&b.fallShift===undefined?undefined:mix(a.fallShift??.50*Math.sin(a.bank),b.fallShift??.50*Math.sin(b.bank)), hip:mix(a.hip,b.hip), bank:mix(a.bank,b.bank), trunk:mix(a.trunk,b.trunk),
     counter:mix(a.counter,b.counter), legs:[limb(a.legs[0],b.legs[0]),limb(a.legs[1],b.legs[1])] } satisfies AthleteSample;
 }

@@ -5,6 +5,9 @@ import type { PhysicsDiscipline } from "../game/discipline-physics";
 import { RAD, STANCE_HALF, type AthleteSample, type LimbSample } from "../game/athlete/anatomy";
 import { ANKLE_ABOVE_BASE, type RaceEquipment } from "../game/athlete/ski";
 import { RaceSki } from "./race-ski";
+import { SEGMENT_RADIUS, segmentDistance, type AthleteAudit } from "./athlete-audit";
+/** Wrist to the middle of the grip (m). */
+const HAND_LENGTH=.09;
 
 const V=pc.Vec3,Q=pc.Quat;
 type Track = Course<PhysicsDiscipline>;
@@ -181,6 +184,8 @@ export class Athlete {
       femurM:this.lengths[0][0],tibiaM:this.lengths[0][1]};
   }
   resetCompetitionPose() {this.lengthError=0;}
+  /** Measure the drawn posture (joint ranges, clearances) into an audit. */
+  audit(audit:AthleteAudit,c:Track,z:number) {audit.sample(this.bones,this.root,this.mounts,this.equipment,c,z);}
   update(f:Frame,c:Track,_dt:number) {
     const sample=f.athlete??archivedStance(f,c);
     const floor=terrainHeight(f.x,f.z,c);
@@ -188,12 +193,22 @@ export class Athlete {
     const root=this.bones.root;
     const compact=clamp((sample.trunk-.39)/.70,0,1);
     this.visualTuck=compact;
-    root.setLocalPosition(sample.fallShift??.50*Math.sin(sample.bank), sample.hip-.01,-.165-.12*compact);
-    root.setLocalRotation(radians(0,0,-sample.bank*(sample.fallShift===undefined?.71:1)));
+    // On his skis the athlete takes the posture solved from the forces
+    // (posture.ts); archived frames and falls keep the mechanical pelvis.
+    const pose=sample.fallShift===undefined?sample.pose:undefined;
+    const roll=pose?.roll??sample.bank*(sample.fallShift===undefined?.71:1);
+    const bend=pose?.bend??sample.counter;
+    root.setLocalPosition(pose?.shift??sample.fallShift??.50*Math.sin(sample.bank),(pose?.hip??sample.hip)-.01,-.165-.12*compact);
+    root.setLocalRotation(radians(0,0,-roll));
     for(let i=1;i<=5;i++) this.bones["spine0"+i].setLocalRotation(radians(sample.trunk/5,
-      (sample.axial??0)/5,-sample.counter/5));
-    for(let i=1;i<=3;i++) this.bones["neck0"+i].setLocalRotation(radians(-sample.trunk*.65/3,0,sample.bank*.09/3));
-    this.bones.head.setLocalRotation(radians(-.08,0,sample.bank*.1));
+      (sample.axial??0)/5,-bend/5));
+    // The neck brings the head back toward the horizon: about a third of the
+    // inclination, well inside the 45° of cervical lateral flexion (AAOS 1965).
+    const neck=pose?pose.incline*.10:sample.bank*.09/3, head=pose?pose.incline*.12:sample.bank*.1;
+    for(let i=1;i<=3;i++) this.bones["neck0"+i].setLocalRotation(radians(-sample.trunk*.65/3,0,neck));
+    this.bones.head.setLocalRotation(radians(-.08,0,head));
+    // The arms hang in the frame of the upper trunk.
+    const shoulders=pose?-(roll+bend):0;
     this.lengthError=0;
     for(const [i,suffix] of ["R","L"].entries()) {
       const side=i===0?-1:1, leg=sample.legs[i];
@@ -224,23 +239,38 @@ export class Athlete {
       this.kneeAngles[i]=flex;this.cuffAngles[i]=leg.cuff;this.ankleErrors[i]=target.distance(foot.getPosition());
       this.lengthError=Math.max(this.lengthError,Math.abs(a-hip.getPosition().distance(knee.getPosition())),
         Math.abs(b-knee.getPosition().distance(foot.getPosition())));
-      this.arm(i,suffix,leg,compact,sample.bank);
     }
+    // Arms after both legs: a hand must not pass through either thigh.
+    const thighs=["R","L"].map(s=>[this.bones["upperleg01."+s].getPosition().clone(),this.bones["lowerleg01."+s].getPosition().clone()] as const);
+    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs);
   }
-  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,bank:number) {
+  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[]) {
     const side=i===0?-1:1;
     const n=(name:string)=>this.bones[name+"."+suffix];
     n("clavicle").setLocalRotation(radians(.03,side*limb.shoulder*.14,side*limb.shoulder*.11));
     n("shoulder01").setLocalRotation(radians(.04,side*limb.shoulder*.16,side*.08));
     const arm=n("upperarm01"),elbow=n("lowerarm01"),wrist=n("wrist");
-    arm.setLocalRotation(Q.IDENTITY);elbow.setLocalRotation(Q.IDENTITY);
     n("lowerarm02").setLocalRotation(Q.IDENTITY);
-    const world=this.root.getRotation(),[a,b]=this.armLengths[i];
-    const down=new V(side*(.37-.05*tuck),-Math.cos(limb.shoulder),Math.sin(limb.shoulder)).normalize();
-    align(arm,elbow,world.transformVector(down).mulScalar(a).add(arm.getPosition()));
-    const fore=new V(-side*(.43+.23*tuck),-Math.cos(limb.shoulder+limb.elbow),Math.sin(limb.shoulder+limb.elbow)).normalize();
-    const foreWorld=world.transformVector(fore).normalize();
-    align(elbow,wrist,foreWorld.clone().mulScalar(b).add(elbow.getPosition()));
+    const world=shoulders?this.root.getRotation().clone().mul(radians(0,0,shoulders)):this.root.getRotation(),[a,b]=this.armLengths[i];
+    // The arm angles come from the mechanics, aimed in the heading frame. As
+    // the trunk folds into a tuck faster than the arms swing forward, a hand
+    // would sink into the knee: the shoulder then flexes further, bringing
+    // the hands ahead of the knees, until forearm and hand clear the thighs.
+    for(let lift=0;lift<=60*RAD;lift+=5*RAD) {
+      const shoulder=limb.shoulder+lift;
+      arm.setLocalRotation(Q.IDENTITY);elbow.setLocalRotation(Q.IDENTITY);
+      const down=new V(side*(.37-.05*tuck),-Math.cos(shoulder),Math.sin(shoulder)).normalize();
+      align(arm,elbow,world.transformVector(down).mulScalar(a).add(arm.getPosition()));
+      // Hands held ahead of the body come in toward the midline; a forearm
+      // swung down along the body (end of a pole push) passes outside the hip.
+      const ahead=clamp(Math.sin(shoulder+limb.elbow)/Math.sin(60*RAD),0,1);
+      const fore=new V(side*(.12-(.55+.23*tuck)*ahead),-Math.cos(shoulder+limb.elbow),Math.sin(shoulder+limb.elbow)).normalize();
+      const foreWorld=world.transformVector(fore).normalize();
+      align(elbow,wrist,foreWorld.clone().mulScalar(b).add(elbow.getPosition()));
+      const e=elbow.getPosition(),w=wrist.getPosition(),tip=w.clone().add(foreWorld.clone().mulScalar(HAND_LENGTH));
+      const gap=Math.min(...thighs.map(([hip,knee])=>segmentDistance(e,tip,hip,knee)))-SEGMENT_RADIUS.thigh-SEGMENT_RADIUS.foreArm-.01;
+      if(gap>=0)break;
+    }
     const twistAxis=diff(wrist.getPosition(),n("lowerarm02").getPosition()).normalize();
     const twist=new Q().setFromAxisAngle(twistAxis,side*limb.pronation/RAD);
     n("lowerarm02").setRotation(twist.mul(n("lowerarm02").getRotation()));
