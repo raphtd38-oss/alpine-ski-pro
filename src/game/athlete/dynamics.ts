@@ -76,8 +76,6 @@ const PIVOT_LEAD=.1;
 const PIVOT_BRAKE=.4;
 /** Time constant (s) with which the athlete enters and leaves the pivot. */
 const PIVOT_LAG=.1;
-/** Steer from which braking pivots instead of snowploughing (full at .95). */
-const PIVOT_FROM=.8;
 /** Speed (m/s) above which a pivot cannot turn tighter than the carve: the
  * edge's arc R_sc·cos(edge) then needs more grip than the snow platform
  * g·tan(edge + friction) gives, so the turn is grip-bound, not sidecut-bound,
@@ -86,6 +84,15 @@ const PIVOT_FROM=.8;
 export function pivotSpeedLimit(sidecutRadius:number,maxEdgeRad:number){
   return Math.sqrt(sidecutRadius*Math.cos(maxEdgeRad)*.89*GRAVITY*Math.tan(maxEdgeRad+Math.atan(BASE_FRICTION)));
 }
+/** Lateral acceleration (m/s²) a pivoted turn holds with this steer: the arc
+ * the edge would carve on firm snow, PIVOT_TIGHTEN tighter at full lock. */
+export function pivotLateral(speed:number,steer:number,sidecutRadius:number,maxEdgeRad:number){
+  const edge=Math.min(1.45,Math.abs(steer)*maxEdgeRad);
+  return Math.min(speed**2/(sidecutRadius*Math.cos(edge)),.89*GRAVITY*Math.tan(edge+Math.atan(BASE_FRICTION)))
+    *(1+PIVOT_TIGHTEN*clamp((Math.abs(steer)-.8)/.17,0,1));
+}
+/** Steer range over which braking pivots (below it, braking snowploughs). */
+export const PIVOT_STEER=[.8,.95] as const;
 /** Time (s) a pivot's skid keeps being steered out after the braking ends. */
 const PIVOT_MEMORY=.6;
 /** Forward shift of the centre of pressure (as a moment arm, m) the athlete
@@ -284,16 +291,14 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // Braking with the steer short of full lock stays the snowplough of
     // before; only braking at full lock pivots the skis.
     const pivotLimit=pivotSpeedLimit(e.radius,profile.maxEdgeRad);
-    const pivotGoal=input.brake && grounded && oldSpeed>2 ? clamp((Math.abs(steer)-PIVOT_FROM)/(.95-PIVOT_FROM),0,1)
+    const pivotGoal=input.brake && grounded && oldSpeed>2 ? clamp((Math.abs(steer)-PIVOT_STEER[0])/(PIVOT_STEER[1]-PIVOT_STEER[0]),0,1)
       *clamp((pivotLimit-oldSpeed)/(.2*pivotLimit),0,1) : 0;
     const pivot=m.pivot=(m.pivot??0)+(pivotGoal-(m.pivot??0))*(1-Math.exp(-h/PIVOT_LAG));
     // The skid of a pivot outlives the braking for a moment (s).
     const skidMemory=m.skidMemory=Math.max(pivot,(m.skidMemory??0)*Math.exp(-h/PIVOT_MEMORY));
     const travelRate=m.travelRate=(m.travelRate??0)+(angleDiff(travel,m.travel??travel)/h-(m.travelRate??0))*(1-Math.exp(-h/.03));
     m.travel=travel;
-    const steerEdge=Math.min(1.45,Math.abs(steer)*profile.maxEdgeRad);
-    const arcAcceleration=Math.min(oldSpeed**2/(e.radius*Math.cos(steerEdge)),
-      .89*GRAVITY*Math.tan(steerEdge+Math.atan(BASE_FRICTION)))*(1+PIVOT_TIGHTEN*clamp((Math.abs(steer)-.8)/.17,0,1));
+    const arcAcceleration=pivotLateral(oldSpeed,steer,e.radius,profile.maxEdgeRad);
     const arcRate=Math.sign(steer)*arcAcceleration/Math.max(2,oldSpeed);
     // The aimed skid angle never runs ahead of the skis by more than
     // PIVOT_LEAD (no wind-up while they are still pivoting).
@@ -334,6 +339,9 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     for(const [i,ski] of m.skis.entries()) {
       const side=stanceSign(i);
       const straightBrake=input.brake ? 1-pivot : 0;
+      // Until the skid angle that brakes is reached (the skis still carve),
+      // the athlete keeps metering the snowplough's base friction.
+      const meteredBrake=input.brake ? 1-pivot*clamp(Math.sign(steer)*slipAngle/Math.max(.05,brakeSkid),0,1) : 0;
       const axial=legForce(m,ski,side,tuck,s.heading,h,straightBrake,closing[i]);
       bodySupport+=axial;
       const speedAuthority=.20+.80*clamp((oldSpeed-1)/8,0,1);
@@ -473,7 +481,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         // Both legs meter a braking demand; the lightly loaded runner can
         // supply only a force proportional to its actual contact pressure.
         const brakeShare=Math.min(.92,.265*(m.skis[0].load+m.skis[1].load)/Math.max(1,ski.load));
-        const friction=(.018+.025*depth+brakeShare*straightBrake)*normal;
+        const friction=(.018+.025*depth+brakeShare*meteredBrake)*normal;
         const longitudinal=-Math.tanh(vLong/.4)*friction;
         const contactFx=nx*normal+lx*shear+tx*invT*longitudinal;
         const contactFy=ny*normal+ly*shear+ty*invT*longitudinal;

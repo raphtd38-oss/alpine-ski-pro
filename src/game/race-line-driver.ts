@@ -6,7 +6,7 @@ import { measuredRacingLine, measuredRacingTargets, raceSpline } from "./race-sp
 import { indexAtZ, nearestSample, sampleAt, type RacingLine } from "./racing-line";
 import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
 import { fullSteerAcceleration, steerForAcceleration } from "./steer-response";
-import { pivotSpeedLimit } from "./athlete/dynamics";
+import { PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
 
 type Point = { x: number; z: number };
 
@@ -106,6 +106,40 @@ const TUCK_MARGIN = 1, BRAKE_MARGIN = .3, BRAKE_MAX_STEER = .85;
  * the full-steer carve, above this speed (m/s) and above this share of the
  * planned speed (a slow racer keeps its speed and carves wide instead). */
 const PIVOT_DEMAND = 1.3, PIVOT_MIN_SPEED = 6, PIVOT_SPEED_SHARE = .75;
+/** Disciplines whose racer aims gate to gate (speed events: gates 30 m
+ * and more apart), the time ahead it plans from (s), and the time to the
+ * next racing point under which it aims at the one after (s). */
+const AIMS_GATES = new Set<string>(["DH"]), AIM_PREVIEW_S = .15, AIM_SWITCH_S = .3;
+/** Share of the pivot's tightest arc the racer plans to use. */
+const PIVOT_MARGIN = .85;
+/** The discipline's pivot: highest speed it is used at (m/s), tightest
+ * curvature it holds (1/m), most lateral acceleration (m/s²), and the
+ * tightest curvature the carve itself holds. */
+function pivotEnvelope(d: keyof typeof DISCIPLINE_PHYSICS) {
+  const radius = EQUIPMENT[d].radius, edge = DISCIPLINE_PHYSICS[d].maxEdgeRad;
+  return { top: .9 * pivotSpeedLimit(radius, edge), curvature: pivotLateral(1, .97, radius, edge),
+    lateral: pivotLateral(100, .97, radius, edge), carveCurvature: 1 / (CARVE_RATIO * radius * Math.cos(.97 * edge)) };
+}
+/** Steer in the pivot range that holds this lateral acceleration (inverse of pivotLateral). */
+function pivotSteer(d: keyof typeof DISCIPLINE_PHYSICS, speed: number, lateral: number) {
+  const radius = EQUIPMENT[d].radius, edge = DISCIPLINE_PHYSICS[d].maxEdgeRad;
+  let lo: number = PIVOT_STEER[1], hi = .97;
+  if (pivotLateral(speed, lo, radius, edge) >= Math.abs(lateral)) return Math.sign(lateral) * lo;
+  for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (pivotLateral(speed, mid, radius, edge) < Math.abs(lateral)) lo = mid; else hi = mid; }
+  return Math.sign(lateral) * hi;
+}
+/** Curvature of the first arc of the biarc from (x0, z0) heading h0 to
+ * (x1, z1) heading h1 (headings as atan2(dx, dz); equal-length biarc). */
+function biarcCurvature(x0: number, z0: number, h0: number, x1: number, z1: number, h1: number) {
+  const ax = Math.sin(h0), az = Math.cos(h0), bx = Math.sin(h1), bz = Math.cos(h1);
+  const vx = x1 - x0, vz = z1 - z0, vv = vx * vx + vz * vz;
+  const vt = vx * (ax + bx) + vz * (az + bz), den = 2 * (1 - (ax * bx + az * bz));
+  let d: number;
+  if (den < 1e-6) { const vb = vx * bx + vz * bz; d = Math.abs(vb) < 1e-6 ? Math.sqrt(vv) / 2 : vv / (4 * vb); }
+  else d = (-vt + Math.sqrt(vt * vt + den * vv)) / den;
+  const cx = (x1 - d * bx + d * ax - x0) / 2, cz = (z1 - d * bz + d * az - z0) / 2, chord = Math.hypot(cx, cz);
+  return chord < 1e-6 ? 0 : 2 * Math.sin(Math.atan2(cx, cz) - h0) / chord;
+}
 /** The sample of the racing line nearest to the skier, searched around
  * the skier's z (the line can run across the downhill axis). */
 function nearest(line: RacingLine, s: Pick<SkierState, "x" | "z">) {
@@ -114,12 +148,14 @@ function nearest(line: RacingLine, s: Pick<SkierState, "x" | "z">) {
 /** Speed the racer can carry now and still hold every bend ahead. */
 export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx" | "vz">) {
   const line = measuredRacingLine(course.gates, course.length), k = nearest(line, s);
-  const v = Math.hypot(s.vx, s.vz), from = line.samples[k].s;
+  const v = Math.hypot(s.vx, s.vz), from = line.samples[k].s, pivot = pivotEnvelope(course.id);
   let allowed = Infinity;
   for (let d = 2; d <= Math.max(30, v * 3); d += 2) {
     const c = Math.max(1e-4, Math.abs(sampleAt(line, from + d).curvature));
     let u = 25;
-    for (let it = 0; it < 5; it++) u = Math.sqrt(TURN_MARGIN * fullSteerAcceleration(course.id, u) / c);
+    // A bend tighter than the carve's arc is pivoted, below the pivot's top speed.
+    if (c > pivot.carveCurvature && c < PIVOT_MARGIN * pivot.curvature) u = Math.min(pivot.top, Math.sqrt(TURN_MARGIN * pivot.lateral / c));
+    else for (let it = 0; it < 5; it++) u = Math.sqrt(TURN_MARGIN * fullSteerAcceleration(course.id, u) / c);
     allowed = Math.min(allowed, Math.sqrt(u * u + 2 * BRAKE_DECEL * d));
   }
   return allowed;
@@ -145,7 +181,17 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
     + LATERAL_PREVIEW_S * v * Math.sin(psi - here.heading);
   const goal = ahead.heading - Math.atan(LINE_GAIN * lateral / Math.max(4, v));
   const error = Math.atan2(Math.sin(goal - psi), Math.cos(goal - psi));
-  const curvature = feedForward + HEADING_GAIN * error / Math.max(3, v * HEADING_TIME);
+  let curvature = feedForward + HEADING_GAIN * error / Math.max(3, v * HEADING_TIME);
+  if (AIMS_GATES.has(course.id)) {
+    // Speed events: aim at the next gate's racing point with the line's
+    // heading there (a biarc re-planned at every step from the position a
+    // moment ahead), rather than first returning to the line.
+    const px = s.x + s.vx * AIM_PREVIEW_S, pz = s.z + s.vz * AIM_PREVIEW_S;
+    const knot = (i: number) => line.samples[line.knots[Math.min(i, line.knots.length - 1)]];
+    let target = knot(nextGate + 1);
+    if ((target.x - px) * Math.sin(psi) + (target.z - pz) * Math.cos(psi) < Math.max(2, v * AIM_SWITCH_S)) target = knot(nextGate + 2);
+    curvature = biarcCurvature(px, pz, psi, target.x, target.z, target.heading);
+  }
   // The steer that holds this curvature at this speed, read from the
   // athlete's measured steady-turn response (not a straight line: the
   // edge grips more than in proportion near full steer).
@@ -153,15 +199,23 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   const wanted = steerForAcceleration(course.id, v, lateralWanted);
   // A bend tighter than the carved arc holds is skidded: the racer brakes
   // while steering, which pivots the skis (src/game/athlete/dynamics.ts).
-  const pivot = Math.abs(lateralWanted) > PIVOT_DEMAND * fullSteerAcceleration(course.id, v) && v > PIVOT_MIN_SPEED
-    && v < .9 * pivotSpeedLimit(EQUIPMENT[course.id].radius, DISCIPLINE_PHYSICS[course.id].maxEdgeRad);
+  const allowed = plannedSpeed(course, s);
+  const skid = Math.abs(lateralWanted) > PIVOT_DEMAND * fullSteerAcceleration(course.id, v) && v > PIVOT_MIN_SPEED
+    && v < pivotEnvelope(course.id).top && v > PIVOT_SPEED_SHARE * allowed;
   // Same gate guard as the earlier driver: it only unwinds a steer that
   // would carry the skier out of the opening of the next gate.
-  const steer = guardGateSteer(clamp(wanted, -.97, .97), course.gates[nextGate], s);
-  const allowed = plannedSpeed(course, s);
-  const skid = pivot && v > PIVOT_SPEED_SHARE * allowed;
+  const raw = clamp(skid ? pivotSteer(course.id, v, lateralWanted) : wanted, -.97, .97);
+  let steer = guardGateSteer(raw, course.gates[nextGate], s);
+  // The guard's correction is a modest steer (at most 0.75), below the
+  // pivot range: braking with it would be a snowplough. Where the pivot
+  // is available the racer corrects with a full pivot instead, and it only
+  // brakes for a pivot when its steer is in the pivot range.
+  let pivoting = skid && Math.abs(steer) >= PIVOT_STEER[0];
+  if (steer !== raw && Math.abs(steer) > .5 && v > PIVOT_MIN_SPEED && v < pivotEnvelope(course.id).top) {
+    steer = Math.sign(steer) * PIVOT_STEER[1]; pivoting = true;
+  }
   return { steer, push: v < 4.5, tuck: v < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
-    brake: skid || (v > allowed + BRAKE_MARGIN && Math.abs(steer) < BRAKE_MAX_STEER), jump: false };
+    brake: pivoting || (v > allowed + BRAKE_MARGIN && Math.abs(steer) < BRAKE_MAX_STEER), jump: false };
 }
 
 /** The earlier driver, kept for unoriented legacy gate lists. */
