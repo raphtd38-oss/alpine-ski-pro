@@ -250,47 +250,68 @@ export class Athlete {
       const lift=Math.max(0,...points.map(([p,r])=>terrainHeight(p.x,p.z,c)+r+.002-p.y));
       if(lift>0){const p=root.getLocalPosition();root.setLocalPosition(p.x,p.y+lift,p.z);}
     }
-    // The boots stay on the skis: a fallen pelvis drawn beyond the reach of a
-    // straight leg, which would then leave its adduction range, moves back
-    // toward that ski.
-    if(resting) {
-      const heading=new V();this.root.getWorldTransform().getZ(heading);
-      const local=this.root.getWorldTransform().clone().invert();
-      for(let k=0;k<20;k++) {
-        let move=0;
-        for(const [i,suffix] of ["R","L"].entries()) {
-          const side=i===0?-1:1,leg=sample.legs[i],mount=this.mounts[i];
-          mount.setLocalPosition(side*STANCE_HALF,leg.heave,0);
-          const w=mount.getPosition(),sink=terrainHeight(w.x,w.z,c)-w.y;
-          if(sink>0)mount.setLocalPosition(side*STANCE_HALF,leg.heave+sink,0);
-          const target=mount.getPosition().clone().add(new V(0,ANKLE_ABOVE_BASE,0));
-          const hp=this.bones["upperleg01."+suffix].getPosition().clone(),other=this.bones["upperleg01."+(suffix==="R"?"L":"R")].getPosition().clone();
-          const [a,b]=this.lengths[i];
-          if(hp.distance(target)<.97*(a+b))continue;
-          const knee=hp.clone().lerp(hp,target,a/(a+b));
-          const h=suffix==="L"?hipAngles(hp,other,"L",knee,target,heading):hipAngles(other,hp,"R",knee,target,heading);
-          if(h.abduction<ANATOMICAL_RANGES.hipAbduction[0]+2)move+=Math.sign(local.transformPoint(target).x-local.transformPoint(hp).x)||0;
-        }
-        if(!move)break;
-        const p=root.getLocalPosition();root.setLocalPosition(p.x+.02*Math.sign(move),p.y,p.z);
-      }
-    }
-    // The arms hang in the frame of the upper trunk.
-    const shoulders=pose?-(roll+bend):0;
-    this.lengthError=0;
-    for(const [i,suffix] of ["R","L"].entries()) {
-      const side=i===0?-1:1, leg=sample.legs[i];
-      const n=(name:string)=>this.bones[name+"."+suffix];
-      const mount=this.mounts[i];
+    // Ski attitude and the ankle target it gives (cuff centre).
+    const placeMount=(i:number)=>{
+      const side=i===0?-1:1,leg=sample.legs[i],mount=this.mounts[i];
       const roll=leg.roll??(i===0?f.edgeLeft:f.edgeRight)??f.edge;
       const yaw=(i===0?f.skiYawLeft:f.skiYawRight)??f.heading;
       const attitude=radians(0,angleDiff(yaw,f.heading),0).mul(radians(-leg.pitch,0,0)).mul(radians(0,0,-roll));
       mount.setLocalPosition(side*STANCE_HALF,leg.heave,0);mount.setLocalRotation(attitude);
       // A fallen ski lies on the snow, not under it.
       if(resting){const w=mount.getPosition(),sink=terrainHeight(w.x,w.z,c)-w.y;if(sink>0)mount.setLocalPosition(side*STANCE_HALF,leg.heave+sink,0);}
+      return mount.getWorldTransform().transformPoint(new V(0,ANKLE_ABOVE_BASE,-.048));
+    };
+    // The boots stay on the skis. A fallen pelvis drawn closer to a boot
+    // than the deepest knee bend allows (KNEE_MAX) moves away from it until
+    // the ankle reaches its boot; one where a straight leg would leave its
+    // adduction range moves back toward that ski.
+    if(resting) {
+      const heading=new V();this.root.getWorldTransform().getZ(heading);
+      const frame=this.root.getWorldTransform().clone().invert();
+      const parent=root.parent!.getWorldTransform().clone().invert();
+      for(let k=0;k<24;k++) {
+        const push=new V();let across=0;
+        for(const [i,suffix] of ["R","L"].entries()) {
+          const target=placeMount(i);
+          const hp=this.bones["upperleg01."+suffix].getPosition().clone(),other=this.bones["upperleg01."+(suffix==="R"?"L":"R")].getPosition().clone();
+          const [a,b]=this.lengths[i],d=hp.distance(target);
+          const folded=Math.sqrt(a*a+b*b+2*a*b*Math.cos(KNEE_MAX));
+          if(d<folded+.002){push.add(diff(hp,target).normalize().mulScalar(folded+.004-d));continue;}
+          if(d<.97*(a+b))continue;
+          const knee=hp.clone().lerp(hp,target,a/(a+b));
+          const h=suffix==="L"?hipAngles(hp,other,"L",knee,target,heading):hipAngles(other,hp,"R",knee,target,heading);
+          if(h.abduction<ANATOMICAL_RANGES.hipAbduction[0]+2)across+=Math.sign(frame.transformPoint(target).x-frame.transformPoint(hp).x)||0;
+        }
+        if(push.lengthSq()<1e-8&&!across)break;
+        if(across)push.add(this.root.getWorldTransform().transformVector(new V(.02*Math.sign(across),0,0)).normalize().mulScalar(.02));
+        const step=parent.transformVector(push),p=root.getLocalPosition();
+        root.setLocalPosition(p.x+step.x,p.y+step.y,p.z+step.z);
+      }
+    }
+    // The arms hang in the frame of the upper trunk.
+    const shoulders=pose?-(roll+bend):0;
+    // Worst margin left by the knee search of a fallen body (below zero: no
+    // bend keeps the leg above the snow and the hip within its ranges).
+    let worst=Infinity,toward=0;
+    const solveLegs=()=>{
+    worst=Infinity;toward=0;
+    this.lengthError=0;
+    for(const [i,suffix] of ["R","L"].entries()) {
+      const side=i===0?-1:1, leg=sample.legs[i];
+      const n=(name:string)=>this.bones[name+"."+suffix];
+      const mount=this.mounts[i];
+      let target=placeMount(i);
+      // A fallen body lies on the snow and keeps its leg lengths: a boot
+      // beyond the reach of the leg is lifted with its ski toward the hip.
+      if(resting) {
+        const hp=n("upperleg01").getPosition(),[a,b]=this.lengths[i],d=hp.distance(target);
+        if(d>a+b-.002) {
+          mount.setPosition(mount.getPosition().clone().add(diff(hp,target).normalize().mulScalar(d-(a+b)+.004)));
+          target=mount.getWorldTransform().transformPoint(new V(0,ANKLE_ABOVE_BASE,-.048));
+        }
+      }
       const cuff=mount.findByName("Cuff "+(i===0?"minus":"plus"))!;
       this.blades[i].deform(leg.bend,leg.twist);
-      const target=mount.getWorldTransform().transformPoint(new V(0,ANKLE_ABOVE_BASE,-.048));
       const hip=n("upperleg01"),knee=n("lowerleg01"),foot=n("foot");
       hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
       const front=mount.getRotation().transformVector(new V(side*.11,.05,1));
@@ -322,7 +343,7 @@ export class Athlete {
           if(v>best){best=v;bestPole=pole;}
         }
         // Halve the step around the best bend while the margins conflict.
-        for(let step=3.75;step>.4&&best<0;step/=2) for(const sign of [1,-1]) {
+        for(let step=3.75;step>.05&&best<0;step/=2) for(const sign of [1,-1]) {
           const pole=new Q().setFromAxisAngle(axis,sign*step).transformVector(bestPole);
           hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
           solveLeg(hip,knee,foot,target,pole,a,b);
@@ -331,6 +352,11 @@ export class Athlete {
         }
         hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
         flex=solveLeg(hip,knee,foot,target,bestPole,a,b);
+        if(best<worst){
+          worst=best;
+          const frame=this.root.getWorldTransform().clone().invert();
+          toward=Math.sign(frame.transformPoint(target).x-frame.transformPoint(hp).x);
+        }
       }
       // Coupled screw-home rotation about the tibial shaft as the joint
       // extends. Rotating about knee–ankle preserves both segment lengths.
@@ -345,6 +371,19 @@ export class Athlete {
       this.kneeAngles[i]=flex;this.cuffAngles[i]=leg.cuff;this.ankleErrors[i]=target.distance(foot.getPosition());
       this.lengthError=Math.max(this.lengthError,Math.abs(a-hip.getPosition().distance(knee.getPosition())),
         Math.abs(b-knee.getPosition().distance(foot.getPosition())));
+    }
+    };
+    solveLegs();
+    // No valid bend: the pelvis is drawn too far to the side of that leg's
+    // ski. It moves toward that ski by 1 cm steps (at most 6) and both legs
+    // are solved again.
+    if(resting&&worst<0) {
+      const parent=root.parent!.getWorldTransform().clone().invert();
+      for(let k=0;k<6&&worst<0&&toward;k++) {
+        const step=parent.transformVector(this.root.getWorldTransform().transformVector(new V(toward,0,0)).normalize().mulScalar(.01));
+        const p=root.getLocalPosition();root.setLocalPosition(p.x+step.x,p.y+step.y,p.z+step.z);
+        solveLegs();
+      }
     }
     // Arms after both legs: a hand must not pass through either thigh.
     const thighs=["R","L"].map(s=>[this.bones["upperleg01."+s].getPosition().clone(),this.bones["lowerleg01."+s].getPosition().clone()] as const);

@@ -321,13 +321,13 @@
     "violations": 0,
     "endS": 21.5,
     "snowClearanceM": 0,
-    "skiClearanceM": 0.045,
+    "skiClearanceM": 0.049,
     "bodyClearanceM": 0.02,
-    "kneeFlexionMaxDeg": 134.5,
-    "hipAbductionMinDeg": -16.7,
+    "kneeFlexionMaxDeg": 133.9,
+    "hipAbductionMinDeg": -16.2,
     "hipRotationDeg": [
      -34.4,
-     38.2
+     37.1
     ]
    },
    "pole": {
@@ -335,13 +335,13 @@
     "violations": 0,
     "endS": 13,
     "snowClearanceM": 0,
-    "skiClearanceM": 0.047,
+    "skiClearanceM": 0.051,
     "bodyClearanceM": 0.014,
-    "kneeFlexionMaxDeg": 131.2,
-    "hipAbductionMinDeg": -19.4,
+    "kneeFlexionMaxDeg": 133.1,
+    "hipAbductionMinDeg": -18.9,
     "hipRotationDeg": [
-     -41.4,
-     35.3
+     -40.9,
+     39.5
     ]
    },
    "edge": {
@@ -349,13 +349,13 @@
     "violations": 0,
     "endS": 17,
     "snowClearanceM": 0,
-    "skiClearanceM": 0.048,
+    "skiClearanceM": 0.052,
     "bodyClearanceM": 0.01,
-    "kneeFlexionMaxDeg": 129.8,
-    "hipAbductionMinDeg": -18.8,
+    "kneeFlexionMaxDeg": 124.9,
+    "hipAbductionMinDeg": -17.3,
     "hipRotationDeg": [
-     -30.8,
-     16.2
+     -27.3,
+     12.9
     ]
    },
    "landing": {
@@ -363,10 +363,10 @@
     "violations": 0,
     "endS": 13.5,
     "snowClearanceM": 0,
-    "skiClearanceM": 0.033,
+    "skiClearanceM": 0.051,
     "bodyClearanceM": 0.02,
-    "kneeFlexionMaxDeg": 134.5,
-    "hipAbductionMinDeg": -17.7,
+    "kneeFlexionMaxDeg": 133.9,
+    "hipAbductionMinDeg": -15.8,
     "hipRotationDeg": [
      -39.6,
      37.5
@@ -377,13 +377,13 @@
     "violations": 0,
     "endS": 12.5,
     "snowClearanceM": 0,
-    "skiClearanceM": 0.053,
+    "skiClearanceM": 0.057,
     "bodyClearanceM": 0.02,
-    "kneeFlexionMaxDeg": 131.4,
-    "hipAbductionMinDeg": -18.7,
+    "kneeFlexionMaxDeg": 124.2,
+    "hipAbductionMinDeg": -17.3,
     "hipRotationDeg": [
-     -39.8,
-     23
+     -36,
+     17.3
     ]
    }
   }

@@ -147,12 +147,19 @@ articulés). Les corrections ne s'appliquent que pendant une chute (`fallShift` 
 - **Bassin soulevé** jusqu'à ce que la tête, les épaules, les hanches et cinq points du tronc
   reposent sur la neige, rayons des segments de l'audit inclus.
 - **Skis posés sur la neige**, plus jamais dessous.
-- **Bassin à portée des skis** : si une jambe tendue sortait de son amplitude d'adduction, le
-  bassin se rapproche de ce ski par pas de 2 cm.
+- **Les pieds restent dans les chaussures** (cheville à moins de 3 mm de sa cible,
+  `force-contact.spec.ts`), sans changer la longueur des os :
+  - bassin plus proche d'une chaussure que ne le permet le genou plié à fond : il s'en éloigne ;
+  - chaussure hors de portée de la jambe : le ski est soulevé vers la hanche (il peut quitter la
+    neige, jamais passer dessous) ;
+  - jambe tendue qui sortirait de son amplitude d'adduction : le bassin se rapproche de ce ski
+    par pas de 2 cm.
 - **Genou** : on fait tourner le plan de flexion autour de l'axe hanche-cheville par pas de 7,5°,
   puis on affine la recherche en divisant le pas par deux, et on garde la position la plus proche
   de la flexion naturelle qui laisse cuisse et jambe au-dessus de la neige et la hanche dans ses
-  amplitudes (flexion, abduction, rotation, marge de 2°).
+  amplitudes (flexion, abduction, rotation, marge de 2°). Si aucune position ne convient, le
+  bassin se rapproche du ski de cette jambe par pas de 1 cm (6 au plus) et les deux jambes sont
+  recalculées.
 - **Bras** : le bras est posé sur la neige et écarté du tronc, puis l'avant-bras et la main sont
   écartés du tronc, de la tête et des cuisses.
 - **Genou plafonné à 134,5°** (amplitude de l'audit 0 à 135°). `solveLeg` vise maintenant le
@@ -179,6 +186,15 @@ Ces règles ne changent pas la posture en ski (tests navigateur du jalon 4 incha
 - `tests/browser/collision-v4.spec.ts`, nouveau test : audit anatomique du corps pendant
   30 s pour les 5 causes de chute (banderole, piquet, carre, réception, limite de piste) ;
   aucune articulation hors amplitude, aucun segment dans la neige, les skis ou le corps.
+
+### Défaut trouvé par un test existant
+
+`tests/browser/force-contact.spec.ts`, « the released body and both retained boots stay connected
+through a side fall », non modifié, a échoué en CI sur le premier commit de ce jalon : la cheville
+gauche était à 8,7 cm de sa cible pour une limite de 3 mm. Le bassin était dessiné à 0,25 m de la
+chaussure, plus près que ne le permet le genou plafonné à 134,5° (0,35 m). Le rendu a été corrigé
+(voir les deux premiers points de « Les pieds restent dans les chaussures ») : l'écart est
+maintenant nul sur les 250 pas de la chute.
 
 ### Modifiés, et pourquoi
 
