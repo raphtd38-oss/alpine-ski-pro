@@ -5,7 +5,7 @@ import type { PhysicsDiscipline } from "../game/discipline-physics";
 import { RAD, STANCE_HALF, type AthleteSample, type LimbSample } from "../game/athlete/anatomy";
 import { ANKLE_ABOVE_BASE, type RaceEquipment } from "../game/athlete/ski";
 import { RaceSki } from "./race-ski";
-import { SEGMENT_RADIUS, segmentDistance, type AthleteAudit } from "./athlete-audit";
+import { ANATOMICAL_RANGES, SEGMENT_RADIUS, hipAngles, segmentDistance, type AthleteAudit } from "./athlete-audit";
 /** Wrist to the middle of the grip (m). */
 const HAND_LENGTH=.09;
 
@@ -18,17 +18,40 @@ function align(joint:pc.GraphNode,end:pc.GraphNode,wanted:pc.Vec3) {
   const rotate=new Q().setFromDirections(diff(end.getPosition(),pos).normalize(),diff(wanted,pos).normalize());
   joint.setRotation(rotate.mul(joint.getRotation()));
 }
+/** Deepest knee flexion drawn: within the 135° of the audit (AAOS). */
+const KNEE_MAX=134.5*RAD;
 function solveLeg(hip:pc.GraphNode,knee:pc.GraphNode,ankle:pc.GraphNode,target:pc.Vec3,
   forward:pc.Vec3,a:number,b:number) {
   const origin=hip.getPosition().clone();
   const line=diff(target,origin);
-  const distance=clamp(line.length(),Math.abs(a-b)+.0001,a+b-.0001);
+  const folded=Math.sqrt(a*a+b*b+2*a*b*Math.cos(KNEE_MAX));
+  const distance=clamp(line.length(),Math.max(Math.abs(a-b)+.0001,folded),a+b-.0001);
   line.normalize();
   const pole=forward.clone().sub(line.clone().mulScalar(line.dot(forward))).normalize();
   const along=(a*a-b*b+distance*distance)/(2*distance);
+  const reach=origin.clone().add(line.clone().mulScalar(distance));
   const k=origin.clone().add(line.mulScalar(along)).add(pole.mulScalar(Math.sqrt(Math.max(0,a*a-along*along))));
-  align(hip,knee,k);align(knee,ankle,target);
+  align(hip,knee,k);align(knee,ankle,reach);
   return Math.acos(clamp((distance*distance-a*a-b*b)/(2*a*b),-1,1));
+}
+/** Turn a limb segment about its proximal joint, keeping its length and its
+ * heading on the slope, until its far end lies on the snow (radius r). */
+function onSnow(base:pc.Vec3,dir:pc.Vec3,length:number,r:number,c:Track):pc.Vec3 {
+  let d=dir.clone();
+  for(let k=0;k<3;k++) {
+    const end=base.clone().add(d.clone().mulScalar(length));
+    const floor=terrainHeight(end.x,end.z,c)+r+.002;
+    if(end.y>=floor-1e-4)break;
+    const rise=clamp((floor-base.y)/length,-1,1),flat=Math.hypot(d.x,d.z);
+    if(rise>=1||flat<1e-6){d=new V(0,1,0);break;}
+    const k2=Math.sqrt(1-rise*rise)/flat;d=new V(d.x*k2,rise,d.z*k2);
+  }
+  return d;
+}
+/** Closest point of segment ab to point p. */
+function nearest(p:pc.Vec3,a:pc.Vec3,b:pc.Vec3):pc.Vec3 {
+  const ab=diff(b,a),t=clamp(diff(p,a).dot(ab)/Math.max(ab.lengthSq(),1e-9),0,1);
+  return a.clone().add(ab.mulScalar(t));
 }
 /** Missing biomechanical samples are possible at the start and in old replays.
  * Reconstruct a static constrained stance for those frames only. */
@@ -184,6 +207,14 @@ export class Athlete {
       femurM:this.lengths[0][0],tibiaM:this.lengths[0][1]};
   }
   resetCompetitionPose() {this.lengthError=0;}
+  /** Joint positions in the skier frame, for diagnostics. */
+  dump(c:Track) {
+    const inverse=this.root.getWorldTransform().clone().invert(),out:Record<string,number[]>={};
+    const put=(name:string,p:pc.Vec3)=>{const l=inverse.transformPoint(p);out[name]=[l.x,l.y,l.z,p.y-terrainHeight(p.x,p.z,c)].map(v=>+v.toFixed(3));};
+    for(const b of ["root","neck01","head","upperleg01.L","upperleg01.R","lowerleg01.L","lowerleg01.R","foot.L","foot.R","upperarm01.L","upperarm01.R","lowerarm01.L","lowerarm01.R","wrist.L","wrist.R"])put(b,this.bones[b].getPosition());
+    this.mounts.forEach((m,i)=>put("mount"+i,m.getPosition()));
+    return out;
+  }
   /** Measure the drawn posture (joint ranges, clearances) into an audit. */
   audit(audit:AthleteAudit,c:Track,z:number) {audit.sample(this.bones,this.root,this.mounts,this.equipment,c,z);}
   update(f:Frame,c:Track,_dt:number) {
@@ -207,6 +238,43 @@ export class Athlete {
     const neck=pose?pose.incline*.10:sample.bank*.09/3, head=pose?pose.incline*.12:sample.bank*.1;
     for(let i=1;i<=3;i++) this.bones["neck0"+i].setLocalRotation(radians(-sample.trunk*.65/3,0,neck));
     this.bones.head.setLocalRotation(radians(-.08,0,head));
+    // A fallen body lies on the snow, never in it: the pelvis rises until the
+    // trunk, the shoulders and the head rest on the surface.
+    const resting=sample.fallShift!==undefined;
+    if(resting) {
+      const R=SEGMENT_RADIUS,at=(name:string)=>this.bones[name].getPosition().clone();
+      const pelvis=at("root"),neck=at("neck01");
+      const points:[pc.Vec3,number][]=[[at("head"),R.head],[at("upperarm01.L"),R.upperArm],[at("upperarm01.R"),R.upperArm],
+        [at("upperleg01.L"),R.thigh],[at("upperleg01.R"),R.thigh]];
+      for(let k=0;k<=4;k++)points.push([pelvis.clone().lerp(pelvis,neck,k/4),R.trunk]);
+      const lift=Math.max(0,...points.map(([p,r])=>terrainHeight(p.x,p.z,c)+r+.002-p.y));
+      if(lift>0){const p=root.getLocalPosition();root.setLocalPosition(p.x,p.y+lift,p.z);}
+    }
+    // The boots stay on the skis: a fallen pelvis drawn beyond the reach of a
+    // straight leg, which would then leave its adduction range, moves back
+    // toward that ski.
+    if(resting) {
+      const heading=new V();this.root.getWorldTransform().getZ(heading);
+      const local=this.root.getWorldTransform().clone().invert();
+      for(let k=0;k<20;k++) {
+        let move=0;
+        for(const [i,suffix] of ["R","L"].entries()) {
+          const side=i===0?-1:1,leg=sample.legs[i],mount=this.mounts[i];
+          mount.setLocalPosition(side*STANCE_HALF,leg.heave,0);
+          const w=mount.getPosition(),sink=terrainHeight(w.x,w.z,c)-w.y;
+          if(sink>0)mount.setLocalPosition(side*STANCE_HALF,leg.heave+sink,0);
+          const target=mount.getPosition().clone().add(new V(0,ANKLE_ABOVE_BASE,0));
+          const hp=this.bones["upperleg01."+suffix].getPosition().clone(),other=this.bones["upperleg01."+(suffix==="R"?"L":"R")].getPosition().clone();
+          const [a,b]=this.lengths[i];
+          if(hp.distance(target)<.97*(a+b))continue;
+          const knee=hp.clone().lerp(hp,target,a/(a+b));
+          const h=suffix==="L"?hipAngles(hp,other,"L",knee,target,heading):hipAngles(other,hp,"R",knee,target,heading);
+          if(h.abduction<ANATOMICAL_RANGES.hipAbduction[0]+2)move+=Math.sign(local.transformPoint(target).x-local.transformPoint(hp).x)||0;
+        }
+        if(!move)break;
+        const p=root.getLocalPosition();root.setLocalPosition(p.x+.02*Math.sign(move),p.y,p.z);
+      }
+    }
     // The arms hang in the frame of the upper trunk.
     const shoulders=pose?-(roll+bend):0;
     this.lengthError=0;
@@ -218,6 +286,8 @@ export class Athlete {
       const yaw=(i===0?f.skiYawLeft:f.skiYawRight)??f.heading;
       const attitude=radians(0,angleDiff(yaw,f.heading),0).mul(radians(-leg.pitch,0,0)).mul(radians(0,0,-roll));
       mount.setLocalPosition(side*STANCE_HALF,leg.heave,0);mount.setLocalRotation(attitude);
+      // A fallen ski lies on the snow, not under it.
+      if(resting){const w=mount.getPosition(),sink=terrainHeight(w.x,w.z,c)-w.y;if(sink>0)mount.setLocalPosition(side*STANCE_HALF,leg.heave+sink,0);}
       const cuff=mount.findByName("Cuff "+(i===0?"minus":"plus"))!;
       this.blades[i].deform(leg.bend,leg.twist);
       const target=mount.getWorldTransform().transformPoint(new V(0,ANKLE_ABOVE_BASE,-.048));
@@ -225,7 +295,43 @@ export class Athlete {
       hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
       const front=mount.getRotation().transformVector(new V(side*.11,.05,1));
       const [a,b]=this.lengths[i];
-      const flex=solveLeg(hip,knee,foot,target,front,a,b);
+      let flex=solveLeg(hip,knee,foot,target,front,a,b);
+      // Lying on the snow, the knee swings about the hip–ankle line to the
+      // bend nearest the natural forward one that keeps thigh and shank on
+      // the surface and the hip within its abduction range (AAOS).
+      if(resting) {
+        const hp=hip.getPosition().clone(),axis=diff(target,hp).normalize();
+        const other=this.bones["upperleg01."+(suffix==="R"?"L":"R")].getPosition().clone();
+        const heading=new V();this.root.getWorldTransform().getZ(heading);
+        const rg=ANATOMICAL_RANGES,margin=2;
+        const within=(v:number,[lo,hi]:readonly [number,number])=>Math.min(v-lo,hi-v)-margin;
+        const score=()=>{
+          const kp=knee.getPosition(),fp=foot.getPosition();
+          const above=(p:pc.Vec3,r:number)=>p.y-terrainHeight(p.x,p.z,c)-r;
+          let snow=Infinity;
+          for(let t=.25;t<=1;t+=.25)snow=Math.min(snow,above(hp.clone().lerp(hp,kp,t),SEGMENT_RADIUS.thigh),above(kp.clone().lerp(kp,fp,.6*t),SEGMENT_RADIUS.shank));
+          const h=suffix==="L"?hipAngles(hp,other,"L",kp,fp,heading):hipAngles(other,hp,"R",kp,fp,heading);
+          return Math.min(snow*100,within(h.flexion,rg.hipFlexion),within(h.abduction,rg.hipAbduction),within(h.rotation,rg.hipRotation));
+        };
+        let best=score(),bestPole=front;
+        for(let step=1;step<=24&&best<0;step++) for(const sign of [1,-1]) {
+          const pole=new Q().setFromAxisAngle(axis,sign*step*7.5).transformVector(front);
+          hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
+          solveLeg(hip,knee,foot,target,pole,a,b);
+          const v=score();
+          if(v>best){best=v;bestPole=pole;}
+        }
+        // Halve the step around the best bend while the margins conflict.
+        for(let step=3.75;step>.4&&best<0;step/=2) for(const sign of [1,-1]) {
+          const pole=new Q().setFromAxisAngle(axis,sign*step).transformVector(bestPole);
+          hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
+          solveLeg(hip,knee,foot,target,pole,a,b);
+          const v=score();
+          if(v>best){best=v;bestPole=pole;}
+        }
+        hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
+        flex=solveLeg(hip,knee,foot,target,bestPole,a,b);
+      }
       // Coupled screw-home rotation about the tibial shaft as the joint
       // extends. Rotating about knee–ankle preserves both segment lengths.
       const shaft=diff(foot.getPosition(),knee.getPosition()).normalize();
@@ -242,9 +348,9 @@ export class Athlete {
     }
     // Arms after both legs: a hand must not pass through either thigh.
     const thighs=["R","L"].map(s=>[this.bones["upperleg01."+s].getPosition().clone(),this.bones["lowerleg01."+s].getPosition().clone()] as const);
-    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs);
+    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,resting?c:undefined);
   }
-  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[]) {
+  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],snow?:Track) {
     const side=i===0?-1:1;
     const n=(name:string)=>this.bones[name+"."+suffix];
     n("clavicle").setLocalRotation(radians(.03,side*limb.shoulder*.14,side*limb.shoulder*.11));
@@ -270,6 +376,38 @@ export class Athlete {
       const e=elbow.getPosition(),w=wrist.getPosition(),tip=w.clone().add(foreWorld.clone().mulScalar(HAND_LENGTH));
       const gap=Math.min(...thighs.map(([hip,knee])=>segmentDistance(e,tip,hip,knee)))-SEGMENT_RADIUS.thigh-SEGMENT_RADIUS.foreArm-.01;
       if(gap>=0)break;
+    }
+    // On the ground the arms are passive: each segment turns about its joint
+    // to lie on the snow, and the forearm turns away from the trunk, the head
+    // and the thighs it would otherwise cross.
+    if(snow) {
+      const R=SEGMENT_RADIUS;
+      const s=arm.getPosition().clone();
+      const pelvis=this.bones.root.getPosition().clone(),neck=this.bones.neck01.getPosition().clone(),head=this.bones.head.getPosition().clone();
+      let upper=diff(elbow.getPosition(),s).normalize();
+      for(let k=0;k<16;k++) {
+        upper=onSnow(s,upper,a,R.upperArm,snow);
+        const e=s.clone().add(upper.clone().mulScalar(a));
+        const t=nearest(e,pelvis,neck);
+        if(e.distance(t)>=R.trunk+R.foreArm+.02)break;
+        upper=upper.add(diff(e,t).normalize().mulScalar(.3)).normalize();
+      }
+      align(arm,elbow,s.clone().add(upper.mulScalar(a)));
+      const e=elbow.getPosition().clone(),reach=b+HAND_LENGTH;
+      const obstacles:[pc.Vec3,pc.Vec3,number][]=[[pelvis,neck,R.trunk],[head,head,R.head],...thighs.map(([h,k])=>[h,k,R.thigh] as [pc.Vec3,pc.Vec3,number])];
+      let fore=diff(wrist.getPosition(),e).normalize();
+      for(let k=0;k<16;k++) {
+        fore=onSnow(e,fore,reach,R.foreArm,snow);
+        const tip=e.clone().add(fore.clone().mulScalar(reach));
+        let worst=Infinity,away=new V();
+        for(const [p,q,r] of obstacles) {
+          const gap=segmentDistance(e,tip,p,q)-r-R.foreArm-.01;
+          if(gap<worst){worst=gap;const c0=nearest(tip,p,q);away=diff(tip,c0);}
+        }
+        if(worst>=0)break;
+        fore=fore.add(away.normalize().mulScalar(.3)).normalize();
+      }
+      align(elbow,wrist,e.clone().add(fore.mulScalar(b)));
     }
     const twistAxis=diff(wrist.getPosition(),n("lowerarm02").getPosition()).normalize();
     const twist=new Q().setFromAxisAngle(twistAxis,side*limb.pronation/RAD);

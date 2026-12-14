@@ -366,6 +366,10 @@ async function boot(discipline: Discipline = "SG") {
       ui.toast("CHUTE ! Contact trop profond avec la banderole");
       audio.tone(150, 0.25);
     }
+    if (poles.lastStraddleGate >= 0) {
+      race.registerStraddle(poles.lastStraddleGate);
+      if (!state.crashCause) ui.toast("Enfourchement · porte manquée");
+    }
     if (!previous.crashCause && state.crashCause && !poles.lastBannerCrash) {
       ui.toast("CHUTE · Manche abandonnée"); audio.tone(150,.25);
     }
@@ -937,6 +941,27 @@ async function boot(discipline: Discipline = "SG") {
           } finally { autoDriver = false; }
           return { ...audit.report(), phase: race.phase, result: race.result, course: race.course.id };
         },
+        /** DEV ONLY: run a crash fixture with the real solver and audit the
+         * drawn rig every `stride` ticks, through the fall and the slide. */
+        auditCrash: (cause: Exclude<CrashCause,"banner">|"banner", ticks = 120 * 10, stride = 3) => {
+          const hooks = (window as unknown as { __ski: Record<string, (...a: unknown[]) => unknown> }).__ski;
+          if (cause === "banner") hooks.prepareCollisionScenario(.60); else hooks.prepareCrashScenario(cause);
+          const audit = new AthleteAudit(), track: { t: number; x: number; z: number; v: number; height: number }[] = [];
+          let crashAt = -1;
+          for (let tick = 0; tick < ticks && race.phase === "racing"; tick++) {
+            fixed(FIXED_DT, { steer: 0, tuck: false, brake: false, jump: false });
+            if (state.crashCause && crashAt < 0) crashAt = tick;
+            if (tick % stride === 0) {
+              renderer.athlete.update(snapshot(race.time), race.course, FIXED_DT);
+              renderer.athlete.audit(audit, race.course, state.z);
+              track.push({ t: tick * FIXED_DT, x: state.x, z: state.z, v: Math.hypot(state.vx, state.vz), height: state.height });
+            }
+          }
+          return { ...audit.report(), cause: state.crashCause, crashAt: crashAt * FIXED_DT, phase: race.phase, track };
+        },
+        /** DEV ONLY: joint positions of the drawn rig in the skier frame
+         * (x right of the heading, y up from the snow under the skier, z ahead). */
+        dumpRig: () => renderer.athlete.dump(race.course),
       },
     });
   }

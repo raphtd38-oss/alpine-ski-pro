@@ -4,6 +4,7 @@ import type { Course, SkierState } from "./types";
 import { clamp } from "./types";
 import { detectBannerContact } from "./banner-contact";
 import { beginMajorCrash, secondaryImpact, contactLevel, poleApproachSpeed, type ContactLevel } from "./crash";
+import { STANCE_HALF } from "./athlete/anatomy";
 
 /**
  * AlpIne Ski Pro — portes de Super-G souples (simulation 120 Hz).
@@ -61,6 +62,36 @@ const INNER_DAMPING = 3.25;
 const OUTER_STIFFNESS = 24;
 const OUTER_DAMPING = 4.15;
 const CLOTH_COUPLING = 7.0;
+/** Height above the snow at which the legs meet a straddled pole (m). */
+const LEG_CONTACT_HEIGHT = 0.5;
+/** Fabric of one panel (kg). Estimate. */
+const PANEL_MASS = 0.3;
+/** Feet clear of a pole only up to this height above the snow (m). */
+const STRADDLE_MAX_HEIGHT = 1.6;
+
+/**
+ * Plan position of a pole in the racer's frame: u across the stance (+ to the
+ * right boot), w along the heading (+ ahead of the boots).
+ */
+function stanceFrame(s: Pick<SkierState, "x" | "z" | "heading">, x: number, z: number) {
+  const dx = x - s.x, dz = z - s.z, c = Math.cos(s.heading), n = Math.sin(s.heading);
+  return { u: dx * c - dz * n, w: dx * n + dz * c };
+}
+
+/**
+ * Straddle ("enfourchement"): the pole passes between the two boots, from
+ * ahead of them to behind them, during the step. The FIS rules judge a gate
+ * passed only when both feet and both ski tips cross the gate line, so a
+ * straddled pole is a missed gate. Returns where across the stance it passed.
+ */
+export function straddledPole(previous: Pick<SkierState, "x" | "z" | "heading" | "height">,
+  current: Pick<SkierState, "x" | "z" | "heading" | "height">, x: number, z: number): number | null {
+  if (Math.max(previous.height, current.height) > STRADDLE_MAX_HEIGHT) return null;
+  const a = stanceFrame(previous, x, z), b = stanceFrame(current, x, z);
+  if (!(a.w > 0 && b.w <= 0)) return null;
+  const f = a.w / (a.w - b.w), u = a.u + (b.u - a.u) * f;
+  return Math.abs(u) < STANCE_HALF ? u : null;
+}
 const CLOTH_RELATIVE_DAMPING = 0.70;
 
 function integrateAxis(
@@ -111,6 +142,9 @@ export class PoleSimulation {
   lastBannerGate = -1;
   lastBannerPenetration = 0;
   lastContactLevel: ContactLevel | null = null;
+  /** Gate whose inner pole passed between the boots during the last step. */
+  lastStraddleGate = -1;
+  lastStraddleSide = 0;
   private readonly gatesById: Map<number,Course["gates"][number]>;
   private readonly touchedBanners = new Set<string>();
   readonly mass = 0.38;
@@ -167,6 +201,8 @@ export class PoleSimulation {
     this.lastBannerGate = -1;
     this.lastBannerPenetration = 0;
     this.lastContactLevel = null;
+    this.lastStraddleGate = -1;
+    this.lastStraddleSide = 0;
 
     const step = clamp(dt, 0, 1 / 60);
     const travelX = current.x - previous.x;
@@ -313,13 +349,30 @@ export class PoleSimulation {
           this.lastImpactStrength = strength;
         }
       }
-      // A shoulder can enter reach several ticks BEFORE a ski/tibia reaches the base.
-      // Do not suppress a later severe impact merely because contact is already latched.
-      if(contact && !current.crashCause && level==="violent" && Math.hypot(p.angleX,p.angleZ)<1.15){
-        beginMajorCrash(current,"pole",p.side,Math.max(.5,normal/38));
-        current.vx-=p.side*1.3;current.vz*=.72;
-        this.lastContactLevel="violent";this.lastImpactKind="shin";this.lastImpactStrength=1;
-        this.lastImpacts=Math.max(1,this.lastImpacts);p.impactHeight=.63;
+      // A brush of the body, an arm or a shin on the right side of the pole
+      // only bends it (above). A fall needs the pole between the boots: in
+      // a panel gate the leg on the wrong side is then inside the fabric,
+      // which cannot slide over a leg as it slides under a shoulder, and the
+      // pole folds into the stance. A slalom pole only folds between the
+      // legs: the gate is missed (FIS rules), the racer goes on.
+      const across = !current.crashCause && speed > 1.5 ? straddledPole(previous, current, p.x, p.z) : null;
+      if (across !== null) {
+        this.lastStraddleGate = p.gate; this.lastStraddleSide = p.side;
+        // Momentum given to the pole(s) and panel struck at leg height.
+        const effective = (INNER_INERTIA + (slalom ? 0 : OUTER_INERTIA)) / LEG_CONTACT_HEIGHT ** 2 + (slalom ? 0 : PANEL_MASS);
+        const loss = effective / (SKIER_MASS + effective);
+        const ux = current.vx / speed, uz = current.vz / speed;
+        p.omegaX += (Math.sin(p.heading ?? 0) * ux + Math.cos(p.heading ?? 0) * uz) * speed / LEG_CONTACT_HEIGHT;
+        p.omegaZ -= (Math.cos(p.heading ?? 0) * ux - Math.sin(p.heading ?? 0) * uz) * speed / LEG_CONTACT_HEIGHT;
+        p.flattenHold = Math.max(p.flattenHold, .57); p.clothEnergy = 1; p.tipAmp = Math.max(p.tipAmp, .19);
+        p.impactHeight = LEG_CONTACT_HEIGHT; p.recoilArmed = true; p.recoilStrength = 1; p.impacts++;
+        current.vx *= 1 - loss; current.vz *= 1 - loss;
+        current.poleImpact = 1; current.poleImpactSide = p.side;
+        this.lastImpacts = Math.max(1, this.lastImpacts); this.lastImpactKind = "shin"; this.lastImpactStrength = 1;
+        if (!slalom) {
+          beginMajorCrash(current, "pole", across < 0 ? -1 : 1, Math.max(.5, speed / 38));
+          this.lastContactLevel = "violent";
+        } else if (!this.lastContactLevel || this.lastContactLevel === "light") this.lastContactLevel = "medium";
       }
       // A sliding body can hit an untouched post without restarting its fall.
       if(isAlreadyFalling && !current.crashBarrier && contact && !p.contact && distance<.48 && height<.85 && speed>2){

@@ -25,7 +25,10 @@ describe("V4 collision integration",()=>{
   });
   it("upgrades an earlier light touch to a critical intrusion",()=>{
     const sim=new PoleSimulation(course);
-    const light=cross(3.65);
+    // Boots at 3.55±0.192 m: the inner pole (3.80 m) passes 6 cm outside the
+    // right boot. At 3.65 the pole would pass between the boots, which is a
+    // straddle (ICR: both feet must cross the gate line) and now a fall.
+    const light=cross(3.55);
     sim.update(light.a,light.b,FIXED_DT);
     expect(light.b.crashCause).toBeUndefined();
     const hard=cross(4.19);
@@ -115,7 +118,9 @@ describe("V4 collision integration",()=>{
     const a={...initialState(),z:20,vz:22,vx:4};
     const s={...a},race=new Race(course,"SG");race.phase="racing";
     beginMajorCrash(s,"banner",1,.8);
-    for(let i=0;i<120*9;i++){
+    // The body slides until suit friction (μ≈0.38) and air drag stop it:
+    // about 16 s on this slope instead of the former 9 s time-based stop.
+    for(let i=0;i<120*30&&race.phase==="racing";i++){
       const before={...s};
       stepPhysics(s,{steer:1,tuck:true,brake:false,jump:true},EQUIPMENT.SG,course,FIXED_DT);
       race.update(before,s,FIXED_DT,false);
@@ -155,7 +160,8 @@ describe("V4 secondary contacts and body slide",()=>{
     const s={...initialState(),z:20,vx:25,vz:15};
     s.x=courseCenterX(s.z,course)+course.width/2-.8;
     beginMajorCrash(s,"edge",1,.8);
-    for(let i=0;i<120*8;i++){
+    // Physical slide: run until the body stops (bounded at 30 s).
+    for(let i=0;i<120*30&&!crashSettled(s);i++){
       stepPhysics(s,controls,EQUIPMENT.SG,course,FIXED_DT,1,.6,0);
       expect(Math.abs(s.x-courseCenterX(s.z,course))).toBeLessThanOrEqual(course.width/2-.7+1e-8);
     }

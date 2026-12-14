@@ -11,7 +11,7 @@ import { stepAthlete, stepFallenAthlete } from "./athlete/dynamics";
 import { ATHLETE_MASS } from "./athlete/anatomy";
 import { SKI_SYSTEM_MASS } from "./athlete/ski";
 import { type PhysicsDiscipline } from "./discipline-physics";
-import { beginMajorCrash, secondaryImpact, CRASH_MAX_SECONDS, CRASH_SETTLE_SECONDS } from "./crash";
+import { beginMajorCrash, secondaryImpact, CRASH_SETTLE_SECONDS } from "./crash";
 import { slideVelocity,netVelocityAlong } from "./crash-slide";
 import { gateLocal, gateWorld } from "./gate-frame";
 import { BANNER_PANEL_WIDTH_M } from "./banner-contact";
@@ -124,7 +124,6 @@ export function stepPhysics(
     s.heading += s.yawRate*dt;
     s.yawRate *= Math.exp(-2.2*dt);
     stepFallenAthlete(s,c,dt);
-    if (s.gateCrashElapsed >= CRASH_MAX_SECONDS && s.height <= 0) s.vx = s.vz = 0;
     s.slip = Math.hypot(s.vx,s.vz);
     return;
   }

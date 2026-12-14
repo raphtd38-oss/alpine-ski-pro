@@ -61,6 +61,25 @@ const across = (v: Vec3, n: Vec3) => unit(v.clone().sub(n.clone().mulScalar(v.do
 const about = (a: Vec3, b: Vec3, n: Vec3) => Math.atan2(new Vec3().cross(a, b).dot(n), a.dot(b)) * DEG;
 
 /** Closest distance between segments pq and rs. */
+/** Hip angles of one leg (degrees), measured as the audit measures them:
+ * pelvis frame from the two hip centres and the heading of the rig. */
+export function hipAngles(hipL: Vec3, hipR: Vec3, leg: "L" | "R", knee: Vec3, ankle: Vec3, heading: Vec3) {
+  const hip = leg === "L" ? hipL : hipR, centre = hipL.clone().add(hipR).mulScalar(.5);
+  const lateral = unit(sub(hipL, hipR));
+  const forward = across(heading, lateral);
+  const up = unit(new Vec3().cross(forward, lateral));
+  if (up.y < 0) up.mulScalar(-1);
+  const side = Math.sign(sub(hip, centre).dot(lateral)) || 1;
+  const thigh = sub(knee, hip), calf = sub(ankle, knee), flexion = angle(thigh, calf);
+  const axis = unit(thigh), plane = unit(new Vec3().cross(thigh, calf));
+  return {
+    knee: flexion,
+    flexion: Math.atan2(thigh.dot(forward), -thigh.dot(up)) * DEG,
+    abduction: Math.asin(Math.max(-1, Math.min(1, side * axis.dot(lateral)))) * DEG,
+    rotation: flexion > 20 ? side * about(across(lateral, axis), plane, axis) : 0,
+  };
+}
+
 export function segmentDistance(p: Vec3, q: Vec3, r: Vec3, s: Vec3) {
   const d1 = sub(q, p), d2 = sub(s, r), w = sub(p, r);
   const a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(w);
@@ -159,12 +178,15 @@ export class AthleteAudit {
     capsules.push(trunk, { name: "head", a: head, b: head, r: R.head });
 
     // Snow: the lowest point of each capsule above the terrain surface.
-    let snow = Infinity;
+    let snow = Infinity, snowWorst = "";
     for (const k of capsules) for (let i = 0; i <= 4; i++) {
       const p = k.a.clone().lerp(k.a, k.b, i / 4);
-      snow = Math.min(snow, p.y - terrainHeight(p.x, p.z, c) - k.r);
+      const gap = p.y - terrainHeight(p.x, p.z, c) - k.r;
+      if (gap < snow) { snow = gap; snowWorst = k.name; }
     }
+    this.detail = snowWorst;
     this.note("snowClearance", snow, z);
+    this.detail = "";
 
     // Skis: the box of each ski (running length, waist-to-shovel width,
     // stand height) against every capsule but the leg standing on it.

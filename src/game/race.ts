@@ -79,6 +79,19 @@ export class Race {
     if (at === this.nextGate) this.nextGate++;
   }
 
+  /**
+   * The pole passed between the feet: the FIS rules judge a gate passed only
+   * when both feet and both ski tips cross the gate line, so a straddled gate
+   * is missed, even if the centre of the racer was judged inside it.
+   */
+  registerStraddle(gateId: number): void {
+    const at = this.course.gates.findIndex((gate) => gate.id === gateId);
+    if (this.phase !== "racing" || at < 0 || this.gateStatus[at] === "missed") return;
+    if (this.gateStatus[at] === "pending" && at === this.nextGate) this.nextGate++;
+    this.gateStatus[at] = "missed";
+    this.missed++;
+  }
+
   tickCountdown(dt: number) {
     this.countdown -= dt;
     if (this.countdown <= 1e-9) {
