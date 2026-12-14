@@ -3,6 +3,7 @@ import "@fontsource/barlow/latin-600.css";
 import "@fontsource/barlow/latin-700.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
+import "./ui/lobby.css";
 import { readSettings, writeSettings } from "./game/settings";
 import type { Discipline, Quality, Weather } from "./game/types";
 
