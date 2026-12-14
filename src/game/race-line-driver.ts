@@ -6,6 +6,7 @@ import { measuredRacingLine, measuredRacingTargets, raceSpline } from "./race-sp
 import { indexAtZ, nearestSample, sampleAt, type RacingLine } from "./racing-line";
 import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
 import { fullSteerAcceleration, steerForAcceleration } from "./steer-response";
+import { pivotSpeedLimit } from "./athlete/dynamics";
 
 type Point = { x: number; z: number };
 
@@ -152,7 +153,8 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   const wanted = steerForAcceleration(course.id, v, lateralWanted);
   // A bend tighter than the carved arc holds is skidded: the racer brakes
   // while steering, which pivots the skis (src/game/athlete/dynamics.ts).
-  const pivot = Math.abs(lateralWanted) > PIVOT_DEMAND * fullSteerAcceleration(course.id, v) && v > PIVOT_MIN_SPEED;
+  const pivot = Math.abs(lateralWanted) > PIVOT_DEMAND * fullSteerAcceleration(course.id, v) && v > PIVOT_MIN_SPEED
+    && v < .9 * pivotSpeedLimit(EQUIPMENT[course.id].radius, DISCIPLINE_PHYSICS[course.id].maxEdgeRad);
   // Same gate guard as the earlier driver: it only unwinds a steer that
   // would carry the skier out of the opening of the next gate.
   const steer = guardGateSteer(clamp(wanted, -.97, .97), course.gates[nextGate], s);

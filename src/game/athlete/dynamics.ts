@@ -35,7 +35,7 @@ export interface Mechanics {
   slip?:number; slipRate?:number;
   /** Direction of travel of the last sub-step, its filtered rate, and the
    * skid angle the athlete aims for in a pivoted turn. */
-  travel?:number; travelRate?:number; skidAngle?:number;
+  travel?:number; travelRate?:number; skidAngle?:number; skidMemory?:number;
 }
 const TOTAL_MASS = ATHLETE_MASS + 2*SKI_SYSTEM_MASS;
 const stanceSign = (index:number) => index === 0 ? -1 : 1;
@@ -76,6 +76,18 @@ const PIVOT_LEAD=.1;
 const PIVOT_BRAKE=.4;
 /** Time constant (s) with which the athlete enters and leaves the pivot. */
 const PIVOT_LAG=.1;
+/** Steer from which braking pivots instead of snowploughing (full at .95). */
+const PIVOT_FROM=.8;
+/** Speed (m/s) above which a pivot cannot turn tighter than the carve: the
+ * edge's arc R_sc·cos(edge) then needs more grip than the snow platform
+ * g·tan(edge + friction) gives, so the turn is grip-bound, not sidecut-bound,
+ * and pivoting would only brake. The pivot fades out over the last 20 %
+ * below it (SL about 10 m/s, GS 15, SG 21, DH 22). */
+export function pivotSpeedLimit(sidecutRadius:number,maxEdgeRad:number){
+  return Math.sqrt(sidecutRadius*Math.cos(maxEdgeRad)*.89*GRAVITY*Math.tan(maxEdgeRad+Math.atan(BASE_FRICTION)));
+}
+/** Time (s) a pivot's skid keeps being steered out after the braking ends. */
+const PIVOT_MEMORY=.6;
 /** Forward shift of the centre of pressure (as a moment arm, m) the athlete
  * uses to steer the skid. The hips cannot hold the skis across the travel:
  * their reaction only turns the pelvis back. The sustained yaw moment comes
@@ -269,8 +281,14 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const skew=angleDiff(s.heading,m.axial.angle);
     const rate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5-m.axial.speed;
     const slipAngle=angleDiff(s.heading,travel);
-    const pivotGoal=input.brake && grounded && oldSpeed>2 ? clamp((Math.abs(steer)-.3)/.4,0,1) : 0;
+    // Braking with the steer short of full lock stays the snowplough of
+    // before; only braking at full lock pivots the skis.
+    const pivotLimit=pivotSpeedLimit(e.radius,profile.maxEdgeRad);
+    const pivotGoal=input.brake && grounded && oldSpeed>2 ? clamp((Math.abs(steer)-PIVOT_FROM)/(.95-PIVOT_FROM),0,1)
+      *clamp((pivotLimit-oldSpeed)/(.2*pivotLimit),0,1) : 0;
     const pivot=m.pivot=(m.pivot??0)+(pivotGoal-(m.pivot??0))*(1-Math.exp(-h/PIVOT_LAG));
+    // The skid of a pivot outlives the braking for a moment (s).
+    const skidMemory=m.skidMemory=Math.max(pivot,(m.skidMemory??0)*Math.exp(-h/PIVOT_MEMORY));
     const travelRate=m.travelRate=(m.travelRate??0)+(angleDiff(travel,m.travel??travel)/h-(m.travelRate??0))*(1-Math.exp(-h/.03));
     m.travel=travel;
     const steerEdge=Math.min(1.45,Math.abs(steer)*profile.maxEdgeRad);
@@ -302,8 +320,8 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // A skid left over from braking is also steered out, not only waited out.
     // So is a skid still pointing into the old turn at an edge change: the
     // skis line up with the travel before the new edge can be set.
-    const skidControl=Math.max(pivot,clamp((Math.abs(slipAngle)-.15)/.2,0,1),
-      clamp(-Math.sign(steer)*slipAngle/.08,0,1)*Math.min(1,Math.abs(steer)/.5));
+    const skidControl=Math.max(pivot,skidMemory*Math.max(clamp((Math.abs(slipAngle)-.15)/.2,0,1),
+      clamp(-Math.sign(steer)*slipAngle/.08,0,1)*Math.min(1,Math.abs(steer)/.5)));
     const steeringMoment=grounded && oldSpeed>2 ? (short+(1-short)*pivot)*120*(skidGoal-slipAngle) : 0;
     // In flight the hip rotators turn the skis back toward the direction of
     // travel; the pelvis takes the reaction, so total angular momentum holds.

@@ -39,7 +39,7 @@ it.runIf(process.env.DIAG === "1")("course trace", async () => {
     const m = s.mechanics;
     const ev = race.gateStatus.map((g, i) => g !== before[i] ? `G${i}:${g}` : "").join("");
     if (tick % 12 === 0 || ev) out.push([(tick * FIXED_DT).toFixed(2), s.x.toFixed(1), s.z.toFixed(1), v.toFixed(1), control.steer.toFixed(2), control.brake ? "B" : control.tuck ? "T" : "-",
-      (m?.pivot ?? 0).toFixed(2), (wrap(s.heading - Math.atan2(s.vx, s.vz)) * DEG).toFixed(0), (s.lateralAcceleration / 9.81).toFixed(2), race.nextGate, s.fallen > 0 ? "FALL" : "", ev].join("\t"));
+      (m?.pivot ?? 0).toFixed(2), (wrap(s.heading - Math.atan2(s.vx, s.vz)) * DEG).toFixed(0), (s.lateralAcceleration / 9.81).toFixed(2), race.nextGate, s.fallen > 0 ? "FALL" : "", ev, (m?.axial.torque ?? 0).toFixed(0), ((m?.skis[0].yawRate ?? 0) * DEG).toFixed(0), (m?.skidMemory ?? 0).toFixed(2), ((m?.skis[0].load ?? 0) + (m?.skis[1].load ?? 0)).toFixed(0)].join("\t"));
   }
   out.push(JSON.stringify({ valid: race.result?.valid, passed: race.gateStatus.filter(g => g === "passed").length, status: race.gateStatus.join(",") }));
   writeFileSync(process.env.OUT ?? join(tmpdir(), "course.txt"), "t\tx\tz\tv\tsteer\tbtn\tpiv\tslip\tg\tnext\n" + out.join("\n"));
