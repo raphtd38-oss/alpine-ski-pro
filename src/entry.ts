@@ -61,7 +61,7 @@ function lobby() {
     <footer class="asp-footer"><span>● &nbsp; SIMULATION ALPINE · 4 DISCIPLINES</span><span>PROGRESSION LOCALE · PLAYCANVAS</span></footer>
   </div>`;
   const content = root.querySelector<HTMLElement>("#asp-content")!;
-  const esc = (s:string) => s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] ?? c));
+  const esc = (s:string) => s.replace(/[&<>"']/g,c=>(({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"} as Record<string,string>)[c] ?? c));
   function launch(mode:"race"|"training") {
     if(!selected) return;
     const url=new URL(location.href);
