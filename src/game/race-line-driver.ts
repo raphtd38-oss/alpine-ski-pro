@@ -101,6 +101,10 @@ const LATERAL_PREVIEW_S = .35;
 /** Speed margins (m/s): tuck below the planned speed, brake above it (only
  * while not at full steer: braking skids the skis and spends grip). */
 const TUCK_MARGIN = 1, BRAKE_MARGIN = .3, BRAKE_MAX_STEER = .85;
+/** Pivoted turn (brake while steering): when the line asks this many times
+ * the full-steer carve, above this speed (m/s) and above this share of the
+ * planned speed (a slow racer keeps its speed and carves wide instead). */
+const PIVOT_DEMAND = 1.3, PIVOT_MIN_SPEED = 6, PIVOT_SPEED_SHARE = .75;
 /** The sample of the racing line nearest to the skier, searched around
  * the skier's z (the line can run across the downhill axis). */
 function nearest(line: RacingLine, s: Pick<SkierState, "x" | "z">) {
@@ -144,13 +148,18 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   // The steer that holds this curvature at this speed, read from the
   // athlete's measured steady-turn response (not a straight line: the
   // edge grips more than in proportion near full steer).
-  const wanted = steerForAcceleration(course.id, v, Math.max(9, v * v) * curvature);
+  const lateralWanted = Math.max(9, v * v) * curvature;
+  const wanted = steerForAcceleration(course.id, v, lateralWanted);
+  // A bend tighter than the carved arc holds is skidded: the racer brakes
+  // while steering, which pivots the skis (src/game/athlete/dynamics.ts).
+  const pivot = Math.abs(lateralWanted) > PIVOT_DEMAND * fullSteerAcceleration(course.id, v) && v > PIVOT_MIN_SPEED;
   // Same gate guard as the earlier driver: it only unwinds a steer that
   // would carry the skier out of the opening of the next gate.
   const steer = guardGateSteer(clamp(wanted, -.97, .97), course.gates[nextGate], s);
   const allowed = plannedSpeed(course, s);
+  const skid = pivot && v > PIVOT_SPEED_SHARE * allowed;
   return { steer, push: v < 4.5, tuck: v < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
-    brake: v > allowed + BRAKE_MARGIN && Math.abs(steer) < BRAKE_MAX_STEER, jump: false };
+    brake: skid || (v > allowed + BRAKE_MARGIN && Math.abs(steer) < BRAKE_MAX_STEER), jump: false };
 }
 
 /** The earlier driver, kept for unoriented legacy gate lists. */

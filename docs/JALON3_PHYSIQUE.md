@@ -290,6 +290,101 @@ que la revue de la PR 97 demande de reprendre.
      consigne que l'arc de carre ne peut pas tenir. Ce sera le vrai freinage par dérapage
      (limite 4).
 
+## Virage pivoté : essai en cours (branche `claude/jalon3-virage-pivote`)
+
+**État : non terminé, à ne pas fusionner.** Cette branche part de `claude/jalon3-physique`
+(PR 98). Elle a 10 tests unitaires en échec au lieu de 7 : elle fait passer les deux DH
+plafonnées et casse 5 tests de pilotage par impulsions ou de bornes du jalon 1.
+
+### Ce qui est en place (`src/game/athlete/dynamics.ts`, constantes `PIVOT_*`)
+
+Commande : freiner en tournant. L'intensité `pivot` monte de 0 à 1 entre 0,3 et 0,7 de
+consigne. En dessous de 0,3, le freinage reste le chasse-neige d'avant.
+
+1. **Pas de pivot par les hanches seules.** Mesure : le couple des hanches (95 N·m au plus)
+   ne fait que tourner le bassin en sens inverse. Le moment cinétique se conserve, et le
+   dérapage plafonne à 3°.
+2. **Pivot par la neige.** C'est l'appui avant/arrière qui pilote le dérapage. Appui sur les
+   spatules : les talons chassent, et le dérapage grandit **du côté où il est déjà**
+   (girouette inversée). Appui sur les talons : les skis se réalignent sur la trajectoire.
+   Le skieur se penche en avant pour tourner plus loin dans le sens du dérapage, en arrière
+   pour le ramener à zéro ou le faire changer de côté (`PIVOT_FORE`, `PIVOT_DAMPING`).
+   Un premier essai sans ce changement de signe partait en tête-à-queue, jusqu'à 170°.
+3. **Arc tenu en dérapage.** Le skieur garde l'arc que sa carre tiendrait :
+   min(v²/(R_taille·cos carre), g·tan(carre + frottement)), 1,5 fois plus serré à fond de
+   braquage (`PIVOT_TIGHTEN`). Les skis tournent à la vitesse de cet arc, et l'angle de
+   dérapage grandit jusqu'à ce que la neige courbe la trajectoire. Cet angle ne peut pas
+   dépasser celui des skis de plus de 0,1 rad (`PIVOT_LEAD`), sinon l'intégrateur s'emballe.
+4. **Freinage porté par l'angle.** La force de neige est perpendiculaire aux skis. Elle se
+   partage en F·cos α, qui fait tourner, et F·sin α, qui freine. En freinant, le skieur
+   garde au moins l'angle qui donne 0,4 g de freinage (`PIVOT_BRAKE`), avec la carre qui
+   tient la somme des deux.
+5. **Dérapage résiduel piloté.** Un dérapage encore tourné vers l'ancien virage, au
+   changement de carre, est ramené par l'appui. Sans cela, la garde anti-accrochage tenait
+   la nouvelle carre à plat pendant 0,6 à 1 s.
+6. **Essai retiré : relâcher la carre pendant le pivot.** Les carres s'aplatissaient avant
+   que les skis aient pivoté, et le virage restait bloqué (0,1 à 0,2 g pendant 0,6 s).
+7. **Pilote d'essai** (`race-line-driver.ts`). Il freine en tournant quand la ligne demande
+   plus de 1,3 fois la pleine carre, au-dessus de 6 m/s et de 75 % de la vitesse prévue.
+
+### Mesures (neige plane, `DIAG=1 npx vitest run tests/diag-pivot.test.ts`)
+
+Pleine consigne (0,97), une seconde après la prise du virage, vitesse libre :
+
+| Cas | Carving PR 98 (cette branche) : rayon, cap en 1 s | Ancien frein | Virage pivoté (rayon, cap, freinage) |
+|---|---|---|---|
+| SL 11 m/s | 6,7 m, 73° (7,1 m, 69°) | 9,6 m, 41° | 3,3 m, 127°, 0,41 g |
+| GS 18 m/s | 13,9 m, 56° (14,6 m, 53°) | 18,8 m, 37° | 8,2 m, 78°, 0,62 g |
+| DH 20 m/s | 22,9 m, 38° (24,2 m, 36°) | 36,7 m, 21° | 14,9 m, 48°, 0,57 g |
+
+Le carving change un peu sur cette branche, parce que le point 5 agit aussi sans frein.
+
+Rythme de slalom à vitesse tenue (`tests/diag-switch.test.ts`, 0,9 s par virage, SL
+7 m/s, pleine consigne) :
+
+- carving : 0,60 g et 24° de cap par virage ;
+- virage pivoté : 0,94 à 1,57 g et 28 à 41°, avec une forte variation d'un virage à l'autre.
+
+À 0,6 de consigne, le virage pivoté suit la courbure du carving à ±10 %.
+
+**Point faible.** À vitesse tenue, ce qui n'arrive pas en course, le skieur chute en GS à
+18 m/s et en DH à 20-25 m/s. Il n'y a ni chute ni tête-à-queue à vitesse libre.
+
+### Descentes mesurées (`DIAG=1 D=SL CAP=7 npx vitest run tests/diag-course.test.ts`)
+
+| Course | PR 98 | Cette branche | Meilleur réglage essayé |
+|---|---|---|---|
+| SL plafonné 7 m/s | 45/64 | 26/64 (pointe 64 km/h) | 52/64 |
+| SL plafonné 8 m/s | 41/64 | 30/64 | 47/64 |
+| GS course | 6/53 | 33/53 | 47/53 |
+| GS plafonné 18 m/s | 6/53 | 33/53 | 47/53 |
+| DH plafonnée 20 m/s | 26/27 | **valide** | valide |
+| DH plafonnée 22 m/s | 26/27 | **valide** | valide |
+
+Le « meilleur réglage » de chaque ligne vient d'un réglage différent : aucun n'a fait passer
+toutes les courses à la fois.
+
+### Pourquoi le SL plafonné échoue encore
+
+- Le test force le frein dès que v dépasse le plafond, quelle que soit la consigne. Le
+  freinage s'allume et s'éteint autour de 7 m/s, donc le skieur passe sans cesse du carving
+  au dérapage.
+- À consigne moyenne, le dérapage freine moins que l'ancien chasse-neige (0,58 g), et la
+  vitesse monte jusqu'à 10-17 m/s.
+- Les tests de pilotage par impulsions (`athlete-course.test.ts`, `stabilisation-jalon1`)
+  envoient ±1 avec le frein : ils passent maintenant en dérapage complet.
+
+### Suite proposée
+
+1. Faire dépendre l'intensité du pivot de l'écart entre la courbure voulue et celle de la
+   carre, et non de la consigne seule. Ainsi, un freinage en ligne droite ou en virage
+   facile reste un chasse-neige.
+2. Garder le chasse-neige en plus du dérapage à consigne moyenne, pour que le freinage ne
+   tombe pas sous 0,58 g.
+3. Stabiliser le dérapage à vitesse tenue avant de régler les descentes.
+4. Juger chaque réglage sur une dizaine de descentes légèrement perturbées, comme
+   `scripts/sg-robustness.mjs` : une descente unique donne un résultat chaotique.
+
 ## Fichiers
 
 - `src/game/athlete/dynamics.ts` : corrections 1 à 5. Le contact expose aussi `vSide`, `shear`,

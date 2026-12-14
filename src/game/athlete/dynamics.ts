@@ -29,6 +29,13 @@ export interface Mechanics {
   fall?: { angle:number; rate:number; legReach:number };
   /** Seconds without snow contact, and the edge intention admitted (0 flat .. 1). */
   airTime?:number; edgeReady?:number;
+  /** Pivoted-turn intensity (0 carving .. 1 skidded turn), see PIVOT_SLIP. */
+  pivot?:number;
+  /** Skid angle (heading to travel) of the last sub-step and its filtered rate. */
+  slip?:number; slipRate?:number;
+  /** Direction of travel of the last sub-step, its filtered rate, and the
+   * skid angle the athlete aims for in a pivoted turn. */
+  travel?:number; travelRate?:number; skidAngle?:number;
 }
 const TOTAL_MASS = ATHLETE_MASS + 2*SKI_SYSTEM_MASS;
 const stanceSign = (index:number) => index === 0 ? -1 : 1;
@@ -49,6 +56,34 @@ const EDGE_CATCH_SLIP=3;
 const CARVING_SLIP=.1;
 /** Time constant (s) of the travel direction the pelvis faces. */
 const COURSE_LAG:Record<PhysicsDiscipline,number>={SL:.8,GS:1.4,SG:2.5,DH:2.5};
+/** Pivoted (skidded) turn, commanded by braking while steering: the athlete
+ * releases the edges, pivots the skis across the direction of travel with
+ * the hip rotators, and sets the edges again in a skid. The snow force then
+ * stands across the skis, so it both turns and brakes the skier, and the
+ * turn is no longer bound to the sidecut arc R_sc·cos(edge). Racers turn
+ * this way where the line is tighter than the arc (Reid et al. 2020: 3.96 m
+ * minimum slalom radius where the edge alone gives 5.1 m).
+ * In the skid the athlete holds the arc its edge would carve on firm snow,
+ * min(v²/(R_sc·cos edge), g·tan(edge + friction)), PIVOT_TIGHTEN tighter at
+ * full lock, and lets the skid scrub the speed: the skis turn at the rate of
+ * that arc and the skid angle grows until the snow bends the path to it.
+ * PIVOT_SLIP bounds that skid angle (skis to travel, rad). */
+const PIVOT_SLIP=.7;
+const PIVOT_TIGHTEN=.5;
+/** Most the aimed skid angle runs ahead of the skis (rad): no wind-up. */
+const PIVOT_LEAD=.1;
+/** Braking (in g) the skid angle gives at least while braking in a turn. */
+const PIVOT_BRAKE=.4;
+/** Time constant (s) with which the athlete enters and leaves the pivot. */
+const PIVOT_LAG=.1;
+/** Forward shift of the centre of pressure (as a moment arm, m) the athlete
+ * uses to steer the skid. The hips cannot hold the skis across the travel:
+ * their reaction only turns the pelvis back. The sustained yaw moment comes
+ * from the snow: with the pressure on the shovels the tails wash out and the
+ * skis rotate into the turn; leaning back makes them line up again. */
+const PIVOT_FORE=.30;
+/** Anticipation (s) of the skid-angle rate in that fore/aft steering. */
+const PIVOT_DAMPING=.18;
 const airDensity = 1.05;
 const minimumLegLength=Math.sqrt(THIGH**2+SHANK**2+2*THIGH*SHANK*Math.cos(JOINT.knee.max));
 const edgeDrive=Object.fromEntries(Object.entries(DISCIPLINE_PHYSICS).map(([id,p])=>[id,{
@@ -106,15 +141,17 @@ function constrainLegs(m:Mechanics,heading:number,h:number,bank?:number,shift?:n
   }
 }
 
-function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:number, dt:number,braking:boolean,closing:number) {
+function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:number, dt:number,braking:number,closing:number) {
   // Coupled knee coordinate. Virtual work: F_axial * dL = -tau_knee * dtheta.
   const {dx:lateral,dz:foreAft,dyOffset}=legOffsets(m,ski,side,heading);
   const dy=m.pelvisY-ski.y+dyOffset;
   const length = Math.max(.18,Math.hypot(lateral,dy,foreAft));
   const knee = kneeFromLength(length);
   const lever = kneeMomentArm(knee,length);
-  const desired = clamp(1.16 + .53*tuck + side*m.bank.angle*(braking?.55:1.35), JOINT.knee.min, JOINT.knee.max);
-  const share = .5 - side*(braking?.19:.43)*Math.sin(m.bank.angle);
+  // Straight braking (snowplough) spreads the load; a skidded turn keeps it
+  // on the outer ski like a carved one.
+  const desired = clamp(1.16 + .53*tuck + side*m.bank.angle*(1.35-.80*braking), JOINT.knee.min, JOINT.knee.max);
+  const share = .5 - side*(.43-.24*braking)*Math.sin(m.bank.angle);
   const relativeSpeed = (m.vy-ski.vy)*dy/length;
   const reducedMass = 1/(1/SKI_SYSTEM_MASS + 1/ATHLETE_MASS);
   const deepFlexion = clamp((knee-1.10)/.85,0,1);
@@ -232,7 +269,42 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const skew=angleDiff(s.heading,m.axial.angle);
     const rate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5-m.axial.speed;
     const slipAngle=angleDiff(s.heading,travel);
-    const steeringMoment=grounded && oldSpeed>2 ? short*120*(steer*.28-slipAngle) : 0;
+    const pivotGoal=input.brake && grounded && oldSpeed>2 ? clamp((Math.abs(steer)-.3)/.4,0,1) : 0;
+    const pivot=m.pivot=(m.pivot??0)+(pivotGoal-(m.pivot??0))*(1-Math.exp(-h/PIVOT_LAG));
+    const travelRate=m.travelRate=(m.travelRate??0)+(angleDiff(travel,m.travel??travel)/h-(m.travelRate??0))*(1-Math.exp(-h/.03));
+    m.travel=travel;
+    const steerEdge=Math.min(1.45,Math.abs(steer)*profile.maxEdgeRad);
+    const arcAcceleration=Math.min(oldSpeed**2/(e.radius*Math.cos(steerEdge)),
+      .89*GRAVITY*Math.tan(steerEdge+Math.atan(BASE_FRICTION)))*(1+PIVOT_TIGHTEN*clamp((Math.abs(steer)-.8)/.17,0,1));
+    const arcRate=Math.sign(steer)*arcAcceleration/Math.max(2,oldSpeed);
+    // The aimed skid angle never runs ahead of the skis by more than
+    // PIVOT_LEAD (no wind-up while they are still pivoting).
+    // The snow force stands across the skis: a skid angle α splits it into a
+    // turning part F·cos α and a braking part F·sin α. The athlete braking
+    // in a turn keeps at least the angle that gives PIVOT_BRAKE·g of braking
+    // with the turn's lateral acceleration, and the edge for their sum.
+    const brakeAcceleration=PIVOT_BRAKE*GRAVITY;
+    const brakeSkid=Math.atan2(brakeAcceleration,Math.max(.5,arcAcceleration));
+    const pivotEdge=Math.max(0,Math.atan(Math.hypot(arcAcceleration,brakeAcceleration)/(.89*GRAVITY))-Math.atan(BASE_FRICTION));
+    const skidCeiling=Math.min(PIVOT_SLIP,Math.max(0,Math.sign(steer)*slipAngle)+PIVOT_LEAD);
+    const skidAngle=m.skidAngle=pivot<.02 ? slipAngle : Math.sign(steer)*clamp(
+      Math.sign(steer)*((m.skidAngle??slipAngle)+h*(arcRate-travelRate)),Math.min(brakeSkid,skidCeiling),skidCeiling);
+    const skidGoal=steer*.28*(1-pivot)+pivot*skidAngle;
+    const slipRate=m.slipRate=(m.slipRate??0)+(angleDiff(slipAngle,m.slip??slipAngle)/h-(m.slipRate??0))*(1-Math.exp(-h/.03));
+    m.slip=slipAngle;
+    // Fore/aft steering of the skid. Pressure on the shovels lets the tails
+    // wash out, which widens the skid on whichever side it already is
+    // (weathervane in reverse); pressure on the tails lines the skis up with
+    // the travel. The athlete leans forward to rotate further the way the
+    // skid already goes, and back to bring it toward or through zero.
+    const yawWanted=clamp((skidGoal-slipAngle-PIVOT_DAMPING*slipRate)/.2,-1,1);
+    const skidSteer=yawWanted*Math.tanh(slipAngle/.05);
+    // A skid left over from braking is also steered out, not only waited out.
+    // So is a skid still pointing into the old turn at an edge change: the
+    // skis line up with the travel before the new edge can be set.
+    const skidControl=Math.max(pivot,clamp((Math.abs(slipAngle)-.15)/.2,0,1),
+      clamp(-Math.sign(steer)*slipAngle/.08,0,1)*Math.min(1,Math.abs(steer)/.5));
+    const steeringMoment=grounded && oldSpeed>2 ? (short+(1-short)*pivot)*120*(skidGoal-slipAngle) : 0;
     // In flight the hip rotators turn the skis back toward the direction of
     // travel; the pelvis takes the reaction, so total angular momentum holds.
     const skiRate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5;
@@ -243,16 +315,19 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
 
     for(const [i,ski] of m.skis.entries()) {
       const side=stanceSign(i);
-      const axial=legForce(m,ski,side,tuck,s.heading,h,input.brake,closing[i]);
+      const straightBrake=input.brake ? 1-pivot : 0;
+      const axial=legForce(m,ski,side,tuck,s.heading,h,straightBrake,closing[i]);
       bodySupport+=axial;
       const speedAuthority=.20+.80*clamp((oldSpeed-1)/8,0,1);
-      const edgeGoal=edgeReady*steer*speedAuthority*profile.maxEdgeRad*(input.brake ? (discipline==='SL' || discipline==='GS' ? .95 : .82) : 1)*(side*steer>0?.90:1);
+      const edgeGoal=edgeReady*Math.sign(steer)*Math.max(Math.abs(steer)*(speedAuthority+(1-speedAuthority)*pivot)*profile.maxEdgeRad,
+        pivot*Math.min(profile.maxEdgeRad,pivotEdge))
+        *(1-straightBrake*(discipline==='SL' || discipline==='GS' ? .05 : .18))*(side*steer>0?.90:1);
       // A trained athlete does not tip onto the edge the skis are still
       // sliding toward (the old turn's skid): that edge would catch. The new
       // edge is set as the sideslip toward it dies out.
       let towardEdge=0;
       for(const c of ski.contacts) towardEdge+=(c.vSide??0)*Math.sign(edgeGoal)/ski.contacts.length;
-      const catchGuard=!input.brake?clamp(1-(towardEdge-.3)/1.2,0,1):1;
+      const catchGuard=1-(1-clamp(1-(towardEdge-.3)/1.2,0,1))*(1-straightBrake);
       drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*edgeGoal, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h);
       drive(ski.cuff,JOINT.cuff,.013+.000048*ski.axialForce+.035*tuck,0,h);
       const plant=(input.push||input.tuck) && oldSpeed<5.5 && !input.brake;
@@ -300,7 +375,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       // Elastic hip coupling transmits equal/opposite yaw moments between the feet.
       // Medial axial hip moment under braking. Both feet receive equal
       // and opposite moments; transferring support changes the resultant turn.
-      const wedge=input.brake ? .045 : 0;
+      const wedge=.045*straightBrake;
       const axialShare=(ski.load+40)/(m.skis[0].load+m.skis[1].load+80);
       let yawMoment=axialShare*m.axial.torque+side*(22*(separation-2*wedge)+5.9*relativeRate);
       for(const [j,u] of STATIONS.entries()) {
@@ -380,7 +455,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         // Both legs meter a braking demand; the lightly loaded runner can
         // supply only a force proportional to its actual contact pressure.
         const brakeShare=Math.min(.92,.265*(m.skis[0].load+m.skis[1].load)/Math.max(1,ski.load));
-        const friction=(.018+.025*depth+(input.brake?brakeShare:0))*normal;
+        const friction=(.018+.025*depth+brakeShare*straightBrake)*normal;
         const longitudinal=-Math.tanh(vLong/.4)*friction;
         const contactFx=nx*normal+lx*shear+tx*invT*longitudinal;
         const contactFy=ny*normal+ly*shear+ty*invT*longitudinal;
@@ -417,8 +492,8 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       // Fore/aft balance moves the centre of pressure toward the heel under
       // sideslip. The loaded tail then produces a restoring yaw moment through
       // its actual shear, even when the runner is nearly across the velocity.
-      const tailBias=.026+.18*Math.tanh(Math.abs(across)/1.8);
-      const cuffMoment=clamp(support*tailBias,0,88);
+      const tailBias=(1-skidControl)*(.026+.18*Math.tanh(Math.abs(across)/1.8))-skidControl*PIVOT_FORE*skidSteer;
+      const cuffMoment=clamp(support*tailBias,-88,88);
       const bootMoment=clamp(cuffMoment+115*pitchError+540*(pitchError-clamp(pitchError,-.20,.20)),-290,290);
       ski.pitchRate=(ski.pitchRate+h*(pitchMoment+bootMoment)/pitchI)/(1+h*13/pitchI);
       ski.pitch+=h*ski.pitchRate;
@@ -435,7 +510,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const footI=SKI_SYSTEM_MASS*e.length**2/12+1.25;
     // The boots cannot spin through one another when the inner ski unloads.
     // Two equal/opposite angular impulses enforce passive bilateral hip travel.
-    const divergence=input.brake?.47:.32;
+    const divergence=input.brake?.47-.15*pivot:.32;
     const relativeYawRate=m.skis[0].yawRate-m.skis[1].yawRate;
     const bounded=clamp(relativeYawRate,(-divergence-separation)/h,(divergence-separation)/h);
     const adjustment=.5*(bounded-relativeYawRate);
