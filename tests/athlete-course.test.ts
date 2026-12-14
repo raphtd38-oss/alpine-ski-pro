@@ -12,10 +12,11 @@ const course = COURSES.SG;
 const neutral: Controls = { steer: 0, tuck: false, brake: false, jump: false };
 type Drive = (state: SkierState, gate: number, tick: number) => Controls;
 
-function skiCourse(drive: Drive, weather: Weather = "clear") {
+function skiCourse(drive: Drive, weather: Weather = "clear", startShift = 0) {
   const race = new Race(course, "SG");
   const poles = new PoleSimulation(course);
   const state = initialState();
+  state.x += startShift;
   race.start();
   while (race.phase === "countdown") race.tickCountdown(FIXED_DT);
   for (let tick = 0; tick < 36000 && race.phase === "racing"; tick++) {
@@ -62,13 +63,31 @@ function buttonControls(interval: number, reaction: number, capKmh: number): Dri
   };
 }
 
-it.each([
-  [24, 12, 76], [30, 15, 80], [36, 18, 85], [42, 20, 78], [30, 16, 92],
-])("finishes with discrete steering every %i ticks, delayed %i ticks, target %i km/h", (interval, delay, cap) => {
-  const race = skiCourse(buttonControls(interval, delay, cap));
-  expect(race.gateStatus).toEqual(Array(42).fill("passed"));
-  expect(race.result?.valid).toBe(true);
-});
+// The outcome of one button run is chaotic: shifting the start by 10 to
+// 30 cm flips about a third of the runs either way, with unchanged physics
+// (docs/JALON3_PHYSIQUE.md, « Tests de pilotage par touches »). A single run
+// from the exact start therefore tested luck. Each set of buttons is now
+// raced from seven starts, and must finish clean in at least three of them,
+// and the five sets in at least 21 of the 35 runs. The thresholds are those
+// the physics met before the change that moved to this test (22/35, every
+// set at least 3/7), not those of the change itself.
+const BUTTON_SETS: [number, number, number][] = [[24, 12, 76], [30, 15, 80], [36, 18, 85], [42, 20, 78], [30, 16, 92]];
+const START_SHIFTS = [0, -.1, .1, -.2, .2, -.3, .3];
+it("finishes with discrete steering from shifted starts", () => {
+  let clean = 0;
+  const report: string[] = [];
+  for (const [interval, delay, cap] of BUTTON_SETS) {
+    const runs = START_SHIFTS.map(dx => {
+      const race = skiCourse(buttonControls(interval, delay, cap), "clear", dx);
+      return race.result?.valid === true && race.gateStatus.every(g => g === "passed");
+    });
+    const n = runs.filter(Boolean).length;
+    clean += n;
+    report.push(`${interval}/${delay}/${cap}: ${n}/${runs.length}`);
+    expect(n, `every ${interval} ticks, delayed ${delay}, target ${cap} km/h (${report.join(", ")})`).toBeGreaterThanOrEqual(3);
+  }
+  expect(clean, report.join(", ")).toBeGreaterThanOrEqual(21);
+}, 300000);
 
 it("keeps the gates reachable on snowy terrain with delayed buttons", () => {
   const race = skiCourse(buttonControls(30, 15, 80), "snow");

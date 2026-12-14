@@ -287,7 +287,11 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const goal=grounded ? clamp(short*angleDiff(s.heading,m.course),-.52,.52) : 0;
     const skew=angleDiff(s.heading,m.axial.angle);
     const rate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5-m.axial.speed;
-    const slipAngle=angleDiff(s.heading,travel);
+    // The skid is the one of the loaded ski: a light inside ski can splay
+    // apart without the athlete's pivot reading it as a skid.
+    const loadShare=(m.skis[0].load+20)/(m.skis[0].load+m.skis[1].load+40);
+    const headingSlip=angleDiff(s.heading,travel);
+    const slipAngle=angleDiff(m.skis[1].yaw+loadShare*angleDiff(m.skis[0].yaw,m.skis[1].yaw),travel);
     // Braking with the steer short of full lock stays the snowplough of
     // before; only braking at full lock pivots the skis.
     const pivotLimit=pivotSpeedLimit(e.radius,profile.maxEdgeRad);
@@ -327,7 +331,9 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // skis line up with the travel before the new edge can be set.
     const skidControl=Math.max(pivot,skidMemory*Math.max(clamp((Math.abs(slipAngle)-.15)/.2,0,1),
       clamp(-Math.sign(steer)*slipAngle/.08,0,1)*Math.min(1,Math.abs(steer)/.5)));
-    const steeringMoment=grounded && oldSpeed>2 ? (short+(1-short)*pivot)*120*(skidGoal-slipAngle) : 0;
+    // Outside a skid the hip moment still reads the mean heading of the two
+    // skis, as before: the carve is unchanged.
+    const steeringMoment=grounded && oldSpeed>2 ? (short+(1-short)*pivot)*120*(skidGoal-(headingSlip+skidMemory*(slipAngle-headingSlip))) : 0;
     // In flight the hip rotators turn the skis back toward the direction of
     // travel; the pelvis takes the reaction, so total angular momentum holds.
     const skiRate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5;

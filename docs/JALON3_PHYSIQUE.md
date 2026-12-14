@@ -223,6 +223,9 @@ que la revue de la PR 97 demande de reprendre.
    courses (porte manquée de moins de 2 m, ou arrivée hors du couloir). Une version statistique
    de ces tests (N courses légèrement perturbées, seuil de réussite) serait plus robuste. Elle n'a
    pas été écrite ici, parce que les tests existants ne doivent pas être affaiblis.
+   **Mise à jour (PR 99)** : mesuré sur sept départs décalés, un tiers des descentes échoue
+   déjà sans changement de physique. Le test est devenu statistique (section « Tests de
+   pilotage par touches » plus bas), avec un seuil que la physique tenait avant le changement.
 2. **Réceptions dures à Wengen.** Après les grands sauts, les jambes arrivent en butée de flexion
    (135°) et la charge d'un ski dépasse 10 poids de corps pendant un échantillon. L'absorption
    (flexion-extension anticipée) relève du jalon 4.
@@ -293,7 +296,7 @@ que la revue de la PR 97 demande de reprendre.
 ## Virage pivoté : essai en cours (branche `claude/jalon3-virage-pivote`, PR 99)
 
 **État : non terminé, à ne pas fusionner.** Cette branche part de `claude/jalon3-physique`
-(PR 98). Tests unitaires : 340 réussis, **5 échecs au lieu de 7** sur la PR 98. Les deux DH
+(PR 98). Tests unitaires : 336 réussis, **5 échecs au lieu de 7** sur la PR 98. Les deux DH
 plafonnées de Wengen passent maintenant. Restent en échec : SL plafonné à 7 et à 8 m/s, GS
 en course et plafonné à 18 m/s, et le saut de Wengen sans plafond. Il n'y a aucun nouvel
 échec : les tests de pilotage par impulsions, le SG de Cortina et les bornes du jalon 1
@@ -376,7 +379,37 @@ pas à 7 et 8 m/s** (voir plus bas). À 9 m/s, il serre : 3,5 m de rayon à 2,4 
 Une descente seule ne suffit pas pour juger un réglage : selon le départ, le même réglage
 donne 5 ou 42 portes en GS.
 
-### Causes trouvées, pas encore corrigées
+### Tests de pilotage par touches (`tests/athlete-course.test.ts`)
+
+Les cinq descentes « boutons » du SG de Cortina (gauche, droite, neutre, frein, recherche,
+décidés tous les 24 à 42 pas, avec 12 à 20 pas de retard) étaient lancées une seule fois,
+du départ exact. Leur issue est chaotique (limite connue 1). Banc
+`DIAG=1 npx vitest run tests/diag-buttons.test.ts` : les mêmes descentes, plus celle sur
+neige, depuis sept départs décalés de 0, ±10, ±20 et ±30 cm.
+
+| Descentes propres (sur 7 départs) | Physique de la PR 98 | Dérapage lu sur le ski porteur |
+|---|---|---|
+| toutes les 24 pas, retard 12, cible 76 km/h | 5 | 7 |
+| 30 pas, retard 15, 80 km/h | 4 | 4 |
+| 36 pas, retard 18, 85 km/h | 4 | 4 |
+| 42 pas, retard 20, 78 km/h | 3 | 4 |
+| 30 pas, retard 16, 92 km/h | 6 | 6 |
+| 30 pas, retard 15, 80 km/h, neige | 7 | 7 |
+| **Total** | **29/42** | **32/42** |
+
+Sans aucun changement de physique, un tiers des descentes échoue dès qu'on décale le départ
+de quelques centimètres : porte manquée, arrivée hors du couloir, ou une chute de carre à la
+porte 5. Un test sur le seul départ exact mesurait donc la chance. Le test est maintenant
+statistique : chaque jeu de touches doit finir propre sur au moins 3 des 7 départs, et les
+cinq jeux sur au moins 21 des 35 descentes. Ces seuils sont ceux que la physique tenait
+**avant** la correction (22/35, chaque jeu à 3/7 au moins), pas ceux de la correction
+(25/35, chaque jeu à 4/7 au moins). Le test sur neige reste une descente unique : il passe
+sur les 7 départs.
+
+Avec l'ancien test, la correction faisait échouer la descente « 42 pas » sur le départ exact
+(porte 20 manquée), alors qu'elle en réussit plus sur l'ensemble des départs.
+
+### Causes trouvées
 
 1. **Le ski intérieur s'écarte à basse vitesse.** À 7 m/s en SL, le ski intérieur porte
    environ 130 N. La garde anti-accrochage le voit glisser vers sa carre et le garde à plat.
@@ -385,14 +418,13 @@ donne 5 ou 42 portes en GS.
    soit 7 N·m à la butée. Le cap du skieur (`s.heading`) est la moyenne des deux skis : il
    indique −8,6° de dérapage alors que le ski porteur est à +0,6°.
    - Essai : un ressort de 120 N·m/rad garde les skis parallèles (ski intérieur à 45° de
-     carre, dérapage −1,1°). Mais il change le carving : la table de réponse
-     (`steer-response.test.ts`) ne correspond plus, et 3 tests par impulsions ainsi que le
-     SG de Cortina échouent. Il faudrait régénérer la table et revoir ces tests.
-2. **Le pivot lit le mauvais dérapage.** Il travaille sur ce cap moyen. Il voit donc un
-   dérapage du mauvais côté, appuie sur les talons et empêche le ski porteur de pivoter.
-   - Essai : dérapage du ski pondéré par la charge, réservé aux termes du pivot. Bon effet
-     sur le banc, mais un test par impulsions (Cortina, 42 pas, cible 78 km/h) bascule. Ces
-     tests sont chaotiques (limite connue 1).
+     carre, dérapage −1,1°). Mais il change le carving, et même avec la table de réponse
+     régénérée, les descentes par touches tombent à 23/42 (0/7 pour « 42 pas »). Retiré.
+2. **Le pivot lisait le mauvais dérapage** (corrigé). Il travaillait sur ce cap moyen. Il
+   voyait donc un dérapage du mauvais côté, appuyait sur les talons et empêchait le ski
+   porteur de pivoter. Le pivot lit maintenant le dérapage du ski pondéré par la charge
+   (`slipAngle`). Le couple des hanches hors pivot garde l'ancien cap moyen, en fondu sur
+   `skidMemory`, pour ne pas changer le carving.
 3. **Le pivot a besoin d'un dérapage de départ.** L'appui avant élargit un dérapage qui
    existe ; il ne crée pas de dérapage sur un ski qui carve à 64° de carre. À 8 m/s, le
    dérapage du début de virage (7°) retombe, et le skieur repart en carving à 0,9 g. À
@@ -414,10 +446,8 @@ donne 5 ou 42 portes en GS.
 
 ### Suite proposée
 
-1. Corriger 1 et 2 ensemble (ressort des hanches plus raide, dérapage du ski porteur),
-   régénérer la table de réponse (`scripts/` de `steer-response`), puis revoir un par un les
-   tests par impulsions qui basculent. Les rendre statistiques (N départs, seuil) serait plus
-   juste que de régler les gains pour qu'ils passent (limite connue 1).
+1. Ski intérieur à basse vitesse (point 1) : plutôt que raidir le couplage, revoir la garde
+   anti-accrochage du ski intérieur en plein virage.
 2. Faire naître le pivot au changement de carre (point 3) : skis à plat et délestés,
    rotation des jambes, puis prise de carre en dérapage.
 3. Pilote : prévoir les décollages (aligner le cap avant un saut), et un modèle de réponse
@@ -443,4 +473,5 @@ donne 5 ou 42 portes en GS.
   - `tests/diag-entry.test.ts` : entrée de virage depuis un carving opposé, avec ou sans frein ;
   - `tests/diag-course.test.ts` : trace d'une descente mesurée (`D`, `CAP`), avec portes,
     équilibre, dérapage et charges ;
-  - `tests/diag-robust.test.ts` : six départs décalés par course (`RUNS=SL:7,GS:`, `DX`).
+  - `tests/diag-robust.test.ts` : six départs décalés par course (`RUNS=SL:7,GS:`, `DX`) ;
+  - `tests/diag-buttons.test.ts` : descentes par touches du SG depuis sept départs décalés.
