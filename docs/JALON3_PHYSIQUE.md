@@ -264,9 +264,31 @@ que la revue de la PR 97 demande de reprendre.
        d'après LeMaster) : 2,0 à 2,2 g, mais le SL plafonné reste à 8 m de rayon ;
      - marge du planificateur sur la courbure au lieu de l'accélération ;
      - freinage autorisé en virage au-delà de 1,5 m/s d'excès.
-   - Prochaine étape : un virage dérapé physique, c'est-à-dire un pivot qui libère la carre,
-     puis une autorité de carre à basse vitesse tirée de l'équilibre (carre ≤ inclinaison +
-     angulation maximale) au lieu de la rampe `speedAuthority`.
+   - Le frein ouvre le virage. En virage stationnaire à pleine consigne
+     (`diag`, neige plane, vitesse tenue) :
+
+     | Cas | Sans frein | Frein actuel | Frein sans chasse-neige en virage |
+     |---|---|---|---|
+     | SL 11 m/s | 7,2 m | 13,7 m (0,69 g de freinage) | 7,9 m (0,43 g) |
+     | GS 18 m/s | 18,1 m | 30,6 m (0,74 g) | 19,2 m (0,49 g) |
+     | DH 20 m/s | 27,9 m | 40,4 m (0,74 g) | 29,2 m (0,49 g) |
+
+     Le frein est un frottement de semelle, skis droits et dérapage nul (0,83 g à 90 km/h en
+     DH), avec appui réparti, chasse-neige et carre réduite. Garder en virage l'appui
+     extérieur et la carre amène le GS à 23/53 portes et la DH plafonnée à 26/27. Mais aucun des
+     7 tests ne passe, et deux autres échouent alors (`athlete-course`, pilotage par
+     impulsions ; `stabilisation-jalon1`). Essai retiré.
+   - Un pivot ne peut pas se produire dans le modèle actuel :
+     - Une carre engagée résiste au lacet avec environ 1 000 N·m (cisaillement saturé à la
+       spatule et au talon), contre 95 N·m pour les hanches.
+     - Relâcher la carre pendant le pivot ouvre l'arc sans faire pivoter le ski : dès quelques
+       degrés, `engagement = tanh(18·carre)` vaut presque 1 et le ski suit son arc de taille.
+     - Une carre SL de 71° (Reid) avec une rampe d'autorité plus courte donne encore 7,3 m à
+       7 m/s, soit 1,58 fois l'arc théorique : la charge est trop faible pour cintrer le ski.
+   - Prochaine étape : un virage pivoté en trois temps (relâcher la carre, pivoter sur la
+     semelle, reprendre la carre en dérapage), commandé par le frein en virage et par une
+     consigne que l'arc de carre ne peut pas tenir. Ce sera le vrai freinage par dérapage
+     (limite 4).
 
 ## Fichiers
 
