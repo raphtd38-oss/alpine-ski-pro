@@ -72,6 +72,9 @@ const PIVOT_SLIP=.7;
 const PIVOT_TIGHTEN=.5;
 /** Most the aimed skid angle runs ahead of the skis (rad): no wind-up. */
 const PIVOT_LEAD=.1;
+/** Edge angle (rad) under which the skis count as flattening for the pivot,
+ * and the extra leg steering gain on fully flat skis. */
+const PIVOT_FLAT_EDGE=.8, PIVOT_FLAT_STEER=3;
 /** Braking (in g) the skid angle gives at least while braking in a turn. */
 const PIVOT_BRAKE=.4;
 /** Time constant (s) with which the athlete enters and leaves the pivot. */
@@ -313,7 +316,14 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const brakeAcceleration=PIVOT_BRAKE*GRAVITY;
     const brakeSkid=Math.atan2(brakeAcceleration,Math.max(.5,arcAcceleration));
     const pivotEdge=Math.max(0,Math.atan(Math.hypot(arcAcceleration,brakeAcceleration)/(.89*GRAVITY))-Math.atan(BASE_FRICTION));
-    const skidCeiling=Math.min(PIVOT_SLIP,Math.max(0,Math.sign(steer)*slipAngle)+PIVOT_LEAD);
+    // Flatter skis pivot more freely: the aimed skid may lead further, up to
+    // PIVOT_SLIP on flat skis, and the legs rotate them harder. This is how a
+    // pivot starts at the edge change, where the old turn left no skid for
+    // the fore/aft pressure to widen.
+    const edgeNow=Math.max(...m.skis.map(k=>Math.abs(k.roll.angle-k.neutralRoll)));
+    const flatness=1-clamp(edgeNow/PIVOT_FLAT_EDGE,0,1);
+    const lead=PIVOT_LEAD+flatness*(PIVOT_SLIP-PIVOT_LEAD);
+    const skidCeiling=Math.min(PIVOT_SLIP,Math.max(0,Math.sign(steer)*slipAngle)+lead);
     const skidAngle=m.skidAngle=pivot<.02 ? slipAngle : Math.sign(steer)*clamp(
       Math.sign(steer)*((m.skidAngle??slipAngle)+h*(arcRate-travelRate)),Math.min(brakeSkid,skidCeiling),skidCeiling);
     const skidGoal=steer*.28*(1-pivot)+pivot*skidAngle;
@@ -333,7 +343,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       clamp(-Math.sign(steer)*slipAngle/.08,0,1)*Math.min(1,Math.abs(steer)/.5)));
     // Outside a skid the hip moment still reads the mean heading of the two
     // skis, as before: the carve is unchanged.
-    const steeringMoment=grounded && oldSpeed>2 ? (short+(1-short)*pivot)*120*(skidGoal-(headingSlip+skidMemory*(slipAngle-headingSlip))) : 0;
+    const steeringMoment=grounded && oldSpeed>2 ? (short+(1-short)*pivot)*120*(1+PIVOT_FLAT_STEER*flatness*pivot)*(skidGoal-(headingSlip+skidMemory*(slipAngle-headingSlip))) : 0;
     // In flight the hip rotators turn the skis back toward the direction of
     // travel; the pelvis takes the reaction, so total angular momentum holds.
     const skiRate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5;

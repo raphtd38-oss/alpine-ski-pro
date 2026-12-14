@@ -352,15 +352,25 @@ pivot n'agit : le carving est celui de la PR 98.
 
 Pleine consigne (0,97), une seconde après la prise du virage, vitesse libre :
 
-| Cas | Carving : rayon, cap en 1 s | Virage pivoté : rayon, cap en 1 s, freinage |
-|---|---|---|
-| SL 11 m/s | 6,7 m, 73° | 6,9 m, 60°, 0,47 g |
-| GS 14 m/s | 13,2 m, 47° | 14,7 m, 38°, 0,50 g |
-| GS 18 m/s | 13,9 m, 56° | 7,7 m, 82°, 0,77 g |
-| DH 20 m/s | 22,9 m, 38° | 13,3 m, 51°, 0,75 g |
+| Cas | Carving : rayon, cap en 1 s | Pivot sans amorce | Pivot avec amorce (point 3 plus bas) |
+|---|---|---|---|
+| SL 11 m/s | 6,7 m, 73° | 6,9 m, 60°, 0,47 g | **4,7 m, 86°**, 0,46 g |
+| GS 14 m/s | 13,2 m, 47° | 14,7 m, 38°, 0,50 g | **5,3 m, 97°**, 0,58 g |
+| GS 18 m/s | 13,9 m, 56° | 7,7 m, 82°, 0,77 g | 8,6 m, 80°, 0,59 g |
+| DH 20 m/s | 22,9 m, 38° | 13,3 m, 51°, 0,75 g | 14,1 m, 51°, 0,65 g |
 
-Vitesse tenue, SL 7 m/s : carving 8,9 m (0,56 g), pivot 9,1 m (0,55 g). **Le pivot ne serre
-pas à 7 et 8 m/s** (voir plus bas). À 9 m/s, il serre : 3,5 m de rayon à 2,4 g.
+Entrée de virage depuis un carving opposé, vitesse tenue (`tests/diag-entry.test.ts`),
+accélération latérale 0,3 s puis 0,55 s après l'inversion de consigne, en freinant :
+
+| Cas | Sans amorce | Avec amorce |
+|---|---|---|
+| SL 7 m/s | 0,46 g puis 0,60 g | **0,90 g puis 1,77 g** |
+| GS 14 m/s | 0,49 g puis 1,05 g | 0,81 g puis 1,41 g |
+| DH 16 m/s | 0,25 g puis 1,18 g | 0,54 g puis 1,34 g |
+
+À vitesse tenue en plein virage, le pivot ne serre toujours pas à 7 m/s (9 m de rayon,
+comme le carving). Il serre à partir de 9 m/s (3,5 m de rayon à 2,4 g). Sur la piste, les
+virages s'enchaînent, et c'est l'entrée de virage qui compte.
 
 ### Descentes mesurées : banc de robustesse
 
@@ -369,9 +379,9 @@ pas à 7 et 8 m/s** (voir plus bas). À 9 m/s, il serre : 3,5 m de rayon à 2,4 
 
 | Course | PR 98 | Cette branche |
 |---|---|---|
-| SL plafonné 7 m/s (64 portes) | 39 à 48 | 41 à 48 (manque surtout 4-5, 7-9, 13) |
-| SL plafonné 8 m/s | 38 à 46 | 38 à 51 |
-| GS course et plafonné 18 m/s (53 portes) | 5 à 49 | 5 à 42 (chute à la banderole de la porte 5) |
+| SL plafonné 7 m/s (64 portes) | 39 à 48 | **48 à 57** |
+| SL plafonné 8 m/s | 38 à 46 | **44 à 55** |
+| GS course et plafonné 18 m/s (53 portes) | 5 à 49 | 7 à 47 (manque presque toujours la porte 5) |
 | DH plafonnée 20 m/s (27 portes) | 5 ou 26 (porte 5) | **6/6 valides**, 128,9 à 130,1 s |
 | DH plafonnée 22 m/s | 5 ou 26 (porte 5) | **6/6 valides**, 120,9 à 122,3 s |
 | DH sans plafond | non mesuré (sur cette branche sans la visée de porte : 22 à 25, portes 5 et 16) | 25 (portes 16 et 24, manquées en vol) |
@@ -387,15 +397,15 @@ du départ exact. Leur issue est chaotique (limite connue 1). Banc
 `DIAG=1 npx vitest run tests/diag-buttons.test.ts` : les mêmes descentes, plus celle sur
 neige, depuis sept départs décalés de 0, ±10, ±20 et ±30 cm.
 
-| Descentes propres (sur 7 départs) | Physique de la PR 98 | Dérapage lu sur le ski porteur |
-|---|---|---|
-| toutes les 24 pas, retard 12, cible 76 km/h | 5 | 7 |
-| 30 pas, retard 15, 80 km/h | 4 | 4 |
-| 36 pas, retard 18, 85 km/h | 4 | 4 |
-| 42 pas, retard 20, 78 km/h | 3 | 4 |
-| 30 pas, retard 16, 92 km/h | 6 | 6 |
-| 30 pas, retard 15, 80 km/h, neige | 7 | 7 |
-| **Total** | **29/42** | **32/42** |
+| Descentes propres (sur 7 départs) | Physique de la PR 98 | Dérapage lu sur le ski porteur | Et amorce du pivot |
+|---|---|---|---|
+| toutes les 24 pas, retard 12, cible 76 km/h | 5 | 7 | 7 |
+| 30 pas, retard 15, 80 km/h | 4 | 4 | 6 |
+| 36 pas, retard 18, 85 km/h | 4 | 4 | 4 |
+| 42 pas, retard 20, 78 km/h | 3 | 4 | 3 |
+| 30 pas, retard 16, 92 km/h | 6 | 6 | 6 |
+| 30 pas, retard 15, 80 km/h, neige | 7 | 7 | 7 |
+| **Total** | **29/42** | **32/42** | **33/42** |
 
 Sans aucun changement de physique, un tiers des descentes échoue dès qu'on décale le départ
 de quelques centimètres : porte manquée, arrivée hors du couloir, ou une chute de carre à la
@@ -425,11 +435,14 @@ Avec l'ancien test, la correction faisait échouer la descente « 42 pas » sur 
    porteur de pivoter. Le pivot lit maintenant le dérapage du ski pondéré par la charge
    (`slipAngle`). Le couple des hanches hors pivot garde l'ancien cap moyen, en fondu sur
    `skidMemory`, pour ne pas changer le carving.
-3. **Le pivot a besoin d'un dérapage de départ.** L'appui avant élargit un dérapage qui
-   existe ; il ne crée pas de dérapage sur un ski qui carve à 64° de carre. À 8 m/s, le
-   dérapage du début de virage (7°) retombe, et le skieur repart en carving à 0,9 g. À
-   9 m/s, il s'installe. Sur la piste, ce départ devrait venir du changement de carre,
-   skis à plat et délestés.
+3. **Le pivot a besoin d'un dérapage de départ** (corrigé). L'appui avant élargit un
+   dérapage qui existe ; il ne crée pas de dérapage sur un ski qui carve à 64° de carre. À
+   8 m/s, le dérapage du début de virage (7°) retombait, et le skieur repartait en carving
+   à 0,9 g. L'amorce vient maintenant du changement de carre : plus les skis sont à plat,
+   plus le dérapage visé peut devancer les skis (jusqu'à `PIVOT_SLIP` à plat, contre
+   0,1 rad carre prise ; seuil `PIVOT_FLAT_EDGE` = 0,8 rad) et plus les jambes les tournent
+   fort (gain × 4 à plat, `PIVOT_FLAT_STEER`). Un premier seuil de 0,35 rad n'agissait pas :
+   pendant le changement de carre, la carre la plus prise reste au-dessus de 20°.
 4. **Retard du pilote.** Le skieur répond à la consigne en 0,2 à 0,5 s. Le pilote sur ligne
    hésite quand le skieur est à l'intérieur de la ligne : la correction vers la ligne et la
    courbure de la ligne s'annulent (consigne de +0,4 à −0,4 pendant 0,8 s en SL, de −0,97 à
@@ -448,8 +461,9 @@ Avec l'ancien test, la correction faisait échouer la descente « 42 pas » sur 
 
 1. Ski intérieur à basse vitesse (point 1) : plutôt que raidir le couplage, revoir la garde
    anti-accrochage du ski intérieur en plein virage.
-2. Faire naître le pivot au changement de carre (point 3) : skis à plat et délestés,
-   rotation des jambes, puis prise de carre en dérapage.
+2. GS, porte 5 d'Adelboden : le skieur y arrive à 16-18 m/s, au-dessus de la vitesse où le
+   pivot est complet (13,8 m/s), et décolle sur une bosse au changement de carre (z ≈ 112).
+   Prévoir la vitesse avec un pivot plus faible (80 ou 70 % de la limite) n'a pas aidé.
 3. Pilote : prévoir les décollages (aligner le cap avant un saut), et un modèle de réponse
    mesuré par discipline et par vitesse pour un pilote prédictif, avec une consigne tenue
    au moins 0,2 s.
