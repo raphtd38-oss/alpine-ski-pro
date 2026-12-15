@@ -1,20 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { flightPreview } from "../src/game/race-line-driver";
+import { crestSpeedLimit, nearestGateSegment } from "../src/game/race-line-driver";
+import type { RacingLine } from "../src/game/racing-line";
 
-describe("Inspector pilot: flight anticipation", () => {
-  const approach = { x: 0, z: 0, vx: 0, vz: 30 };
-  it("does not anticipate a jump on constant or flattening slopes", () => {
-    expect(flightPreview((_x,z)=>-.4*z,approach)).toBeUndefined();
-    expect(flightPreview((_x,z)=>z<10?-.5*z:-5-.2*(z-10),approach)).toBeUndefined();
+describe("Inspector pilot: turn and crest anticipation", () => {
+  it("does not limit straight jumps or gentle slopes", () => {
+    expect(crestSpeedLimit("DH",-.05,0)).toBe(Infinity);
+    expect(crestSpeedLimit("GS",-.005,.35)).toBe(Infinity);
+    expect(crestSpeedLimit("GS",.05,.35)).toBe(Infinity);
   });
-  it("anticipates a steepening crest before the skier reaches it", () => {
-    const f=flightPreview((_x,z)=>z<15?-.1*z:-1.5-.65*(z-15),approach);
-    expect(f).toBeDefined();
-    expect(f!.takeoff).toBeGreaterThan(0);
-    expect(f!.takeoff).toBeLessThan(.6);
-    expect(f!.duration).toBeGreaterThanOrEqual(.36);
+  it("anticipates a turning crest using the snow-contact acceleration budget", () => {
+    expect(crestSpeedLimit("GS",-.04,.25)).toBeCloseTo(Math.sqrt(6/.04));
+    expect(crestSpeedLimit("GS",-.08,.25)).toBeLessThan(crestSpeedLimit("GS",-.04,.25));
+    expect(crestSpeedLimit("DH",-.04,.25)).toBe(22);
   });
-  it("does not predict an extended flight at low speed", () => {
-    expect(flightPreview((_x,z)=>z<15?0:-z+15,{...approach,vz:6})).toBeUndefined();
+  it("selects the current combination segment even when another leg is closer", () => {
+    const samples=[
+      {x:0,z:0,s:0},{x:0,z:5,s:5},{x:4,z:5,s:9},
+      {x:4,z:8,s:12},{x:0,z:6,s:17},{x:0,z:12,s:23}
+    ].map(p=>({...p,heading:0,curvature:0}));
+    const line:RacingLine={samples,knots:[0,1,3,5],length:23,zmax:[0,5,5,8,8,12]};
+    expect(nearestGateSegment(line,{x:0,z:6},1,3,0)).toBe(1);
+    expect(nearestGateSegment(line,{x:0,z:6},3,5,0)).toBe(4);
   });
 });
