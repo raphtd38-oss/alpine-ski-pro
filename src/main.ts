@@ -609,6 +609,13 @@ async function boot(discipline: Discipline = "SG") {
   );
   document.querySelector("#loading")!.remove();
   renderer.app.start();
+  const launchMode = new URLSearchParams(location.search).get("launch");
+  if (launchMode === "race" || launchMode === "training") {
+    const clean = new URL(location.href);
+    clean.searchParams.delete("launch");
+    history.replaceState(null, "", clean);
+    start(launchMode === "training");
+  }
   if (new URLSearchParams(location.search).has("graphics-recovery"))
     ui.toast("Rendu WebGL 2 activé après un problème WebGPU.");
   // Explicitly development-only observability. Never included in the production bundle.
