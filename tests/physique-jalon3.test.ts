@@ -137,6 +137,7 @@ describe("Jumps on the measured Wengen downhill", () => {
       gates: course.gates.length, flights, longestFlightS: +longest.toFixed(2), vmaxKmh: +(vmax * 3.6).toFixed(1),
       touchdownEdgeDeg: +(touchdownEdge * DEG).toFixed(1), flightSlipDeg: +(flightSlip * DEG).toFixed(1), landingSlipDeg: +(landingSlip * DEG).toFixed(1) };
     measured.wengen = r;
+    console.info("Wengen full-speed run",JSON.stringify({...r,retirement:race.result?.retirement,missedGates:race.gateStatus.flatMap((status,i)=>status==="missed"?[i+1]:[]),endZ:s.z,crashCause:s.crashCause}));
     expect(r.passed).toBe(r.gates);
     expect(r.valid).toBe(true);
     expect(r.vmaxKmh).toBeGreaterThan(110);
