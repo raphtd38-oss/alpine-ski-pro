@@ -49,7 +49,7 @@ function descent(d: Discipline, cap?: number) {
   const result = { valid: race.result?.valid ?? false, time: race.result?.time ?? Infinity,
     passed: race.gateStatus.filter(g => g === "passed").length, gates: course.gates.length,
     startGate: race.startGateImpulseTime !== null, vmaxKmh: +(vmax * 3.6).toFixed(1) };
-  console.info("Measured course run", JSON.stringify({ d, cap, ...result, retirement: race.result?.retirement, missedGates: race.gateStatus.flatMap((status,i)=>status==="missed"?[i+1]:[]), firstPendingGate: race.gateStatus.indexOf("pending")+1, endX:s.x, endZ:s.z, crashCause:s.crashCause }));
+  console.info("Measured course run", JSON.stringify({ d, cap, ...result }));
   return result;
 }
 

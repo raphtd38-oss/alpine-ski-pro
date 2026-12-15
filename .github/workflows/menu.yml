@@ -1,0 +1,77 @@
+name: Menu V5 checks
+on:
+  pull_request:
+    paths:
+      - 'src/entry.ts'
+      - 'src/ui/**'
+      - 'src/main.ts'
+      - 'index.html'
+      - 'tests/browser/lobby.spec.ts'
+      - '.github/workflows/menu.yml'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  menu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - name: Disable unused Microsoft apt feed on hosted runner
+        run: |
+          sudo /usr/bin/python3 - <<'PY'
+          from pathlib import Path
+          from urllib.parse import urlparse
+          import re
+          root = Path("/etc/apt/sources.list.d")
+          def microsoft(uri):
+              return urlparse(uri).hostname == "packages.microsoft.com"
+          for path in [Path("/etc/apt/sources.list"), *root.glob("*.list")]:
+              if not path.is_file():
+                  continue
+              original = path.read_text()
+              lines = original.splitlines(keepends=True)
+              for i, line in enumerate(lines):
+                  if re.match(r"^\s*deb(?:-src)?\s+", line):
+                      uris = re.findall(r"https?://[^\s]+", line.split("#", 1)[0])
+                      if uris and all(microsoft(uri) for uri in uris):
+                          lines[i] = "# Disabled unused Microsoft feed: " + line
+              updated = "".join(lines)
+              if updated != original:
+                  path.write_text(updated)
+                  print("Disabled Microsoft entries in", path)
+          for path in root.glob("*.sources"):
+              original = path.read_text()
+              blocks = re.split(r"(\n[ \t]*\n)", original)
+              for i in range(0, len(blocks), 2):
+                  block = blocks[i]
+                  match = re.search(r"(?m)^URIs:[ \t]*(.*(?:\n[ \t]+[^\n]*)*)", block)
+                  if not match:
+                      continue
+                  uris = match.group(1).split()
+                  if uris and all(microsoft(uri) for uri in uris):
+                      if re.search(r"(?mi)^Enabled:", block):
+                          blocks[i] = re.sub(r"(?mi)^Enabled:.*$", "Enabled: no", block)
+                      else:
+                          blocks[i] = block.rstrip("\n") + "\nEnabled: no\n"
+              updated = "".join(blocks)
+              if updated != original:
+                  path.write_text(updated)
+                  print("Disabled Microsoft stanza in", path)
+          PY
+      - run: npx playwright install --with-deps chromium
+      - name: Validate menu only
+        run: npm run test:e2e -- tests/browser/lobby.spec.ts --reporter=list
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: menu-v5-screenshots
+          path: test-results/
+          if-no-files-found: warn

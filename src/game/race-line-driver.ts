@@ -1,5 +1,5 @@
 import { guardGateSteer } from "./gate-steer-guard";
-import { EQUIPMENT, gradient, measuredTerrain, terrainHeight } from "./course";
+import { EQUIPMENT, gradient } from "./course";
 import { DISCIPLINE_PHYSICS } from "./discipline-physics";
 import { gateLocal } from "./gate-frame";
 import { measuredRacingLine, measuredRacingTargets, raceSpline } from "./race-spline";
@@ -142,85 +142,12 @@ function biarcCurvature(x0: number, z0: number, h0: number, x1: number, z1: numb
 }
 /** The sample of the racing line nearest to the skier, searched around
  * the skier's z (the line can run across the downhill axis). */
-/** Restrict a nearest-point search to the segment of the line that belongs
- * to the current gate. The allowance is in metres of arc length, not z:
- * a vertical combination may cross the same downhill station twice. */
-export function nearestGateSegment(line: RacingLine, s: Pick<SkierState,"x"|"z">,
-  previous: number, next: number, allowance = 3) {
-  const start = line.samples[previous].s - allowance;
-  const end = line.samples[next].s + allowance;
-  let lo=previous,hi=next;
-  while(lo>0 && line.samples[lo-1].s>=start)lo--;
-  while(hi+1<line.samples.length && line.samples[hi+1].s<=end)hi++;
-  return nearestSample(line,s.x,s.z,lo,hi);
-}
-const gateKnots = new WeakMap<RacingLine, number[]>();
-function nearest(line: RacingLine, s: Pick<SkierState, "x" | "z">, course?: Course, nextGate?: number) {
-  // For ordinary turns retain the proven position-based follower. Around
-  // a vertical combination, the z window can include an already passed
-  // leg of the line or a different gate across the same slalom corridor.
-  if(course?.id==="SL" && nextGate!==undefined && nextGate<course.gates.length &&
-     (course.gates[nextGate]?.vertical || course.gates[nextGate-1]?.vertical)) {
-    let knots=gateKnots.get(line);
-    if(!knots) {
-      const targets=measuredRacingTargets(course.gates,course.length);
-      knots=[0];
-      let cursor=1;
-      for(let i=1;i<targets.length;i++) {
-        const target=targets[i];
-        let found=-1;
-        for(let j=cursor;j<line.knots.length;j++) {
-          const p=line.samples[line.knots[j]];
-          if(Math.hypot(p.x-target.x,p.z-target.z)<1e-4){found=j;break;}
-        }
-        if(found<0){knots=undefined;break;}
-        knots.push(line.knots[found]);cursor=found+1;
-      }
-      if(knots)gateKnots.set(line,knots);
-    }
-    if(knots && knots[nextGate+1]!==undefined)
-      return nearestGateSegment(line,s,knots[nextGate],knots[nextGate+1],2);
-  }
+function nearest(line: RacingLine, s: Pick<SkierState, "x" | "z">) {
   return nearestSample(line, s.x, s.z, indexAtZ(line, s.z - 15), indexAtZ(line, s.z + 15));
 }
-
-/** A convex crest unloads the skis: normal acceleration decreases by
- * approximately v² times the vertical curvature. Only limit crests where
- * the racing line also needs to change direction. Keep straight downhill
- * jumps free; speed is not globally capped. The 22 m/s DH floor preserves
- * the existing medium-speed controller, rather than slowing every jump. */
-export function crestSpeedLimit(discipline: "GS"|"DH", verticalCurvature: number, headingChange: number) {
-  if(verticalCurvature>=-.018 || Math.abs(headingChange)<.12)return Infinity;
-  const maxNormalDemand=discipline==="GS"?6:7.5;
-  return Math.max(discipline==="GS"?10:22,Math.sqrt(maxNormalDemand/-verticalCurvature));
-}
-const crestProfiles = new WeakMap<RacingLine, {s:number;speed:number}[]>();
-function crestProfile(course: Course,line: RacingLine) {
-  const existing=crestProfiles.get(line);
-  if(existing)return existing;
-  const risks:{s:number;speed:number}[]=[];
-  if((course.id==="GS"||course.id==="DH") && measuredTerrain(course)) {
-    // Smooth over 12 m: the measured terrain is piecewise triangular,
-    // so using the gradient of a single triangle would misidentify jumps.
-    const ds=6;
-    for(let s=ds;s<line.length-ds;s+=2) {
-      const a=sampleAt(line,s-ds),b=sampleAt(line,s),c=sampleAt(line,s+ds);
-      const h=(p:Point)=>terrainHeight(p.x,p.z,course);
-      const slopeA=(h(b)-h(a))/Math.max(.1,b.s-a.s);
-      const slopeB=(h(c)-h(b))/Math.max(.1,c.s-b.s);
-      const k=(slopeB-slopeA)/ds;
-      const before=sampleAt(line,s-10),after=sampleAt(line,s+14);
-      const delta=Math.atan2(Math.sin(after.heading-before.heading),Math.cos(after.heading-before.heading));
-      const speed=crestSpeedLimit(course.id,k,delta);
-      if(Number.isFinite(speed))risks.push({s,speed});
-    }
-  }
-  crestProfiles.set(line,risks);
-  return risks;
-}
 /** Speed the racer can carry now and still hold every bend ahead. */
-export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx" | "vz">, nextGate?:number) {
-  const line = measuredRacingLine(course.gates, course.length), k = nearest(line, s, course, nextGate);
+export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx" | "vz">) {
+  const line = measuredRacingLine(course.gates, course.length), k = nearest(line, s);
   const v = Math.hypot(s.vx, s.vz), from = line.samples[k].s, pivot = pivotEnvelope(course.id);
   let allowed = Infinity;
   for (let d = 2; d <= Math.max(30, v * 3); d += 2) {
@@ -230,13 +157,6 @@ export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx
     if (c > pivot.carveCurvature && c < PIVOT_MARGIN * pivot.curvature) u = Math.min(pivot.top, Math.sqrt(TURN_MARGIN * pivot.lateral / c));
     else for (let it = 0; it < 5; it++) u = Math.sqrt(TURN_MARGIN * fullSteerAcceleration(course.id, u) / c);
     allowed = Math.min(allowed, Math.sqrt(u * u + 2 * BRAKE_DECEL * d));
-  }
-  // Begin braking before a crest, not after losing the snow contact.
-  // Never apply this to the SG or to a synthetic test course.
-  for(const risk of crestProfile(course,line)) {
-    const d=risk.s-from;
-    if(d < -4 || d > Math.max(50,v*4))continue;
-    allowed=Math.min(allowed,Math.sqrt(risk.speed**2+2*BRAKE_DECEL*Math.max(0,d-5)));
   }
   return allowed;
 }
@@ -250,7 +170,7 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   const line = measuredRacingLine(course.gates, course.length);
   const v = Math.hypot(s.vx, s.vz);
   const psi = v > 1.5 ? Math.atan2(s.vx, s.vz) : s.heading;
-  const here = line.samples[nearest(line, s, course, nextGate)];
+  const here = line.samples[nearest(line, s)];
   const lead = Math.max(1.5, v * PREVIEW_S);
   let feedForward = 0;
   for (let k = 1; k <= 4; k++) feedForward += sampleAt(line, here.s + lead * k / 4).curvature / 4;
@@ -279,7 +199,7 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   const wanted = steerForAcceleration(course.id, v, lateralWanted);
   // A bend tighter than the carved arc holds is skidded: the racer brakes
   // while steering, which pivots the skis (src/game/athlete/dynamics.ts).
-  const allowed = plannedSpeed(course, s, nextGate);
+  const allowed = plannedSpeed(course, s);
   const skid = Math.abs(lateralWanted) > PIVOT_DEMAND * fullSteerAcceleration(course.id, v) && v > PIVOT_MIN_SPEED
     && v < pivotEnvelope(course.id).top && v > PIVOT_SPEED_SHARE * allowed;
   // Same gate guard as the earlier driver: it only unwinds a steer that
