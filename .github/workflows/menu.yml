@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'src/entry.ts'
+      - 'src/game/pilot-assist.ts'
+      - 'src/game/assist-level.ts'
+      - 'src/game/settings.ts'
+      - 'tests/pilot-assist.test.ts'
       - 'src/ui/**'
       - 'src/main.ts'
       - 'index.html'
@@ -24,6 +28,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc --noEmit
+      - name: Validate pilot assistance
+        run: npx vitest run tests/pilot-assist.test.ts
       - name: Disable unused Microsoft apt feed on hosted runner
         run: |
           sudo /usr/bin/python3 - <<'PY'
