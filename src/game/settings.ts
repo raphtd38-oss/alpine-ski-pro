@@ -12,7 +12,7 @@ export function readSettings(): Settings {
     ghost: true,
     raceLine: false,
     edges: true,
-    assist: "simulation",
+    assist: 0,
     // Cortina reference: competition crimson (still fully customizable).
     suit: "#b71d38",
   };

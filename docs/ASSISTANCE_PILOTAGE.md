@@ -1,8 +1,12 @@
-# Assistance au pilotage V5
-Contrôle partagé local, sans serveur ni modèle génératif. Le pilote de ligne existant estime les mouvements nécessaires à partir des portes, du relief de la piste, de la vitesse et de la réponse des skis. Le contrôleur recalcule la consigne à 20 Hz et lisse le braquage au pas physique de 120 Hz. Il tient compte du risque de porte manquée, du dérapage, de l'équilibre, des filets et de l'adhérence de la neige.
-- Simulation 0 % (par défaut pour préserver les anciennes sauvegardes et le contrôle manuel).
-- Expert 25 % maximum, uniquement en cas de risque.
-- Intermédiaire 60 % : orientation continue et freinage préventif.
-- Débutant 90 % : guidage fort et schuss automatique si les conditions le permettent.
-Le joueur garde la priorité lors d'une commande opposée franche ou d'un freinage. Aucun saut automatique, aucune correction de position ou de vitesse, aucune immunité aux chutes. L'assistance cesse en vol ou en cas de chute. Les chronos assistés sont indicatifs et ne remplacent pas les records ni fantômes de simulation.
-Les pourcentages représentent des poids de mélange, non une garantie de performance. Le pilote de trajectoire existant ne franchit pas encore toutes les portes en SL, GS et DH à pleine vitesse. Les niveaux nécessitent donc des essais de jouabilité sur toutes les pistes avant publication.
+# Assistance au pilotage V5 — curseur continu
+Réglage entier 0 à 100 %, au pas de 1, dans le menu principal et les paramètres de course. Les anciens niveaux simulation/expert/intermédiaire/débutant sont migrés vers 0/25/60/90 %.
+- 0 % : commandes manuelles inchangées ; aucun calcul du pilote.
+- 1 à 99 % : la correction de direction est multipliée par le pourcentage. Une commande manuelle franche opposée ou plus forte que la recommandation conserve la priorité. Sans commande, 5 % produit au maximum 0,05 de braquage, 50 % au maximum 0,5. Pas de correction d'urgence qui dépasse le poids choisi.
+- De 1 à 99 %, l’assistance agit uniquement sur la direction : frein, schuss, saut et poussée restent manuels.
+- 100 % : le pilote de trajectoire de compétition reçoit le contrôle complet sur neige, sans mélange avec le joueur. Pas de téléportation ni immunité aux chutes. Commandes neutralisées en vol ou après chute.
+Le réglage est figé au début de la manche, et tous les chronos assistés sont exclus des records simulation. Le pilote partiel recalcule à 20 Hz et lisse à 120 Hz ; le pilote complet calcule au pas physique. Les pourcentages sont des poids de contrôle, pas une mesure de la réussite en course.
+## Qualification
+La première correction a réussi ses 14 tests dédiés et les six groupes navigateur ; cinq échecs historiques de la suite globale restent présents (SL, GS et DH). Le nouveau curseur et le contrôle proportionnel nécessitent une nouvelle CI et des essais de descente. Le pilote automatique ne garantit pas encore toutes les portes. Aucun réseau neuronal n'est inclus dans cette modification.
+
+## Profil compétition expérimental
+Le nouveau profil explore des passages plus proches du piquet (marges de 0,55 m en SL et 0,70 m pour les portes à banderoles, mesurées depuis le centre des appuis, et non depuis l'épaule). Le solveur autorise déjà un contact bras/épaule à moins de 0,86 m ; aucune collision ni validation de porte n'est désactivée. Le coût local estime le temps de parcours à partir de la longueur et de la courbure. La vitesse cible utilise une marge d'adhérence de 65 % au lieu de 50 % sur neige de référence, réduite avec le grip. Le mode 100 % peut freiner lorsqu'un virage dépasse la vitesse planifiée ou exige un pivot, mais la simple proximité ne déclenche plus de pivot de secours. Le profil de référence de l'inspecteur reste inchangé pour comparaison. Ces paramètres sont expérimentaux, pas des chronos mesurés. Repositionnement des portes non réalisé : il faut une campagne de tracé et des descentes comparatives sur les quatre disciplines.

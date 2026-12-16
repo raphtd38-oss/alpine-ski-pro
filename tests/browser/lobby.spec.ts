@@ -67,15 +67,23 @@ test("race launch preserves selected discipline and mode", async ({page}) => {
   await expect(page).toHaveURL(/discipline=DH&launch=race/);
 });
 
-test("pilot assistance level is selectable and persisted in the lobby", async ({page}) => {
+test("pilot assistance slider accepts every percent and persists the exact value", async ({page}) => {
   await page.goto("./");
   await page.getByRole("button",{name:"Paramètres",exact:true}).click();
-  const assistance=page.locator("select[name=assist]");
-  await expect(assistance.locator("option")).toHaveCount(4);
-  await expect(assistance).toHaveValue("simulation");
-  await assistance.selectOption("intermediate");
+  const assistance=page.getByRole("slider",{name:"Assistance au pilotage"});
+  await expect(assistance).toHaveAttribute("min","0");
+  await expect(assistance).toHaveAttribute("max","100");
+  await expect(assistance).toHaveAttribute("step","1");
+  await expect(assistance).toHaveValue("0");
+  await assistance.fill("32");
+  await assistance.press("ArrowRight");
+  await expect(assistance).toHaveValue("33");
+  await expect(page.locator("#asp-assist-value")).toHaveText("33 %");
+  await assistance.fill("100");
+  await expect(page.locator("#asp-assist-value")).toHaveText("100 % · Pilote automatique");
+  await assistance.fill("33");
   await page.getByRole("button",{name:"ENREGISTRER"}).click();
   await page.reload();
   await page.getByRole("button",{name:"Paramètres",exact:true}).click();
-  await expect(assistance).toHaveValue("intermediate");
+  await expect(assistance).toHaveValue("33");
 });

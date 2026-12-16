@@ -3,7 +3,7 @@ const DISCIPLINE_LABEL = { SG: "SUPER-G / SG", SL: "SLALOM / SL", GS: "SLALOM G�
 import { formatTime } from "../game/race";
 import type { Progress } from "../game/storage";
 import type { Discipline, Quality, Weather, Result } from "../game/types";
-import { ASSIST_LEVELS, normalizeAssistLevel, assistLabel, type AssistLevel } from "../game/assist-level";
+import { normalizeAssistLevel, assistLabel, type AssistLevel } from "../game/assist-level";
 import rocketboxNotice from "../../docs/licenses/Rocketbox-MIT.txt?url&no-inline";
 import playcanvasNotice from "../../docs/licenses/PlayCanvas-MIT.txt?url&no-inline";
 import barlowNotice from "../../docs/licenses/Barlow-OFL.txt?url&no-inline";
@@ -166,7 +166,7 @@ export class UI {
     if (view === "settings") {
       this.panel(
         "À votre mesure",
-        `<div class="settings-grid"><label>Qualité graphique<select id="quality">${(["low", "medium", "high", "ultra"] as Quality[]).map((q, i) => `<option value="${q}" ${q === this.settings.quality ? "selected" : ""}>${["Faible", "Moyen", "Élevé", "Ultra"][i]}</option>`).join("")}</select></label><label>Conditions<select id="weather">${(["clear", "overcast", "snow"] as Weather[]).map((q, i) => `<option value="${q}" ${q === this.settings.weather ? "selected" : ""}>${["Grand beau", "Ciel couvert", "Brume neigeuse"][i]}</option>`).join("")}</select></label><label>Assistance au pilotage<select id="assist">${ASSIST_LEVELS.map(l=>`<option value="${l.id}" ${l.id===normalizeAssistLevel(this.settings.assist)?"selected":""}>${l.label}</option>`).join("")}</select></label></div><p class="footnote">Les courses assistées ne modifient pas les records en simulation.</p><div class="toggles">${[
+        `<div class="settings-grid"><label>Qualité graphique<select id="quality">${(["low", "medium", "high", "ultra"] as Quality[]).map((q, i) => `<option value="${q}" ${q === this.settings.quality ? "selected" : ""}>${["Faible", "Moyen", "Élevé", "Ultra"][i]}</option>`).join("")}</select></label><label>Conditions<select id="weather">${(["clear", "overcast", "snow"] as Weather[]).map((q, i) => `<option value="${q}" ${q === this.settings.weather ? "selected" : ""}>${["Grand beau", "Ciel couvert", "Brume neigeuse"][i]}</option>`).join("")}</select></label><label class="assist-slider">Assistance au pilotage <output id="assist-value" for="assist">${assistLabel(normalizeAssistLevel(this.settings.assist))}</output><input id="assist" type="range" min="0" max="100" step="1" value="${normalizeAssistLevel(this.settings.assist)}" aria-label="Assistance au pilotage" aria-valuetext="${assistLabel(normalizeAssistLevel(this.settings.assist))}"><span class="assist-endpoints"><small>0 % · Manuel</small><small>100 % · Automatique</small></span></label></div><p class="footnote">Les courses assistées ne modifient pas les records en simulation.</p><div class="toggles">${[
           ["sound", "Ambiance sonore"],
           ["ghost", "Fantôme du meilleur chrono"],
           ["edges", "Télémétrie des carres"],
@@ -180,6 +180,8 @@ export class UI {
             "",
           )}</div><p class="footnote">Musique, impacts et public créés avec <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>. La fluidité automatique ajuste légèrement la résolution et les ombres uniquement si nécessaire, sans limiter les FPS ; les décors et les animations restent visibles. Le choix Élevé ou Ultra détermine le niveau graphique maximal. La brume réduit la visibilité et l’adhérence. Une course en cours recommence si le rendu est reconstruit.</p><p class="footnote">Relief : <a href="https://idt2.regione.veneto.it/nuovo-dtm-derivato-da-dati-lidar/" target="_blank" rel="noopener">Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale</a> · <a href="https://www.swisstopo.admin.ch/fr/modele-altimetrique-swissalti3d" target="_blank" rel="noopener">swissALTI3D © swisstopo</a> (Adelboden, Wengen) · <a href="https://www.data.gv.at/katalog/dataset/dgm" target="_blank" rel="noopener">DGM Österreich © geoland.at, CC BY 4.0</a> (Schladming) · <a href="https://esa-worldcover.org" target="_blank" rel="noopener">ESA WorldCover 2021, CC BY 4.0</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>. Tracés et portes estimés, non officiels.</p><p class="footnote">Licences du jeu · <a href="${rocketboxNotice}" target="_blank" rel="noopener">Personnel de piste</a> · <a href="${playcanvasNotice}" target="_blank" rel="noopener">PlayCanvas</a> · <a href="${barlowNotice}" target="_blank" rel="noopener">Barlow</a> · <a href="${condensedNotice}" target="_blank" rel="noopener">Barlow Condensed</a></p><button id="apply" class="primary">APPLIQUER <span>${checkIcon}</span></button>`,
       );
+      const assist=this.modal.querySelector<HTMLInputElement>("#assist")!;
+      assist.oninput=()=>{const label=assistLabel(normalizeAssistLevel(assist.value));this.modal.querySelector("#assist-value")!.textContent=label;assist.setAttribute("aria-valuetext",label);};
       this.modal.querySelector("#apply")!.addEventListener("click", () => {
         this.settings.quality = (
           this.modal.querySelector("#quality") as HTMLSelectElement
@@ -187,7 +189,7 @@ export class UI {
         this.settings.weather = (
           this.modal.querySelector("#weather") as HTMLSelectElement
         ).value as Weather;
-        this.settings.assist = normalizeAssistLevel((this.modal.querySelector("#assist") as HTMLSelectElement).value);
+        this.settings.assist = normalizeAssistLevel(assist.value);
         for (const k of ["sound", "ghost", "edges", "autoPerformance"] as const)
           this.settings[k] = (
             this.modal.querySelector("#" + k) as HTMLInputElement
@@ -260,10 +262,10 @@ export class UI {
       .querySelector("#home")!
       .addEventListener("click", () => this.home());
   }
-  results(r: Result, best: boolean, training: boolean, assist: AssistLevel = "simulation") {
+  results(r: Result, best: boolean, training: boolean, assist: AssistLevel = 0) {
     this.panel(
       r.valid ? "La ligne est à vous." : "Jusqu’au bout.",
-      `<div class="result-badge ${r.valid ? "" : "invalid"}">${r.retirement ? "ABANDON · CHUTE (DNF)" : training ? "ENTRAÎNEMENT" : r.valid && assist!=="simulation" ? "COURSE ASSISTÉE" : r.valid ? (best ? "NOUVEAU RECORD PERSONNEL" : "COURSE TERMINÉE") : (r.missed ? "DISQUALIFIÉ · PORTE(S) MANQUÉE(S)" : "DISQUALIFIÉ · ARRIVÉE NON VALIDÉE")}</div><div class="result-time">${formatTime(r.time)}</div><div class="result-stats"><div><strong>${r.passed ?? COURSES[r.course].gates.length - r.missed} / ${COURSES[r.course].gates.length}</strong><small>PORTES VALIDÉES</small></div><div><strong>${EQUIPMENT[r.equipment].name}</strong><small>ÉQUIPEMENT</small></div></div>${r.splits.length ? `<div class="splits">${r.splits.map((t, i) => `<span>INTER ${i + 1}<b>${formatTime(t)}</b></span>`).join("")}</div>` : ""}<p class="footnote">${training ? "Les entraînements ne modifient pas les records." : assist!=="simulation" ? `Assistance ${assistLabel(assist)} · chrono indicatif, hors records simulation.` : r.valid ? (this.progress.available ? "Résultat et progression enregistrés sur ce navigateur." : "Stockage indisponible : résultat conservé uniquement pour cette session.") : "Le temps est affiché à titre indicatif et ne compte pas au classement."}</p><div class="result-actions"><button id="again" class="primary">UNE AUTRE DESCENTE <span>${launchIcon}</span></button><button id="restart-quick" class="secondary">Recommencer sans cinématique</button><button id="replay" class="secondary">Voir le replay</button><button id="home" class="text-button">Menu</button></div>`,
+      `<div class="result-badge ${r.valid ? "" : "invalid"}">${r.retirement ? "ABANDON · CHUTE (DNF)" : training ? "ENTRAÎNEMENT" : r.valid && assist!==0 ? "COURSE ASSISTÉE" : r.valid ? (best ? "NOUVEAU RECORD PERSONNEL" : "COURSE TERMINÉE") : (r.missed ? "DISQUALIFIÉ · PORTE(S) MANQUÉE(S)" : "DISQUALIFIÉ · ARRIVÉE NON VALIDÉE")}</div><div class="result-time">${formatTime(r.time)}</div><div class="result-stats"><div><strong>${r.passed ?? COURSES[r.course].gates.length - r.missed} / ${COURSES[r.course].gates.length}</strong><small>PORTES VALIDÉES</small></div><div><strong>${EQUIPMENT[r.equipment].name}</strong><small>ÉQUIPEMENT</small></div></div>${r.splits.length ? `<div class="splits">${r.splits.map((t, i) => `<span>INTER ${i + 1}<b>${formatTime(t)}</b></span>`).join("")}</div>` : ""}<p class="footnote">${training ? "Les entraînements ne modifient pas les records." : assist!==0 ? `Assistance ${assistLabel(assist)} · chrono indicatif, hors records simulation.` : r.valid ? (this.progress.available ? "Résultat et progression enregistrés sur ce navigateur." : "Stockage indisponible : résultat conservé uniquement pour cette session.") : "Le temps est affiché à titre indicatif et ne compte pas au classement."}</p><div class="result-actions"><button id="again" class="primary">UNE AUTRE DESCENTE <span>${launchIcon}</span></button><button id="restart-quick" class="secondary">Recommencer sans cinématique</button><button id="replay" class="secondary">Voir le replay</button><button id="home" class="text-button">Menu</button></div>`,
     );
     this.modal
       .querySelector("#again")!

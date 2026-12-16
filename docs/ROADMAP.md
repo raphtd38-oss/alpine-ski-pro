@@ -1,3 +1,18 @@
+## Qualification du pilote compétition
+
+- [ ] Comparer par secteur le temps, la vitesse, les contacts de bras, les enfourchements et les abandons du profil compétition et du pilote de référence sur SL, GS, SG et DH.
+- [ ] Auditer et repositionner les piquets sur le terrain mesuré, puis revalider tracé, lignes bleues, dégagement des sauts et collisions.
+
+## Réglage continu d'assistance
+
+- [ ] Valider le curseur, la migration et l'autorité proportionnelle en CI.
+- [ ] Qualifier le mode 100 % sur les quatre disciplines sans ignorer les portes manquées.
+
+## Assistance au pilotage
+
+- [ ] Valider en CI les régressions du contrôle partagé, notamment priorité manuelle, survitesse et freinage pivoté.
+- [ ] Qualifier les descentes assistées SL, GS, SG et DH avant publication, sans modification de la validation des portes ni des collisions.
+
 ## Jalon 1 · Stabiliser (CLAUDE.md)
 
 - [x] État mesuré des tests unitaires, de la compilation et des tests navigateur ; causes profondes documentées. [Stabilisation](STABILISATION_JALON1.md)

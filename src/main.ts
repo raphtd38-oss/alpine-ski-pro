@@ -186,7 +186,7 @@ async function boot(discipline: Discipline = "SG") {
     ui.setReplayUI(false);
     ui.setRace(true);
     ui.text("race-message", "");
-    ui.text("pilot-assist-label", runAssist==="simulation"?"":"IA · "+assistLabel(runAssist));
+    ui.text("pilot-assist-label", runAssist===0?"":"IA · "+assistLabel(runAssist));
     ui.text(
       "split",
       training
@@ -548,11 +548,11 @@ async function boot(discipline: Discipline = "SG") {
       resultShown = true;
       lastFrames = [...race.frames];
       lastResult = race.result;
-      const standing=finishStanding(race.result!,progress.data.records[settings.course]??[],race.training||Boolean(anatomy)||runAssist!=="simulation");
+      const standing=finishStanding(race.result!,progress.data.records[settings.course]??[],race.training||Boolean(anatomy)||runAssist!==0);
       finishRank=standing.rank;
       finishMood=standing.mood;
       finishStartReach=finishPoseReach(state,race.course);
-      best = !anatomy && !race.training && runAssist==="simulation" && progress.record(race.result!, race.frames);
+      best = !anatomy && !race.training && runAssist===0 && progress.record(race.result!, race.frames);
       audio.tone(race.result?.retirement ? 150 : 1100, 0.5);
       if (hasStartHouse(race.course.id) && !race.result?.retirement) {
         // Hold the photofinish reach and low hand briefly after crossing.

@@ -1,3 +1,15 @@
+## 16 décembre 2026 · Profil compétition et frein manuel (proposé)
+
+Assistance 1–99 % limitée à la direction. Le pilote 100 % dispose d'un profil de trajectoire distinct avec recherche de temps local, passages rapprochés et vitesse adaptée au grip. Tests de non-régression ajoutés ; chronos et collisions sur piste à qualifier. Aucune porte déplacée. [Détails](ASSISTANCE_PILOTAGE.md).
+
+## 16 décembre 2026 · Curseur d'assistance 0–100 % (proposé)
+
+Réglage entier, migration des sauvegardes, aide proportionnelle sans gain de secours et mode automatique explicite à 100 %. Tests unitaires et navigateur adaptés ; nouvelle CI à valider. La correction précédente a obtenu 14/14 tests dédiés, six groupes navigateur réussis et cinq échecs de course historiques non contournés. [Détails](ASSISTANCE_PILOTAGE.md).
+
+## 16 décembre 2026 · Correctif assistance au pilotage (proposé)
+
+Priorité aux commandes manuelles, risque de survitesse en Expert et conservation de l'intention de pivot pendant le lissage. Tests de régression ajoutés. Compilation, CI et qualification des quatre disciplines non confirmées à ce stade. [Détails](ASSISTANCE_PILOTAGE.md).
+
 ## Jalon 1 · stabilisation du 12 décembre 2026
 
 Cinq causes corrigées dans le code :

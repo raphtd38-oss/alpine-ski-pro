@@ -1,3 +1,4 @@
+import { competitionPoleClearance } from "./race-spline";
 import { gateLocal } from "./gate-frame";
 import { clamp, type Gate, type SkierState } from "./types";
 
@@ -7,7 +8,7 @@ import { clamp, type Gate, type SkierState } from "./types";
  * when the current velocity projects OUTSIDE a conservative opening and
  * the requested edge change points farther away from that opening. */
 export function guardGateSteer(steer:number,gate:Gate|undefined,
-  s:Pick<SkierState,"x"|"z"|"vx"|"vz"|"height"|"heading">):number {
+  s:Pick<SkierState,"x"|"z"|"vx"|"vz"|"height"|"heading">,competitive=false):number {
   if(!gate || gate.heading===undefined || gate.vertical || s.height>.005) return steer;
   const p=gateLocal(gate,s);
   const ahead=gateLocal(gate,{x:s.x+s.vx,z:s.z+s.vz});
@@ -19,7 +20,7 @@ export function guardGateSteer(steer:number,gate:Gate|undefined,
   // Single Pole Slalom (ICR 804.3): nothing to miss on the outside.
   const ts=gate.turnSide??(gate.id%2===0?1:-1);
   if(gate.singlePole && Math.sign(predicted)!==ts) return steer;
-  const safeHalf=gate.width*.40;
+  const safeHalf=competitive?Math.max(0,gate.width/2-competitionPoleClearance(gate)):gate.width*.40;
   const excess=Math.abs(predicted)-safeHalf;
   if(excess<=0 || steer*Math.sign(predicted)<=0) return steer;
   // Do not demand impossible late lateral acceleration. Start unwinding

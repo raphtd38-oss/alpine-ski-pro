@@ -13,31 +13,27 @@ export interface AssistAdvice {
   risk:number;
   airborne:boolean;
   overspeed:boolean;
+  /** Raw planner intent, retained while steering is smoothed. */
+  pivot?:boolean;
+  push?:boolean;
 }
 const finite=(v:number,fallback=0)=>Number.isFinite(v)?v:fallback;
+const neutralControls:Controls={steer:0,brake:false,tuck:false,jump:false};
 export function combinePilotControls(input:Controls, advice:AssistAdvice, level:AssistLevel):Controls {
   const strength=assistStrength(level);
-  if(!strength || advice.airborne) return input;
-  const manual=clamp(finite(input.steer),-1,1);
+  if(strength===0)return input;
+  if(advice.airborne)return strength===1?{...neutralControls}:input;
   const target=clamp(finite(advice.steer),-1,1);
-  const risk=clamp(finite(advice.risk),0,1);
-  // Expert stays entirely manual outside a developing risk. Other levels
-  // guide both released and held keys, but opposing manual input wins.
-  if(level==="expert" && risk===0)return input;
-  let weight=level==="expert"?strength*risk:strength;
-  if(Math.abs(manual)>.12 && manual*target<0)
-    weight=Math.min(weight,.42,.90*Math.abs(manual)/(Math.abs(manual)+Math.abs(target)));
-  if(input.brake)weight=Math.min(weight,.45);
-  const steer=clamp(manual+(target-manual)*weight,-1,1);
-  // Do not turn a low-amplitude blend into an unintended snowplough
-  // during a planned pivot; keep the existing ski solver's brake semantics.
-  const pivotRequested=advice.brake && Math.abs(target)>=.8;
-  const canBrake=!pivotRequested || Math.abs(steer)>=.8 || advice.overspeed;
-  const assistBrake=canBrake && (level==="beginner"||level==="intermediate"||risk>.8)
-    && advice.brake && (level!=="expert" || advice.overspeed);
-  const brake=input.brake||assistBrake;
-  const tuck=!brake && (input.tuck || (level==="beginner" && advice.tuck && Math.abs(manual)<.12 && risk<.35));
-  return {...input,steer,brake,tuck};
+  if(strength===1)return {steer:target,brake:advice.brake,tuck:advice.tuck&&!advice.brake,jump:false,push:advice.push};
+  const manual=clamp(finite(input.steer),-1,1);
+  // Below 100%, never take over a deliberate manual maneuver.
+  if(input.brake)return {...input,steer:manual,tuck:false};
+  const manualActive=Math.abs(manual)>=.12;
+  if(manualActive && (manual*target<=0 || Math.abs(manual)>=Math.abs(target)))return input;
+  const steer=clamp(manual+(target-manual)*strength,-1,1);
+  // Assistance is steering-only. No AI brake, pivot, schuss or jump
+  // until the player explicitly selects the full automatic driver.
+  return {...input,steer};
 }
 
 /** Predict the current gate-plane crossing from travel velocity. Single
@@ -54,6 +50,12 @@ export function gatePredictionRisk(gate:Gate|undefined,s:Pick<SkierState,"x"|"z"
   return clamp((reach-gate.width*.28)/(gate.width*.40),0,1)*clamp((2.2-t)/.8,0,1);
 }
 
+/** Speed alone can be hazardous even with a perfect predicted gate crossing. */
+export function overspeedRisk(speed:number,cap:number):number {
+  if(!Number.isFinite(speed)||!Number.isFinite(cap)||cap<=0||speed<=cap+1.5)return 0;
+  return clamp(.81+(speed-cap-1.5)/Math.max(3,cap*.2),0,1);
+}
+
 /** Recalculate path advice at 20 Hz; interpolate steering at 120 Hz.
  * This bounds CPU use without changing the existing physics timestep.
  * The player can still miss a gate, crash or deliberately leave the line. */
@@ -63,26 +65,36 @@ export class PilotAssist {
   private course?:Course;
   private advice?:AssistAdvice;
   private smoothed=0;
-  reset() {this.remaining=0;this.gate=-1;this.course=undefined;this.advice=undefined;this.smoothed=0;}
+  private lastLevel=-1;
+  reset() {this.remaining=0;this.gate=-1;this.course=undefined;this.advice=undefined;this.smoothed=0;this.lastLevel=-1;}
   apply(input:Controls,s:SkierState,course:Course,nextGate:number,dt:number,level:AssistLevel,grip=1):Controls {
-    if(level==="simulation" || s.crashCause || s.fallen>.25) {this.reset();return input;}
+    const strength=assistStrength(level);
+    if(strength===0 || s.crashCause || s.fallen>.25 || !course.gates.length ||
+      !Number.isFinite(dt) || dt<=0 || ![s.x,s.z,s.vx,s.vz,s.heading,s.height,s.normalForceLeft,s.normalForceRight].every(Number.isFinite)) {
+      this.reset();return strength===1?{...neutralControls}:input;
+    }
+    if(this.lastLevel!==level){this.reset();this.lastLevel=level;}
     const airborne=s.height>.025 || s.normalForceLeft+s.normalForceRight<15;
-    if(airborne){this.reset();return input;}
+    if(airborne){this.reset();return strength===1?{...neutralControls}:input;}
+    // 100% is the existing full race-line driver, not a blended human input.
+    if(strength===1)return raceLineControls(s,course,nextGate,{competitive:true,grip});
     this.remaining-=dt;
     if(!this.advice || this.remaining<=1e-8 || this.gate!==nextGate || this.course!==course) {
       this.remaining=.05;this.gate=nextGate;this.course=course;
-      const recommended=raceLineControls(s,course,nextGate);
+      const recommended=raceLineControls(s,course,nextGate,{competitive:true,grip});
       const speed=Math.hypot(s.vx,s.vz);
       const net=courseNet(s.x+s.vx*.6,s.z+s.vz*.6,course);
       const gateRisk=gatePredictionRisk(course.gates[nextGate],s);
       const edgeRisk=clamp((finite(s.skid)-.45)/.45,0,1);
       const balanceRisk=clamp((.7-finite(s.balance,1))/.55,0,1);
       const boundaryRisk=clamp((net.edge+4)/4,0,1);
-      const risk=Math.max(gateRisk,edgeRisk,balanceRisk,boundaryRisk);
-      const cap=course.gates[0]?.heading!==undefined ? plannedSpeed(course,s)*Math.sqrt(clamp(finite(grip,1),.55,1)) : Infinity;
-      const overspeed=speed>cap+1.5;
-      const brake=recommended.brake || (overspeed && Math.abs(recommended.steer)<.8);
-      this.advice={steer:finite(recommended.steer),brake,tuck:recommended.tuck&&!overspeed,risk,airborne:false,overspeed};
+      const cap=course.gates[0]?.heading!==undefined ? plannedSpeed(course,s,{competitive:true,grip}) : Infinity;
+      const speedRisk=overspeedRisk(speed,cap);
+      const overspeed=speedRisk>0;
+      const risk=Math.max(gateRisk,edgeRisk,balanceRisk,boundaryRisk,speedRisk);
+      const brake=recommended.brake;
+      this.advice={steer:finite(recommended.steer),brake,tuck:recommended.tuck&&!overspeed,risk,airborne:false,overspeed,
+        pivot:recommended.brake && Math.abs(recommended.steer)>=.8};
       if(boundaryRisk>.8 && speed>3) {
         // Bias toward the piste interior if the projected velocity reaches
         // a safety net. This is a steering request, never a collision override.
