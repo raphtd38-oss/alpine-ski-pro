@@ -1,0 +1,43 @@
+{
+ "version": 1,
+ "site": "planai",
+ "crs": "EPSG:32633",
+ "spacing": 50.0,
+ "columns": 720,
+ "rows": 720,
+ "east": 383560.0,
+ "north": 5267440.0,
+ "layers": [
+  "height:u16:0.1m",
+  "tree:u8:fraction",
+  "rock:u8:fraction"
+ ],
+ "blendM": 600.0,
+ "lidarInner": [
+  338,
+  336,
+  420,
+  419
+ ],
+ "landcover": {
+  "file": "planai-landcover.u8",
+  "spacing": 10.0,
+  "columns": 412,
+  "rows": 418,
+  "east": 400460,
+  "north": 5250640,
+  "classes": {
+   "10": "tree cover",
+   "20": "shrubland",
+   "30": "grassland",
+   "40": "cropland",
+   "50": "built-up",
+   "60": "bare / sparse vegetation",
+   "70": "snow and ice",
+   "80": "permanent water",
+   "90": "herbaceous wetland",
+   "100": "moss and lichen"
+  }
+ },
+ "attribution": "Relief: Mapzen/AWS Terrain Tiles (EU-DEM, SRTM, DGM Österreich; produced using Copernicus data and information funded by the European Union). Land cover: ESA WorldCover 10 m 2021 v200, © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0."
+}

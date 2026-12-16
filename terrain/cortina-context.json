@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "crs": "EPSG:7795",
+ "spacing": 50.0,
+ "columns": 720,
+ "rows": 720,
+ "east": 2989002.5,
+ "north": 5173447.5,
+ "layers": [
+  "height:u16:0.1m",
+  "tree:u8:fraction",
+  "rock:u8:fraction"
+ ],
+ "blendM": 600.0,
+ "lidarInner": [
+  300,
+  309,
+  419,
+  388
+ ],
+ "landcover": {
+  "file": "cortina-landcover.u8",
+  "spacing": 10,
+  "columns": 600,
+  "rows": 400,
+  "east": 3004002.5,
+  "north": 5157997.5,
+  "classes": {
+   "10": "tree cover",
+   "20": "shrubland",
+   "30": "grassland",
+   "40": "cropland",
+   "50": "built-up",
+   "60": "bare / sparse vegetation",
+   "70": "snow and ice",
+   "80": "permanent water",
+   "90": "herbaceous wetland",
+   "100": "moss and lichen"
+  }
+ },
+ "attribution": "Relief: Mapzen/AWS Terrain Tiles (EU-DEM, SRTM; produced using Copernicus data and information funded by the European Union). Land cover: ESA WorldCover 10 m 2021 v200, \u00a9 ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0."
+}

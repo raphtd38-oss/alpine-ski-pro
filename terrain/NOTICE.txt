@@ -1,0 +1,75 @@
+Cortina d'Ampezzo — relief et axe de piste
+
+Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale
+DTM LiDAR 5 m, dalles 144, 145, 146, 174, 175 et 176.
+Les ZIP régionaux sont conservés à l'identique. La mosaïque GeoTIFF et la grille
+Float32 reprennent les altitudes à leur résolution et dans leur projection natives.
+Italian Open Data License 2.0 (IODL 2.0)
+https://idt2.regione.veneto.it/nuovo-dtm-derivato-da-dati-lidar/
+https://idt2.regione.veneto.it/condizioni_utilizzo_geoportale/
+https://www.dati.gov.it/content/italian-open-data-license-v20
+
+Axe de piste © les contributeurs d'OpenStreetMap.
+Les géométries XML et l'axe dérivé dans cortina-veneto.json sont distribués
+sous Open Data Commons Open Database License 1.0 (ODbL).
+Schuss et Stratofana, chemins 99343082 et 243086802. L'axe est projeté
+en EPSG:7795. Les positions de départ et d'arrivée sont estimées.
+https://www.openstreetmap.org/way/99343082
+https://www.openstreetmap.org/way/243086802
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Sources réutilisables, empreintes et procédure de reconstruction du dépôt
+data/terrain/cortina-veneto/
+docs/CORTINA_TERRAIN_REFERENCE.md
+https://github.com/raphtd38-oss/alpine-ski-pro/pull/93/files
+
+Environs de Cortina (cortina-context.bin / .json, cortina-landcover.u8)
+Relief régional 36 x 36 km, maille 50 m : Mapzen / AWS Terrain Tiles (Terrarium),
+EU-DEM et SRTM. Produced using Copernicus data and information funded by the
+European Union - EU-DEM layers. Aux nœuds du rectangle LiDAR, les altitudes sont
+celles du DTM Veneto ci-dessus.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+Couverture du sol (forêt, prairies, roche, bâti) : ESA WorldCover 10 m 2021 v200.
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021)
+processed by ESA WorldCover consortium. CC BY 4.0.
+https://esa-worldcover.org/
+https://creativecommons.org/licenses/by/4.0/
+
+Procédure : tools/terrain/export-cortina-context.py ; empreintes des sources et
+des sorties : data/terrain/cortina-context/.
+
+Schladming — Planai (planai.f32 / .json, planai-context.*, planai-landcover.u8)
+Relief 5 m : DGM Österreich 10 m (Digitales Geländemodell, geoland.at,
+CC BY 4.0), lu via Mapzen / AWS Terrain Tiles (Terrarium, zoom 15) et
+rééchantillonné en EPSG:32633 (UTM 33N).
+https://www.data.gv.at/katalog/dataset/dgm
+https://creativecommons.org/licenses/by/4.0/
+https://registry.opendata.aws/terrain-tiles/
+
+Adelboden — Chuenisbärgli et Wengen — Lauberhorn (adelboden.*, wengen.*)
+Relief 5 m : swissALTI3D 2 m © swisstopo (Open Government Data, utilisation
+libre avec indication de la source), moyenne de 2,5 x 2,5 mailles par nœud,
+EPSG:2056 (CH1903+ / LV95), dalles les plus récentes du catalogue STAC.
+https://www.swisstopo.admin.ch/fr/modele-altimetrique-swissalti3d
+https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d
+https://www.swisstopo.admin.ch/fr/conditions-generales-dutilisation-ogd
+
+Axes de piste des trois sites © les contributeurs d'OpenStreetMap (ODbL 1.0),
+lus dans l'édition Overture Maps 2026-11-18.0 (thème base, land_use,
+winter_sports) qui republie les chemins OSM avec leurs étiquettes :
+Planai w32679053, w1469740350, w32679057 (WM-Herrenstrecke, piste 1) ;
+Adelboden w1485484361, w475945568 (Weltcup, piste 80) ;
+Wengen w52331677, w670568315, w670568314 (Lauberhorn, piste 45).
+https://docs.overturemaps.org/attribution/
+https://www.openstreetmap.org/copyright
+
+Environs (relief régional 36 x 36 km à 50 m et couverture du sol) : mêmes sources
+et mêmes licences que pour Cortina ci-dessus (Terrain Tiles, ESA WorldCover).
+
+Sources réutilisables, empreintes et procédure de reconstruction :
+data/terrain/<site>/ (osm-runs.geojson, SHA256SUMS, OUTPUTS.SHA256)
+tools/terrain/fetch-overture-runs.py, tools/terrain/export-site.py
+docs/CARTES_MESUREES.md
