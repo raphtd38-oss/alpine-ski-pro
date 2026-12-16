@@ -3,6 +3,7 @@ import { turnSide, turningPole } from "./gate-geometry";
 import { biarcLine, cachedLine, indexAtZ, type RacingLine } from "./racing-line";
 type Point={x:number;z:number;heading?:number};
 const racingTargets=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
+const competitiveTargets=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
 /**
  * A racer is not required to cross the centre of every 18–20 m opening.
  * Find a smoother sequence of crossing points INSIDE the actual oriented
@@ -15,8 +16,13 @@ export const SLALOM_POLE_CLEARANCE_M = .9;
 /** Distance kept between a speed racer's line (boots) and the turning pole
  * of a panel gate. */
 export const SPEED_POLE_CLEARANCE_M = 2;
-export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] {
-  const cached=racingTargets.get(gates);
+/** Clearance from the centre of the ski stance, not the shoulder. */
+export function competitionPoleClearance(g:Gate):number {
+  return g.gateKind==="slalom" ? .55 : .70;
+}
+export function measuredRacingTargets(gates:readonly Gate[],end:number,competitive=false):Point[] {
+  const cache=competitive?competitiveTargets:racingTargets;
+  const cached=cache.get(gates);
   if(cached?.end===end)return cached.points;
   const points:Point[]=[{x:0,z:0},...gates.map(g=>({x:g.x,z:g.z})),{x:0,z:end}];
   if(!gates.length||!gates.every(g=>g.estimated&&Number.isFinite(g.heading)))return points;
@@ -31,7 +37,12 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
       const length=(Math.hypot(b.x-a.x,dz0)+Math.hypot(c.x-b.x,dz1))/2;
       // Penalise sharp changes of heading per metre, not merely lateral X.
       const turn=h1-h0;
-      cost+=turn*turn*40/Math.max(4,length);
+      if(competitive){
+        // Local travel-time proxy, not a measured sector time.
+        const accel=7.5, maxSpeed=gates[j-1]?.gateKind==="slalom"?16:35;
+        const bend=Math.max(1e-4,Math.abs(turn)/Math.max(1,length));
+        cost+=length/Math.min(maxSpeed,Math.sqrt(accel/bend));
+      }else cost+=turn*turn*40/Math.max(4,length);
       // Avoid trajectories turning nearly across the fall line.
       cost+=.30*(Math.max(0,Math.abs(h0)-1.0)**2+Math.max(0,Math.abs(h1)-1.0)**2);
     }
@@ -52,20 +63,21 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
       // Towards the outside pole the racer keeps to the middle two thirds of
       // the opening: it never needs the outside pole's margin.
       const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:1),.34*g.width));
-      const inward=Math.max(0,g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:SPEED_POLE_CLEARANCE_M));
+      const inward=Math.max(0,g.width/2-(competitive?competitionPoleClearance(g):slalom?SLALOM_POLE_CLEARANCE_M:SPEED_POLE_CLEARANCE_M));
       const towardPole=turnSide(g);
       const old=offsets[k];
       let best=old,bestCost=Infinity;
       const set=(offset:number)=>{points[i]={x:g.x+Math.cos(heading)*offset,z:g.z-Math.sin(heading)*offset};};
       for(let j=-8;j<=8;j++){
-        const offset=j*maxOffset/8;
+        const fraction=j/8;
+        const offset=competitive?fraction*(fraction*towardPole>0?inward:maxOffset):fraction*maxOffset;
         if(offset*towardPole>inward)continue;
         set(offset);
-        const cost=localCost(i)+.004*(offset/maxOffset)**2;
+        const cost=localCost(i)+.004*(offset/Math.max(1e-6,maxOffset))**2;
         if(cost<bestCost){bestCost=cost;best=offset;}
       }
       set(old);
-      if(localCost(i)+.004*(old/maxOffset)**2<=bestCost)best=old;
+      if(localCost(i)+.004*(old/Math.max(1e-6,maxOffset))**2<=bestCost)best=old;
       set(best);offsets[k]=best;
     }
   }
@@ -77,12 +89,13 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
     if(g.combination?.kind!=="delay"||g.vertical)continue;
     const i=k+1,slalom=g.gateKind==="slalom";
     const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:1),.34*g.width));
-    const inward=Math.max(0,g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:SPEED_POLE_CLEARANCE_M));
+    const inward=Math.max(0,g.width/2-(competitive?competitionPoleClearance(g):slalom?SLALOM_POLE_CLEARANCE_M:SPEED_POLE_CLEARANCE_M));
     const window=points.slice(Math.max(0,i-2),Math.min(points.length,i+3));
     const at=i-Math.max(0,i-2);
     let best=offsets[k],bestK=Infinity;
     for(let j=-16;j<=16;j++){
-      const offset=j*maxOffset/16;
+      const fraction=j/16;
+      const offset=competitive?fraction*(fraction*turnSide(g)>0?inward:maxOffset):fraction*maxOffset;
       if(offset*turnSide(g)>inward)continue;
       window[at]={x:g.x+Math.cos(g.heading!)*offset,z:g.z-Math.sin(g.heading!)*offset};
       const line=biarcLine(window),from=line.knots[Math.max(0,at-1)],to=line.knots[Math.min(window.length-1,at+1)];
@@ -92,10 +105,11 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
     }
     offsets[k]=best;points[i]={x:g.x+Math.cos(g.heading!)*best,z:g.z-Math.sin(g.heading!)*best};
   }
-  racingTargets.set(gates,{end,points});
+  cache.set(gates,{end,points});
   return points;
 }
 const racingPaths=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
+const competitivePaths=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
 /** Lateral swing of the line through a vertical combination (ICR 801.2.3,
  * hairpins and flushes): the racer crosses each pole line sideways, leaving
  * it on the side the next gate is entered from. */
@@ -104,10 +118,11 @@ export const VERTICAL_LINE_SWING_M=.6;
 const VERTICAL_EXIT_BELOW_M=.45;
 /** The racing targets, plus the sideways crossing points of vertical gates.
  * Points are ordered by z, the parameter of the racing line. */
-export function measuredRacingPath(gates:readonly Gate[],end:number):Point[] {
-  const cached=racingPaths.get(gates);
+export function measuredRacingPath(gates:readonly Gate[],end:number,competitive=false):Point[] {
+  const cache=competitive?competitivePaths:racingPaths;
+  const cached=cache.get(gates);
   if(cached?.end===end)return cached.points;
-  const targets=measuredRacingTargets(gates,end);
+  const targets=measuredRacingTargets(gates,end,competitive);
   if(!gates.some(g=>g.vertical))return targets;
   const out:Point[]=[targets[0]];
   const same=(a:Gate|undefined,b:Gate|undefined)=>!!a?.vertical&&!!b?.vertical&&!!a.combination&&a.combination.index===b.combination?.index&&a.combination.kind===b.combination.kind;
@@ -136,13 +151,14 @@ export function measuredRacingPath(gates:readonly Gate[],end:number):Point[] {
     }
   }
   out.push(targets.at(-1)!);
-  racingPaths.set(gates,{end,points:out});
+  cache.set(gates,{end,points:out});
   return out;
 }
 const racingLines=new WeakMap<readonly Gate[], {end:number;line:RacingLine}>();
 /** The racing line through the racing points, carved as biarcs. */
-export function measuredRacingLine(gates:readonly Gate[],end:number):RacingLine {
-  return cachedLine(racingLines,gates,end,()=>biarcLine(measuredRacingPath(gates,end)));
+const competitiveLines=new WeakMap<readonly Gate[], {end:number;line:RacingLine}>();
+export function measuredRacingLine(gates:readonly Gate[],end:number,competitive=false):RacingLine {
+  return cachedLine(competitive?competitiveLines:racingLines,gates,end,()=>biarcLine(measuredRacingPath(gates,end,competitive)));
 }
 /** The racing line as x(z), for callers that follow the piste downhill:
  * the first point where the line reaches z, its slope dx/dz and d2x/dz2. */

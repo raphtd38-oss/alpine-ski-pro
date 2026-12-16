@@ -19,7 +19,7 @@ export interface AssistAdvice {
 }
 const finite=(v:number,fallback=0)=>Number.isFinite(v)?v:fallback;
 const neutralControls:Controls={steer:0,brake:false,tuck:false,jump:false};
-export function combinePilotControls(input:Controls, advice:AssistAdvice, level:AssistLevel, brakePulse=false):Controls {
+export function combinePilotControls(input:Controls, advice:AssistAdvice, level:AssistLevel):Controls {
   const strength=assistStrength(level);
   if(strength===0)return input;
   if(advice.airborne)return strength===1?{...neutralControls}:input;
@@ -31,27 +31,9 @@ export function combinePilotControls(input:Controls, advice:AssistAdvice, level:
   const manualActive=Math.abs(manual)>=.12;
   if(manualActive && (manual*target<=0 || Math.abs(manual)>=Math.abs(target)))return input;
   const steer=clamp(manual+(target-manual)*strength,-1,1);
-  // No emergency gain boost: a 5% request never becomes full steering.
-  const pivotRequested=advice.pivot ?? (advice.brake && Math.abs(target)>=.8);
-  const canBrake=pivotRequested?Math.abs(steer)>=.8&&steer*target>0:Math.abs(steer)<.8;
-  const brake=brakePulse&&canBrake&&advice.brake;
-  // Schuss, jump and push remain manual until explicitly selecting 100%.
-  return {...input,steer,brake,tuck:input.tuck&&!brake};
-}
-
-/** Pulse-density modulation for a binary brake input: a requested automatic
- * brake is active for no more than the chosen fraction of eligible fixed ticks.
- * No pending credit survives an interrupted braking request. */
-export class BrakeDuty {
-  private credit=0;
-  reset(){this.credit=0;}
-  step(eligible:boolean,level:AssistLevel):boolean{
-    if(!eligible){this.reset();return false;}
-    this.credit+=assistStrength(level);
-    if(this.credit+1e-9<1)return false;
-    this.credit=Math.max(0,this.credit-1);
-    return true;
-  }
+  // Assistance is steering-only. No AI brake, pivot, schuss or jump
+  // until the player explicitly selects the full automatic driver.
+  return {...input,steer};
 }
 
 /** Predict the current gate-plane crossing from travel velocity. Single
@@ -83,9 +65,8 @@ export class PilotAssist {
   private course?:Course;
   private advice?:AssistAdvice;
   private smoothed=0;
-  private brakeDuty=new BrakeDuty();
   private lastLevel=-1;
-  reset() {this.remaining=0;this.gate=-1;this.course=undefined;this.advice=undefined;this.smoothed=0;this.brakeDuty.reset();this.lastLevel=-1;}
+  reset() {this.remaining=0;this.gate=-1;this.course=undefined;this.advice=undefined;this.smoothed=0;this.lastLevel=-1;}
   apply(input:Controls,s:SkierState,course:Course,nextGate:number,dt:number,level:AssistLevel,grip=1):Controls {
     const strength=assistStrength(level);
     if(strength===0 || s.crashCause || s.fallen>.25 || !course.gates.length ||
@@ -96,23 +77,22 @@ export class PilotAssist {
     const airborne=s.height>.025 || s.normalForceLeft+s.normalForceRight<15;
     if(airborne){this.reset();return strength===1?{...neutralControls}:input;}
     // 100% is the existing full race-line driver, not a blended human input.
-    if(strength===1)return raceLineControls(s,course,nextGate);
+    if(strength===1)return raceLineControls(s,course,nextGate,{competitive:true,grip});
     this.remaining-=dt;
     if(!this.advice || this.remaining<=1e-8 || this.gate!==nextGate || this.course!==course) {
-      if(this.gate!==nextGate||this.course!==course)this.brakeDuty.reset();
       this.remaining=.05;this.gate=nextGate;this.course=course;
-      const recommended=raceLineControls(s,course,nextGate);
+      const recommended=raceLineControls(s,course,nextGate,{competitive:true,grip});
       const speed=Math.hypot(s.vx,s.vz);
       const net=courseNet(s.x+s.vx*.6,s.z+s.vz*.6,course);
       const gateRisk=gatePredictionRisk(course.gates[nextGate],s);
       const edgeRisk=clamp((finite(s.skid)-.45)/.45,0,1);
       const balanceRisk=clamp((.7-finite(s.balance,1))/.55,0,1);
       const boundaryRisk=clamp((net.edge+4)/4,0,1);
-      const cap=course.gates[0]?.heading!==undefined ? plannedSpeed(course,s)*Math.sqrt(clamp(finite(grip,1),.55,1)) : Infinity;
+      const cap=course.gates[0]?.heading!==undefined ? plannedSpeed(course,s,{competitive:true,grip}) : Infinity;
       const speedRisk=overspeedRisk(speed,cap);
       const overspeed=speedRisk>0;
       const risk=Math.max(gateRisk,edgeRisk,balanceRisk,boundaryRisk,speedRisk);
-      const brake=recommended.brake || (overspeed && Math.abs(recommended.steer)<.8);
+      const brake=recommended.brake;
       this.advice={steer:finite(recommended.steer),brake,tuck:recommended.tuck&&!overspeed,risk,airborne:false,overspeed,
         pivot:recommended.brake && Math.abs(recommended.steer)>=.8};
       if(boundaryRisk>.8 && speed>3) {
@@ -125,10 +105,6 @@ export class PilotAssist {
     }
     const a=this.advice!;
     this.smoothed+=(a.steer-this.smoothed)*(1-Math.exp(-Math.max(0,dt)/.075));
-    // A direction reversal must not brake into the old turn while smoothing catches up.
-    const pivotAligned=!a.pivot || this.smoothed*a.steer>0;
-    const candidate=combinePilotControls(input,{...a,steer:this.smoothed,brake:a.brake&&pivotAligned},level,true);
-    const pulse=this.brakeDuty.step(candidate.brake&&!input.brake,level);
-    return candidate.brake&&!input.brake&&!pulse?{...candidate,brake:false,tuck:input.tuck}:candidate;
+    return combinePilotControls(input,{...a,steer:this.smoothed},level);
   }
 }

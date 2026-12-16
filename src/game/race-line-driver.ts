@@ -85,6 +85,10 @@ export function steerForLateral(lateral:number,speed:number,discipline:keyof typ
  * full-steer acceleration is the athlete's measured steady-turn response
  * for the discipline's skis (src/game/steer-response.ts). */
 const TURN_MARGIN = .5;
+export interface RaceDriverOptions { competitive?:boolean; grip?:number }
+export function raceTurnMargin(options:RaceDriverOptions={}):number {
+  return options.competitive ? .65*clamp(Number.isFinite(options.grip)?options.grip!:1,.55,1) : TURN_MARGIN;
+}
 /** Braking deceleration the racer counts on when it slows before a turn. */
 const BRAKE_DECEL = 3;
 /** Steering response time the racer anticipates (edge set-up, s). */
@@ -146,16 +150,17 @@ function nearest(line: RacingLine, s: Pick<SkierState, "x" | "z">) {
   return nearestSample(line, s.x, s.z, indexAtZ(line, s.z - 15), indexAtZ(line, s.z + 15));
 }
 /** Speed the racer can carry now and still hold every bend ahead. */
-export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx" | "vz">) {
-  const line = measuredRacingLine(course.gates, course.length), k = nearest(line, s);
+export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx" | "vz">, options:RaceDriverOptions={}) {
+  const margin=raceTurnMargin(options);
+  const line = measuredRacingLine(course.gates, course.length,options.competitive), k = nearest(line, s);
   const v = Math.hypot(s.vx, s.vz), from = line.samples[k].s, pivot = pivotEnvelope(course.id);
   let allowed = Infinity;
   for (let d = 2; d <= Math.max(30, v * 3); d += 2) {
     const c = Math.max(1e-4, Math.abs(sampleAt(line, from + d).curvature));
     let u = 25;
     // A bend tighter than the carve's arc is pivoted, below the pivot's top speed.
-    if (c > pivot.carveCurvature && c < PIVOT_MARGIN * pivot.curvature) u = Math.min(pivot.top, Math.sqrt(TURN_MARGIN * pivot.lateral / c));
-    else for (let it = 0; it < 5; it++) u = Math.sqrt(TURN_MARGIN * fullSteerAcceleration(course.id, u) / c);
+    if (c > pivot.carveCurvature && c < PIVOT_MARGIN * pivot.curvature) u = Math.min(pivot.top, Math.sqrt(margin * pivot.lateral / c));
+    else for (let it = 0; it < 5; it++) u = Math.sqrt(margin * fullSteerAcceleration(course.id, u) / c);
     allowed = Math.min(allowed, Math.sqrt(u * u + 2 * BRAKE_DECEL * d));
   }
   return allowed;
@@ -165,9 +170,9 @@ export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx
  * inputs as a player: it reads the racing line ahead (curvature over its
  * steering response time), corrects its heading towards the line, and
  * plans its speed from the bends ahead and its measured steering limit. */
-export function raceLineControls(s: SkierState, course: Course, nextGate: number): Controls {
+export function raceLineControls(s: SkierState, course: Course, nextGate: number,options:RaceDriverOptions={}): Controls {
   if (course.gates[0]?.heading === undefined) return legacyRaceLineControls(s, course, nextGate);
-  const line = measuredRacingLine(course.gates, course.length);
+  const line = measuredRacingLine(course.gates, course.length,options.competitive);
   const v = Math.hypot(s.vx, s.vz);
   const psi = v > 1.5 ? Math.atan2(s.vx, s.vz) : s.heading;
   const here = line.samples[nearest(line, s)];
@@ -199,23 +204,24 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   const wanted = steerForAcceleration(course.id, v, lateralWanted);
   // A bend tighter than the carved arc holds is skidded: the racer brakes
   // while steering, which pivots the skis (src/game/athlete/dynamics.ts).
-  const allowed = plannedSpeed(course, s);
+  const allowed = plannedSpeed(course, s,options);
   const skid = Math.abs(lateralWanted) > PIVOT_DEMAND * fullSteerAcceleration(course.id, v) && v > PIVOT_MIN_SPEED
     && v < pivotEnvelope(course.id).top && v > PIVOT_SPEED_SHARE * allowed;
   // Same gate guard as the earlier driver: it only unwinds a steer that
   // would carry the skier out of the opening of the next gate.
   const raw = clamp(skid ? pivotSteer(course.id, v, lateralWanted) : wanted, -.97, .97);
-  let steer = guardGateSteer(raw, course.gates[nextGate], s);
+  let steer = guardGateSteer(raw, course.gates[nextGate], s,options.competitive);
   // The guard's correction is a modest steer (at most 0.75), below the
   // pivot range: braking with it would be a snowplough. Where the pivot
   // is available the racer corrects with a full pivot instead, and it only
   // brakes for a pivot when its steer is in the pivot range.
   let pivoting = skid && Math.abs(steer) >= PIVOT_STEER[0];
-  if (steer !== raw && Math.abs(steer) > .5 && v > PIVOT_MIN_SPEED && v < pivotEnvelope(course.id).top) {
+  if (!options.competitive && steer !== raw && Math.abs(steer) > .5 && v > PIVOT_MIN_SPEED && v < pivotEnvelope(course.id).top) {
     steer = Math.sign(steer) * PIVOT_STEER[1]; pivoting = true;
   }
-  return { steer, push: v < 4.5, tuck: v < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
-    brake: pivoting || (v > allowed + BRAKE_MARGIN && Math.abs(steer) < BRAKE_MAX_STEER), jump: false };
+  const brake=pivoting || (v > allowed + (options.competitive ? .9 : BRAKE_MARGIN) && Math.abs(steer) < BRAKE_MAX_STEER);
+  return { steer, push: v < 4.5, tuck: (!options.competitive||!brake) && v < allowed - (options.competitive ? .3 : TUCK_MARGIN) && Math.abs(steer) < .6,
+    brake, jump: false };
 }
 
 /** The earlier driver, kept for unoriented legacy gate lists. */

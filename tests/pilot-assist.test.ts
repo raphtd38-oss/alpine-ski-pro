@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combinePilotControls, gatePredictionRisk, overspeedRisk, BrakeDuty, PilotAssist, type AssistAdvice } from "../src/game/pilot-assist";
+import { combinePilotControls, gatePredictionRisk, overspeedRisk, PilotAssist, type AssistAdvice } from "../src/game/pilot-assist";
 import { normalizeAssistLevel, assistStrength, assistLabel } from "../src/game/assist-level";
 import { raceLineControls } from "../src/game/race-line-driver";
 import { initialState } from "../src/game/physics";
@@ -89,11 +89,11 @@ describe("Shared-control ski assistance",()=>{
     expect(overspeedRisk(30,20)).toBe(1);
     expect(overspeedRisk(30,Infinity)).toBe(0);
     const risk=overspeedRisk(23,20);
-    expect(combinePilotControls(input,{...advice,risk,brake:true,overspeed:true,steer:.1,pivot:false},25,true).brake).toBe(true);
+    expect(combinePilotControls(input,{...advice,risk,brake:true,overspeed:true,steer:.1,pivot:false},25).brake).toBe(false);
   });
   it("keeps raw pivot intent during ramp-up, including in overspeed",()=>{
-    expect(combinePilotControls(input,{...advice,steer:.5,brake:true,pivot:true,overspeed:true},90,true).brake).toBe(false);
-    const result=combinePilotControls(input,{...advice,steer:.95,brake:true,pivot:true,risk:.9},60,true);
+    expect(combinePilotControls(input,{...advice,steer:.5,brake:true,pivot:true,overspeed:true},90).brake).toBe(false);
+    const result=combinePilotControls(input,{...advice,steer:.95,brake:true,pivot:true,risk:.9},60);
     expect(result.steer).toBeCloseTo(.57);
     expect(result.brake).toBe(false);
   });
@@ -105,23 +105,18 @@ describe("Shared-control ski assistance",()=>{
     expect(pilot.apply(input,{...state,vx:NaN},COURSES.SG,0,1/120,90)).toBe(input);
   });
   it("avoids accidental snowplough from diluted pivot advice",()=>{
-    expect(combinePilotControls(input,{...advice,steer:.97,brake:true},60,true).brake).toBe(false);
-    expect(combinePilotControls(input,{...advice,steer:.97,brake:true},90,true).brake).toBe(true);
+    expect(combinePilotControls(input,{...advice,steer:.97,brake:true},60).brake).toBe(false);
+    expect(combinePilotControls(input,{...advice,steer:.97,brake:true},90).brake).toBe(false);
   });
 });
 
 describe("Continuous assistance authority",()=>{
-  it("makes automatic brake duty proportional and clears pending credit",()=>{
-    for(const level of [0,1,5,32,33,50,99,100]){
-      const duty=new BrakeDuty();
-      let count=0;
-      for(let i=0;i<100;i++)if(duty.step(true,level))count++;
-      expect(count).toBe(level);
+  it("never applies an automatic brake below 100%, even at high risk",()=>{
+    for(let level=0;level<100;level++){
+      expect(combinePilotControls(input,{...advice,steer:.97,brake:true,risk:1,overspeed:true},level).brake).toBe(false);
+      expect(combinePilotControls({...input,tuck:true}, {...advice,brake:true,risk:1},level).tuck).toBe(true);
     }
-    const duty=new BrakeDuty();
-    expect(duty.step(true,50)).toBe(false);
-    expect(duty.step(false,50)).toBe(false);
-    expect(duty.step(true,50)).toBe(false);
+    expect(combinePilotControls(input,{...advice,brake:true},100).brake).toBe(true);
   });
   it("keeps schuss, jump and push manual below 100%",()=>{
     const desired={...advice,tuck:true,push:true};
@@ -137,7 +132,7 @@ describe("Continuous assistance authority",()=>{
     const state={...initialState(),x:-3,z:10,vz:7};
     const manual={...input,steer:-1,brake:true,jump:true};
     const pilot=new PilotAssist();
-    expect(pilot.apply(manual,state,course,0,1/120,100)).toEqual(raceLineControls(state,course,0));
+    expect(pilot.apply(manual,state,course,0,1/120,100)).toEqual(raceLineControls(state,course,0,{competitive:true,grip:1}));
     expect(pilot.apply(manual,state,course,0,1/120,99).steer).toBe(-1);
     expect(pilot.apply(manual,state,course,0,1/120,0)).toBe(manual);
   });

@@ -1,3 +1,8 @@
+## Qualification du pilote compétition
+
+- [ ] Comparer par secteur le temps, la vitesse, les contacts de bras, les enfourchements et les abandons du profil compétition et du pilote de référence sur SL, GS, SG et DH.
+- [ ] Auditer et repositionner les piquets sur le terrain mesuré, puis revalider tracé, lignes bleues, dégagement des sauts et collisions.
+
 ## Réglage continu d'assistance
 
 - [ ] Valider le curseur, la migration et l'autorité proportionnelle en CI.
