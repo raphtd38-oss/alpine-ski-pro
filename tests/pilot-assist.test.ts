@@ -3,7 +3,7 @@ import { combinePilotControls, gatePredictionRisk, PilotAssist, type AssistAdvic
 import { normalizeAssistLevel } from "../src/game/assist-level";
 import { initialState } from "../src/game/physics";
 import { COURSES } from "../src/game/course";
-import type { Controls, Gate } from "../src/game/types";
+import type { Controls, Gate, Course } from "../src/game/types";
 const input:Controls={steer:0,tuck:false,brake:false,jump:false};
 const advice:AssistAdvice={steer:.8,brake:false,tuck:false,risk:.4,airborne:false,overspeed:false};
 describe("Shared-control ski assistance",()=>{
@@ -23,6 +23,7 @@ describe("Shared-control ski assistance",()=>{
   });
   it("retains intentional opposite full steering even at maximum assistance",()=>{
     expect(combinePilotControls({...input,steer:-1},advice,"beginner").steer).toBeLessThan(0);
+    expect(combinePilotControls({...input,steer:-.2},advice,"beginner").steer).toBeLessThan(0);
   });
   it("never removes manual brake or jump or auto-jumps",()=>{
     const result=combinePilotControls({...input,brake:true,jump:true}, {...advice,tuck:true},"beginner");
@@ -41,6 +42,18 @@ describe("Shared-control ski assistance",()=>{
     expect(gatePredictionRisk(g,s)).toBeGreaterThan(.8);
     expect(gatePredictionRisk(g,{...s,x:-4})).toBe(0);
     expect(gatePredictionRisk({...g,singlePole:false},{...s,x:-4})).toBeGreaterThan(.8);
+  });
+  it("calculates a live steering request without writing to the skier state",()=>{
+    const course:Course={...COURSES.SL,site:undefined,length:100,width:50,
+      gates:[{id:1,x:5,z:30,width:5},{id:2,x:0,z:60,width:5}]};
+    const state={...initialState(),x:-3,z:10,vz:7};
+    const original=structuredClone(state);
+    const pilot=new PilotAssist();
+    let result=input;
+    for(let i=0;i<24;i++)result=pilot.apply(input,state,course,0,1/120,"intermediate");
+    expect(result.steer).toBeGreaterThan(0);
+    expect(result.steer).toBeLessThanOrEqual(1);
+    expect(state).toEqual(original);
   });
   it("avoids accidental snowplough from diluted pivot advice",()=>{
     expect(combinePilotControls(input,{...advice,steer:.97,brake:true},"intermediate").brake).toBe(false);
