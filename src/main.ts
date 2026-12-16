@@ -29,6 +29,8 @@ import { readSettings, writeSettings } from "./game/settings";
 import { Progress, useMeasuredProgressNamespace, useVenetoProgressNamespace, useFinishTimingNamespace } from "./game/storage";
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
+import { PilotAssist } from "./game/pilot-assist";
+import { normalizeAssistLevel, assistLabel } from "./game/assist-level";
 import { AthleteInspection, inspectionCamera } from "./render/athlete-inspection";
 import { AthleteAudit } from "./render/athlete-audit";
 import { createRenderer } from "./render/engine";
@@ -93,6 +95,8 @@ async function boot(discipline: Discipline = "SG") {
     lastCountdown = 4;
   let poles = new PoleSimulation(COURSES[settings.course]);
   const clock = new FixedClock();
+  const pilotAssist = new PilotAssist();
+  let runAssist = normalizeAssistLevel(settings.assist);
   let lastFrames: Frame[] = [];
   let lastResult: ReturnType<typeof Object.assign> | null = null;
   const snapshot = (time: number): Frame => ({
@@ -153,6 +157,8 @@ async function boot(discipline: Discipline = "SG") {
   };
   function start(training = false, skipFilm = false) {
     wasPlanting = false;
+    pilotAssist.reset();
+    runAssist = normalizeAssistLevel(settings.assist);
     state = initialState();
     if (hasStartHouse(settings.course)) Object.assign(state, startPose(settings.course));
     previous = { ...state };
@@ -180,6 +186,7 @@ async function boot(discipline: Discipline = "SG") {
     ui.setReplayUI(false);
     ui.setRace(true);
     ui.text("race-message", "");
+    ui.text("pilot-assist-label", runAssist==="simulation"?"":"IA · "+assistLabel(runAssist));
     ui.text(
       "split",
       training
@@ -334,9 +341,10 @@ async function boot(discipline: Discipline = "SG") {
       return;
     }
     if (race.phase !== "racing") return;
-    if (anatomy?.automatic || autoDriver) control = raceLineControls(state, race.course, race.nextGate);
-    previous = { ...state };
     const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
+    if (anatomy?.automatic || autoDriver) control = raceLineControls(state, race.course, race.nextGate);
+    else control = pilotAssist.apply(control,state,race.course,race.nextGate,dt,runAssist,snow.grip);
+    previous = { ...state };
     stepPhysics(
       state,
       { ...control, push:control.push||race.launchTime<2.6 },
@@ -525,7 +533,7 @@ async function boot(discipline: Discipline = "SG") {
           replaying = false;
           playing = false;
           ui.setReplayUI(false);
-          ui.results(race.result!, best, race.training);
+          ui.results(race.result!, best, race.training, runAssist);
         }
       } else {
         alpha = clock.advance(raceDt, (d) => fixed(d, control));
@@ -540,17 +548,17 @@ async function boot(discipline: Discipline = "SG") {
       resultShown = true;
       lastFrames = [...race.frames];
       lastResult = race.result;
-      const standing=finishStanding(race.result!,progress.data.records[settings.course]??[],race.training||Boolean(anatomy));
+      const standing=finishStanding(race.result!,progress.data.records[settings.course]??[],race.training||Boolean(anatomy)||runAssist!=="simulation");
       finishRank=standing.rank;
       finishMood=standing.mood;
       finishStartReach=finishPoseReach(state,race.course);
-      best = !anatomy && !race.training && progress.record(race.result!, race.frames);
+      best = !anatomy && !race.training && runAssist==="simulation" && progress.record(race.result!, race.frames);
       audio.tone(race.result?.retirement ? 150 : 1100, 0.5);
       if (hasStartHouse(race.course.id) && !race.result?.retirement) {
         // Hold the photofinish reach and low hand briefly after crossing.
         celebrationPending = true;
         celebrationTime = 0;
-      } else ui.results(race.result!, best, race.training);
+      } else ui.results(race.result!, best, race.training, runAssist);
     }
     if (celebrationPending && !paused && !replaying) {
       frame.finishReach = finishStartReach * Math.max(0,1-celebrationTime*2.3);
@@ -562,7 +570,7 @@ async function boot(discipline: Discipline = "SG") {
       // cut. The 12s fail-safe keeps a pathological terrain from trapping UI.
       if ((celebrationTime>=3.5 && finishStoppedFor>=1.8) || celebrationTime>=12) {
         celebrationPending=false;
-        ui.results(race.result!,best,race.training);
+        ui.results(race.result!,best,race.training,runAssist);
       }
     }
     const ghost =

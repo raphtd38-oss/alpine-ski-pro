@@ -66,3 +66,16 @@ test("race launch preserves selected discipline and mode", async ({page}) => {
   await page.locator("#asp-race").click();
   await expect(page).toHaveURL(/discipline=DH&launch=race/);
 });
+
+test("pilot assistance level is selectable and persisted in the lobby", async ({page}) => {
+  await page.goto("./");
+  await page.getByRole("button",{name:"Paramètres",exact:true}).click();
+  const assistance=page.locator("select[name=assist]");
+  await expect(assistance.locator("option")).toHaveCount(4);
+  await expect(assistance).toHaveValue("simulation");
+  await assistance.selectOption("intermediate");
+  await page.getByRole("button",{name:"ENREGISTRER"}).click();
+  await page.reload();
+  await page.getByRole("button",{name:"Paramètres",exact:true}).click();
+  await expect(assistance).toHaveValue("intermediate");
+});
