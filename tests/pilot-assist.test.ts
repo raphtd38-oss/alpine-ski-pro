@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combinePilotControls, gatePredictionRisk, PilotAssist, type AssistAdvice } from "../src/game/pilot-assist";
+import { combinePilotControls, gatePredictionRisk, overspeedRisk, PilotAssist, type AssistAdvice } from "../src/game/pilot-assist";
 import { normalizeAssistLevel } from "../src/game/assist-level";
 import { initialState } from "../src/game/physics";
 import { COURSES } from "../src/game/course";
@@ -54,6 +54,41 @@ describe("Shared-control ski assistance",()=>{
     expect(result.steer).toBeGreaterThan(0);
     expect(result.steer).toBeLessThanOrEqual(1);
     expect(state).toEqual(original);
+  });
+  it("preserves full and partial intentional steering at every assistance level",()=>{
+    for(const level of ["expert","intermediate","beginner"] as const){
+      for(const steer of [-1,-.2,.9,1]){
+        const manual={...input,steer};
+        expect(combinePilotControls(manual,{...advice,brake:true,risk:1,overspeed:true},level)).toBe(manual);
+      }
+    }
+  });
+  it("never changes the player's braking maneuver or activates tuck against it",()=>{
+    for(const steer of [-1,-.7,0,.7,1]){
+      const manual={...input,steer,brake:true,tuck:true};
+      expect(combinePilotControls(manual,{...advice,steer:-.97}, "beginner")).toEqual({...manual,tuck:false});
+    }
+  });
+  it("treats overspeed as a risk even when the gate is correctly lined up",()=>{
+    expect(overspeedRisk(21,20)).toBe(0);
+    expect(overspeedRisk(22,20)).toBeGreaterThan(.8);
+    expect(overspeedRisk(30,20)).toBe(1);
+    expect(overspeedRisk(30,Infinity)).toBe(0);
+    const risk=overspeedRisk(23,20);
+    expect(combinePilotControls(input,{...advice,risk,brake:true,overspeed:true,steer:.1,pivot:false},"expert").brake).toBe(true);
+  });
+  it("keeps raw pivot intent during ramp-up, including in overspeed",()=>{
+    expect(combinePilotControls(input,{...advice,steer:.5,brake:true,pivot:true,overspeed:true},"beginner").brake).toBe(false);
+    const result=combinePilotControls(input,{...advice,steer:.95,brake:true,pivot:true,risk:.9},"intermediate");
+    expect(result.steer).toBeCloseTo(.95);
+    expect(result.brake).toBe(true);
+  });
+  it("does not apply the planner on an empty course or invalid physics tick",()=>{
+    const pilot=new PilotAssist();
+    const state=initialState();
+    expect(pilot.apply(input,state,{...COURSES.SG,gates:[]},0,1/120,"beginner")).toBe(input);
+    expect(pilot.apply(input,state,COURSES.SG,0,NaN,"beginner")).toBe(input);
+    expect(pilot.apply(input,{...state,vx:NaN},COURSES.SG,0,1/120,"beginner")).toBe(input);
   });
   it("avoids accidental snowplough from diluted pivot advice",()=>{
     expect(combinePilotControls(input,{...advice,steer:.97,brake:true},"intermediate").brake).toBe(false);
