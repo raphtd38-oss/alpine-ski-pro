@@ -39,7 +39,7 @@ export function combinePilotControls(input:Controls, advice:AssistAdvice, level:
   const pivotRequested=advice.pivot ?? (advice.brake && Math.abs(target)>=.8);
   // Intermediate can execute a needed pivot in a high-risk situation when
   // the player releases steering. This is a discrete maneuver, not a gain.
-  if(pivotRequested && level==="intermediate" && !manualActive && risk>=.65 && Math.abs(target)>=.85)
+  if(pivotRequested && advice.brake && level==="intermediate" && !manualActive && risk>=.65 && Math.abs(target)>=.85)
     steer=target;
   const canBrake=!pivotRequested || (Math.abs(steer)>=.8 && steer*target>0);
   const assistBrake=canBrake && (level==="beginner"||level==="intermediate"||risk>.8)
