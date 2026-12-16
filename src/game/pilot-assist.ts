@@ -15,37 +15,43 @@ export interface AssistAdvice {
   overspeed:boolean;
   /** Raw planner intent, retained while steering is smoothed. */
   pivot?:boolean;
+  push?:boolean;
 }
 const finite=(v:number,fallback=0)=>Number.isFinite(v)?v:fallback;
-export function combinePilotControls(input:Controls, advice:AssistAdvice, level:AssistLevel):Controls {
+const neutralControls:Controls={steer:0,brake:false,tuck:false,jump:false};
+export function combinePilotControls(input:Controls, advice:AssistAdvice, level:AssistLevel, brakePulse=false):Controls {
   const strength=assistStrength(level);
-  if(!strength || advice.airborne) return input;
-  const manual=clamp(finite(input.steer),-1,1);
+  if(strength===0)return input;
+  if(advice.airborne)return strength===1?{...neutralControls}:input;
   const target=clamp(finite(advice.steer),-1,1);
-  const risk=clamp(finite(advice.risk),0,1);
-  // A deliberate brake/steer combination is a physical maneuver. Do not
-  // change its steering amplitude, which could turn a snowplough into a pivot.
+  if(strength===1)return {steer:target,brake:advice.brake,tuck:advice.tuck&&!advice.brake,jump:false,push:advice.push};
+  const manual=clamp(finite(input.steer),-1,1);
+  // Below 100%, never take over a deliberate manual maneuver.
   if(input.brake)return {...input,steer:manual,tuck:false};
-  if(level==="expert" && risk===0)return input;
-  // Do not cancel or weaken a deliberate steering command, including a
-  // same-direction command stronger than the planner's recommendation.
   const manualActive=Math.abs(manual)>=.12;
-  if(manualActive && (manual*target<=0 || Math.abs(manual)>=Math.abs(target)))
-    return input;
-  const weight=level==="expert"?strength*risk:strength;
-  let steer=clamp(manual+(target-manual)*weight,-1,1);
-  // The brake button has two meanings in the physical solver. Preserve the
-  // unsmoothed pivot intent; otherwise ramp-up ticks look like a snowplough.
+  if(manualActive && (manual*target<=0 || Math.abs(manual)>=Math.abs(target)))return input;
+  const steer=clamp(manual+(target-manual)*strength,-1,1);
+  // No emergency gain boost: a 5% request never becomes full steering.
   const pivotRequested=advice.pivot ?? (advice.brake && Math.abs(target)>=.8);
-  // Intermediate can execute a needed pivot in a high-risk situation when
-  // the player releases steering. This is a discrete maneuver, not a gain.
-  if(pivotRequested && advice.brake && level==="intermediate" && !manualActive && risk>=.65 && Math.abs(target)>=.85)
-    steer=target;
-  const canBrake=!pivotRequested || (Math.abs(steer)>=.8 && steer*target>0);
-  const assistBrake=canBrake && (level==="beginner"||level==="intermediate"||risk>.8)
-    && advice.brake && (level!=="expert" || advice.overspeed);
-  const tuck=!assistBrake && (input.tuck || (level==="beginner" && advice.tuck && !manualActive && risk<.35));
-  return {...input,steer,brake:assistBrake,tuck};
+  const canBrake=pivotRequested?Math.abs(steer)>=.8&&steer*target>0:Math.abs(steer)<.8;
+  const brake=brakePulse&&canBrake&&advice.brake;
+  // Schuss, jump and push remain manual until explicitly selecting 100%.
+  return {...input,steer,brake,tuck:input.tuck&&!brake};
+}
+
+/** Pulse-density modulation for a binary brake input: a requested automatic
+ * brake is active for no more than the chosen fraction of eligible fixed ticks.
+ * No pending credit survives an interrupted braking request. */
+export class BrakeDuty {
+  private credit=0;
+  reset(){this.credit=0;}
+  step(eligible:boolean,level:AssistLevel):boolean{
+    if(!eligible){this.reset();return false;}
+    this.credit+=assistStrength(level);
+    if(this.credit+1e-9<1)return false;
+    this.credit=Math.max(0,this.credit-1);
+    return true;
+  }
 }
 
 /** Predict the current gate-plane crossing from travel velocity. Single
@@ -77,16 +83,23 @@ export class PilotAssist {
   private course?:Course;
   private advice?:AssistAdvice;
   private smoothed=0;
-  reset() {this.remaining=0;this.gate=-1;this.course=undefined;this.advice=undefined;this.smoothed=0;}
+  private brakeDuty=new BrakeDuty();
+  private lastLevel=-1;
+  reset() {this.remaining=0;this.gate=-1;this.course=undefined;this.advice=undefined;this.smoothed=0;this.brakeDuty.reset();this.lastLevel=-1;}
   apply(input:Controls,s:SkierState,course:Course,nextGate:number,dt:number,level:AssistLevel,grip=1):Controls {
-    if(level==="simulation" || s.crashCause || s.fallen>.25 || !course.gates.length ||
+    const strength=assistStrength(level);
+    if(strength===0 || s.crashCause || s.fallen>.25 || !course.gates.length ||
       !Number.isFinite(dt) || dt<=0 || ![s.x,s.z,s.vx,s.vz,s.heading,s.height,s.normalForceLeft,s.normalForceRight].every(Number.isFinite)) {
-      this.reset();return input;
+      this.reset();return strength===1?{...neutralControls}:input;
     }
+    if(this.lastLevel!==level){this.reset();this.lastLevel=level;}
     const airborne=s.height>.025 || s.normalForceLeft+s.normalForceRight<15;
-    if(airborne){this.reset();return input;}
+    if(airborne){this.reset();return strength===1?{...neutralControls}:input;}
+    // 100% is the existing full race-line driver, not a blended human input.
+    if(strength===1)return raceLineControls(s,course,nextGate);
     this.remaining-=dt;
     if(!this.advice || this.remaining<=1e-8 || this.gate!==nextGate || this.course!==course) {
+      if(this.gate!==nextGate||this.course!==course)this.brakeDuty.reset();
       this.remaining=.05;this.gate=nextGate;this.course=course;
       const recommended=raceLineControls(s,course,nextGate);
       const speed=Math.hypot(s.vx,s.vz);
@@ -114,6 +127,8 @@ export class PilotAssist {
     this.smoothed+=(a.steer-this.smoothed)*(1-Math.exp(-Math.max(0,dt)/.075));
     // A direction reversal must not brake into the old turn while smoothing catches up.
     const pivotAligned=!a.pivot || this.smoothed*a.steer>0;
-    return combinePilotControls(input,{...a,steer:this.smoothed,brake:a.brake&&pivotAligned},level);
+    const candidate=combinePilotControls(input,{...a,steer:this.smoothed,brake:a.brake&&pivotAligned},level,true);
+    const pulse=this.brakeDuty.step(candidate.brake&&!input.brake,level);
+    return candidate.brake&&!input.brake&&!pulse?{...candidate,brake:false,tuck:input.tuck}:candidate;
   }
 }

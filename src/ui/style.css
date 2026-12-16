@@ -1507,3 +1507,5 @@ body.tv-start-active #countdown { opacity: 0; }
 .analysis-tools button, .analysis-tools select { color: #eaf5f6; border: 1px solid #63858c; padding: 4px 6px; background: #203845; }
 .analysis-tools output { white-space: pre-line; line-height: 1.45; }
 body.athlete-review .timing, body.athlete-review .race-bottom { visibility: hidden; }
+
+.settings-grid .assist-slider{grid-column:1/-1}.assist-slider input[type=range]{width:100%;margin:8px 0;accent-color:var(--orange);cursor:pointer}.assist-slider output{font-size:1.35rem;font-variant-numeric:tabular-nums}.assist-endpoints{display:flex;justify-content:space-between;gap:12px}

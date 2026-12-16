@@ -1,3 +1,8 @@
+## Réglage continu d'assistance
+
+- [ ] Valider le curseur, la migration et l'autorité proportionnelle en CI.
+- [ ] Qualifier le mode 100 % sur les quatre disciplines sans ignorer les portes manquées.
+
 ## Assistance au pilotage
 
 - [ ] Valider en CI les régressions du contrôle partagé, notamment priorité manuelle, survitesse et freinage pivoté.
