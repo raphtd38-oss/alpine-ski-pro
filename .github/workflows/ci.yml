@@ -16,7 +16,7 @@ jobs:
     outputs:
       browser_asset_id: ${{ steps.browser_assets.outputs.artifact-id }}
       pages_ready: ${{ steps.pages_artifact.outcome == 'success' }}
-      menu_baseline_ok: ${{ steps.menu_baseline.outputs.allowed }}
+      assist_baseline_ok: ${{ steps.assist_baseline.outputs.allowed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,36 +100,46 @@ jobs:
         if: ${{ !cancelled() && steps.pack_audit.outcome == 'success' }}
         run: |
           set -o pipefail
-          npm test 2>&1 | tee "$RUNNER_TEMP/menu-unit.log"
-      # One-time menu-only release authorized by the owner. Never apply to
+          npm test 2>&1 | tee "$RUNNER_TEMP/assist-unit.log"
+      # One-time experimental pilot-assistance release requested by the owner. Never apply to
       # later pushes, other changed files or any different test failures.
-      - name: Verify unchanged gameplay baseline for menu-only release
-        id: menu_baseline
-        if: ${{ !cancelled() && steps.unit.outcome == 'failure' && steps.production_terrain.outcome == 'success' && steps.browser_assets.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '7139d1a9961f16642263391532642c2777178c6b' && startsWith(github.event.head_commit.message, 'Publish menu V5 only') }}
+      - name: Verify unchanged gameplay baseline for pilot-assistance release
+        id: assist_baseline
+        if: ${{ !cancelled() && steps.unit.outcome == 'failure' && steps.production_terrain.outcome == 'success' && steps.browser_assets.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '48a55953f00c4bd8651235012222b59689dbf993' && startsWith(github.event.head_commit.message, 'Publish V5 pilot assistance') }}
         run: |
           python3 - <<'PY'
-          import os, re, subprocess
+          import json, os, re, subprocess
           from pathlib import Path
-          base = "7139d1a9961f16642263391532642c2777178c6b"
+          base = "48a55953f00c4bd8651235012222b59689dbf993"
           expected_paths = {
               ".github/workflows/ci.yml", ".github/workflows/menu.yml",
-              "index.html", "src/entry.ts", "src/main.ts",
-              "src/ui/lobby.css", "src/ui/ui.ts", "tests/browser/lobby.spec.ts",
+              "docs/ASSISTANCE_PILOTAGE.md", "src/entry.ts",
+              "src/game/assist-level.ts", "src/game/pilot-assist.ts",
+              "src/game/settings.ts", "src/main.ts", "src/ui/ui.ts",
+              "tests/browser/lobby.spec.ts", "tests/pilot-assist.test.ts",
           }
           changed = set(subprocess.check_output(
               ["git", "diff", "--name-only", base, "HEAD"], text=True).splitlines())
           if changed != expected_paths:
               raise SystemExit("Unexpected release diff: " + repr(changed))
-          raw = Path(os.environ["RUNNER_TEMP"], "menu-unit.log").read_text()
+          raw = Path(os.environ["RUNNER_TEMP"], "assist-unit.log").read_text()
           log = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", raw)
           failed = {line.strip() for line in re.findall(r"(?m)^\s*FAIL\s+([^\n]+)", log)}
           measured = "tests/measured-courses.test.ts > Measured courses: every gate passed with unmodified physics > "
           expected = {measured + name for name in (
               "SL capped at 7 m/s", "SL capped at 8 m/s", "GS racing", "GS capped at 18 m/s")}
           expected.add("tests/physique-jalon3.test.ts > Jumps on the measured Wengen downhill > lands at full speed without a yaw kick and passes every gate")
-          if failed != expected or not re.search(r"Tests\s+5 failed\s*\|\s*351 passed\s*\|\s*9 skipped", log):
+          if failed != expected or not re.search(r"Tests\s+5 failed\s*\|\s*360 passed\s*\|\s*9 skipped", log):
               raise SystemExit("Unit results differ from authorized baseline: " + repr(failed))
-          print("Only the five unchanged gameplay failures remain. Menu-only release authorized.")
+          runs = [json.loads(v) for v in re.findall(r"Measured course run (\{[^\n]+\})", log)]
+          expected_passes = {("SL", 7):55, ("SL", 8):51, ("GS", None):4,
+                             ("GS", 18):4, ("DH", 20):27, ("DH", 22):27}
+          actual_passes = {(v["d"], v.get("cap")):v["passed"] for v in runs}
+          if actual_passes != expected_passes:
+              raise SystemExit("Measured course results changed: " + repr(actual_passes))
+          if not re.search(r"expected 25 to be 27", log):
+              raise SystemExit("Unexpected Wengen result")
+          print("Only the five unchanged gameplay failures remain. Pilot-assistance release authorized.")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print("allowed=true", file=out)
           PY
@@ -137,7 +147,7 @@ jobs:
         id: pages_artifact
         uses: actions/upload-pages-artifact@v3
         # One explicit experimental release may archive the build despite failing gameplay tests.
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.production_terrain.outcome == 'success' && steps.browser_assets.outcome == 'success' && (success() || steps.menu_baseline.outputs.allowed == 'true' || (github.event_name == 'push' && github.event.before == 'e5f55a5b8f3c885197d5ee44856b6fe9d845346e' && startsWith(github.event.head_commit.message, 'Publish jalons 1-5 as experimental build'))) }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.production_terrain.outcome == 'success' && steps.browser_assets.outcome == 'success' && (success() || steps.assist_baseline.outputs.allowed == 'true' || (github.event_name == 'push' && github.event.before == 'e5f55a5b8f3c885197d5ee44856b6fe9d845346e' && startsWith(github.event.head_commit.message, 'Publish jalons 1-5 as experimental build'))) }}
         with:
           path: dist
   browser:
@@ -225,7 +235,7 @@ jobs:
   deploy:
     # Normal releases still require successful verification and browser jobs.
     # The explicitly authorized experimental release is restricted to this exact push.
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.verify.outputs.pages_ready == 'true' && ((needs.verify.result == 'success' && needs.browser.result == 'success') || (needs.verify.outputs.menu_baseline_ok == 'true' && needs.verify.result == 'failure' && needs.browser.result == 'success') || ((github.event_name == 'push' && github.event.before == 'e5f55a5b8f3c885197d5ee44856b6fe9d845346e' && startsWith(github.event.head_commit.message, 'Publish jalons 1-5 as experimental build')) && (needs.verify.result == 'success' || needs.verify.result == 'failure') && (needs.browser.result == 'success' || needs.browser.result == 'failure'))) }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.verify.outputs.pages_ready == 'true' && ((needs.verify.result == 'success' && needs.browser.result == 'success') || (needs.verify.outputs.assist_baseline_ok == 'true' && needs.verify.result == 'failure' && needs.browser.result == 'success') || ((github.event_name == 'push' && github.event.before == 'e5f55a5b8f3c885197d5ee44856b6fe9d845346e' && startsWith(github.event.head_commit.message, 'Publish jalons 1-5 as experimental build')) && (needs.verify.result == 'success' || needs.verify.result == 'failure') && (needs.browser.result == 'success' || needs.browser.result == 'failure'))) }}
     needs: [verify, browser]
     runs-on: ubuntu-24.04
     permissions:
