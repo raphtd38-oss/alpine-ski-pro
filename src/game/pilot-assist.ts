@@ -23,8 +23,10 @@ export function combinePilotControls(input:Controls, advice:AssistAdvice, level:
   const risk=clamp(finite(advice.risk),0,1);
   // Expert stays entirely manual outside a developing risk. Other levels
   // guide both released and held keys, but opposing manual input wins.
+  if(level==="expert" && risk===0)return input;
   let weight=level==="expert"?strength*risk:strength;
-  if(Math.abs(manual)>.12 && manual*target<0)weight=Math.min(weight,.42);
+  if(Math.abs(manual)>.12 && manual*target<0)
+    weight=Math.min(weight,.42,.90*Math.abs(manual)/(Math.abs(manual)+Math.abs(target)));
   if(input.brake)weight=Math.min(weight,.45);
   const steer=clamp(manual+(target-manual)*weight,-1,1);
   // Do not turn a low-amplitude blend into an unintended snowplough
