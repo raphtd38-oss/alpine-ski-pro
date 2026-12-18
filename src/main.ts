@@ -430,8 +430,7 @@ async function boot(discipline: Discipline = "SG") {
       "gates",
       `${passedGates} / ${race.course.gates.length}`,
     );
-    ui.text(
-      "race-status",
+    ui.setStatus(
       replaying
         ? "REPLAY"
         : state.crashCause ? "ABANDON · CHUTE"
@@ -463,22 +462,13 @@ async function boot(discipline: Discipline = "SG") {
     );
     const splitCount = replaying ? race.splits.filter(t => t <= replayTime).length : race.splits.length;
     if (splitCount) {
-      const index = splitCount - 1,
-        current = race.splits[index],
-        reference = progress.data.records[settings.course]?.[0]?.splits[index];
-      const difference =
-        reference === undefined
-          ? ""
-          : `  /  ${current - reference >= 0 ? "+" : ""}${(current - reference).toFixed(2)} s vs record`;
-      ui.text(
-        "split",
-        `INTER ${index + 1}  ${formatTime(current)}${difference}`,
-      );
-    } else if (replaying) ui.text("split", "REPLAY");
-    (document.querySelector("#progress") as HTMLElement).style.width =
-      `${Math.min(100, (state.z / race.course.length) * 100)}%`;
-    (document.querySelector("#speed-bar") as HTMLElement).style.width =
-      `${Math.min(100, Math.hypot(state.vx, state.vz) * 3.6)}%`;
+      const index = splitCount - 1;
+      ui.setSplit(index, race.splits[index], progress.data.records[settings.course]?.[0]?.splits[index]);
+    } else if (replaying) {
+      ui.text("split", "REPLAY");
+      ui.resetSplit();
+    }
+    ui.setGauges(state.z / race.course.length, Math.hypot(state.vx, state.vz) * 3.6);
   };
   const anatomy = new URLSearchParams(location.search).has("anatomie") ? new AthleteInspection() : null;
   /** DEV: the race-line driver steers instead of the player (anatomical audit). */

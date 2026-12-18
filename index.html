@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#091b29" />
+    <meta name="theme-color" content="#08131d" />
     <meta
       name="description"
       content="Alpine Ski Pro — un jeu de ski alpin original, dans votre navigateur. Slalom, carving et courses contre votre fantôme."
@@ -15,9 +15,12 @@
     <canvas id="game" aria-label="Piste de ski 3D"></canvas>
     <div id="app"></div>
     <div id="loading">
-      <div class="loading-mark">△</div>
+      <div class="loading-mark" aria-hidden="true"></div>
+      <span class="loading-event" id="loading-event">Alpine racing simulation</span>
       <strong>ALPINE <span>SKI PRO</span></strong>
-      <p>Préparation de la montagne…</p>
+      <p id="loading-text">Préparation de la montagne…</p>
+      <div class="loading-bar" aria-hidden="true"></div>
+      <p class="loading-tip" id="loading-tip"></p>
     </div>
     <script type="module" src="/src/entry.ts"></script>
   </body>

@@ -1,28 +1,76 @@
 import "@fontsource/barlow/latin-400.css";
+import "@fontsource/barlow/latin-500.css";
 import "@fontsource/barlow/latin-600.css";
 import "@fontsource/barlow/latin-700.css";
+import "@fontsource/barlow-condensed/latin-500.css";
+import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
+import "@fontsource/barlow-condensed/latin-700-italic.css";
 import "./ui/style.css";
 import "./ui/lobby.css";
 import { readSettings, writeSettings } from "./game/settings";
-import { ASSIST_LEVELS, normalizeAssistLevel } from "./game/assist-level";
+import { ASSIST_LEVELS, normalizeAssistLevel, assistLabel } from "./game/assist-level";
 import type { Discipline, Quality, Weather } from "./game/types";
 
 const params = new URLSearchParams(location.search);
+/** Lobby facts only: the lobby never loads terrain or WebGL. Lengths and drops
+ * are the horizontal projections and drops of COURSES in src/game/course.ts. */
 const courses = [
-  { id:"SL", title:"Slalom", place:"Schladming", country:"AUT", piste:"Planai", tag:"TECHNIQUE", desc:"Enchaînez les changements de carres, les portes serrées et les combinaisons.", ski:"165 cm", color:"#e3a34d" },
-  { id:"GS", title:"Géant", place:"Adelboden", country:"SUI", piste:"Chuenisbärgli", tag:"PRÉCISION", desc:"Maîtrisez la pression et les grandes courbes sur un relief exigeant.", ski:"193 cm", color:"#83c3df" },
-  { id:"SG", title:"Super-G", place:"Cortina", country:"ITA", piste:"Olympia delle Tofane", tag:"VITESSE", desc:"Anticipez les compressions, les sauts et les trajectoires à haute vitesse.", ski:"212 cm", color:"#f18c76" },
-  { id:"DH", title:"Descente", place:"Wengen", country:"SUI", piste:"Lauberhorn", tag:"ENGAGEMENT", desc:"Cherchez la vitesse et la stabilité sur les longues sections de glisse.", ski:"218 cm", color:"#b2c7a0" },
+  { id:"SL", title:"Slalom", place:"Schladming", country:"AUT", piste:"Planai", tag:"TECHNIQUE", desc:"Enchaînez les changements de carres, les portes serrées et les combinaisons.", ski:"165 cm", radius:"12,5 m", length:"466 m", drop:"214 m", color:"#f2a93b" },
+  { id:"GS", title:"Géant", place:"Adelboden", country:"SUI", piste:"Chuenisbärgli", tag:"PRÉCISION", desc:"Maîtrisez la pression et les grandes courbes sur un relief exigeant.", ski:"193 cm", radius:"30 m", length:"1 225 m", drop:"420 m", color:"#5ec2f0" },
+  { id:"SG", title:"Super-G", place:"Cortina d’Ampezzo", country:"ITA", piste:"Olympia delle Tofane", tag:"VITESSE", desc:"Anticipez les compressions, les sauts et les trajectoires à haute vitesse.", ski:"212 cm", radius:"46 m", length:"2 105 m", drop:"635 m", color:"#ff6a45" },
+  { id:"DH", title:"Descente", place:"Wengen", country:"SUI", piste:"Lauberhorn", tag:"ENGAGEMENT", desc:"Cherchez la vitesse et la stabilité sur les longues sections de glisse.", ski:"218 cm", radius:"50 m", length:"2 080 m", drop:"583 m", color:"#9fd37a" },
 ] as const;
 type CourseCard = (typeof courses)[number];
 const validDiscipline = (id: string | null): id is Discipline => courses.some(c=>c.id===id);
+const RECORD_KEYS: Record<Discipline,string> = {SL:"alpine-ski-pro:sl-measured:v1:finish-v4",GS:"alpine-ski-pro:gs-measured:v1:finish-v4",SG:"alpine-ski-pro:cortina-2026:veneto-lidar-v4",DH:"alpine-ski-pro:dh-measured:v1:finish-v4"};
+const TIPS = [
+  "Regardez deux portes à l’avance : la ligne se prépare avant la porte, pas dedans.",
+  "En Super-G, un virage carvé conserve la vitesse ; un dérapage la détruit.",
+  "Relâchez le schuss avant une compression pour garder les skis au contact de la neige.",
+  "Un effleurement de piquet est permis : seule la porte manquée disqualifie.",
+  "Appuyez sur C pour changer de caméra, et sur G pour afficher la trajectoire.",
+  "L’assistance au pilotage se règle dans Paramètres ; ses chronos restent hors records.",
+];
+const esc = (s:string) => s.replace(/[&<>"']/g,c=>(({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"} as Record<string,string>)[c] ?? c));
 
 // Explicit deep links and developer inspection routes keep their original behavior.
 if (validDiscipline(params.get("discipline")) || ["terrain","anatomie","quality"].some(k=>params.has(k))) {
+  const id=params.get("discipline");
+  const card=courses.find(c=>c.id===(validDiscipline(id)?id:"SG"))!;
+  const event=document.querySelector("#loading-event");
+  if(event) event.textContent=`${card.title} · ${card.place} · ${card.piste}`;
+  const text=document.querySelector("#loading-text");
+  if(text) text.textContent=params.get("launch")==="training"?"Préparation de l’entraînement…":"Préparation de la piste…";
+  const tip=document.querySelector("#loading-tip");
+  if(tip) tip.innerHTML=`<b>CONSEIL</b>${esc(TIPS[Math.floor(Math.random()*TIPS.length)])}`;
   void import("./main");
 } else {
   lobby();
+}
+
+function bestTime(id:Discipline){
+  try{
+    const save=JSON.parse(localStorage.getItem(RECORD_KEYS[id])??"null");
+    const times=(Array.isArray(save?.records?.[id])?save.records[id]:[])
+      .filter((r:{valid?:boolean;time?:number;course?:string})=>r?.valid===true&&r.course===id&&Number.isFinite(r.time)&&Number(r.time)>0)
+      .map((r:{time:number})=>r.time);
+    return {best:times.length?Math.min(...times):undefined,count:times.length,name:typeof save?.name==="string"?save.name.slice(0,32):""};
+  }catch{return {best:undefined,count:0,name:""};}
+}
+const clock=(t:number)=>{const cs=Math.round(t*100);return Math.floor(cs/6000)+":"+String(Math.floor(cs/100)%60).padStart(2,"0")+"."+String(cs%100).padStart(2,"0");};
+/** Career totals follow the skier between saves: keep the most advanced one. */
+function profile(){
+  let best={name:"Athlète",xp:0,completed:0};
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(!k?.startsWith("alpine-ski-pro:")) continue;
+      const d=JSON.parse(localStorage.getItem(k)??"null");
+      if(d&&Number.isFinite(d.xp)&&d.xp>=best.xp) best={name:typeof d.name==="string"&&d.name.trim()?d.name.slice(0,32):best.name,xp:Math.max(0,d.xp),completed:Number.isFinite(d.completed)?d.completed:0};
+    }
+  }catch{/* storage unavailable */}
+  return {...best,level:Math.floor(best.xp/500)+1};
 }
 
 function lobby() {
@@ -30,39 +78,43 @@ function lobby() {
   const settings = readSettings();
   let selected: CourseCard | undefined;
   let view = "race";
+  const me = profile();
   root.classList.add("asp-lobby");
   document.querySelector<HTMLElement>("#game")!.hidden=true;
   document.querySelector("#loading")?.remove();
+  const views:[string,string,string][]=[["race","Jouer","Course et entraînement"],["gear","Équipement","Skis et combinaison"],["records","Records","Vos meilleurs temps"],["settings","Paramètres","Graphismes et aides"],["help","Commandes","Clavier et manette"]];
   root.innerHTML = `
   <div class="asp-scene" aria-hidden="true">
     <div class="asp-sky"></div>
     <svg class="asp-mountains" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
       <defs>
-        <linearGradient id="asp-far" x2="0" y2="1"><stop stop-color="#c8e1ef"/><stop offset="1" stop-color="#607c95"/></linearGradient>
-        <linearGradient id="asp-near" x2="0.3" y2="1"><stop stop-color="#e9f1f4"/><stop offset="1" stop-color="#708da2"/></linearGradient>
-        <linearGradient id="asp-shadow" x2=".6" y2="1"><stop stop-color="#465e75"/><stop offset="1" stop-color="#213d55"/></linearGradient>
-        <linearGradient id="asp-slope" x2="0" y2="1"><stop stop-color="#92afc1"/><stop offset="1" stop-color="#182e43"/></linearGradient>
-        <pattern id="asp-trees" width="26" height="46" patternUnits="userSpaceOnUse"><path fill="#183747" d="M13 0 4 20h5L0 35h10v11h6V35h10L17 20h5z"/></pattern>
+        <linearGradient id="asp-far" x2="0" y2="1"><stop stop-color="#b9cfdc"/><stop offset="1" stop-color="#4f6a80"/></linearGradient>
+        <linearGradient id="asp-near" x2=".35" y2="1"><stop stop-color="#f3f7f9"/><stop offset=".55" stop-color="#a9bccb"/><stop offset="1" stop-color="#3f5a70"/></linearGradient>
+        <linearGradient id="asp-rock" x2=".7" y2="1"><stop stop-color="#5b6f80"/><stop offset="1" stop-color="#1c3043"/></linearGradient>
+        <linearGradient id="asp-slope" x2="0" y2="1"><stop stop-color="#dfe9ef"/><stop offset=".5" stop-color="#9fb4c3"/><stop offset="1" stop-color="#1a2d3f"/></linearGradient>
+        <filter id="asp-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .55  0 0 0 0 .6  0 0 0 .08 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+        <filter id="asp-soft"><feGaussianBlur stdDeviation="2.4"/></filter>
       </defs>
-      <path fill="url(#asp-far)" d="M0 480 90 360 155 389 260 208 302 255 355 179 421 260 492 219 558 335 651 251 700 330 803 155 885 232 948 189 1082 331 1154 265 1264 367 1393 217 1600 438V900H0Z"/>
-      <path fill="url(#asp-near)" d="M0 630 137 460 200 482 330 290 386 342 432 314 512 467 585 398 683 533 795 413 918 205 978 281 1036 238 1168 420 1251 335 1342 456 1480 290 1600 439V900H0Z"/>
-      <path fill="url(#asp-shadow)" d="m330 290 56 52 46-28 80 153-96-64-26 72-34-83-40 143-54 44zM918 205l60 76 58-43 132 182-105-71-17 105-49-103-32 40-47-89-36 137-87 75zM1480 290l120 149v151l-82-90-32-123-43 87-101 47z"/>
-      <path fill="#f0f6f8" opacity=".65" d="m918 205 60 76 58-43 52 72-55-24-36 63-32-65-39 66-20-39-54 70zM330 290l56 52 46-28 41 79-50-37-31 36-40-44-54 72z"/>
-      <path fill="url(#asp-slope)" d="M0 710Q300 555 620 670T1160 620Q1380 540 1600 650V900H0Z"/>
-      <path fill="url(#asp-trees)" opacity=".7" d="M0 665 160 612 290 633 440 696 630 732 805 720 990 672 1160 624 1370 578 1600 635V900H0Z"/>
-      <path fill="#b8cbd5" opacity=".8" d="M1170 627Q1060 710 1185 766T1510 900H1130Q1080 810 1034 774T1170 627Z"/>
+      <path filter="url(#asp-soft)" fill="url(#asp-far)" opacity=".8" d="M0 470 70 420 120 438 190 330 236 360 300 250 352 300 395 268 470 352 540 300 610 372 690 286 748 330 820 210 870 248 930 222 1010 318 1080 288 1160 346 1240 262 1310 300 1395 226 1470 318 1600 300V900H0Z"/>
+      <path fill="url(#asp-near)" d="M0 640 120 520 170 536 260 420 300 446 372 330 420 372 470 340 560 470 620 430 700 520 780 440 850 360 900 300 960 240 1000 282 1040 252 1120 360 1180 330 1260 420 1330 380 1410 452 1490 400 1600 470V900H0Z"/>
+      <path fill="url(#asp-rock)" opacity=".85" d="m372 330 48 42 50-32 34 66-52-24-26 58-30-70-36 96-40-36zM960 240l40 42 40-30 80 108-70-46-20 76-36-80-28 30-22-62-40 110-60 38zM1260 420l70-40 80 72-62-22-30 44-36-40z"/>
+      <path fill="url(#asp-slope)" d="M0 720Q260 600 560 690T1120 650Q1360 590 1600 680V900H0Z"/>
+      <rect width="1600" height="900" filter="url(#asp-grain)" fill="#fff"/>
     </svg>
     <div class="asp-mist"></div><div class="asp-shade"></div>
   </div>
   <div class="asp-shell">
-    <header class="asp-header"><a href="./" class="asp-logo" aria-label="Accueil"><span class="asp-mark">△</span><span>ALPINE <b>SKI PRO</b><small>ALPINE RACING SIMULATION</small></span></a>
-    <nav aria-label="Menu principal"><button data-view="race" aria-pressed="true">Jouer</button><button data-view="gear">Équipement</button><button data-view="records">Records</button><button data-view="settings">Paramètres</button><button data-view="help">Commandes</button></nav>
-    <span class="asp-edition">ALPINE SERIES <i></i></span></header>
-    <main class="asp-main" id="asp-content"></main>
-    <footer class="asp-footer"><span>● &nbsp; SIMULATION ALPINE · 4 DISCIPLINES</span><span>PROGRESSION LOCALE · PLAYCANVAS</span></footer>
+    <header class="asp-header"><a href="./" class="asp-logo" aria-label="Accueil"><span class="asp-mark" aria-hidden="true"></span><span>ALPINE <b>SKI PRO</b><small>ALPINE RACING SIMULATION</small></span></a>
+      <div class="asp-profile" title="Profil local"><span class="asp-level"><small>NIV</small>${me.level}</span><span class="asp-who"><b>${esc(me.name)}</b><small>${me.xp} XP · ${me.completed} course(s)</small><i style="--xp:${((me.xp%500)/500).toFixed(3)}"></i></span></div>
+    </header>
+    <div class="asp-body">
+      <nav class="asp-nav" aria-label="Menu principal">${views.map(([id,name,sub],i)=>`<button data-view="${id}" aria-label="${name}" aria-pressed="${id===view}"><span class="asp-nav-n" aria-hidden="true">0${i+1}</span><span class="asp-nav-t" aria-hidden="true">${name}<small>${sub}</small></span></button>`).join("")}</nav>
+      <main class="asp-main" id="asp-content"></main>
+    </div>
+    <footer class="asp-footer"><span class="asp-keys" id="asp-keys"></span><span>SIMULATION ALPINE · 4 DISCIPLINES · PROGRESSION LOCALE</span></footer>
   </div>`;
   const content = root.querySelector<HTMLElement>("#asp-content")!;
-  const esc = (s:string) => s.replace(/[&<>"']/g,c=>(({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"} as Record<string,string>)[c] ?? c));
+  const keys = root.querySelector<HTMLElement>("#asp-keys")!;
   function launch(mode:"race"|"training") {
     if(!selected) return;
     const url=new URL(location.href);
@@ -75,30 +127,61 @@ function lobby() {
     root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===view)));
     render();
   }
+  function select(card:CourseCard|undefined, focus=true) {
+    selected=card;
+    render();
+    if(focus) content.querySelector<HTMLButtonElement>('[data-course="'+selected?.id+'"]')?.focus({preventScroll:true});
+  }
+  const gate=(id:string)=>id==="SL"
+    ? '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4v34" stroke="currentColor" stroke-width="3"/><path d="M14 38h12" stroke="currentColor" stroke-width="2" opacity=".5"/></svg>'
+    : '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 4v34M32 4v34" stroke="currentColor" stroke-width="2.4"/><path d="M8 7h24v14H8z" fill="currentColor"/></svg>';
   function render() {
+    keys.innerHTML=view==="race"
+      ? "<kbd>←</kbd><kbd>→</kbd> Choisir &nbsp; <kbd>Entrée</kbd> Course &nbsp; <kbd>T</kbd> Entraînement"
+      : "<kbd>Échap</kbd> Retour";
     if(view==="race") {
-      content.innerHTML=`<section class="asp-intro"><div class="asp-kicker">01 / CIRCUIT ALPIN</div><h1>La montagne.<br><em>Votre ligne.</em></h1><p>Quatre disciplines. Quatre terrains. Un seul objectif : maîtriser la descente.</p></section>
-      <div class="asp-heading"><h2>Choisissez votre discipline</h2><span>01 — 04</span></div>
-      <div class="asp-cards">${courses.map((c,i)=>`<button class="asp-card" data-course="${c.id}" aria-pressed="${selected?.id===c.id}" style="--accent:${c.color}"><span class="asp-card-top"><span>0${i+1} / ${c.country}</span><b>${c.id}</b></span><span class="asp-card-art" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="asp-card-name">${c.title}</span><span class="asp-card-place">${c.place} · ${c.piste}</span><span class="asp-card-tag">${c.tag} <b>↗</b></span></button>`).join("")}</div>
-      <section class="asp-selection" aria-live="polite"><div><small>${selected ? selected.country+" / "+selected.place : "AUCUNE PISTE CHARGÉE"}</small><h2>${selected ? selected.title+" · "+selected.piste : "À vous de choisir"}</h2><p>${selected?.desc ?? "Sélectionnez une discipline pour préparer votre départ."}</p></div><div class="asp-actions"><button class="asp-primary" id="asp-race" ${selected?"":"disabled"}>COURSE CHRONOMÉTRÉE ↗</button><button class="asp-secondary" id="asp-training" ${selected?"":"disabled"}>ENTRAÎNEMENT</button></div></section>`;
-      content.querySelectorAll<HTMLButtonElement>("[data-course]").forEach(b=>b.onclick=()=>{selected=courses.find(c=>c.id===b.dataset.course);render();content.querySelector<HTMLButtonElement>('[data-course="'+selected?.id+'"]')?.focus({preventScroll:true});});
+      content.innerHTML=`<section class="asp-event">
+      <div class="asp-heading"><div><div class="asp-kicker">CIRCUIT ALPIN · SAISON 2026</div><h2>Choisissez votre discipline</h2></div><span>4 ÉPREUVES</span></div>
+      <div class="asp-cards">${courses.map(c=>{const r=bestTime(c.id);return `<button class="asp-card" data-course="${c.id}" aria-pressed="${selected?.id===c.id}" style="--accent:${c.color}"><span class="asp-card-code" aria-hidden="true">${c.id}</span><span class="asp-card-top"><span>${c.country} · ${c.place}</span><span class="asp-card-tag">${c.tag}</span></span><span class="asp-card-gate">${gate(c.id)}</span><span class="asp-card-name">${c.title}</span><span class="asp-card-place">${c.piste}</span><span class="asp-card-stats"><span><b>${c.length}</b>longueur</span><span><b>${c.drop}</b>dénivelé</span><span><b>${c.ski}</b>ski</span></span><span class="asp-card-best">RECORD <b>${r.best===undefined?"—":clock(r.best)}</b></span></button>`;}).join("")}</div>
+      <section class="asp-selection ${selected?"":"empty"}" aria-live="polite" style="--accent:${selected?.color??"#ff6a45"}"><div class="asp-sel-info"><small>${selected ? selected.country+" · "+selected.place : "AUCUNE ÉPREUVE SÉLECTIONNÉE"}</small><h3>${selected ? selected.title+" · "+selected.piste : "Sélectionnez une épreuve"}</h3><p>${selected?.desc ?? "Choisissez une carte, puis prenez le départ d’une course chronométrée ou d’un entraînement."}</p></div>${selected?`<dl class="asp-sel-facts"><div><dt>Météo</dt><dd>${["Grand beau","Couvert","Neige / brume"][["clear","overcast","snow"].indexOf(settings.weather)]??"—"}</dd></div><div><dt>Assistance</dt><dd>${assistLabel(normalizeAssistLevel(settings.assist))}</dd></div><div><dt>Ski</dt><dd>${selected.ski} · R ${selected.radius}</dd></div></dl>`:""}<div class="asp-actions"><button class="asp-primary" id="asp-race" ${selected?"":"disabled"}>COURSE CHRONOMÉTRÉE <span aria-hidden="true">→</span></button><button class="asp-secondary" id="asp-training" ${selected?"":"disabled"}>ENTRAÎNEMENT</button></div></section></section>`;
+      content.querySelectorAll<HTMLButtonElement>("[data-course]").forEach(b=>b.onclick=()=>select(courses.find(c=>c.id===b.dataset.course)));
       content.querySelector<HTMLButtonElement>("#asp-race")!.onclick=()=>launch("race");
       content.querySelector<HTMLButtonElement>("#asp-training")!.onclick=()=>launch("training");
     } else if(view==="settings") {
-      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">02 / CONFIGURATION</div><h1>Paramètres</h1><p>Personnalisez le rendu et les aides avant le chargement de la piste.</p><form id="asp-settings" class="asp-form"><label>Assistance au pilotage<select name="assist">${ASSIST_LEVELS.map(l=>`<option value="${l.id}" ${l.id===normalizeAssistLevel(settings.assist)?"selected":""}>${l.label}</option>`).join("")}</select><small>Intermédiaire conseillé pour apprendre. Chronos assistés hors records simulation.</small></label><label>Qualité graphique<select name="quality">${["low","medium","high","ultra"].map((q,i)=>`<option value="${q}" ${settings.quality===q?"selected":""}>${["Faible","Moyenne","Élevée","Ultra"][i]}</option>`).join("")}</select></label><label>Météo<select name="weather">${["clear","overcast","snow"].map((q,i)=>`<option value="${q}" ${settings.weather===q?"selected":""}>${["Grand beau","Couvert","Neige / brume"][i]}</option>`).join("")}</select></label>${(["autoPerformance","sound","ghost","raceLine","edges"] as const).map((k,i)=>`<label class="asp-toggle">${["Fluidité automatique","Ambiance sonore","Fantôme personnel","Trajectoire assistée","Télémétrie des carres"][i]}<input type="checkbox" name="${k}" ${settings[k]?"checked":""}></label>`).join("")}<button class="asp-primary" type="submit">ENREGISTRER</button><p id="asp-save" role="status"></p></form></div>`;
+      const toggle=(k:"autoPerformance"|"sound"|"ghost"|"raceLine"|"edges",name:string,hint:string)=>`<label class="asp-toggle"><span>${name}<small>${hint}</small></span><input type="checkbox" name="${k}" ${settings[k]?"checked":""}></label>`;
+      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">CONFIGURATION</div><h1>Paramètres</h1><p>Réglez le rendu et les aides avant le chargement de la piste.</p><form id="asp-settings" class="asp-form">
+      <fieldset><legend>Pilotage</legend><label>Assistance au pilotage<select name="assist">${ASSIST_LEVELS.map(l=>`<option value="${l.id}" ${l.id===normalizeAssistLevel(settings.assist)?"selected":""}>${l.label}</option>`).join("")}</select><small>Intermédiaire conseillé pour apprendre. Chronos assistés hors records simulation.</small></label>${toggle("raceLine","Trajectoire assistée","Ligne pointillée en course (touche G)")}${toggle("edges","Télémétrie des carres","Angle de carre et images par seconde")}</fieldset>
+      <fieldset><legend>Graphismes</legend><label>Qualité graphique<select name="quality">${["low","medium","high","ultra"].map((q,i)=>`<option value="${q}" ${settings.quality===q?"selected":""}>${["Faible","Moyenne","Élevée","Ultra"][i]}</option>`).join("")}</select></label>${toggle("autoPerformance","Fluidité automatique","Résolution et ombres ajustées si nécessaire")}</fieldset>
+      <fieldset><legend>Course et audio</legend><label>Météo<select name="weather">${["clear","overcast","snow"].map((q,i)=>`<option value="${q}" ${settings.weather===q?"selected":""}>${["Grand beau","Couvert","Neige / brume"][i]}</option>`).join("")}</select></label>${toggle("ghost","Fantôme personnel","Votre meilleure descente en transparence")}${toggle("sound","Ambiance sonore","Public, carres, piquets et vent")}</fieldset>
+      <div class="asp-form-actions"><button class="asp-primary" type="submit">ENREGISTRER</button><p id="asp-save" role="status"></p></div></form></div>`;
       const form=content.querySelector<HTMLFormElement>("form")!;
       form.onsubmit=e=>{e.preventDefault();const data=new FormData(form);settings.assist=normalizeAssistLevel(data.get("assist"));settings.quality=data.get("quality") as Quality;settings.weather=data.get("weather") as Weather;for(const k of ["autoPerformance","sound","ghost","raceLine","edges"] as const)settings[k]=data.has(k);content.querySelector("#asp-save")!.textContent=writeSettings(settings)?"Préférences enregistrées.":"Stockage indisponible : les préférences ne seront pas conservées.";};
     } else if(view==="gear") {
-      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">03 / RACE DEPARTMENT</div><h1>Équipement</h1><p>Le ski est adapté automatiquement à la discipline sélectionnée.</p><div class="asp-gear">${courses.map(c=>`<div><span class="asp-ski" style="--accent:${c.color}"></span><h2>${c.title}</h2><p>${c.ski} · Ski de compétition</p></div>`).join("")}</div><h2>Combinaison</h2><div class="asp-swatches">${["#b71d38","#1688b0","#e2c95e","#e9f0ec"].map((color,i)=>`<button aria-label="${["Rouge","Bleue","Jaune","Blanche"][i]}" aria-pressed="${settings.suit===color}" data-suit="${color}" style="--suit:${color}"></button>`).join("")}</div><p role="status" id="asp-save"></p></div>`;
+      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">RACE DEPARTMENT</div><h1>Équipement</h1><p>Le ski de course est adapté automatiquement à la discipline choisie.</p><div class="asp-gear">${courses.map(c=>`<div style="--accent:${c.color}"><span class="asp-ski" aria-hidden="true"></span><small>${c.id} · RACE SERIES</small><h2>${c.title}</h2><p><b>${c.ski}</b> · rayon ${c.radius}</p></div>`).join("")}</div><h2 class="asp-subtitle">Combinaison</h2><div class="asp-swatches">${["#b71d38","#1688b0","#e2c95e","#e9f0ec"].map((color,i)=>`<button aria-label="${["Rouge","Bleue","Jaune","Blanche"][i]}" aria-pressed="${settings.suit===color}" data-suit="${color}" style="--suit:${color}"><i></i><span aria-hidden="true">${["Rouge","Bleue","Jaune","Blanche"][i]}</span></button>`).join("")}</div><p role="status" id="asp-save"></p></div>`;
       content.querySelectorAll<HTMLButtonElement>("[data-suit]").forEach(b=>b.onclick=()=>{settings.suit=b.dataset.suit!;const ok=writeSettings(settings);render();content.querySelector("#asp-save")!.textContent=ok?"Combinaison enregistrée.":"Impossible d’enregistrer la combinaison.";content.querySelector<HTMLButtonElement>('[data-suit="'+settings.suit+'"]')?.focus();});
     } else if(view==="records") {
-      const keys={SL:"alpine-ski-pro:sl-measured:v1:finish-v4",GS:"alpine-ski-pro:gs-measured:v1:finish-v4",SG:"alpine-ski-pro:cortina-2026:veneto-lidar-v4",DH:"alpine-ski-pro:dh-measured:v1:finish-v4"};
-      const rows=courses.map(c=>{let best="—";let count=0;let name="";try{const save=JSON.parse(localStorage.getItem(keys[c.id])??"null");const times=(Array.isArray(save?.records?.[c.id])?save.records[c.id]:[]).filter((r:{valid?:boolean;time?:number;course?:string})=>r?.valid===true&&r.course===c.id&&Number.isFinite(r.time)&&Number(r.time)>0).map((r:{time:number})=>r.time);count=times.length;if(count){const cs=Math.round(Math.min(...times)*100);best=Math.floor(cs/6000)+":"+String(Math.floor(cs/100)%60).padStart(2,"0")+"."+String(cs%100).padStart(2,"0");}if(typeof save?.name==="string")name=save.name.slice(0,32);}catch{/* unavailable */}return `<div><span>${c.id} · ${c.place}<small>${esc(name)} · ${count} chrono(s) conservé(s)</small></span><strong>${best}</strong></div>`;}).join("");
-      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">04 / CHRONOMÉTRAGE</div><h1>Vos records</h1><p>Meilleurs temps validés dans ce navigateur, pour les tracés mesurés actuels. Pas de classement en ligne.</p><div class="asp-records">${rows}</div></div>`;
+      const rows=courses.map(c=>{const r=bestTime(c.id);return `<div style="--accent:${c.color}"><span class="asp-rec-code">${c.id}</span><span>${c.title} · ${c.place}<small>${esc(r.name)}${r.name?" · ":""}${r.count} chrono(s) conservé(s)</small></span><strong>${r.best===undefined?"—":clock(r.best)}</strong></div>`;}).join("");
+      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">CHRONOMÉTRAGE</div><h1>Vos records</h1><p>Meilleurs temps validés dans ce navigateur, pour les tracés mesurés actuels. Pas de classement en ligne.</p><div class="asp-records">${rows}</div></div>`;
     } else {
-      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">05 / GUIDE DE PILOTAGE</div><h1>Commandes</h1><div class="asp-records">${[["A / D","Changer de direction"],["W","Schuss"],["S","Freiner"],["ESPACE","Impulsion"],["C","Changer de caméra"],["G","Afficher / masquer la trajectoire"],["R","Recommencer"],["ÉCHAP","Pause"]].map(([k,v])=>`<div><strong>${k}</strong><span>${v}</span></div>`).join("")}</div></div>`;
+      const group=(title:string,list:[string,string][])=>`<section><h2 class="asp-subtitle">${title}</h2><div class="asp-records asp-keymap">${list.map(([k,v])=>`<div><span>${v}</span><strong>${k.split(" / ").map(x=>`<kbd>${x}</kbd>`).join("")}</strong></div>`).join("")}</div></section>`;
+      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">GUIDE DE PILOTAGE</div><h1>Commandes</h1><div class="asp-keygroups">${group("En course",[["A / D","Changer de direction"],["W","Schuss"],["S","Freiner"],["ESPACE","Impulsion"]])}${group("Caméra et aides",[["C","Changer de caméra"],["G","Afficher / masquer la trajectoire"],["R","Recommencer"],["ÉCHAP","Pause"]])}</div></div>`;
     }
   }
   root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.onclick=()=>open(b.dataset.view!));
+  // Console-style navigation: arrows choose an event, Enter starts, T trains, Escape goes back.
+  document.addEventListener("keydown",e=>{
+    const target=e.target as HTMLElement;
+    if(target.closest("select,input,textarea")) return;
+    if(e.key==="Escape"&&view!=="race"){open("race");root.querySelector<HTMLButtonElement>('[data-view="race"]')?.focus();return;}
+    if(view!=="race") return;
+    const index=courses.findIndex(c=>c.id===selected?.id);
+    if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
+      e.preventDefault();
+      const step=e.key==="ArrowRight"?1:-1;
+      select(courses[index<0?(step>0?0:courses.length-1):(index+step+courses.length)%courses.length]);
+    } else if(/^[1-4]$/.test(e.key)) select(courses[Number(e.key)-1]);
+    else if(e.key==="Enter"&&selected&&(!target.closest("button,a")||(target.closest<HTMLElement>("[data-course]")?.dataset.course===selected.id))){e.preventDefault();launch("race");}
+    else if((e.key==="t"||e.key==="T")&&selected) launch("training");
+  });
   render();
 }
