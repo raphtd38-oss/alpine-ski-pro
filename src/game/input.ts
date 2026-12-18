@@ -20,7 +20,22 @@ export class Input {
     brake: new Set<number>(),
   };
   onAction: (key: string) => void = () => {};
+  /** Standard-mapping pad buttons that act like menu keys: Start, Y, Back/Select. */
+  private static readonly PAD_ACTIONS: readonly [number, string][] = [[9, "Escape"], [3, "KeyC"], [8, "KeyR"]];
+  private padHeld = new Set<number>();
   constructor() {
+    // Menu buttons must also work while the race is paused, when sample() is idle.
+    const pollPad = () => {
+      const pad = navigator.getGamepads?.()[0];
+      for (const [button, code] of Input.PAD_ACTIONS) {
+        const pressed = !!pad?.buttons[button]?.pressed;
+        if (pressed && !this.padHeld.has(button)) this.onAction(code);
+        if (pressed) this.padHeld.add(button);
+        else this.padHeld.delete(button);
+      }
+      requestAnimationFrame(pollPad);
+    };
+    if (typeof navigator.getGamepads === "function") requestAnimationFrame(pollPad);
     window.addEventListener("keydown", (e) => {
       if ((e.target as HTMLElement).matches("input,select,textarea")) return;
       if (
@@ -64,8 +79,10 @@ export class Input {
     const pad = navigator.getGamepads?.()[0];
     if (pad) {
       if (Math.abs(pad.axes[0]) > 0.12) steer = steeringFromAnalog(pad.axes[0]);
-      tuck ||= !!pad.buttons[7]?.pressed;
-      brake ||= !!pad.buttons[6]?.pressed;
+      else if (pad.buttons[14]?.pressed || pad.buttons[15]?.pressed)
+        steer = steeringFromDirections(!!pad.buttons[14]?.pressed, !!pad.buttons[15]?.pressed);
+      tuck ||= !!pad.buttons[7]?.pressed || !!pad.buttons[12]?.pressed;
+      brake ||= !!pad.buttons[6]?.pressed || !!pad.buttons[13]?.pressed;
       jump ||= !!pad.buttons[0]?.pressed;
     }
     const touchSteer = steeringFromDirections(this.touches.left.size > 0, this.touches.right.size > 0);

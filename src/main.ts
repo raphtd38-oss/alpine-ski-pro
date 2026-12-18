@@ -35,6 +35,7 @@ import { AthleteInspection, inspectionCamera } from "./render/athlete-inspection
 import { AthleteAudit } from "./render/athlete-audit";
 import { createRenderer } from "./render/engine";
 import { LAYERID_SKYBOX, Vec3 } from "playcanvas";
+import { LiveGap } from "./game/live-gap";
 import { UI, type Settings } from "./ui/ui";
 import type { Frame, Controls, CrashCause, Discipline } from "./game/types";
 
@@ -155,8 +156,10 @@ async function boot(discipline: Discipline = "SG") {
     ui.updateCourse();
     audio.setEnabled(settings.sound);
   };
+  const liveGap = new LiveGap();
   function start(training = false, skipFilm = false) {
     wasPlanting = false;
+    liveGap.reset(progress.data.ghosts[settings.course]?.frames ?? []);
     pilotAssist.reset();
     runAssist = normalizeAssistLevel(settings.assist);
     state = initialState();
@@ -469,6 +472,9 @@ async function boot(discipline: Discipline = "SG") {
       ui.resetSplit();
     }
     ui.setGauges(state.z / race.course.length, Math.hypot(state.vx, state.vz) * 3.6);
+    ui.setLiveGap(
+      !replaying && race.phase === "racing" && !state.crashCause ? liveGap.gap(state.z, race.time) : undefined,
+    );
   };
   const anatomy = new URLSearchParams(location.search).has("anatomie") ? new AthleteInspection() : null;
   /** DEV: the race-line driver steers instead of the player (anatomical audit). */

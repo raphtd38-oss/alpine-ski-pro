@@ -98,6 +98,7 @@ export class UI {
         <div class="tv-head"><span class="tv-bib" id="hud-bib">${PLAYER_BIB}</span><span class="tv-name" id="hud-name">ATHLÈTE</span><span class="tv-disc" id="hud-disc">SG</span></div>
         <strong id="time">00:00.00</strong>
         <div class="tv-split"><span id="split">À vous de tracer la ligne</span><b id="split-delta"></b></div>
+        <div class="tv-live" id="live-gap-row" hidden><span>RECORD PERSO</span><b id="live-gap"></b></div>
       </div>
       <div class="race-brand"><span class="bug-live"><i></i>EN COURSE</span><span class="bug-logo">ALPINE <b>SKI PRO</b></span><small id="hud-course">CORTINA · OLYMPIA DELLE TOFANE · SG</small></div>
       <div class="race-actions"><button id="change-camera" class="icon-button" aria-label="Changer de caméra" title="Changer de caméra (C)">${cameraIcon}</button><button id="pause" class="icon-button" aria-label="Pause" title="Pause (Échap)"><span class="pause-bars"></span></button></div>
@@ -247,6 +248,19 @@ export class UI {
       this.splitTimer = window.setTimeout(() => timing.classList.remove("split-flash"), 5000);
     }
   }
+  /** Running gap to the personal-best ghost at the same station. */
+  setLiveGap(gap: number | undefined) {
+    const row = this.el.querySelector<HTMLElement>("#live-gap-row")!;
+    const shown = gap !== undefined && Number.isFinite(gap);
+    if (row.hidden === shown) row.hidden = !shown;
+    if (!shown) return;
+    const value = this.el.querySelector<HTMLElement>("#live-gap")!;
+    const text = signed(Math.round(gap * 100) / 100);
+    if (value.textContent !== text) {
+      value.textContent = text;
+      value.className = gap <= 0 ? "ahead" : "behind";
+    }
+  }
   resetSplit() {
     this.shownSplit = -1;
     const delta = this.el.querySelector<HTMLElement>("#split-delta");
@@ -263,6 +277,7 @@ export class UI {
     this.el.querySelector<HTMLElement>("#header")!.hidden = on;
     this.el.classList.toggle("in-race", on);
     this.resetSplit();
+    this.setLiveGap(undefined);
     this.lastStatus = "";
     this.setStatus("EN PISTE");
     // Controls stay on screen for the first seconds of each run, like a tutorial strip.

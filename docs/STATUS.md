@@ -1,3 +1,7 @@
+## Interface V6 · 18 décembre 2026
+
+Refonte complète des menus et du HUD de course, inspirée de l’habillage TV des courses de Coupe du monde et des jeux de sport (sans marque réelle) : bloc chrono avec dossard, intermédiaires et écarts colorés, écart en direct au record personnel (fantôme), cadran de vitesse, compteur de portes, rail de progression vertical, statut affiché seulement en cas d’anomalie, aide clavier temporaire. Lobby, écran d’épreuve, pause et tableau d’arrivée partagent un même langage visuel ; navigation clavier dans le lobby ; boutons de manette Start/Y/Back et croix directionnelle. Tests unitaires : 366 réussis, 5 échecs déjà présents sur `main` (parcours mesurés SL/GS, saut de Wengen). [Détails, sélecteurs conservés et limites](INTERFACE_V6.md).
+
 ## Jalon 1 · stabilisation du 12 décembre 2026
 
 Cinq causes corrigées dans le code :

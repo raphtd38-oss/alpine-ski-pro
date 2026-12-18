@@ -128,8 +128,8 @@ kbd {
 /* ---------- Race HUD ---------- */
 #hud { position: absolute; inset: 0; }
 #hud::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 190px; pointer-events: none; background: linear-gradient(transparent, rgba(4, 11, 18, 0.5)); z-index: -1; }
-.race-top { position: absolute; top: 22px; left: 24px; right: 24px; display: flex; align-items: flex-start; gap: 14px; }
-.timing { width: 252px; color: var(--ice); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); font-variant-numeric: tabular-nums; }
+.race-top { position: absolute; top: 22px; left: 24px; right: 24px; display: flex; align-items: flex-start; justify-content: flex-end; gap: 14px; }
+.timing { margin-right: auto; width: 252px; color: var(--ice); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); font-variant-numeric: tabular-nums; }
 .tv-head { display: flex; align-items: stretch; height: 30px; background: var(--ink); font: 700 14px/30px var(--display); letter-spacing: 0.06em; }
 .tv-bib { min-width: 38px; text-align: center; color: var(--accent-ink); background: var(--ice); font-size: 17px; }
 .tv-name { flex: 1; padding: 0 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -142,8 +142,12 @@ kbd {
 .tv-split b.ahead { background: var(--good); color: #032112; }
 .tv-split b.behind { background: var(--bad); color: #2a0207; }
 .timing.split-flash .tv-split { animation: split-in 0.45s ease both; }
+.tv-live { display: flex; justify-content: space-between; align-items: center; min-height: 22px; padding: 0 10px; background: rgba(8, 19, 29, 0.78); border-top: 1px solid var(--line); font: 700 11px/22px var(--display); letter-spacing: 0.14em; color: var(--muted); }
+.tv-live b { font-size: 14px; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.tv-live b.ahead { color: var(--good); }
+.tv-live b.behind { color: var(--bad); }
 .timing.split-flash .tv-split #split { color: var(--ice); }
-.race-brand { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-align: right; padding-top: 2px; }
+.race-brand { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-align: right; padding-top: 2px; }
 .bug-live { display: inline-flex; align-items: center; gap: 7px; padding: 4px 9px; background: var(--ink-a); font: 700 11px/1 var(--display); letter-spacing: 0.16em; }
 .bug-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: blink 1.4s ease-in-out infinite; }
 .bug-logo { font: 700 16px/1 var(--display); letter-spacing: 0.1em; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
@@ -433,6 +437,8 @@ em.behind { color: var(--bad); }
   .timing > strong { font-size: 26px; padding: 2px 8px 1px; }
   .tv-split { min-height: 20px; font-size: 10px; line-height: 20px; }
   .tv-split b { font-size: 11px; padding: 0 6px; }
+  .tv-live { min-height: 18px; line-height: 18px; font-size: 9px; }
+  .tv-live b { font-size: 11px; }
   .race-actions .icon-button { width: 38px; height: 38px; }
   #toast { top: max(10px, env(safe-area-inset-top)); bottom: auto; max-width: min(300px, 36vw); padding: 6px 10px; font-size: 12px; }
   #hud.in-replay ~ #toast { top: 58px; }

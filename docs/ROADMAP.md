@@ -1,3 +1,10 @@
+## Interface V6 — suites possibles (18 décembre 2026)
+
+- Essai joueur réel du nouveau HUD et des menus ; ajuster tailles et contrastes sur GPU réel et écran 1080p/1440p.
+- Vérifier la manette sur un contrôleur physique (Start/Y/Back, croix) et ajouter la navigation des menus à la manette.
+- Visuel de fond du lobby tiré d’un rendu réel du moteur lorsque la qualité graphique le permet.
+- Carrière : calendrier de saison et points, sans concurrents fictifs présentés comme réels.
+
 ## Jalon 1 · Stabiliser (CLAUDE.md)
 
 - [x] État mesuré des tests unitaires, de la compilation et des tests navigateur ; causes profondes documentées. [Stabilisation](STABILISATION_JALON1.md)
