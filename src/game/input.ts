@@ -37,7 +37,14 @@ export class Input {
     };
     if (typeof navigator.getGamepads === "function") requestAnimationFrame(pollPad);
     window.addEventListener("keydown", (e) => {
-      if ((e.target as HTMLElement).matches("input,select,textarea")) return;
+      const target = e.target as HTMLElement;
+      if (target.matches("select,textarea,input:not([type=checkbox])")) return;
+      // A focused checkbox (pause menu, settings) keeps Space for itself but
+      // must not swallow Escape: the player can still resume the race.
+      if (target.matches("input[type=checkbox]")) {
+        if (e.code === "Escape" && !e.repeat) this.onAction(e.code);
+        return;
+      }
       if (
         ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(
           e.code,

@@ -157,9 +157,13 @@ async function boot(discipline: Discipline = "SG") {
     audio.setEnabled(settings.sound);
   };
   const liveGap = new LiveGap();
+  /** Personal-best splits as they stood at the start: a record set by this
+   * run must not become its own reference at the finish or in its replay. */
+  let referenceSplits: number[] | undefined;
   function start(training = false, skipFilm = false) {
     wasPlanting = false;
     liveGap.reset(progress.data.ghosts[settings.course]?.frames ?? []);
+    referenceSplits = progress.data.records[settings.course]?.[0]?.splits;
     pilotAssist.reset();
     runAssist = normalizeAssistLevel(settings.assist);
     state = initialState();
@@ -466,7 +470,7 @@ async function boot(discipline: Discipline = "SG") {
     const splitCount = replaying ? race.splits.filter(t => t <= replayTime).length : race.splits.length;
     if (splitCount) {
       const index = splitCount - 1;
-      ui.setSplit(index, race.splits[index], progress.data.records[settings.course]?.[0]?.splits[index]);
+      ui.setSplit(index, race.splits[index], referenceSplits?.[index]);
     } else if (replaying) {
       ui.text("split", "REPLAY");
       ui.resetSplit();

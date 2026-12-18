@@ -149,6 +149,8 @@
 }
 @media (max-width: 560px) {
   .asp-profile .asp-who { display: none; }
+  .asp-heading > span { display: none; }
+  .asp-card-tag { display: none; }
   .asp-card { min-height: 230px; padding: 12px 12px 0; }
   .asp-card-best { margin: 10px -12px 0; padding: 8px 12px; }
   .asp-card-stats span:last-child { display: none; }
