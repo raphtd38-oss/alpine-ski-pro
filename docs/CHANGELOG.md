@@ -1,3 +1,12 @@
+## Interface V6 — 18 décembre 2026
+
+- HUD de course façon retransmission TV : chrono avec dossard et nom, intermédiaires avec écart vert/rouge, écart en direct au record personnel, cadran de vitesse, compteur de portes et porte suivante, rail de progression avec une graduation par porte, distance restante.
+- Statut (déséquilibre, DSQ, DNF, replay) visible seulement en cas d’anomalie ; aide clavier effacée après 9 s ; télémétrie et FPS seulement avec l’option Télémétrie.
+- Lobby refait : menu principal vertical, cartes d’épreuve avec record local, barre de sélection, profil joueur, navigation clavier (← →, 1–4, Entrée, T, Échap).
+- Écran d’épreuve, pause ancrée à gauche, tableau d’arrivée (rang personnel, écarts aux intermédiaires, meilleurs temps), écran de chargement avec conseils.
+- Manette : croix directionnelle, Start (pause), Y (caméra), Back (recommencer).
+- [Documentation](INTERFACE_V6.md).
+
 ## V1.18 — 20 novembre 2026
 
 - Roche photographique CC0 Rock Face 03 : albédo, normale OpenGL et ARM sur les trois familles de falaises ; provenance, tailles et empreintes contrôlées.
