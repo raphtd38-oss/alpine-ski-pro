@@ -1,3 +1,11 @@
+## Posture de slalomeur — 19 décembre 2026
+
+- SL seulement, rendu seulement : la posture dessinée (`posture.ts`) et les bras (`render/athlete.ts`) changent ; physique, commandes, chronos et autres disciplines inchangés (écart 0 sur les images enregistrées).
+- Jambe d'appui dessinée depuis l'inclinaison (carres + charge) : fléchie au changement de carre, jamais verrouillée (≥ 22°). Bassin 0,31–0,70 m au lieu de 0,35–0,83 m sur l'enchaînement de référence.
+- Buste ≤ 45° hors schuss (76° auparavant entre les piquets) ; schuss dessiné seulement avec W/↑ sur skis presque à plat, garde de slalom revenue en 0,3 à 0,8 s dès que les carres prennent.
+- Garde de slalom sur les angles mécaniques des bras, sans geste déclenché par les portes. Trois tests ajoutés dans `tests/posture-forces.test.ts`.
+- [Documentation](SL_POSTURE.md).
+
 ## Géant : changements de carre et tracés techniques — 19 décembre 2026
 
 - Profil physique propre au géant (`edgeRate` 2, `edgeBrake` 10, `bankRate` 2, `bankLead` 1, `kneeFloor` 0,35, `retraction` 0,35, `startPush` 1,7). Le super-G et la descente restent neutres.

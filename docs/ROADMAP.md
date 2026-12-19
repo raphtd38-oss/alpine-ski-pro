@@ -1,3 +1,9 @@
+## Posture de slalomeur — suites possibles (19 décembre 2026)
+
+- Audit anatomique d'une descente SL complète : 382 dépassements sur main, 400 avec la nouvelle posture (jambes, rotations du tronc et de la hanche).
+- Orienter les bâtons vers l'arrière dans les virages très inclinés.
+- Essai par un joueur du SL avec la nouvelle posture.
+
 ## Géant : changements de carre — suites possibles (19 décembre 2026)
 
 - Faire freiner le pilote de ligne de course avant les passages raides (chute à la porte 15 en course libre).
