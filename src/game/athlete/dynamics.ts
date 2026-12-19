@@ -259,7 +259,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   if (input.jump && !s.jumpHeld && !oldAir && oldSpeed>3 && m.extension<=0) m.extension=.18;
   s.jumpHeld=input.jump;
   const steps=Math.max(1,Math.ceil(dt*360-1e-8)), h=dt/steps;
-  let sideForce=0, slip=0, maxShock=0, impactSpeed=0;
+  let sideForce=0, slip=0, maxShock=0, impactSpeed=0, snowForward=0, snowUp=0;
   for(let n=0;n<steps;n++) {
     // The trunk supplies balance and modifies drag through its actual flexion.
     const speedBank=Math.min(.78,.08+oldSpeed*oldSpeed/540);
@@ -270,7 +270,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       clamp(-m.speedChange*.37,-8,8),h);
     drive(m.counter,JOINT.counter,-.48*m.bank.angle,clamp(-s.yawRate*2,-8,8),h);
     let fx=0,fz=0,bodySupport=0,stanceYawMoment=0;
-    sideForce=0; slip=0;
+    sideForce=0; slip=0; snowForward=0; snowUp=0;
     const separation=angleDiff(m.skis[0].yaw,m.skis[1].yaw);
     const relativeRate=m.skis[0].yawRate-m.skis[1].yawRate;
     // Equal/opposite hip internal-rotation torques. The upper body carries
@@ -507,6 +507,8 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         const contactFz=nz*normal+lz*shear+tz*invT*longitudinal;
         fx+=contactFx; fz+=contactFz; vertical+=contactFy;
         sideForce+=shear; support+=normal;
+        // Bookkeeping for the drawn posture only (sagittal snow reaction).
+        snowForward+=contactFx*Math.sin(s.heading)+contactFz*Math.cos(s.heading); snowUp+=contactFy;
         pitchMoment+=fore*contactFy-(py-ski.y)*(sx*contactFx+sz*contactFz);
         // Project r × F onto the local snow normal. On a crossfall the
         // supporting normal does not steer a resting ski around this axis.
@@ -636,6 +638,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   s.distance+=Math.hypot(s.x-startX,s.z-startZ);
   // The posture is drawn from these forces; it does not act back on them.
   const pose=updatePose(m.pose??=poseState(),{dt,lateral:sideForce,loads:[left.load,right.load],steer,
+    forward:snowForward,up:snowUp,cuffs:[left.cuff.angle,right.cuff.angle],
     edges:[s.edgeLeft,s.edgeRight],
     knees:[left.knee,right.knee],trunk:m.trunk.angle,compact:clamp((m.trunk.angle-.39)/.70,0,1),
     boots:m.skis.map((k,i)=>({side:stanceSign(i),heave:k.y-ground,roll:k.roll.angle,pitch:k.pitch,yaw:angleDiff(k.yaw,s.heading)})) as [Boot,Boot]});

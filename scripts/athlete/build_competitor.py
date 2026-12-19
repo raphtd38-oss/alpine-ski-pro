@@ -9,7 +9,7 @@ import re
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from glb_writer import Glb, Surface, Hardware
-from race_hardware import headgear, boot_and_binding, poles
+from race_hardware import headgear, boot_and_binding, poles, shin_guards, pole_guards
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT/"artwork/athlete/HM08-race-sources.zip"
@@ -203,6 +203,8 @@ def build():
     head_ids=sorted({vid for vid,_ in (c for f in faces["body"] for c in f)})
     head_skin=v[head_ids]; head_skin=head_skin[head_skin[:,1]>1.50]-positions["head"]
     headgear(g,nodes["head"],positions["head"],positions["eye.L"],mats,head_skin)
+    tight_ids=sorted({vid for f in faces["helper-tights"] for vid,_ in f})
+    shin_guards(g,nodes,positions,v[tight_ids],mats)
     for side in (-1,1):
         suffix="minus" if side<0 else "plus"
         mount=g.node("Ski mount "+suffix,top)

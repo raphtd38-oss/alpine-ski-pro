@@ -1,3 +1,9 @@
+## Postures de course — suites possibles (19 décembre 2026)
+
+- Main intérieure vers la neige en GS, bâtons tenus droits pour le croisement en SL.
+- Inclinaison de tige propre à chaque discipline et réglable dans l'atelier.
+- Aire d'arrivée de Cortina (dernier point de « Réalisme 3D »).
+
 ## Atelier matériel — suites possibles (19 décembre 2026)
 
 - Mesurer l’assistance au pilotage sur le ski réglé plutôt que sur le ski de série.

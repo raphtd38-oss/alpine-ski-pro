@@ -226,4 +226,62 @@ def poles(g,parent,side,materials):
     p.tube(rubber,[(0.,.042,.016),(side*.038,.02,.012),(side*.047,-.060,-.010),
                     (side*.018,-.064,-.015),(0.,.022,-.015)],.003)
     p.finish()
+    pole_guards(g,p.node,side,materials)
 
+
+
+def shin_guards(g, nodes, positions, tights, materials):
+    """Slalom shin guards: moulded shells over the front of each shin, fitted
+    7 mm proud of the suit in the bind pose; shown only in slalom."""
+    shell, rubber = materials["shell"], materials["rubber"]
+    for side in ("L", "R"):
+        knee, ankle = positions["lowerleg01."+side], positions["foot."+side]
+        axis = (knee-ankle)/np.linalg.norm(knee-ankle)
+        guard = Hardware(g, g.node("Slalom shin guard "+side, nodes["lowerleg01."+side]))
+        near = tights[np.linalg.norm(np.cross(tights-ankle, axis), axis=1) < .09]
+        near = near[((near-ankle)@axis > .10) & ((near-ankle)@axis < .47)]
+        lateral = np.cross(axis, (0, 0, 1)); lateral /= np.linalg.norm(lateral)
+        front = np.cross(lateral, axis)
+        if front[2] < 0: front = -front
+        rows = []
+        for h in np.linspace(.17, .42, 14):
+            centre = ankle + axis*h
+            row = []
+            for a in np.linspace(-1.25, 1.25, 25):
+                d = front*np.cos(a) + lateral*np.sin(a)
+                # Radius of the suit in this direction, then the shell beyond it.
+                cand = near[np.abs((near-ankle)@axis-h) < .02]
+                r = max([(q-centre)@d for q in cand if np.linalg.norm(np.cross(q-centre, d)) < .02] or [.05])
+                row.append(centre + d*(r+.007+.004*np.cos(a)))
+            rows.append([np.asarray(q)-knee for q in _clear(np.array(row), near, .007)])
+        surface = guard.surfaces[shell]
+        idx = [[surface.vertex(tuple(q), color=(.86, .87, .88) if abs(j-12) > 2 else (.12, .13, .15))
+                for j, q in enumerate(row)] for row in rows]
+        surface.grid(idx)
+        # Elastic straps behind the calf, top and bottom.
+        for k in (1, 12):
+            row = rows[k]
+            ends = [row[0], row[-1]]
+            back = (ankle + axis*np.linspace(.17, .42, 14)[k]) - knee - front*.075
+            guard.tube(rubber, [tuple(ends[0]), tuple(back+lateral*.02), tuple(back-lateral*.02), tuple(ends[1])], .004, (.08, .08, .09))
+        guard.finish()
+
+
+def pole_guards(g, parent, side, materials):
+    """Slalom pole guard: a curved shield over the knuckles, clipped to the
+    grip; shown only in slalom."""
+    name = "minus" if side < 0 else "plus"
+    guard = Hardware(g, g.node("Slalom pole guard "+name, parent))
+    surface = guard.surfaces[materials["shell"]]
+    rows = []
+    for t in np.linspace(0, 1, 12):
+        y = -.070 + .16*t
+        reach = .050 + .022*np.sin(pi*t)
+        row = []
+        for a in np.linspace(-1.0, 1.0, 15):
+            row.append(surface.vertex((side*.006 + reach*np.sin(a)*.9, y, .012 + reach*np.cos(a)),
+                                      color=(.62, .90, .18)))
+        rows.append(row)
+    surface.grid(rows)
+    guard.tube(materials["metal"], [(0, -.072, .004), (side*.004, -.072, .040), (side*.006, -.070, .060)], .004, (.2, .22, .24))
+    guard.finish()
