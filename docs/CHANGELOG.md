@@ -1,3 +1,11 @@
+## Slalom : tibia dans la chaussure — 19 décembre 2026
+
+- Le bassin est dessiné avec l'inclinaison de la neige sous les chaussures : la réaction et les carres se mesurent depuis la neige, pas depuis la verticale. La physique ne change pas.
+- Le genou pivote pour garder le tibia dans le plan de la chaussure. Ce pivot reste borné par les amplitudes de la hanche et par le dégagement entre les jambes et entre la cuisse et les mains.
+- Décalage médian du tibia au collier en virages SL enchaînés : 4,6 cm avant, 1,6 cm après ; à la réception : 1,9 cm avant, moins de 0,1 cm après. L'audit du Super-G reste à 0 violation.
+- Nouveau test en mouvement `boot-fit-motion` : virages enchaînés, virage à droite, réception.
+- [Documentation](RACCORD_CHAUSSURE_SL.md).
+
 ## Posture de slalomeur — 19 décembre 2026
 
 - SL seulement, rendu seulement : la posture dessinée (`posture.ts`) et les bras (`render/athlete.ts`) changent ; physique, commandes, chronos et autres disciplines inchangés (écart 0 sur les images enregistrées).

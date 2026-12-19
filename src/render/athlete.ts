@@ -9,6 +9,9 @@ import { RaceSki } from "./race-ski";
 import { ANATOMICAL_RANGES, SEGMENT_RADIUS, hipAngles, segmentDistance, type AthleteAudit } from "./athlete-audit";
 /** Wrist to the middle of the grip (m). */
 const HAND_LENGTH=.09;
+/** Centre of the cuff mouth in the cuff frame: top of the shell above its
+ * pivot, and ahead of it (scripts/athlete/race_hardware.py). */
+const CUFF_MOUTH=new pc.Vec3(0,.15,.025);
 
 const V=pc.Vec3,Q=pc.Quat;
 type Track = Course<PhysicsDiscipline>;
@@ -22,16 +25,34 @@ function align(joint:pc.GraphNode,end:pc.GraphNode,wanted:pc.Vec3) {
 /** Deepest knee flexion drawn: within the 135° of the audit (AAOS). */
 const KNEE_MAX=134.5*RAD;
 function solveLeg(hip:pc.GraphNode,knee:pc.GraphNode,ankle:pc.GraphNode,target:pc.Vec3,
-  forward:pc.Vec3,a:number,b:number) {
+  forward:pc.Vec3,a:number,b:number,plane?:pc.Vec3,share=1) {
   const origin=hip.getPosition().clone();
   const line=diff(target,origin);
   const folded=Math.sqrt(a*a+b*b+2*a*b*Math.cos(KNEE_MAX));
   const distance=clamp(line.length(),Math.max(Math.abs(a-b)+.0001,folded),a+b-.0001);
   line.normalize();
-  const pole=forward.clone().sub(line.clone().mulScalar(line.dot(forward))).normalize();
+  let pole=forward.clone().sub(line.clone().mulScalar(line.dot(forward))).normalize();
   const along=(a*a-b*b+distance*distance)/(2*distance);
   const reach=origin.clone().add(line.clone().mulScalar(distance));
-  const k=origin.clone().add(line.mulScalar(along)).add(pole.mulScalar(Math.sqrt(Math.max(0,a*a-along*along))));
+  const h=Math.sqrt(Math.max(0,a*a-along*along));
+  if(plane&&share>0) {
+    // The shin stays in the sagittal plane of its boot (normal `plane`
+    // through the ankle), as the cuff holds it and as posture.ts assumes:
+    // the knee swivels about the hip–ankle line into that plane, on its
+    // anterior side, or as close to it as the leg reaches; `share` of that.
+    const across=new V().cross(line,pole);
+    const u=pole.dot(plane)*h,v=across.dot(plane)*h,r=Math.hypot(u,v);
+    if(r>1e-9) {
+      const centre=diff(origin.clone().add(line.clone().mulScalar(along)),reach).dot(plane);
+      const psi=Math.atan2(v,u),open=Math.acos(clamp(-centre/r,-1,1));
+      const bendOf=(phi:number)=>pole.clone().mulScalar(Math.cos(phi)).add(across.clone().mulScalar(Math.sin(phi)));
+      const front=Math.sign(new V().cross(diff(origin,reach),forward).dot(plane));
+      const ahead=(phi:number)=>front*new V().cross(diff(origin,reach),bendOf(phi)).dot(plane);
+      const [p1,p2]=[psi+open,psi-open].map(x=>Math.atan2(Math.sin(x),Math.cos(x)));
+      pole=bendOf(share*(ahead(p1)>=ahead(p2)?p1:p2));
+    }
+  }
+  const k=origin.clone().add(line.mulScalar(along)).add(pole.mulScalar(h));
   align(hip,knee,k);align(knee,ankle,reach);
   return Math.acos(clamp((distance*distance-a*a-b*b)/(2*a*b),-1,1));
 }
@@ -92,6 +113,7 @@ export class Athlete {
   private kneeAngles=[0,0];
   private cuffAngles=[0,0];
   private ankleErrors=[0,0];
+  private shinInCuff=[[0,0,0],[0,0,0]];
   private lengths:number[][]=[];
   private lengthError=0;
   constructor(public app:pc.Application,asset:pc.Asset,public equipment:RaceEquipment,ghost=false,bib=27) {
@@ -214,6 +236,7 @@ export class Athlete {
     return {tuck:this.visualTuck,poleGripError:[...this.poleGripError],leftKneeFlexionDeg:this.kneeAngles[1]/RAD,rightKneeFlexionDeg:this.kneeAngles[0]/RAD,
       cuffFlexDeg:[this.cuffAngles[1]/RAD,this.cuffAngles[0]/RAD],segmentErrorM:this.lengthError,
       leftAnkleTargetErrorM:this.ankleErrors[1],rightAnkleTargetErrorM:this.ankleErrors[0],
+      shinInCuff:[1,0].map(i=>{const [pivotM,acrossM,alongM]=this.shinInCuff[i];return {pivotM,acrossM,alongM};}),
       femurM:this.lengths[0][0],tibiaM:this.lengths[0][1]};
   }
   resetCompetitionPose() {this.lengthError=0;}
@@ -341,7 +364,36 @@ export class Athlete {
       hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
       const front=mount.getRotation().transformVector(new V(side*.11,.05,1));
       const [a,b]=this.lengths[i];
-      let flex=solveLeg(hip,knee,foot,target,front,a,b);
+      const plane=resting?undefined:mount.getWorldTransform().getX(new V()).normalize();
+      let flex=solveLeg(hip,knee,foot,target,front,a,b,plane);
+      // The hip keeps its anatomical ranges (AAOS) and the thigh stays clear of
+      // the other leg and of the hands: where the knee in the boot plane would break either, it
+      // swivels only part of the way, never to a worse margin (degrees, cm)
+      // than the unswivelled bend.
+      if(plane) {
+        const o=suffix==="R"?"L":"R",hp=hip.getPosition().clone(),other=this.bones["upperleg01."+o].getPosition().clone();
+        const ok=this.bones["lowerleg01."+o].getPosition().clone(),of=this.bones["foot."+o].getPosition().clone();
+        const heading=new V();this.root.getWorldTransform().getZ(heading);
+        // The hands as last drawn: the arms are posed after the legs.
+        const hands=["R","L"].map(s=>[this.bones["wrist."+s].getPosition().clone(),this.bones["finger3-2."+s].getPosition().clone()]);
+        const rg=ANATOMICAL_RANGES,R=SEGMENT_RADIUS,within=(v:number,[lo,hi]:readonly [number,number])=>Math.min(v-lo,hi-v);
+        const margin=()=>{
+          const kp=knee.getPosition(),fp=foot.getPosition();
+          const h=suffix==="L"?hipAngles(hp,other,"L",kp,fp,heading):hipAngles(other,hp,"R",kp,fp,heading);
+          const legs=Math.min(segmentDistance(hp,kp,other,ok)-2*R.thigh,segmentDistance(kp,fp,ok,of)-2*R.shank,
+            segmentDistance(hp,kp,ok,of)-R.thigh-R.shank,segmentDistance(kp,fp,other,ok)-R.thigh-R.shank,
+            ...hands.map(([w,f])=>segmentDistance(hp,kp,w,f)-R.thigh-R.hand));
+          return Math.min(within(h.flexion,rg.hipFlexion),within(h.abduction,rg.hipAbduction),within(h.rotation,rg.hipRotation),100*legs+.7);
+        };
+        const swivel=(share:number)=>{hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
+          return solveLeg(hip,knee,foot,target,front,a,b,plane,share);};
+        if(margin()<1) {
+          swivel(0);const floor=Math.min(1,margin());
+          let lo=0,hi=1;
+          for(let k=0;k<7;k++){const mid=.5*(lo+hi);swivel(mid);if(margin()>=floor)lo=mid;else hi=mid;}
+          flex=swivel(lo);
+        }
+      }
       // Lying on the snow, the knee swings about the hip–ankle line to the
       // bend nearest the natural forward one that keeps thigh and shank on
       // the surface and the hip within its abduction range (AAOS).
@@ -394,6 +446,12 @@ export class Athlete {
       patella.setLocalEulerAngles(-flex*.46/RAD,0,0);
       cuff.setLocalEulerAngles(leg.cuff/RAD,0,0);
       this.kneeAngles[i]=flex;this.cuffAngles[i]=leg.cuff;this.ankleErrors[i]=target.distance(foot.getPosition());
+      // The drawn ankle and tibia in the cuff frame: distance of the ankle from
+      // the cuff pivot, then the shortest offset from the cuff mouth centre to
+      // the tibia, across the boot and along it.
+      const inCuff=cuff.getWorldTransform().clone().invert();
+      const ankleIn=inCuff.transformPoint(foot.getPosition()),mouth=nearest(CUFF_MOUTH,ankleIn,inCuff.transformPoint(knee.getPosition())).sub(CUFF_MOUTH);
+      this.shinInCuff[i]=[ankleIn.length(),mouth.x,mouth.z];
       this.lengthError=Math.max(this.lengthError,Math.abs(a-hip.getPosition().distance(knee.getPosition())),
         Math.abs(b-knee.getPosition().distance(foot.getPosition())));
     }

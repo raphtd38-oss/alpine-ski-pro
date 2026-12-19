@@ -199,6 +199,8 @@ export interface PoseState {
   incline: number; rate: number;
   /** Low-passed lateral and normal snow forces (N) and outer load share. */
   lateral: number; support: number; share: number;
+  /** Lean of the snow under the boots from the vertical (rad, toward +x). */
+  tilt?: number;
   /** Pelvis origin (m) and its velocity (m/s), lateral and vertical. */
   shift?: number; shiftRate: number; root?: number; rootRate: number;
   pose?: Pose;
@@ -271,7 +273,12 @@ export function updatePose(st: PoseState, input: PoseInput): Pose {
   [st.incline, st.rate] = follow(st.incline, st.rate, target, grounded ? T.inclineRate : .5 * T.inclineRate, p.dt);
   st.incline = clamp(st.incline, -MAX_INCLINE, MAX_INCLINE);
   if (input.discipline === "SL") p = slalomStance(st, input);
-  const goal = solvePose(st.incline, st.share, p, st.flex);
+  // The reaction and the edges are angles from the snow normal, the body is
+  // drawn from the vertical of the heading frame: across a slope the snow
+  // under the boots leans by the boot roll less its edge. Held in the air.
+  const tilt = st.share * (p.boots[0].roll - p.edges[0]) + (1 - st.share) * (p.boots[1].roll - p.edges[1]);
+  if (grounded || st.tilt === undefined) st.tilt = (st.tilt ?? tilt) + (tilt - (st.tilt ?? tilt)) * a;
+  const goal = { ...solvePose(st.incline + st.tilt, st.share, p, st.flex), incline: st.incline };
   // The pelvis moves as a body of finite mass toward the balanced posture,
   // then each leg is kept within its length so the boot stays on its ski.
   const rootGoal = goal.hip - .01;
