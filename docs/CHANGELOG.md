@@ -1,3 +1,11 @@
+## Slalom : tibia dans la chaussure — 19 décembre 2026
+
+- Le bassin est dessiné avec l'inclinaison de la neige sous les chaussures : la réaction et les carres se mesurent depuis la neige, pas depuis la verticale. La physique ne change pas.
+- Le genou pivote pour garder le tibia dans le plan de la chaussure. Ce pivot reste borné par les amplitudes de la hanche et par le dégagement entre les jambes et entre la cuisse et les mains.
+- Décalage médian du tibia au collier en virage SL : 4,4 cm avant, 1,4 cm après. L'audit du Super-G reste à 0 violation.
+- Nouveau test en mouvement `boot-fit-motion` : virages enchaînés, virage à droite, réception.
+- [Documentation](RACCORD_CHAUSSURE_SL.md).
+
 ## Géant : changements de carre et tracés techniques — 19 décembre 2026
 
 - Profil physique propre au géant (`edgeRate` 2, `edgeBrake` 10, `bankRate` 2, `bankLead` 1, `kneeFloor` 0,35, `retraction` 0,35, `startPush` 1,7). Le super-G et la descente restent neutres.

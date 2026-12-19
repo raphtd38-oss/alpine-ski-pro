@@ -995,6 +995,20 @@ async function boot(discipline: Discipline = "SG") {
         /** DEV ONLY: joint positions of the drawn rig in the skier frame
          * (x right of the heading, y up from the snow under the skier, z ahead). */
         dumpRig: () => renderer.athlete.dump(race.course),
+        /** DEV ONLY: step the real solver and draw the athlete at every tick;
+         * how each drawn shin sits in its boot (left, right). */
+        traceBootFit: (ticks: number, control: Controls) => {
+          const out: { edge: number; height: number; landingShock: number; segmentErrorM: number;
+            ankleM: number[]; shinInCuff: { pivotM: number; acrossM: number; alongM: number }[] }[] = [];
+          for (let i = 0; i < ticks; i++) {
+            fixed(FIXED_DT, control);
+            renderer.athlete.update(snapshot(race.time), race.course, FIXED_DT);
+            const d = renderer.athlete.getCompetitionDiagnostics();
+            out.push({ edge: state.edge, height: state.height, landingShock: state.landingShock, segmentErrorM: d.segmentErrorM,
+              ankleM: [d.leftAnkleTargetErrorM, d.rightAnkleTargetErrorM], shinInCuff: d.shinInCuff });
+          }
+          return out;
+        },
       },
     });
   }
