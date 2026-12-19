@@ -26,8 +26,8 @@ import { biarcLine, nearestSample, RACING_LINE_STEP_M } from "./racing-line";
  *    across the local fall line), slalom vertical gates down the fall line,
  *    speed gates facing the racer between the approach and the fall line.
  *
- * Lateral offsets are bounded by World Cup turn loads (aMaxG at the expected
- * racing speed), NOT by what the simulated skier can currently hold. Exact
+ * Lateral offsets are bounded by turn loads (aMaxG at the expected
+ * racing speed; see measured-gate-sets.ts for each set's bound). Exact
  * 2026 gate positions are not public: these are placed by this method. */
 export type TurnClass = "short" | "medium" | "long";
 export type ComboKind = "hairpin" | "vertical" | "delay" | "glide";
@@ -63,8 +63,12 @@ export interface SetterSpec {
   sectionGates: [number, number];
   /** Expected racing speed in turns (m/s), a cap on the glide speed. */
   turnSpeedMS: number;
-  /** World Cup lateral load bound at the apex, in g. */
+  /** Lateral load bound at the apex, in g. */
   aMaxG: number;
+  /** 0..1: share of the side slope's pull (g times the side grade) taken
+   * from aMaxG before the turn radius is set. 0 (default) ignores the side
+   * slope, as the speed-event sets are tuned. */
+  deversLoad?: number;
   /** Shortest carved radius of the discipline's FIS skis (sidecut radius,
    * ICR/FIS equipment rules, times cos 65° of edge angle), metres. */
   minRadiusM: number;
@@ -115,6 +119,17 @@ interface Sample {
   /** Change of pitch over +/-15 m: >0 the slope steepens (a lip, convex). */
   convex: number;
   v: number;
+}
+
+/** Shortest radius of the racer's line at a station: the skis' carved
+ * radius, or v^2 over the lateral load the course allows at the course's
+ * racing speed. On a side slope the turn towards the uphill side also has to
+ * hold the slope's pull downhill (g times the side grade), so the load left
+ * for the turn is smaller there. */
+function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers">) {
+  const v = clamp(p.v, .8 * S.turnSpeedMS, S.turnSpeedMS);
+  const side = (S.deversLoad ?? 0) * Math.abs(p.devers) / Math.sqrt(1 + p.devers * p.devers);
+  return Math.max(S.minRadiusM, v * v / (Math.max(.5, S.aMaxG - side) * G));
 }
 
 /** Terrain along the glide line, every metre of station. */
@@ -329,8 +344,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     // its heading within 55 degrees of the setter line. The line passes
     // outside the turning pole by the racer's clearance.
     const L = Math.max(4, ((slots[i + 1]?.s ?? slot.s + 10) - (slots[i - 1]?.s ?? slot.s - 10)) / 2);
-    const v = clamp(p.v, .8 * S.turnSpeedMS, S.turnSpeedMS);
-    const radius = Math.max(S.minRadiusM, v * v / (S.aMaxG * G));
+    const radius = turnRadius(S, p);
     const theta = Math.min(55 * Math.PI / 180, L / 2 >= radius ? Math.PI / 2 : Math.asin(L / 2 / radius));
     const clearance = S.discipline === "SL" ? SLALOM_POLE_CLEARANCE_M : SPEED_POLE_CLEARANCE_M;
     const budget = L / 2 * Math.tan(theta / 2) - clearance;
@@ -480,10 +494,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     const [lo, hi] = rule(gates[k], gates[k - 1], S);
     return shortGap(gates[k - 1], gates[k]) >= lo + .05 && tpGap(gates[k - 1], gates[k]) <= hi - .05;
   });
-  const required = (i: number) => {
-    const v = clamp(station[i].v, .8 * S.turnSpeedMS, S.turnSpeedMS);
-    return Math.max(S.minRadiusM, v * v / (S.aMaxG * G));
-  };
+  const required = (i: number) => turnRadius(S, station[i]);
   for (let pass = 0; pass < 60; pass++) {
     const snapshot = gates.map(g => ({ ...g }));
     const targets = measuredRacingTargets(snapshot, terrain.finishZ);

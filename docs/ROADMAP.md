@@ -1,3 +1,10 @@
+## Géant : changements de carre — suites possibles (19 décembre 2026)
+
+- Faire freiner le pilote de ligne de course avant les passages raides (chute à la porte 15 en course libre).
+- Améliorer le virage du ski de GS à basse vitesse (moins de 6 m/s).
+- SL : franchir les combinaisons (portes 26-28 et 42-44).
+- Essai par un joueur du GS d'Adelboden avec le nouveau tracé.
+
 ## Slalom : vitesse et nervosité — suites possibles (19 décembre 2026)
 
 - Essai par un joueur au clavier et à la manette : régler `TAP_START`, `BUILD_SECONDS`, la caméra et le flou.
@@ -32,6 +39,7 @@
 - [x] Contact ski-neige : plateforme orientée, accrochage de carre, flexion et lacet semi-implicites.
 - [x] Super-G : ligne de course, 5 profils à boutons, neige et collision sur la descente complète.
 - [ ] SL Planai (10 manches) et GS (3 manches) : appui actif de la jambe intérieure, équilibre en inclinaison et angulation. Ce travail revient aux jalons 3 et 4. Les tests restent inchangés.
+- [x] GS plafonné à 18 m/s : 53/53 portes, manche valide (19 décembre 2026, [GS_TRANSITIONS.md](GS_TRANSITIONS.md)). Restent : GS en course libre, SL à 7 et 8 m/s, saut de Wengen.
 - [ ] Vérifier en CI la suite LiDAR Veneto et `ultimate-realism`, qui ont besoin des actifs téléchargés en CI.
 
 ## Qualification du compétiteur partagé
