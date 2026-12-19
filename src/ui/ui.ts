@@ -4,6 +4,7 @@ import { formatTime } from "../game/race";
 import type { Progress } from "../game/storage";
 import type { Discipline, Quality, Weather, Result } from "../game/types";
 import { ASSIST_LEVELS, normalizeAssistLevel, assistLabel, type AssistLevel } from "../game/assist-level";
+import { GAME_PACES, normalizeGamePace, type GamePace } from "../game/game-pace";
 import rocketboxNotice from "../../docs/licenses/Rocketbox-MIT.txt?url&no-inline";
 import playcanvasNotice from "../../docs/licenses/PlayCanvas-MIT.txt?url&no-inline";
 import barlowNotice from "../../docs/licenses/Barlow-OFL.txt?url&no-inline";
@@ -45,6 +46,8 @@ export interface Settings {
   motionBlur?: boolean;
   suit: string;
   assist?: AssistLevel;
+  /** Race clock pace and calm feel (src/game/game-pace.ts); "calm" when absent. */
+  pace?: GamePace;
   /** Workshop setups per discipline (src/game/ski-setup.ts); stock ski when absent. */
   setups?: Partial<Record<Discipline, SkiSetup>>;
 }
@@ -321,23 +324,24 @@ export class UI {
     if (view === "settings") {
       this.panel(
         "Paramètres",
-        `<div class="settings-grid"><label>Qualité graphique<select id="quality">${(["low", "medium", "high", "ultra"] as Quality[]).map((q, i) => `<option value="${q}" ${q === this.settings.quality ? "selected" : ""}>${["Faible", "Moyenne", "Élevée", "Ultra"][i]}</option>`).join("")}</select></label><label>Conditions<select id="weather">${(["clear", "overcast", "snow"] as Weather[]).map((q) => `<option value="${q}" ${q === this.settings.weather ? "selected" : ""}>${WEATHER_LABEL[q]}</option>`).join("")}</select></label><label>Assistance au pilotage<select id="assist">${ASSIST_LEVELS.map((l) => `<option value="${l.id}" ${l.id === normalizeAssistLevel(this.settings.assist) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label></div><div class="toggles">${[
+        `<div class="settings-grid"><label>Qualité graphique<select id="quality">${(["low", "medium", "high", "ultra"] as Quality[]).map((q, i) => `<option value="${q}" ${q === this.settings.quality ? "selected" : ""}>${["Faible", "Moyenne", "Élevée", "Ultra"][i]}</option>`).join("")}</select></label><label>Conditions<select id="weather">${(["clear", "overcast", "snow"] as Weather[]).map((q) => `<option value="${q}" ${q === this.settings.weather ? "selected" : ""}>${WEATHER_LABEL[q]}</option>`).join("")}</select></label><label>Assistance au pilotage<select id="assist">${ASSIST_LEVELS.map((l) => `<option value="${l.id}" ${l.id === normalizeAssistLevel(this.settings.assist) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Rythme de jeu<select id="pace">${GAME_PACES.map((l) => `<option value="${l.id}" ${l.id === normalizeGamePace(this.settings.pace) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label></div><div class="toggles">${[
           ["sound", "Ambiance sonore"],
           ["ghost", "Fantôme du meilleur chrono"],
           ["edges", "Télémétrie (carres, FPS)"],
           ["autoPerformance", "Fluidité automatique"],
-          ["motionBlur", "Flou de vitesse en bordure"],
+          ["motionBlur", "Flou de vitesse en bordure (rythme Course)"],
         ]
           .map(
             ([id, name]) =>
               `<label>${name}<input type="checkbox" id="${id}" ${(id === "motionBlur" ? this.settings.motionBlur !== false : this.settings[id as "sound" | "ghost" | "edges" | "autoPerformance"]) ? "checked" : ""}></label>`,
           )
-          .join("")}</div><button id="apply" class="primary">APPLIQUER ${checkIcon}</button><details class="credits"><summary>Notes, sources et licences</summary><p class="footnote">Les courses assistées ne modifient pas les records en simulation. La fluidité automatique ajuste légèrement la résolution et les ombres uniquement si nécessaire. La brume réduit la visibilité et l’adhérence. Une course en cours recommence si le rendu est reconstruit. Musique, impacts et public créés avec <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>.</p><p class="footnote">Relief : <a href="https://idt2.regione.veneto.it/nuovo-dtm-derivato-da-dati-lidar/" target="_blank" rel="noopener">Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale</a> · <a href="https://www.swisstopo.admin.ch/fr/modele-altimetrique-swissalti3d" target="_blank" rel="noopener">swissALTI3D © swisstopo</a> (Adelboden, Wengen) · <a href="https://www.data.gv.at/katalog/dataset/dgm" target="_blank" rel="noopener">DGM Österreich © geoland.at, CC BY 4.0</a> (Schladming) · <a href="https://esa-worldcover.org" target="_blank" rel="noopener">ESA WorldCover 2021, CC BY 4.0</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>. Tracés et portes estimés, non officiels.</p><p class="footnote">Licences du jeu · <a href="${rocketboxNotice}" target="_blank" rel="noopener">Personnel de piste</a> · <a href="${playcanvasNotice}" target="_blank" rel="noopener">PlayCanvas</a> · <a href="${barlowNotice}" target="_blank" rel="noopener">Barlow</a> · <a href="${condensedNotice}" target="_blank" rel="noopener">Barlow Condensed</a></p></details>`,
+          .join("")}</div><button id="apply" class="primary">APPLIQUER ${checkIcon}</button><details class="credits"><summary>Notes, sources et licences</summary><p class="footnote">Les courses assistées ne modifient pas les records en simulation. La fluidité automatique ajuste légèrement la résolution et les ombres uniquement si nécessaire. Le rythme Calme ou Détente ralentit l’horloge de course sans changer la physique : vitesses et chronos restent ceux de la course. La brume réduit la visibilité et l’adhérence. Une course en cours recommence si le rendu est reconstruit. Musique, impacts et public créés avec <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>.</p><p class="footnote">Relief : <a href="https://idt2.regione.veneto.it/nuovo-dtm-derivato-da-dati-lidar/" target="_blank" rel="noopener">Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale</a> · <a href="https://www.swisstopo.admin.ch/fr/modele-altimetrique-swissalti3d" target="_blank" rel="noopener">swissALTI3D © swisstopo</a> (Adelboden, Wengen) · <a href="https://www.data.gv.at/katalog/dataset/dgm" target="_blank" rel="noopener">DGM Österreich © geoland.at, CC BY 4.0</a> (Schladming) · <a href="https://esa-worldcover.org" target="_blank" rel="noopener">ESA WorldCover 2021, CC BY 4.0</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>. Tracés et portes estimés, non officiels.</p><p class="footnote">Licences du jeu · <a href="${rocketboxNotice}" target="_blank" rel="noopener">Personnel de piste</a> · <a href="${playcanvasNotice}" target="_blank" rel="noopener">PlayCanvas</a> · <a href="${barlowNotice}" target="_blank" rel="noopener">Barlow</a> · <a href="${condensedNotice}" target="_blank" rel="noopener">Barlow Condensed</a></p></details>`,
       );
       this.modal.querySelector("#apply")!.addEventListener("click", () => {
         this.settings.quality = (this.modal.querySelector("#quality") as HTMLSelectElement).value as Quality;
         this.settings.weather = (this.modal.querySelector("#weather") as HTMLSelectElement).value as Weather;
         this.settings.assist = normalizeAssistLevel((this.modal.querySelector("#assist") as HTMLSelectElement).value);
+        this.settings.pace = normalizeGamePace((this.modal.querySelector("#pace") as HTMLSelectElement).value);
         for (const k of ["sound", "ghost", "edges", "autoPerformance", "motionBlur"] as const)
           this.settings[k] = (this.modal.querySelector("#" + k) as HTMLInputElement).checked;
         this.settingsChanged();

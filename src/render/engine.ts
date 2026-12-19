@@ -51,6 +51,9 @@ export class Renderer {
   readonly racerVariant = "HM08";
   course!: Course;
   cameraMode = 0;
+  /** Calm game pace (src/game/game-pace.ts): the slalom chase keeps the
+   * standard measured-course framing and lens, and the snow shake is halved. */
+  calmCamera = false;
   cameraReady = false;
   skipStartFilm = false;
   private lastBroadcastShotId = -1;
@@ -397,7 +400,7 @@ export class Renderer {
       const measuredChase = speedChase && !!activeVenetoTerrain();
       // Slalom: closer and lower, so the poles rush past at the screen edge
       // while the next two gates stay readable above the skier.
-      const slalomChase = this.course.id === "SL";
+      const slalomChase = this.course.id === "SL" && !this.calmCamera;
       // Leave space around the silhouette for the upcoming line and spray.
       const distance = inStartHouse ? 3.95 :
         measuredChase && slalomChase ? 3.55 + Math.min(speed, 25) * .03 :
@@ -531,14 +534,15 @@ export class Renderer {
       // Live TV tripod and dolly shots stay stable: snow chatter belongs
       // to the skier chase cameras, not to fixed broadcast lenses.
       const jitter = cameraShake(s.chatter, s.pressure, speed, f.t, s.suspensionVelocity);
-      this.camera.translateLocal(jitter.x, jitter.y, jitter.z);
+      const shake = this.calmCamera ? .5 : 1;
+      this.camera.translateLocal(jitter.x * shake, jitter.y * shake, jitter.z * shake);
     }
     const liveSpeedChase = hasStartHouse(this.course.id) && this.cameraMode === 0 &&
       f.z >= 12 && !activeVenetoTerrain();
     const targetFov = this.menu ? 62 : this.cameraMode === 2
       ? (crashCam ? 56 : 76) :
       crashCam ? 54 : (tvStart || tvFinish || this.cameraMode === 3)
-        ? broadcastFov : this.cameraMode === 0 && !liveSpeedChase && this.course.id === "SL"
+        ? broadcastFov : this.cameraMode === 0 && !liveSpeedChase && this.course.id === "SL" && !this.calmCamera
           ? speedFov(SLALOM_FOV.baseDeg, speed, SLALOM_FOV.gainDeg, SLALOM_FOV.scaleMs)
           : speedFov(this.cameraMode === 0 ? (liveSpeedChase ? SPEED_CHASE.fovDeg : 51) : 55, speed);
     const lens = this.camera.camera!;

@@ -1,3 +1,10 @@
+## Rythme de jeu calme — 19 décembre 2026
+
+- Réglage « Rythme de jeu » : Calme 80 % (défaut), Détente 65 %, Course 100 % (jeu d'avant). L'horloge de course ralentit ; la physique tourne toujours à 120 Hz par pas de 1/120 s, vitesses et chronos restent ceux de la course.
+- Direction au clavier lissée (`SteerEase`) en Calme et Détente : libération de l'ancienne carre en 350–367 ms réelles au lieu de 133–150 ms ; la commande atteint toujours la pleine carre, la manette n'est pas lissée.
+- SL en Calme et Détente : caméra de poursuite standard (4,65 m, 2,6 m, 51° + 11°), tremblement divisé par 2, flou de vitesse coupé.
+- [Documentation](RYTHME_CALME.md), tests `tests/game-pace.test.ts`.
+
 ## Slalom : tibia dans la chaussure — 19 décembre 2026
 
 - Le bassin est dessiné avec l'inclinaison de la neige sous les chaussures : la réaction et les carres se mesurent depuis la neige, pas depuis la verticale. La physique ne change pas.
