@@ -2,9 +2,17 @@
 
 - Le bassin est dessiné avec l'inclinaison de la neige sous les chaussures : la réaction et les carres se mesurent depuis la neige, pas depuis la verticale. La physique ne change pas.
 - Le genou pivote pour garder le tibia dans le plan de la chaussure. Ce pivot reste borné par les amplitudes de la hanche et par le dégagement entre les jambes et entre la cuisse et les mains.
-- Décalage médian du tibia au collier en virage SL : 4,4 cm avant, 1,4 cm après. L'audit du Super-G reste à 0 violation.
+- Décalage médian du tibia au collier en virages SL enchaînés : 4,6 cm avant, 1,6 cm après ; à la réception : 1,9 cm avant, moins de 0,1 cm après. L'audit du Super-G reste à 0 violation.
 - Nouveau test en mouvement `boot-fit-motion` : virages enchaînés, virage à droite, réception.
 - [Documentation](RACCORD_CHAUSSURE_SL.md).
+
+## Posture de slalomeur — 19 décembre 2026
+
+- SL seulement, rendu seulement : la posture dessinée (`posture.ts`) et les bras (`render/athlete.ts`) changent ; physique, commandes, chronos et autres disciplines inchangés (écart 0 sur les images enregistrées).
+- Jambe d'appui dessinée depuis l'inclinaison (carres + charge) : fléchie au changement de carre, jamais verrouillée (≥ 22°). Bassin 0,31–0,70 m au lieu de 0,35–0,83 m sur l'enchaînement de référence.
+- Buste ≤ 45° hors schuss (76° auparavant entre les piquets) ; schuss dessiné seulement avec W/↑ sur skis presque à plat, garde de slalom revenue en 0,3 à 0,8 s dès que les carres prennent.
+- Garde de slalom sur les angles mécaniques des bras, sans geste déclenché par les portes. Trois tests ajoutés dans `tests/posture-forces.test.ts`.
+- [Documentation](SL_POSTURE.md).
 
 ## Géant : changements de carre et tracés techniques — 19 décembre 2026
 

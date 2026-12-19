@@ -88,6 +88,10 @@ export function archivedStance(f:Frame,c:Track):AthleteSample {
 }
 
 export const RACER_URL="assets/racer/competitor.glb";
+/** Slalom hand guard, added to the mechanical arm angles: further shoulder
+ * flexion (rad), lateral spread of the upper arm and outward lean of the
+ * forearm (direction components in the trunk frame). */
+const GUARD={flexion:22*RAD,width:.07,forearm:.06};
 export class Athlete {
   readonly root=new pc.Entity("Skier");
   readonly rig:pc.Entity;
@@ -251,11 +255,13 @@ export class Athlete {
     const floor=terrainHeight(f.x,f.z,c);
     this.root.setPosition(f.x,floor,f.z);this.root.setEulerAngles(0,f.heading/RAD,0);
     const root=this.bones.root;
-    const compact=clamp((sample.trunk-.39)/.70,0,1);
-    this.visualTuck=compact;
     // On his skis the athlete takes the posture solved from the forces
     // (posture.ts); archived frames and falls keep the mechanical pelvis.
     const pose=sample.fallShift===undefined?sample.pose:undefined;
+    // In slalom the drawn tuck share comes from the posture (tuck on nearly
+    // flat skis only); elsewhere it is the mechanical one.
+    const compact=pose?.compact??clamp((sample.trunk-.39)/.70,0,1);
+    this.visualTuck=compact;
     const roll=pose?.roll??sample.bank*(sample.fallShift===undefined?.71:1);
     const bend=pose?.bend??sample.counter;
     root.setLocalPosition(pose?.shift??sample.fallShift??.50*Math.sin(sample.bank),(pose?.hip??sample.hip)-.01,-.165-.12*compact);
@@ -464,9 +470,9 @@ export class Athlete {
     }
     // Arms after both legs: a hand must not pass through either thigh.
     const thighs=["R","L"].map(s=>[this.bones["upperleg01."+s].getPosition().clone(),this.bones["lowerleg01."+s].getPosition().clone()] as const);
-    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,resting?c:undefined);
+    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,resting?c:undefined,pose?.guard??0);
   }
-  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],snow?:Track) {
+  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],snow?:Track,guard=0) {
     const side=i===0?-1:1;
     const n=(name:string)=>this.bones[name+"."+suffix];
     n("clavicle").setLocalRotation(radians(.03,side*limb.shoulder*.14,side*limb.shoulder*.11));
@@ -478,15 +484,18 @@ export class Athlete {
     // the trunk folds into a tuck faster than the arms swing forward, a hand
     // would sink into the knee: the shoulder then flexes further, bringing
     // the hands ahead of the knees, until forearm and hand clear the thighs.
+    // Slalom guard (posture.ts, share `guard`): the mechanical arm angles,
+    // the upper arm further forward and out, the forearm pointing ahead
+    // instead of in toward the midline, so the hands stay in front and apart.
     for(let lift=0;lift<=60*RAD;lift+=5*RAD) {
-      const shoulder=limb.shoulder+lift;
+      const shoulder=limb.shoulder+guard*GUARD.flexion+lift;
       arm.setLocalRotation(Q.IDENTITY);elbow.setLocalRotation(Q.IDENTITY);
-      const down=new V(side*(.37-.05*tuck),-Math.cos(shoulder),Math.sin(shoulder)).normalize();
+      const down=new V(side*(.37-.05*tuck+guard*GUARD.width),-Math.cos(shoulder),Math.sin(shoulder)).normalize();
       align(arm,elbow,world.transformVector(down).mulScalar(a).add(arm.getPosition()));
       // Hands held ahead of the body come in toward the midline; a forearm
       // swung down along the body (end of a pole push) passes outside the hip.
       const ahead=clamp(Math.sin(shoulder+limb.elbow)/Math.sin(60*RAD),0,1);
-      const fore=new V(side*(.12-(.55+.23*tuck)*ahead),-Math.cos(shoulder+limb.elbow),Math.sin(shoulder+limb.elbow)).normalize();
+      const fore=new V(side*((1-guard)*(.12-(.55+.23*tuck)*ahead)+guard*GUARD.forearm),-Math.cos(shoulder+limb.elbow),Math.sin(shoulder+limb.elbow)).normalize();
       const foreWorld=world.transformVector(fore).normalize();
       align(elbow,wrist,foreWorld.clone().mulScalar(b).add(elbow.getPosition()));
       const e=elbow.getPosition(),w=wrist.getPosition(),tip=w.clone().add(foreWorld.clone().mulScalar(HAND_LENGTH));

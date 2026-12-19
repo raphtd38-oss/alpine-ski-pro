@@ -1,4 +1,5 @@
 import { clamp } from "../types";
+import type { PhysicsDiscipline } from "../discipline-physics";
 import { RAD, SHANK, STANCE_HALF, THIGH, type AthleteSample } from "./anatomy";
 import { ANKLE_ABOVE_BASE } from "./ski";
 
@@ -57,6 +58,29 @@ export const BOOT_LEAN = 15 * RAD;
 export const TRUNK_FLEX_MAX = 79 * RAD;
 /** Play of the shin back from the tongue toward the spoiler (rad). */
 const SHIN_PLAY = 8 * RAD;
+/** Slalom stance, drawn only (docs/SL_POSTURE.md). The leg mechanics keep
+ * the support knee almost straight until the bank fades, which drew a rise of
+ * the pelvis at each edge change and, behind it, a trunk folded as in a
+ * downhill tuck. In slalom the support leg is drawn from the inclination the
+ * edges and the load give the body instead: folded when the edges change
+ * (the skis pass under the body), lengthening as the body inclines so that
+ * the pelvis keeps its height, never locked. The trunk stays within the
+ * slalom range, the shin driving the tongue further where balance would fold
+ * it more. The tuck is drawn only on nearly flat skis. */
+const SL_STANCE = {
+  /** Least knee flexion of the support leg upright, at the edge change, and
+   * fully lengthened (rad). The mechanical knee is kept where it is more
+   * flexed (absorption, the tuck). */
+  kneeCross: 98 * RAD, kneeReach: 22 * RAD,
+  /** Edge angle over which the tuck gives way to the slalom guard (rad). */
+  flatFrom: 6 * RAD, flatTo: 18 * RAD,
+  /** Drawn trunk flexion outside the tuck, and further forward swing of the
+   * shin allowed to keep it there (rad). */
+  trunkMax: 45 * RAD, shinDrive: 10 * RAD,
+  /** Time constant (s) of the drawn tuck share. */
+  tuckLag: .25,
+};
+const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** Segment masses of one leg (Winter, table 4.1): thigh, shank, foot, and
  * their centres from the proximal joint (fraction of the segment). */
 const THIGH_MASS = .100, SHANK_MASS = .0465, FOOT_MASS = .0145, SEGMENT_COM = .433;
@@ -167,7 +191,10 @@ export function pelvisShift(inclination: number, rootY: number, t: Trunk, feet: 
 export interface Pose { incline: number; roll: number; bend: number; shift: number; hip: number;
   /** Sagittal swing of the pelvis about the ankles (rad, forward), drawn
    * trunk flexion from the vertical and sagittal angle of the snow reaction. */
-  swing?: number; flex?: number; lean?: number }
+  swing?: number; flex?: number; lean?: number;
+  /** Slalom only: drawn tuck share (0 to 1, it replaces the mechanical one
+   * in the drawing) and share of the slalom hand guard. */
+  compact?: number; guard?: number }
 export interface PoseState {
   incline: number; rate: number;
   /** Low-passed lateral and normal snow forces (N) and outer load share. */
@@ -181,6 +208,8 @@ export interface PoseState {
    * the reaction, pelvis swing and drawn trunk flexion, with their rates. */
   forward?: number; up?: number; lean?: number; leanRate?: number;
   swing?: number; swingRate?: number; flex?: number; flexRate?: number;
+  /** Slalom only: drawn tuck share. */
+  tuck?: number;
 }
 export const poseState = (): PoseState => ({ incline: 0, rate: 0, lateral: 0, support: 0, share: .5, shiftRate: 0, rootRate: 0 });
 export interface PoseInput {
@@ -196,6 +225,8 @@ export interface PoseInput {
   /** Snow force along the heading and up (N), and the cuff flexion of each
    * boot (rad). Without them the drawn body keeps no sagittal swing. */
   forward?: number; up?: number; cuffs?: [number, number];
+  /** Discipline; the slalom stance applies to "SL" only. */
+  discipline?: PhysicsDiscipline;
 }
 
 export const POSE_TUNING = { forceLag: FORCE_LAG, shareLag: SHARE_LAG, inclineRate: INCLINE_RATE, pelvisRate: PELVIS_RATE, edgeBlend: EDGE_BLEND, lead: LEAD };
@@ -207,15 +238,29 @@ function follow(x: number, v: number, target: number, w: number, dt: number) {
   return [x + dt * rate, rate] as const;
 }
 
+/** Slalom input of the drawn posture: the tuck share kept on nearly flat
+ * skis only, and the support leg lengthened with the inclination so that
+ * the pelvis height holds (L cos i constant) up to the soft extension. */
+function slalomStance(st: PoseState, p: PoseInput): PoseInput {
+  const S = SL_STANCE;
+  const flat = 1 - smooth(S.flatFrom, S.flatTo, Math.max(Math.abs(p.edges[0]), Math.abs(p.edges[1])));
+  const tuck = p.compact * flat;
+  st.tuck = st.tuck === undefined ? tuck : st.tuck + (tuck - st.tuck) * (1 - Math.exp(-p.dt / S.tuckLag));
+  const knee = kneeAngle(Math.min(legLength(S.kneeReach), legLength(S.kneeCross) / Math.cos(Math.min(Math.abs(st.incline), 75 * RAD))));
+  const cap = S.trunkMax + st.tuck * (TRUNK_FLEX_MAX - S.trunkMax);
+  return { ...p, compact: st.tuck, trunk: Math.min(p.trunk, cap), knees: p.knees.map(k => Math.max(k, knee)) as [number, number] };
+}
+
 /** Advance the posture by one physics tick. */
-export function updatePose(st: PoseState, p: PoseInput): Pose {
+export function updatePose(st: PoseState, input: PoseInput): Pose {
   const T = POSE_TUNING;
-  const support = p.loads[0] + p.loads[1];
+  const support = input.loads[0] + input.loads[1];
   // The forces are low-passed before taking their direction: a ski that
   // chatters off the snow for a tick must not swing the reaction.
-  const a = 1 - Math.exp(-p.dt / T.forceLag);
-  st.lateral += (p.lateral - st.lateral) * a;
+  const a = 1 - Math.exp(-input.dt / T.forceLag);
+  st.lateral += (input.lateral - st.lateral) * a;
   st.support += (support - st.support) * a;
+  let p = input;
   const grounded = st.support > 120;
   const reaction = grounded ? Math.atan2(st.lateral, st.support) : 0;
   const share = (p.loads[0] + 20) / (support + 40);
@@ -227,6 +272,7 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
     + T.lead * clamp(p.steer, -1, 1), -MAX_INCLINE, MAX_INCLINE);
   [st.incline, st.rate] = follow(st.incline, st.rate, target, grounded ? T.inclineRate : .5 * T.inclineRate, p.dt);
   st.incline = clamp(st.incline, -MAX_INCLINE, MAX_INCLINE);
+  if (input.discipline === "SL") p = slalomStance(st, input);
   // The reaction and the edges are angles from the snow normal, the body is
   // drawn from the vertical of the heading frame: across a slope the snow
   // under the boots leans by the boot roll less its edge. Held in the air.
@@ -242,6 +288,7 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
   if (reach !== st.root) { st.rootRate = (reach - st.root) / p.dt * .5 + st.rootRate * .5; st.root = reach; }
   st.pose = { ...goal, shift: st.shift, hip: st.root + .01 };
   if (p.forward !== undefined && p.up !== undefined) sagittal(st, p, st.pose, grounded);
+  if (p !== input) { st.pose.compact = p.compact; st.pose.guard = 1 - p.compact; }
   return st.pose;
 }
 
@@ -293,6 +340,14 @@ function sagittal(st: PoseState, p: PoseInput, pose: Pose, grounded: boolean) {
     const back = Math.max(-40 * RAD, swingGoal - SHIN_PLAY);
     swing = balance(back) < floor ? back : bisect(back, swingGoal, x => floor - balance(x));
     flexGoal = Math.max(floor, balance(swing));
+  }
+  // Slalom: the trunk stays within its range, the pelvis kept forward by
+  // the shin driving the tongue up to shinDrive further.
+  const cap = SL_STANCE.trunkMax + (st.tuck ?? 0) * (TRUNK_FLEX_MAX - SL_STANCE.trunkMax);
+  if (p.discipline === "SL" && flexGoal > cap) {
+    const ahead = swing + SL_STANCE.shinDrive;
+    swing = balance(ahead) > cap ? ahead : bisect(swing, ahead, x => cap - balance(x));
+    flexGoal = Math.max(floor, Math.min(cap, balance(swing)));
   }
   flexGoal = clamp(flexGoal, 0, TRUNK_FLEX_MAX);
   [st.swing, st.swingRate] = st.swing === undefined ? [swing, 0] : follow(st.swing, st.swingRate ?? 0, swing, T.pelvisRate, p.dt);

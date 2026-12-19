@@ -33,12 +33,13 @@ Un genou forcé dans le plan sans bornes avait donné 257 violations anatomiques
 
 ## Résultats (premier virage du SL, 12 m/s)
 
+Mesures faites sur le code qui inclut la posture de slalomeur (#111). « Avant » désigne la même version sans ce correctif.
+
 | | Avant | Après |
 |---|---|---|
-| Virages enchaînés : décalage médian du tibia au collier | 4,4 cm | 1,4 cm |
-| Virages enchaînés : 90e centile / maximum | — / 7,3 cm | 4,8 / 6,8 cm |
-| Virage à droite seul : médiane / 90e centile / maximum | — | 0,7 / 3,9 / 5,8 cm |
-| Réception : maximum | — | 1,2 cm |
+| Virages enchaînés : décalage du tibia au collier (médiane / 90e centile / max) | 4,6 / 6,4 / 7,2 cm | 1,6 / 4,4 / 6,7 cm |
+| Virage à droite seul (médiane / 90e centile / max) | 4,2 / 6,3 / 6,6 cm | 0,8 / 3,8 / 4,8 cm |
+| Réception : maximum | 1,9 cm | < 0,1 cm |
 | Os du pied sur sa cible, cheville sur le pivot | oui | oui |
 | Audit du Super-G complet (`athlete-biomechanics`) | 0 violation | 0 violation |
 
@@ -54,4 +55,4 @@ Gros plans avant / après sous le même angle : `references/postures/raccord-sl-
 - la cheville sur le pivot du collier (< 3 mm) ;
 - la longueur des segments.
 
-Il vérifie aussi que le décalage médian au collier reste sous 2 cm quand les skis sont sur la carre, et sous 1,5 cm à la réception. Sans la correction, il échoue avec 4,4 cm.
+Il vérifie aussi que le décalage médian au collier reste sous 2 cm quand les skis sont sur la carre, et sous 1,5 cm à la réception. Sans la correction, il échoue (médiane de 4,4 cm mesurée avant #111).
