@@ -4,6 +4,7 @@ import { angleDiff, clamp, type Frame, type Course } from "../game/types";
 import type { PhysicsDiscipline } from "../game/discipline-physics";
 import { RAD, STANCE_HALF, type AthleteSample, type LimbSample } from "../game/athlete/anatomy";
 import { ANKLE_ABOVE_BASE, type RaceEquipment } from "../game/athlete/ski";
+import { pelvisSwing, type Boot } from "../game/athlete/posture";
 import { RaceSki } from "./race-ski";
 import { ANATOMICAL_RANGES, SEGMENT_RADIUS, hipAngles, segmentDistance, type AthleteAudit } from "./athlete-audit";
 /** Wrist to the middle of the grip (m). */
@@ -143,6 +144,11 @@ export class Athlete {
       this.mounts.push(mount);
       this.blades.push(new RaceSki(app,mount,this.skiMaterial,equipment));
       this.poles.push(this.rig.findByName("Pole "+gear) as pc.Entity);
+      // Slalom only: shin guards and pole guards against the hinged poles.
+      for(const name of ["Slalom shin guard "+suffix,"Slalom pole guard "+gear]) {
+        const part=this.rig.findByName(name) as pc.Entity|null;
+        if(part)part.enabled=equipment.id==="SL";
+      }
     }
     const suit=(this.rig.findByName("suit") as pc.Entity).render!.meshInstances[0];
     this.suit=(suit.material as pc.StandardMaterial).clone();suit.material=this.suit;
@@ -231,12 +237,25 @@ export class Athlete {
     const bend=pose?.bend??sample.counter;
     root.setLocalPosition(pose?.shift??sample.fallShift??.50*Math.sin(sample.bank),(pose?.hip??sample.hip)-.01,-.165-.12*compact);
     root.setLocalRotation(radians(0,0,-roll));
-    for(let i=1;i<=5;i++) this.bones["spine0"+i].setLocalRotation(radians(sample.trunk/5,
+    // Sagittal posture (posture.ts): the pelvis swings about the ankle line
+    // so each shin rests on its boot tongue, and the trunk flexes to put the
+    // centre of mass on the sagittal snow reaction.
+    const swing=pose?.swing,flex=pose?.flex??sample.trunk;
+    if(pose&&swing!==undefined) {
+      const boots=sample.legs.map((leg,i)=>({side:i===0?-1:1,heave:leg.heave,pitch:leg.pitch,
+        roll:leg.roll??(i===0?f.edgeLeft:f.edgeRight)??f.edge,
+        yaw:angleDiff((i===0?f.skiYawLeft:f.skiYawRight)??f.heading,f.heading)})) as [Boot,Boot];
+      const {from,to,origin}=pelvisSwing(pose,compact,boots);
+      const axis=new V(to[0]-from[0],to[1]-from[1],to[2]-from[2]).normalize();
+      root.setLocalPosition(origin[0],origin[1],origin[2]);
+      root.setLocalRotation(new Q().setFromAxisAngle(axis,swing/RAD).mul(radians(0,0,-roll)));
+    }
+    for(let i=1;i<=5;i++) this.bones["spine0"+i].setLocalRotation(radians((flex-(swing??0))/5,
       (sample.axial??0)/5,-bend/5));
     // The neck brings the head back toward the horizon: about a third of the
     // inclination, well inside the 45° of cervical lateral flexion (AAOS 1965).
     const neck=pose?pose.incline*.10:sample.bank*.09/3, head=pose?pose.incline*.12:sample.bank*.1;
-    for(let i=1;i<=3;i++) this.bones["neck0"+i].setLocalRotation(radians(-sample.trunk*.65/3,0,neck));
+    for(let i=1;i<=3;i++) this.bones["neck0"+i].setLocalRotation(radians(-flex*.65/3,0,neck));
     this.bones.head.setLocalRotation(radians(-.08,0,head));
     // A fallen body lies on the snow, never in it: the pelvis rises until the
     // trunk, the shoulders and the head rest on the surface.

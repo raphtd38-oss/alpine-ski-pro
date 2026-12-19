@@ -79,15 +79,32 @@ function closest(p,a,b,c){
     return [b[0]+(c[0]-b[0])*w,b[1]+(c[1]-b[1])*w,b[2]+(c[2]-b[2])*w];}
   const den=1/(va+vb+vc);return at(ab,vb*den,ac,vc*den);
 }
-const skinNode=nodes[index("skin")],skinBase=world(index("skin"));
-const headTris=[];
-for(const p of g.meshes[skinNode.mesh].primitives){
-  const pos=accessor(p.attributes.POSITION),ids=accessor(p.indices);
-  const v=i=>[pos[3*i]+skinBase[0],pos[3*i+1]+skinBase[1],pos[3*i+2]+skinBase[2]];
-  for(let i=0;i<ids.length;i+=3){const t=[v(ids[i]),v(ids[i+1]),v(ids[i+2])];if(t.some(q=>q[1]>1.50))headTris.push(t);}
+function meshTriangles(mesh,keep){
+  const node=nodes[index(mesh)],base=world(index(mesh)),out=[];
+  for(const p of g.meshes[node.mesh].primitives){
+    const pos=accessor(p.attributes.POSITION),ids=accessor(p.indices);
+    const v=i=>[pos[3*i]+base[0],pos[3*i+1]+base[1],pos[3*i+2]+base[2]];
+    for(let i=0;i<ids.length;i+=3){const t=[v(ids[i]),v(ids[i+1]),v(ids[i+2])];if(t.some(keep))out.push(t);}
+  }
+  return out;
 }
+const headTris=meshTriangles("skin",q=>q[1]>1.50);
 assert.ok(headTris.length>500);
 const gaps={};
+// Slalom shin guards stand off the suit over the shins in the bind pose.
+for(const side of ["L","R"]){
+  const n=index("Slalom shin guard "+side),base=world(n),tris=meshTriangles("suit",q=>q[1]>.05&&q[1]<.65);
+  let all=Infinity;
+  for(const p of g.meshes[nodes[n].mesh].primitives){
+    const pos=accessor(p.attributes.POSITION);
+    for(let i=0;i<pos.length;i+=3){
+      const q=[pos[i]+base[0],pos[i+1]+base[1],pos[i+2]+base[2]];
+      for(const [a,b,c] of tris){if(Math.abs(a[1]-q[1])>.05)continue;const r=closest(q,a,b,c);all=Math.min(all,Math.hypot(q[0]-r[0],q[1]-r[1],q[2]-r[2]));}
+    }
+  }
+  gaps["Slalom shin guard "+side]={minimumGapMm:+(all*1000).toFixed(1)};
+  assert.ok(all>.002,"shin guard "+side+" enters the suit");
+}
 for(const name of ["Race helmet","Goggles frame lens and band"]){
   const n=index(name),base=world(n);let all=Infinity,shell=Infinity;
   for(const p of g.meshes[nodes[n].mesh].primitives){

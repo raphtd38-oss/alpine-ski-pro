@@ -82,6 +82,10 @@ contacts. Les forces, les temps et les tests du jalon 3 restent inchangés.
 - **Inertie** : le bassin suit la posture d'équilibre par un second ordre amorti critique
   (ω = 25 rad/s), puis la longueur des jambes est revérifiée. La part de charge est filtrée à
   100 ms.
+- **Plan sagittal (19 décembre 2026)** : le bassin pivote autour des chevilles jusqu'à ce que
+  le tibia d'appui repose sur la languette. Le tronc fléchit pour placer le centre de masse sur
+  la réaction de la neige, sans descendre sous la consigne aérodynamique. Voir
+  [Postures de course](POSTURES_COURSE.md).
 
 ### Angulation, tronc, tête, bras (`src/render/athlete.ts`)
 

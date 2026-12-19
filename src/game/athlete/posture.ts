@@ -49,6 +49,17 @@ const FORCE_LAG = .03, SHARE_LAG = .10, INCLINE_RATE = 25;
  * the edge angle in the inclination target. */
 const PELVIS_RATE = 25, EDGE_BLEND = .5;
 const DEG_LIMITS = { kneeMin: 5 * RAD, kneeMax: 135 * RAD };
+/** Forward lean of a race boot shell: the shin rests on the tongue at this
+ * angle from the ski normal before the cuff flexes (13 to 17° on current
+ * race boots, manufacturers' data). The cuff flexion adds to it. */
+export const BOOT_LEAN = 15 * RAD;
+/** Drawn trunk flexion from the vertical, within the 80° of the audit. */
+export const TRUNK_FLEX_MAX = 79 * RAD;
+/** Play of the shin back from the tongue toward the spoiler (rad). */
+const SHIN_PLAY = 8 * RAD;
+/** Segment masses of one leg (Winter, table 4.1): thigh, shank, foot, and
+ * their centres from the proximal joint (fraction of the segment). */
+const THIGH_MASS = .100, SHANK_MASS = .0465, FOOT_MASS = .0145, SEGMENT_COM = .433;
 
 export const legLength = (knee: number) => Math.sqrt(THIGH ** 2 + SHANK ** 2 + 2 * THIGH * SHANK * Math.cos(knee));
 export const kneeAngle = (length: number) => Math.acos(clamp((length * length - THIGH * THIGH - SHANK * SHANK) / (2 * THIGH * SHANK), -1, 1));
@@ -63,14 +74,54 @@ export interface Boot { side: number; heave: number; roll: number; pitch: number
  * for a pelvis origin at (shift, rootY) with roll `roll`. The same offsets as
  * legOffsets in dynamics.ts and the bones of the rendered rig. */
 export function hipToAnkle(shift: number, rootY: number, roll: number, compact: number, b: Boot) {
+  const [x, y, z] = ankleOf(b), [hx, hy, hz] = hipOf(shift, rootY, roll, compact, b.side);
+  return { dx: hx - x, dy: hy - y, dz: hz - z };
+}
+/** Ankle centre of a boot in the heading frame (x, y, z). */
+export function ankleOf(b: Boot): Vec3 {
   const ax = ANKLE_ABOVE_BASE * Math.sin(b.roll), ay = ANKLE_ABOVE_BASE * Math.cos(b.roll);
   const az = -.048 * Math.cos(b.pitch) - ay * Math.sin(b.pitch);
-  const dx = shift + b.side * HIP_HALF * Math.cos(roll) + HIP_RISE * Math.sin(roll)
-    - (b.side * STANCE_HALF + ax * Math.cos(b.yaw) + az * Math.sin(b.yaw));
-  const dz = -PELVIS_BACK - PELVIS_TUCK_BACK * compact + HIP_FORWARD - (-ax * Math.sin(b.yaw) + az * Math.cos(b.yaw));
-  const dy = rootY - b.side * HIP_HALF * Math.sin(roll) + HIP_RISE * Math.cos(roll)
-    - (b.heave + ay * Math.cos(b.pitch) - .048 * Math.sin(b.pitch));
-  return { dx, dy, dz };
+  return [b.side * STANCE_HALF + ax * Math.cos(b.yaw) + az * Math.sin(b.yaw),
+    b.heave + ay * Math.cos(b.pitch) - .048 * Math.sin(b.pitch), -ax * Math.sin(b.yaw) + az * Math.cos(b.yaw)];
+}
+/** Hip centre of one side for a pelvis origin at (shift, rootY), before the
+ * sagittal swing. */
+function hipOf(shift: number, rootY: number, roll: number, compact: number, side: number): Vec3 {
+  return [shift + side * HIP_HALF * Math.cos(roll) + HIP_RISE * Math.sin(roll),
+    rootY - side * HIP_HALF * Math.sin(roll) + HIP_RISE * Math.cos(roll),
+    -PELVIS_BACK - PELVIS_TUCK_BACK * compact + HIP_FORWARD];
+}
+type Vec3 = [number, number, number];
+/** Rotate p about the axis through a and b by `angle` (rad, right-handed). */
+function rotateAbout(p: Vec3, a: Vec3, b: Vec3, angle: number): Vec3 {
+  const k = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = Math.hypot(k[0], k[1], k[2]) || 1;
+  const [ux, uy, uz] = [k[0] / n, k[1] / n, k[2] / n], v = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+  const c = Math.cos(angle), s = Math.sin(angle), dot = ux * v[0] + uy * v[1] + uz * v[2];
+  const cross = [uy * v[2] - uz * v[1], uz * v[0] - ux * v[2], ux * v[1] - uy * v[0]];
+  return [0, 1, 2].map(i => a[i] + v[i] * c + cross[i] * s + [ux, uy, uz][i] * dot * (1 - c)) as Vec3;
+}
+
+/** The pelvis swings as a rigid body about the line through both ankles: the
+ * hip–ankle distances, hence the knee flexions of the leg mechanics, are
+ * unchanged. Returns that line (from the -x ankle to the +x one) and the
+ * pelvis origin after the swing, in the heading frame. */
+export function pelvisSwing(pose: Pose, compact: number, boots: [Boot, Boot]) {
+  const a = ankleOf(boots[0]), b = ankleOf(boots[1]);
+  const origin: Vec3 = [pose.shift, pose.hip - .01, -PELVIS_BACK - PELVIS_TUCK_BACK * compact];
+  return { from: a, to: b, origin: rotateAbout(origin, a, b, pose.swing ?? 0) };
+}
+
+/** Forward lean (rad) of the shin from the normal of its ski, for a hip–ankle
+ * offset in the heading frame: the hip–ankle line plus the angle the knee
+ * bend opens between that line and the shank. */
+export function shinLean(d: { dx: number; dy: number; dz: number }, b: Boot) {
+  // Into the boot frame: undo yaw, pitch and roll (the mount attitude).
+  const L = Math.hypot(d.dx, d.dy, d.dz), c = Math.cos(b.pitch), s = Math.sin(b.pitch);
+  const x1 = d.dx * Math.cos(b.yaw) - d.dz * Math.sin(b.yaw), z1 = d.dx * Math.sin(b.yaw) + d.dz * Math.cos(b.yaw);
+  const y2 = d.dy * c - z1 * s, forward = z1 * c + d.dy * s;
+  const up = x1 * Math.sin(b.roll) + y2 * Math.cos(b.roll);
+  const opening = Math.acos(clamp((SHANK * SHANK + L * L - THIGH * THIGH) / (2 * SHANK * L), -1, 1));
+  return Math.atan2(forward, up) + opening;
 }
 
 /** A boot in the transverse plane: lateral position of the ski, height of
@@ -113,7 +164,10 @@ export function pelvisShift(inclination: number, rootY: number, t: Trunk, feet: 
 
 /** Drawn posture: whole-body inclination, pelvis roll and spine bend (rad,
  * toward +x), pelvis origin (m, lateral and above the ground). */
-export interface Pose { incline: number; roll: number; bend: number; shift: number; hip: number }
+export interface Pose { incline: number; roll: number; bend: number; shift: number; hip: number;
+  /** Sagittal swing of the pelvis about the ankles (rad, forward), drawn
+   * trunk flexion from the vertical and sagittal angle of the snow reaction. */
+  swing?: number; flex?: number; lean?: number }
 export interface PoseState {
   incline: number; rate: number;
   /** Low-passed lateral and normal snow forces (N) and outer load share. */
@@ -121,6 +175,10 @@ export interface PoseState {
   /** Pelvis origin (m) and its velocity (m/s), lateral and vertical. */
   shift?: number; shiftRate: number; root?: number; rootRate: number;
   pose?: Pose;
+  /** Low-passed snow forces along the heading and up (N), sagittal lean of
+   * the reaction, pelvis swing and drawn trunk flexion, with their rates. */
+  forward?: number; up?: number; lean?: number; leanRate?: number;
+  swing?: number; swingRate?: number; flex?: number; flexRate?: number;
 }
 export const poseState = (): PoseState => ({ incline: 0, rate: 0, lateral: 0, support: 0, share: .5, shiftRate: 0, rootRate: 0 });
 export interface PoseInput {
@@ -133,6 +191,9 @@ export interface PoseInput {
   /** Mechanical knee flexion of each leg (rad) and trunk flexion. */
   knees: [number, number]; trunk: number; compact: number;
   boots: [Boot, Boot];
+  /** Snow force along the heading and up (N), and the cuff flexion of each
+   * boot (rad). Without them the drawn body keeps no sagittal swing. */
+  forward?: number; up?: number; cuffs?: [number, number];
 }
 
 export const POSE_TUNING = { forceLag: FORCE_LAG, shareLag: SHARE_LAG, inclineRate: INCLINE_RATE, pelvisRate: PELVIS_RATE, edgeBlend: EDGE_BLEND, lead: LEAD };
@@ -164,7 +225,7 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
     + T.lead * clamp(p.steer, -1, 1), -MAX_INCLINE, MAX_INCLINE);
   [st.incline, st.rate] = follow(st.incline, st.rate, target, grounded ? T.inclineRate : .5 * T.inclineRate, p.dt);
   st.incline = clamp(st.incline, -MAX_INCLINE, MAX_INCLINE);
-  const goal = solvePose(st.incline, st.share, p);
+  const goal = solvePose(st.incline, st.share, p, st.flex);
   // The pelvis moves as a body of finite mass toward the balanced posture,
   // then each leg is kept within its length so the boot stays on its ski.
   const rootGoal = goal.hip - .01;
@@ -173,7 +234,63 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
   const reach = reachRoot(st.shift, st.root, goal.roll, p);
   if (reach !== st.root) { st.rootRate = (reach - st.root) / p.dt * .5 + st.rootRate * .5; st.root = reach; }
   st.pose = { ...goal, shift: st.shift, hip: st.root + .01 };
+  if (p.forward !== undefined && p.up !== undefined) sagittal(st, p, st.pose, grounded);
   return st.pose;
+}
+
+/** Sagittal posture: the shin of the support leg rests on its boot tongue,
+ * which sets the fore-aft place of the pelvis for the knee flexion of the
+ * leg mechanics; the trunk then flexes so that the centre of mass lies on
+ * the sagittal line of the snow reaction through the centre of pressure
+ * (d'Alembert, as in the transverse plane). Drawn only. */
+function sagittal(st: PoseState, p: PoseInput, pose: Pose, grounded: boolean) {
+  const T = POSE_TUNING, a = 1 - Math.exp(-p.dt / T.forceLag);
+  st.forward = (st.forward ?? p.forward!) + (p.forward! - (st.forward ?? p.forward!)) * a;
+  st.up = (st.up ?? p.up!) + (p.up! - (st.up ?? p.up!)) * a;
+  // Airborne, the athlete stays square to his skis.
+  const pitch = .5 * (p.boots[0].pitch + p.boots[1].pitch);
+  const leanGoal = clamp(grounded && st.up > 120 ? Math.atan2(st.forward, st.up) : -pitch, -20 * RAD, 40 * RAD);
+  [st.lean, st.leanRate] = st.lean === undefined ? [leanGoal, 0] : follow(st.lean, st.leanRate ?? 0, leanGoal, T.inclineRate, p.dt);
+  const loads = [st.share, 1 - st.share], weights = loads.map(l => l ** 4), total = weights[0] + weights[1];
+  const cuffs = p.cuffs ?? [0, 0];
+  const lean = p.boots.map(b => shinLean(hipToAnkle(pose.shift, pose.hip - .01, pose.roll, p.compact, b), b));
+  const wanted = BOOT_LEAN + (weights[0] * cuffs[0] + weights[1] * cuffs[1]) / total;
+  const swingGoal = clamp(wanted - (weights[0] * lean[0] + weights[1] * lean[1]) / total, -40 * RAD, 40 * RAD);
+  // Trunk flexion that balances the body for a pelvis swing.
+  const a0 = ankleOf(p.boots[0]), a1 = ankleOf(p.boots[1]), t = Math.tan(st.lean);
+  const copY = loads[0] * p.boots[0].heave + loads[1] * p.boots[1].heave;
+  const balance = (swing: number) => {
+    let mz = 0, my = 0, hz = 0, hy = 0;
+    for (const [i, b] of p.boots.entries()) {
+      const ankle = i === 0 ? a0 : a1;
+      const hip = rotateAbout(hipOf(pose.shift, pose.hip - .01, pose.roll, p.compact, b.side), a0, a1, swing);
+      hz += hip[2] / 2; hy += hip[1] / 2;
+      const L = Math.hypot(hip[0] - ankle[0], hip[1] - ankle[1], hip[2] - ankle[2]);
+      const open = Math.acos(clamp((SHANK * SHANK + L * L - THIGH * THIGH) / (2 * SHANK * L), -1, 1));
+      const uz = hip[2] - ankle[2], uy = hip[1] - ankle[1], n = Math.hypot(uz, uy) || 1;
+      const kz = ankle[2] + SHANK * (uz * Math.cos(open) + uy * Math.sin(open)) / n;
+      const ky = ankle[1] + SHANK * (uy * Math.cos(open) - uz * Math.sin(open)) / n;
+      mz += THIGH_MASS * (hip[2] + SEGMENT_COM * (kz - hip[2])) + SHANK_MASS * (kz + SEGMENT_COM * (ankle[2] - kz)) + FOOT_MASS * ankle[2];
+      my += THIGH_MASS * (hip[1] + SEGMENT_COM * (ky - hip[1])) + SHANK_MASS * (ky + SEGMENT_COM * (ankle[1] - ky)) + FOOT_MASS * ankle[1];
+    }
+    // Centre of pressure under the boot centres (z = 0), by load.
+    const k = ((HAT_MASS + 2 * LEG_MASS) * (0 - t * copY) - HAT_MASS * (hz - t * hy) - (mz - t * my)) / (HAT_MASS * HAT_REACH);
+    return Math.atan(t) + Math.asin(clamp(k / Math.hypot(1, t), -1, 1));
+  };
+  // The trunk never stands straighter than the flexion that sets the drag
+  // (dynamics.ts). Where balance would ask for less, the pelvis swings back
+  // instead, the shin easing off the tongue by up to SHIN_PLAY.
+  const floor = Math.min(p.trunk, TRUNK_FLEX_MAX);
+  let swing = swingGoal, flexGoal = balance(swing);
+  if (flexGoal < floor) {
+    const back = Math.max(-40 * RAD, swingGoal - SHIN_PLAY);
+    swing = balance(back) < floor ? back : bisect(back, swingGoal, x => floor - balance(x));
+    flexGoal = Math.max(floor, balance(swing));
+  }
+  flexGoal = clamp(flexGoal, 0, TRUNK_FLEX_MAX);
+  [st.swing, st.swingRate] = st.swing === undefined ? [swing, 0] : follow(st.swing, st.swingRate ?? 0, swing, T.pelvisRate, p.dt);
+  [st.flex, st.flexRate] = st.flex === undefined ? [flexGoal, 0] : follow(st.flex, st.flexRate ?? 0, flexGoal, T.pelvisRate, p.dt);
+  pose.swing = st.swing; pose.flex = clamp(st.flex, 0, TRUNK_FLEX_MAX); pose.lean = st.lean;
 }
 
 function legLengths(shift: number, rootY: number, roll: number, p: PoseInput) {
@@ -199,10 +316,10 @@ export function reachRoot(shift: number, rootY: number, roll: number, p: PoseInp
 /** Pelvis origin for an inclination and a load share: the centre of mass on
  * the inclined line, the support leg at the mechanical knee flexion, and both
  * legs within their length so each boot stays on its ski. */
-export function solvePose(incline: number, share: number, p: PoseInput): Pose {
+export function solvePose(incline: number, share: number, p: PoseInput, flexion = p.trunk): Pose {
   const roll = PELVIS_ROLL * incline;
   const bend = clamp((TRUNK_ROLL - PELVIS_ROLL) * incline, -SPINE_BEND, SPINE_BEND);
-  const trunk: Trunk = { roll, counter: bend, flexion: p.trunk };
+  const trunk: Trunk = { roll, counter: bend, flexion };
   const loads = [share, 1 - share];
   const feet: Foot[] = p.boots.map((b, i) => ({ x: b.side * STANCE_HALF, y: b.heave, roll: b.roll, load: loads[i] }));
   // The support leg sets the height: weights sharpened from the load share
@@ -238,7 +355,7 @@ export function bodyGeometry(a: AthleteSample, loads: number[]): BodyGeometry {
   const shift = pose?.shift ?? a.fallShift ?? .50 * Math.sin(a.bank);
   const roll = pose?.roll ?? a.bank * (a.fallShift === undefined ? .71 : 1);
   const counter = pose?.bend ?? a.counter;
-  const t: Trunk = { roll, counter, flexion: a.trunk };
+  const t: Trunk = { roll, counter, flexion: pose?.flex ?? a.trunk };
   const feet: Foot[] = a.legs.map((leg, i) => ({ x: (i === 0 ? -1 : 1) * STANCE_HALF, y: leg.heave, roll: leg.roll ?? 0, load: loads[i] ?? 0 }));
   const pelvis: [number, number] = [shift, (pose?.hip ?? a.hip) - .01];
   const com = centreOfMass(shift, pelvis[1], t, feet), cop = centreOfPressure(feet);

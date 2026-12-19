@@ -1,3 +1,11 @@
+## Postures de course — 19 décembre 2026
+
+- Le bassin pivote autour de l'axe des chevilles (`pose.swing`). Le tibia d'appui repose sur la languette : inclinaison de tige de 15° plus la flexion mesurée de la tige.
+- La flexion du tronc (`pose.flex`) équilibre le centre de masse sur la réaction sagittale de la neige (segments de Winter). Elle ne descend pas sous la consigne aérodynamique et le bassin peut reculer de 8° au plus.
+- `dynamics.ts` transmet les forces de neige avant et verticale, ainsi que l'angle des tiges. La physique ne change pas.
+- Protège-tibias et protège-mains de slalom, affichés seulement en SL, avec un test de dégagement de la combinaison dans `scripts/check_skier.mjs`.
+- [Documentation](POSTURES_COURSE.md).
+
 ## Interface V6 — 18 décembre 2026
 
 - HUD de course façon retransmission TV : chrono avec dossard et nom, intermédiaires avec écart vert/rouge, écart en direct au record personnel, cadran de vitesse, compteur de portes et porte suivante, rail de progression avec une graduation par porte, distance restante.
