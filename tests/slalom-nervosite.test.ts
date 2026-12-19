@@ -100,9 +100,11 @@ describe("Slalom edge change (flat snow, held speed, full lock)", () => {
   });
 });
 
-describe("Slalom profile stays confined to slalom", () => {
-  it("leaves the giant slalom, super-G and downhill joint drives neutral", () => {
-    for (const d of ["GS", "SG", "DH"] as const) {
+describe("Technical-event profile stays confined to slalom and giant slalom", () => {
+  // Giant slalom got its own transition profile in the next milestone
+  // (tests/gs-transition.test.ts, docs/GS_TRANSITIONS.md).
+  it("leaves the super-G and downhill joint drives neutral", () => {
+    for (const d of ["SG", "DH"] as const) {
       const p = DISCIPLINE_PHYSICS[d];
       expect([p.edgeRate, p.edgeBrake, p.bankRate, p.bankLead, p.kneeFloor, p.retraction, p.startPush])
         .toEqual([1, 0, 1, 0, 0, 0, 1]);

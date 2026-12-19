@@ -1,3 +1,12 @@
+## Géant : changements de carre et tracés techniques — 19 décembre 2026
+
+- Profil physique propre au géant (`edgeRate` 2, `edgeBrake` 10, `bankRate` 2, `bankLead` 1, `kneeFloor` 0,35, `retraction` 0,35, `startPush` 1,7). Le super-G et la descente restent neutres.
+- Libération de l'ancienne carre en 150 à 167 ms au lieu de 217 à 233 ms ; réponse établie inchangée (environ 1,8 g braqué à fond).
+- `course-setter.ts` : rayon minimal des portes calculé avec la pente latérale (`deversLoad`, SL et GS seulement). SL et GS sont bornés à 1,6 g au lieu de 2,8 et 2,5 g.
+- GS plafonné à 18 m/s : 53/53 portes, manche valide. SL : 59/55 portes au lieu de 52/49.
+- Nouveau banc `tests/gs-transition.test.ts`. Le test de confinement du profil de slalom couvre maintenant SG et DH (règle changée, expliquée dans la documentation).
+- [Documentation](GS_TRANSITIONS.md).
+
 ## Slalom : vitesse et nervosité — 19 décembre 2026
 
 - Profil physique propre au slalom (`edgeRate`, `edgeBrake`, `bankRate`, `bankLead`, `kneeFloor`, `retraction`, `startPush`). Il ne change ni GS, ni SG, ni DH.

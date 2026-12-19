@@ -27,8 +27,12 @@ import { SUPER_G_GLIDE } from "./setter-line";
  *   the racing line, speed controlled before difficult jumps.
  *
  * The exact 2026 gate positions are not published; these sets are placed by
- * the method of course-setter.ts on the measured terrain. Turn loads are
- * bounded by World Cup values (aMaxG), not by the simulated skier.
+ * the method of course-setter.ts on the measured terrain. Speed-event turn
+ * loads are bounded by World Cup values (aMaxG). The technical sets (SL, GS)
+ * are bounded by what the simulated skis hold: 1.6 g, about 90 % of their
+ * steady full-lock carve (1.78-1.8 g, steer-response-table.ts), less the
+ * pull of the side slope (deversLoad), so that every gate can be skied at
+ * racing speed (docs/GS_TRANSITIONS.md).
  *
  * - SL (Schladming, Planai, 28 Jan 2026, codex 0012): 64 gates, 62 direction
  *   changes over 214 m (29 %).
@@ -48,7 +52,7 @@ export const PLANAI_SL_SPEC: SetterSpec = Object.freeze({
   rhythm: { kind: "distance" as const, short: 7.4, medium: 8.8, long: 10.4 },
   swing: { short: 1.9, medium: 2.4, long: 2.9 }, minSwingM: 1.2,
   sectionGates: [4, 8] as [number, number],
-  turnSpeedMS: 11.5, aMaxG: 2.8, minRadiusM: 5.5,
+  turnSpeedMS: 11.5, aMaxG: 1.6, deversLoad: 1, minRadiusM: 5.5,
   combos: [
     { kind: "hairpin" as const, size: 2, at: [.14, .24] as [number, number] },
     { kind: "vertical" as const, size: 4, at: [.27, .40] as [number, number] },
@@ -73,7 +77,7 @@ export const ADELBODEN_GS_SPEC: SetterSpec = Object.freeze({
   rhythm: { kind: "distance" as const, short: 17, medium: 22.5, long: 29 },
   swing: { short: 3.5, medium: 5.5, long: 7.5 }, minSwingM: 2.5,
   sectionGates: [3, 6] as [number, number],
-  turnSpeedMS: 19, aMaxG: 2.5, minRadiusM: 12.7,
+  turnSpeedMS: 19, aMaxG: 1.6, deversLoad: 1, minRadiusM: 12.7,
   combos: [{ kind: "delay" as const, size: 1, at: [.35, .65] as [number, number] }],
   netClearanceM: 4, traverseShare: .5, traverseWavelengthM: 320, deversShiftM: 2.5,
   approachWeight: .5, schussGrade: .75, schussSwingM: 3,

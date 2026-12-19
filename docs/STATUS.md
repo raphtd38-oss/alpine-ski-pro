@@ -1,3 +1,15 @@
+## Géant : changements de carre et tracés · 19 décembre 2026
+
+Le géant change de carre plus vite. L'ancienne carre se libère en 150 à 167 ms
+au lieu de 217 à 233 ms, et un cap de 40° demande 1,11 à 1,31 s au lieu de 1,33
+à 1,45 s. Le départ est plus franc : 13,8 km/h à la fin des poussées au lieu de
+4,3 km/h. Les tracés de SL et de GS ne demandent plus de virages que les skis
+du jeu ne tiennent pas : leur charge latérale est bornée à 1,6 g, moins la pente
+latérale. Le robot de test passe pour la première fois les 53 portes du GS
+d'Adelboden (vitesse plafonnée à 18 m/s, 85,3 s). En course libre, il chute à la
+porte 15. Le SL passe 59 et 55 portes sur 64 au lieu de 52 et 49. Le super-G et
+la descente ne changent pas. [Mesures et limites](GS_TRANSITIONS.md)
+
 ## Slalom : vitesse et nervosité · 19 décembre 2026
 
 Le slalom change de carre plus vite. L'ancienne carre se libère en 125 à 158 ms
