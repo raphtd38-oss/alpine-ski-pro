@@ -8,6 +8,7 @@ import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
 import { COURSES, EQUIPMENT, terrainHeight, configureMeasuredCourse, configureVenetoCourse, courseCenterX, gradient } from "./game/course";
+import { equipmentWithSetup } from "./game/ski-setup";
 
 import { hasStartHouse, startPose, startGateImpulseFraction, startGateAngle } from "./game/start-gate";
 import { finishPoseReach } from "./game/finish-timing";
@@ -56,6 +57,8 @@ async function boot(discipline: Discipline = "SG") {
   let wasPlanting = false;
   const settings = readSettings();
   settings.course = settings.equipment = discipline;
+  // The workshop setup of this discipline (stock ski when none).
+  const raceEquipment = () => equipmentWithSetup(EQUIPMENT[settings.equipment], settings.setups?.[settings.equipment]);
   const requestedQuality = new URLSearchParams(location.search).get("quality");
   if (
     requestedQuality &&
@@ -69,7 +72,7 @@ async function boot(discipline: Discipline = "SG") {
   const renderer = await createRenderer(document.querySelector("#game")!, settings.quality);
   renderer.build(
     COURSES[settings.course],
-    EQUIPMENT[settings.equipment],
+    raceEquipment(),
     settings.quality,
     settings.weather,
     settings.autoPerformance,
@@ -147,7 +150,7 @@ async function boot(discipline: Discipline = "SG") {
   const build = () => {
     renderer.build(
       COURSES[settings.course],
-      EQUIPMENT[settings.equipment],
+      raceEquipment(),
       settings.quality,
       settings.weather,
       settings.autoPerformance,
@@ -343,7 +346,7 @@ async function boot(discipline: Discipline = "SG") {
       previous = { ...state };
       const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
       celebrationTime += dt;
-      const stopped = stepFinishRunout(state,race.course,EQUIPMENT[settings.equipment],dt,celebrationTime,snow.grip,snow.ice,snow.depth);
+      const stopped = stepFinishRunout(state,race.course,raceEquipment(),dt,celebrationTime,snow.grip,snow.ice,snow.depth);
       finishStoppedFor = stopped ? finishStoppedFor + dt : 0;
       return;
     }
@@ -355,7 +358,7 @@ async function boot(discipline: Discipline = "SG") {
     stepPhysics(
       state,
       { ...control, push:control.push||race.launchTime<2.6 },
-      EQUIPMENT[settings.equipment],
+      raceEquipment(),
       race.course,
       dt,
       snow.grip,

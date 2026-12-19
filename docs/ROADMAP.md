@@ -1,3 +1,9 @@
+## Atelier matériel — suites possibles (19 décembre 2026)
+
+- Mesurer l’assistance au pilotage sur le ski réglé plutôt que sur le ski de série.
+- Enregistrer le réglage utilisé avec chaque chrono.
+- Modéliser chaussures, plaque et fixation dans la physique avant de les rendre réglables.
+
 ## Interface V6 — suites possibles (18 décembre 2026)
 
 - Essai joueur réel du nouveau HUD et des menus ; ajuster tailles et contrastes sur GPU réel et écran 1080p/1440p.

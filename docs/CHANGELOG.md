@@ -7,6 +7,12 @@
 - Manette : croix directionnelle, Start (pause), Y (caméra), Back (recommencer).
 - [Documentation](INTERFACE_V6.md).
 
+## Atelier matériel — 19 décembre 2026
+
+- Page Équipement refaite en atelier : onglets SL, GS, SG, DH, fiche technique, banc d'essai mesuré sur la physique, fiche de réglages (longueur, rayon, flex, angle de carre), bornes FIS.
+- Réglages enregistrés par discipline et appliqués en course (`src/game/ski-setup.ts`, `src/game/setup-bench.ts`).
+- Tests : `tests/ski-setup.test.ts`, nouveau test navigateur dans `tests/browser/lobby.spec.ts`.
+
 ## V1.18 — 20 novembre 2026
 
 - Roche photographique CC0 Rock Face 03 : albédo, normale OpenGL et ARM sur les trois familles de falaises ; provenance, tailles et empreintes contrôlées.

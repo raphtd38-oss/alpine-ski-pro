@@ -2,6 +2,10 @@
 
 Refonte complète des menus et du HUD de course, inspirée de l’habillage TV des courses de Coupe du monde et des jeux de sport (sans marque réelle) : bloc chrono avec dossard, intermédiaires et écarts colorés, écart en direct au record personnel (fantôme), cadran de vitesse, compteur de portes, rail de progression vertical, statut affiché seulement en cas d’anomalie, aide clavier temporaire. Lobby, écran d’épreuve, pause et tableau d’arrivée partagent un même langage visuel ; navigation clavier dans le lobby ; boutons de manette Start/Y/Back et croix directionnelle. Tests unitaires : 366 réussis, 5 échecs déjà présents sur `main` (parcours mesurés SL/GS, saut de Wengen). [Détails, sélecteurs conservés et limites](INTERFACE_V6.md).
 
+## Atelier matériel · 19 décembre 2026
+
+La page Équipement devient un atelier de réglage. Elle réunit une fiche technique, un banc d'essai et une fiche de réglages pour la longueur, le rayon de cote, la rigidité et l'angle de carre, dans les limites FIS. Chaque réglage agit sur la physique du skieur, et le banc mesure son effet (accélération latérale et rayon à trois vitesses). Le réglage de la discipline s'applique à la course suivante. [Détails](ATELIER.md)
+
 ## Jalon 1 · stabilisation du 12 décembre 2026
 
 Cinq causes corrigées dans le code :

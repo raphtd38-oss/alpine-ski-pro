@@ -79,3 +79,25 @@ test("pilot assistance level is selectable and persisted in the lobby", async ({
   await page.getByRole("button",{name:"Paramètres",exact:true}).click();
   await expect(assistance).toHaveValue("intermediate");
 });
+
+test("workshop setup is measured, saved within FIS limits and reset to stock", async ({page}) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("./");
+  await page.getByRole("button",{name:"Équipement",exact:true}).click();
+  await page.getByRole("tab",{name:/GS/}).click();
+  await expect(page.locator("#asp-bench")).not.toContainText("…",{timeout:15000});
+  const radius = page.getByRole("slider",{name:"Rayon de cote"});
+  await expect(radius).toHaveAttribute("min","30");
+  await radius.fill("33");
+  await expect(page.locator("#asp-out-radius")).toHaveText("33,0 m");
+  await page.getByRole("button",{name:"ENREGISTRER LE RÉGLAGE"}).click();
+  await expect(page.locator("#asp-setup-status")).toContainText("Réglage enregistré");
+  await page.reload();
+  await page.getByRole("button",{name:"Équipement",exact:true}).click();
+  await page.getByRole("tab",{name:/GS/}).click();
+  await expect(page.locator("#asp-out-radius")).toHaveText("33,0 m");
+  await page.getByRole("button",{name:"Revenir à la série"}).click();
+  await expect(page.locator("#asp-out-radius")).toHaveText("30,0 m");
+  expect(errors).toEqual([]);
+});
