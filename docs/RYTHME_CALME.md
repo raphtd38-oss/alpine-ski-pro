@@ -30,6 +30,8 @@ pour toutes les disciplines :
   l'objectif slalom (50° + 13° dès 14 m/s), tremblement de neige divisé par 2,
   flou de vitesse coupé (il reste disponible en rythme Course).
 
+![Caméra SL : rythme Course (avant) et Calme (après)](rythme-calme/camera-avant-apres.jpg)
+
 Ni la physique (`discipline-physics.ts`), ni `SteerShaper`, ni les constantes
 de la PR #109 ne changent : le rythme Course est exactement le jeu d'avant.
 
