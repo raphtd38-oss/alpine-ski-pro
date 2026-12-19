@@ -1,3 +1,12 @@
+## Super-G : changements de carre, AZERTY, départ — 19 décembre 2026
+
+- `dynamics.ts` : en SG et en DH, la garde anti-accrochage lit l'angle de glissement (`CATCH_SLIDE_ANGLE` = 0,06 rad puis 0,22 rad) au lieu d'une vitesse fixe (0,3 à 1,5 m/s). Carre à +0,25 s du changement de direction : −38° au lieu de −1° ; cap sur 0,8 s : −9,0° au lieu de +4,3°. SL et GS inchangés.
+- `input.ts` : `KeyQ` tourne aussi à gauche et `KeyZ` met aussi en schuss (`STEER_KEYS`). L'aide affiche les lettres du clavier du joueur (Q D Z S sur AZERTY).
+- Départ : murs, toit, cadre de porte, écrans et coureur en attente sont masqués quand la caméra du joueur est dans la cabane (`setCameraInside`). Les plans TV ne changent pas.
+- R relance avec un décompte de 3 s, sans la cinématique, qui reste disponible dans la pause. Le message de porte manquée indique « R pour repartir ».
+- Nouveau test `tests/jouabilite-v1.test.ts` (changement de carre à Cortina, touches AZERTY).
+- [Documentation](JOUABILITE_V1.md).
+
 ## Rythme de jeu calme — 19 décembre 2026
 
 - Réglage « Rythme de jeu » : Calme 80 % (défaut), Détente 65 %, Course 100 % (jeu d'avant). L'horloge de course ralentit ; la physique tourne toujours à 120 Hz par pas de 1/120 s, vitesses et chronos restent ceux de la course.

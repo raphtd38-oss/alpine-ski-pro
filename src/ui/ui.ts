@@ -1,3 +1,4 @@
+import { keyLabels, type KeyboardLayout, type MoveKeyLabels } from "../game/input";
 import type { SkiSetup } from "../game/ski-setup";
 import { COURSES, EQUIPMENT } from "../game/course";
 import { formatTime } from "../game/race";
@@ -28,6 +29,9 @@ const cameraIcon =
 const gearIcon =
   '<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.6" fill="currentColor"/><circle cx="15" cy="17" r="2.6" fill="currentColor"/></svg>';
 const key = (k: string) => `<kbd>${k}</kbd>`;
+/** Movement key: its letter follows the player's keyboard layout. */
+const move = (role: keyof MoveKeyLabels) => `<kbd data-move="${role}">${keyLabels(currentLayout)[role]}</kbd>`;
+let currentLayout: KeyboardLayout = "qwerty";
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 const signed = (seconds: number) => `${seconds >= 0 ? "+" : "−"}${Math.abs(seconds).toFixed(2)}`;
@@ -71,6 +75,14 @@ export class UI {
   splitTimer = 0;
   shownSplit = -1;
   lastStatus = "";
+  /** Shows the movement letters printed on the player's keyboard. */
+  setKeyboardLayout(layout: KeyboardLayout) {
+    currentLayout = layout;
+    const labels = keyLabels(layout);
+    this.el.querySelectorAll<HTMLElement>("kbd[data-move]").forEach(k => {
+      k.textContent = labels[k.dataset.move as keyof MoveKeyLabels] ?? k.textContent;
+    });
+  }
   constructor(
     public el: HTMLElement,
     public settings: Settings,
@@ -86,7 +98,7 @@ export class UI {
       <p class="course-link" id="course-subtitle"></p>
       <div class="course-stats"><div><strong id="course-gates">42</strong><small>PORTES</small></div><div><strong id="course-length">2 105 m</strong><small id="course-length-label">DISTANCE</small></div><div><strong id="course-drop">635 m</strong><small>DÉNIVELÉ</small></div><div><strong id="course-ski">212 cm</strong><small>SKI · RAYON <span id="course-radius">46</span> M</small></div></div>
       <div class="hero-actions"><button class="primary" id="play">PRENDRE LE DÉPART ${arrowIcon}</button><button class="secondary" id="train">S’entraîner</button></div>
-      <div class="hint">${key("A")}${key("D")} carver <span class="separator">·</span> ${key("W")} schuss <span class="separator">·</span> ${key("S")} freiner <span class="separator">·</span> ${key("Échap")} pause</div>
+      <div class="hint">${move("left")}${move("right")} carver <span class="separator">·</span> ${move("tuck")} schuss <span class="separator">·</span> ${move("brake")} freiner <span class="separator">·</span> ${key("Échap")} pause</div>
     </section>
     <aside class="course-preview">
       <div class="preview-top"><span>FICHE DE L’ÉPREUVE</span><span class="live-dot" aria-hidden="true"></span></div>
@@ -119,7 +131,7 @@ export class UI {
       <div class="race-instruments">
         <span id="race-status" class="status-pill">EN PISTE</span>
         <div class="gate-info"><span class="gate-label">PORTES</span><strong id="gates">0 / 42</strong><span class="gate-next" id="next-gate">PORTE 01 · 55 m</span></div>
-        <div class="race-keys">${key("A")}${key("D")} direction ${key("W")} schuss ${key("S")} frein ${key("Espace")} impulsion ${key("C")} caméra ${key("R")} recommencer</div>
+        <div class="race-keys">${move("left")}${move("right")} direction ${move("tuck")} schuss ${move("brake")} frein ${key("Espace")} impulsion ${key("C")} caméra ${key("R")} recommencer</div>
       </div>
       <div class="altitude">
         <div class="edge-info"><span id="equipment-label">SUPER-G 212</span><span id="surface-label">NEIGE DAMÉE</span><span id="edge-label"></span><span id="pilot-assist-label"></span><span id="fps-meter" aria-label="Images par seconde">FPS —</span></div>
@@ -415,7 +427,7 @@ export class UI {
     const c = COURSES[this.settings.course];
     this.panel(
       "Pause",
-      `<p class="panel-intro">${DISCIPLINE_NAME[c.id]} · ${esc(c.name)}<br><span>Le chronomètre est arrêté.</span></p><div class="pause-buttons"><button id="continue" class="menu-item primary-item">Reprendre <span>${key("Échap")}</span></button><button id="restart" class="menu-item">Recommencer <span>${key("R")}</span></button><button id="restart-quick" class="menu-item">Recommencer sans cinématique</button>${guide ? `<label class="menu-item menu-toggle">Trajectoire pointillée<input type="checkbox" id="race-line" ${guide.enabled ? "checked" : ""}></label>` : ""}<button id="home" class="menu-item">Menu de l’épreuve</button><a href="./" class="menu-item">Menu principal · changer de discipline</a></div><div class="pause-keys">${key("A")}${key("D")} direction ${key("W")} schuss ${key("S")} frein ${key("Espace")} impulsion ${key("C")} caméra ${key("G")} trajectoire</div>`,
+      `<p class="panel-intro">${DISCIPLINE_NAME[c.id]} · ${esc(c.name)}<br><span>Le chronomètre est arrêté.</span></p><div class="pause-buttons"><button id="continue" class="menu-item primary-item">Reprendre <span>${key("Échap")}</span></button><button id="restart" class="menu-item">Recommencer <span>${key("R")}</span></button><button id="restart-film" class="menu-item">Recommencer avec la cinématique</button>${guide ? `<label class="menu-item menu-toggle">Trajectoire pointillée<input type="checkbox" id="race-line" ${guide.enabled ? "checked" : ""}></label>` : ""}<button id="home" class="menu-item">Menu de l’épreuve</button><a href="./" class="menu-item">Menu principal · changer de discipline</a></div><div class="pause-keys">${move("left")}${move("right")} direction ${move("tuck")} schuss ${move("brake")} frein ${key("Espace")} impulsion ${key("C")} caméra ${key("G")} trajectoire</div>`,
       "pause",
     );
     const line = this.modal.querySelector<HTMLInputElement>("#race-line");
@@ -424,8 +436,8 @@ export class UI {
       this.close();
       this.resume();
     });
-    this.modal.querySelector("#restart")!.addEventListener("click", () => this.restart());
-    this.modal.querySelector("#restart-quick")!.addEventListener("click", () => this.restartQuick());
+    this.modal.querySelector("#restart")!.addEventListener("click", () => this.restartQuick());
+    this.modal.querySelector("#restart-film")!.addEventListener("click", () => this.restart());
     this.modal.querySelector("#home")!.addEventListener("click", () => this.home());
   }
   results(r: Result, best: boolean, training: boolean, assist: AssistLevel = "simulation") {

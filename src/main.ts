@@ -73,6 +73,14 @@ async function boot(discipline: Discipline = "SG") {
     ui = new UI(document.querySelector("#app")!, settings, progress),
     input = new Input(),
     audio = new SkiAudio();
+  // Hints show the letters printed on the player's keys (ZQSD on AZERTY).
+  ui.setKeyboardLayout(input.layout);
+  input.onLayout = (layout) => ui.setKeyboardLayout(layout);
+  void (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } })
+    .keyboard?.getLayoutMap?.().then((map) => {
+      const printed = map.get("KeyA");
+      if (printed) { input.layout = printed.toLowerCase() === "q" ? "azerty" : "qwerty"; ui.setKeyboardLayout(input.layout); }
+    }).catch(() => {});
   const renderer = await createRenderer(document.querySelector("#game")!, settings.quality);
   const speedBlur = new SpeedBlur(document.querySelector("#game")!);
   renderer.build(
@@ -294,7 +302,9 @@ async function boot(discipline: Discipline = "SG") {
     if (playing) start(race.training);
   };
   input.onAction = (key) => {
-    if (key === "KeyR" && playing) ui.restart();
+    // R is the retry key: straight back into the gate, without the
+    // 10-second TV prestart (still played from the menus).
+    if (key === "KeyR" && playing) ui.restartQuick();
     if (key === "KeyC") ui.changeCamera();
     if (key === "KeyG" && playing && !paused && !replaying && renderer.world.trainingGuide) {
       setRaceLine(!renderer.world.trainingGuide.enabled);
@@ -413,7 +423,7 @@ async function boot(discipline: Discipline = "SG") {
       audio.tone(passed ? 680 : 180, 0.08);
       if (!passed)
         ui.toast(
-          `Porte ${race.nextGate} manquée${race.training ? "" : " · disqualification"}`,
+          `Porte ${race.nextGate} manquée${race.training ? "" : " · disqualification · R pour repartir"}`,
         );
     }
   }

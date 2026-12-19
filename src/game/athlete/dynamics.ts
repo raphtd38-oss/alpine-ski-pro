@@ -109,6 +109,9 @@ const PIVOT_MEMORY=.6;
 const PIVOT_FORE=.30;
 /** Anticipation (s) of the skid-angle rate in that fore/aft steering. */
 const PIVOT_DAMPING=.18;
+/** Speed events: slide angle (rad) toward the new edge where the athlete
+ * starts to hold it back, and the further angle over which it stays flat. */
+export const CATCH_SLIDE_ANGLE=[.06,.22] as const;
 const airDensity = 1.05;
 const minimumLegLength=Math.sqrt(THIGH**2+SHANK**2+2*THIGH*SHANK*Math.cos(JOINT.knee.max));
 const edgeDrive=Object.fromEntries(Object.entries(DISCIPLINE_PHYSICS).map(([id,p])=>[id,{
@@ -233,6 +236,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   const oldAir=s.height>0 || (s.normalForceLeft+s.normalForceRight===0), previousVy=m.vy;
   const tuck = input.tuck && !input.brake ? 1 : 0;
   const steer = clamp(input.steer,-1,1);
+  const speedEvent=discipline==="SG" || discipline==="DH";
   const measured=measuredTerrain(c);
   function groundPlane(x:number,z:number,triangle=measured?.triangleId(x,z)) {
     const [gx,gz]=gradient(x,z,c);
@@ -385,7 +389,14 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       // edge is set as the sideslip toward it dies out.
       let towardEdge=0;
       for(const c of ski.contacts) towardEdge+=(c.vSide??0)*Math.sign(edgeGoal)/ski.contacts.length;
-      const catchGuard=1-(1-clamp(1-(towardEdge-.3)/1.2,0,1))*(1-straightBrake);
+      // Speed events: the catch depends on the angle of the slide, not on
+      // its speed. At 25 m/s a 1.5 m/s sideslip is a 3.4° carving slip, not
+      // a catch, yet the 0.3-1.5 m/s band kept the new edge flat for up to
+      // 0.8 s after a turn: the player's command did nothing (docs/JOUABILITE_V1.md).
+      // The technical events keep their band, tuned with their transitions.
+      const slide=speedEvent ? towardEdge/Math.max(3,oldSpeed) : towardEdge;
+      const [catchStart,catchSpan]=speedEvent ? CATCH_SLIDE_ANGLE : [.3,1.2];
+      const catchGuard=1-(1-clamp(1-(slide-catchStart)/catchSpan,0,1))*(1-straightBrake);
       drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*edgeGoal, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h,profile.edgeBrake);
       drive(ski.cuff,JOINT.cuff,.013+.000048*ski.axialForce+.035*tuck,0,h);
       const plant=(input.push||input.tuck) && oldSpeed<5.5 && !input.brake;

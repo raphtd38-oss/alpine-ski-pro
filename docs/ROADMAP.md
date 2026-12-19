@@ -1,3 +1,11 @@
+## Jouabilité du super-G — suites possibles (19 décembre 2026)
+
+- Recharger les skis pendant la bascule (300 à 700 N au lieu d'environ 750 N) pour que la trajectoire suive la carre en moins de 0,7 s.
+- Rendre Cortina finissable au clavier sans assistance : vitesse d'entrée des portes, tolérance aux piquets et aux filets.
+- Proposer l'assistance « Intermédiaire » au premier lancement.
+- Mesurer les images/s sur la machine du propriétaire (24 à 38 images/s, rendu à 72 % dans sa vidéo).
+- Essai par le propriétaire au clavier AZERTY après ces corrections.
+
 ## Rythme de jeu calme — suites possibles (19 décembre 2026)
 
 - Essai par un joueur : régler 80 % / 65 % et le taux de lissage de la direction.
