@@ -49,6 +49,43 @@ describe("posture solved from the forces", () => {
     expect(kneeAngle(Math.hypot(d.dx, d.dy, d.dz))).toBeCloseTo(.6, 1);
   });
 
+  describe("slalom stance (drawn only, docs/SL_POSTURE.md)", () => {
+    const run = (p: PoseInput, ticks: number, st = poseState()) => { let pose = updatePose(st, p); for (let i = 1; i < ticks; i++) pose = updatePose(st, p); return { pose, st }; };
+    const knees = (pose: ReturnType<typeof updatePose>) => flatBoots.map(b => {
+      const d = hipToAnkle(pose.shift, pose.hip - .01, pose.roll, pose.compact ?? 0, b);
+      return kneeAngle(Math.hypot(d.dx, d.dy, d.dz)) / RAD;
+    });
+
+    it("draws the tuck on nearly flat skis only and gives it back to the guard progressively", () => {
+      const schuss = input({ discipline: "SL", compact: 1, trunk: 1.09, knees: [2.08, 2.08], forward: 0, up: 864, cuffs: [0, 0] });
+      const { pose, st } = run(schuss, 240);
+      expect(pose.compact).toBeGreaterThan(.99);
+      expect(pose.guard).toBeLessThan(.01);
+      const carve: PoseInput = { ...schuss, edges: [30 * RAD, 30 * RAD] };
+      // 50 ms after the edges are set the hands are still coming forward.
+      expect(run(carve, 6, st).pose.compact).toBeGreaterThan(.7);
+      const set = run(carve, 240, st).pose;
+      expect(set.compact).toBeLessThan(.02);
+      expect(set.guard).toBeGreaterThan(.98);
+      // Other disciplines keep the mechanical tuck in the drawing.
+      expect(run({ ...carve, discipline: "GS" }, 240).pose.compact).toBeUndefined();
+    });
+
+    it("folds both legs at the edge change instead of standing on a straight support leg", () => {
+      const change = input({ loads: [700, 160], knees: [.3, 1.4] });
+      const other = run(change, 120).pose, sl = run({ ...change, discipline: "SL" }, 120).pose;
+      expect(knees(other)[0]).toBeLessThan(35);
+      for (const k of knees(sl)) expect(k).toBeGreaterThan(85);
+      expect(sl.hip).toBeLessThan(other.hip - .1);
+    });
+
+    it("keeps the trunk within the slalom range outside the tuck", () => {
+      const deep = input({ knees: [2.0, 2.0], forward: 0, up: 1700, cuffs: [0, 0] });
+      expect(run(deep, 240).pose.flex! / RAD).toBeGreaterThan(50);
+      expect(run({ ...deep, discipline: "SL" }, 240).pose.flex! / RAD).toBeLessThanOrEqual(45.01);
+    });
+  });
+
   describe("over the Cortina Super-G", () => {
     interface Row { force: number; incline: number; shift: number; hip: number; knees: number[]; grounded: boolean }
     const rows: Row[] = [];
