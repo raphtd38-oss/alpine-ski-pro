@@ -1,5 +1,6 @@
 import type { Settings } from "../ui/ui";
 import { normalizeAssistLevel } from "./assist-level";
+import { isStockSetup, normalizeSetup } from "./ski-setup";
 const KEY = "alpine-ski-pro:settings:v1";
 export function readSettings(): Settings {
   const result: Settings = {
@@ -31,6 +32,11 @@ export function readSettings(): Settings {
     result.assist = normalizeAssistLevel(v.assist);
     if (typeof v.suit === "string" && /^#[0-9a-f]{6}$/i.test(v.suit))
       result.suit = v.suit;
+    if (v.setups && typeof v.setups === "object") for (const d of ["SL", "GS", "SG", "DH"] as const) {
+      if (!v.setups[d]) continue;
+      const setup = normalizeSetup(d, v.setups[d]);
+      if (!isStockSetup(d, setup)) (result.setups ??= {})[d] = setup;
+    }
   } catch {
     /* Storage can be unavailable or contain an older malformed preference. */
   }

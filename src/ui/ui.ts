@@ -1,3 +1,4 @@
+import type { SkiSetup } from "../game/ski-setup";
 import { COURSES, EQUIPMENT } from "../game/course";
 import { formatTime } from "../game/race";
 import type { Progress } from "../game/storage";
@@ -42,6 +43,8 @@ export interface Settings {
   edges: boolean;
   suit: string;
   assist?: AssistLevel;
+  /** Workshop setups per discipline (src/game/ski-setup.ts); stock ski when absent. */
+  setups?: Partial<Record<Discipline, SkiSetup>>;
 }
 export class UI {
   start: (training: boolean) => void = () => {};
