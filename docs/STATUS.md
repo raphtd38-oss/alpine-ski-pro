@@ -1,3 +1,12 @@
+## Posture de slalomeur · 19 décembre 2026
+
+En SL, le skieur ne prend plus la silhouette du schuss entre les piquets : jambes
+fléchies au changement de carre, jambe extérieure longue sans verrouillage,
+buste limité à 45°, mains devant et écartées. Le schuss reste dessiné quand W/↑
+est tenu sur skis à plat, et les mains reviennent devant dès qu'on carve.
+Rendu seulement : physique, commandes, chronos et autres disciplines inchangés.
+[Mesures et limites](SL_POSTURE.md)
+
 ## Slalom : vitesse et nervosité · 19 décembre 2026
 
 Le slalom change de carre plus vite. L'ancienne carre se libère en 125 à 158 ms

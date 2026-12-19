@@ -650,7 +650,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   m.speedChange=(Math.hypot(s.vx,s.vz)-oldSpeed)/dt;
   s.distance+=Math.hypot(s.x-startX,s.z-startZ);
   // The posture is drawn from these forces; it does not act back on them.
-  const pose=updatePose(m.pose??=poseState(),{dt,lateral:sideForce,loads:[left.load,right.load],steer,
+  const pose=updatePose(m.pose??=poseState(),{dt,discipline,lateral:sideForce,loads:[left.load,right.load],steer,
     forward:snowForward,up:snowUp,cuffs:[left.cuff.angle,right.cuff.angle],
     edges:[s.edgeLeft,s.edgeRight],
     knees:[left.knee,right.knee],trunk:m.trunk.angle,compact:clamp((m.trunk.angle-.39)/.70,0,1),
