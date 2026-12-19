@@ -21,7 +21,7 @@ import { createCortinaEnvironment } from "./cortina-environment-light";
 import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
 import { measuredSun } from "./measured-light";
 import { AdaptiveQuality } from "../game/performance";
-import { cameraShake, speedFov } from "../game/camera-rig";
+import { cameraShake, speedFov, SLALOM_FOV } from "../game/camera-rig";
 import { trainingLineX } from "../game/guide";
 import { planSuperGBroadcastShot, broadcastFlightFraming } from "./superg-broadcast-shot";
 import { planStartBroadcast } from "./worldcup-start-broadcast";
@@ -395,8 +395,12 @@ export class Renderer {
       const inStartHouse = hasStartHouse(this.course.id) && toStartFrame(this.course.id, f.x, f.z)[1] < 12;
       const speedChase = hasStartHouse(this.course.id) && this.cameraMode === 0;
       const measuredChase = speedChase && !!activeVenetoTerrain();
+      // Slalom: closer and lower, so the poles rush past at the screen edge
+      // while the next two gates stay readable above the skier.
+      const slalomChase = this.course.id === "SL";
       // Leave space around the silhouette for the upcoming line and spray.
       const distance = inStartHouse ? 3.95 :
+        measuredChase && slalomChase ? 3.55 + Math.min(speed, 25) * .03 :
         measuredChase ? 4.65 + Math.min(speed, 45) * .028 :
         speedChase ? SPEED_CHASE.distanceM + Math.min(speed, 45) * 0.012 :
         hasStartHouse(this.course.id) ? 2.85 :
@@ -412,7 +416,7 @@ export class Renderer {
         eye.z -= Math.sin(f.heading) * offset;
       }
       eye.y = y + (inStartHouse ? 2.35 :
-        measuredChase ? 2.6 : speedChase ? SPEED_CHASE.heightM : this.cameraMode === 1 ? 2.2 : 5);
+        measuredChase ? (slalomChase ? 2.15 : 2.6) : speedChase ? SPEED_CHASE.heightM : this.cameraMode === 1 ? 2.2 : 5);
       const lookAhead = inStartHouse ? 1.05 :
         measuredChase ? 2.8 : speedChase ? 1.25 : this.cameraMode === 1 ? 1.35 : 6.5;
       look = target.clone().add(inStartHouse
@@ -526,7 +530,7 @@ export class Renderer {
     if (!this.menu && active && !tvStart && !tvFinish) {
       // Live TV tripod and dolly shots stay stable: snow chatter belongs
       // to the skier chase cameras, not to fixed broadcast lenses.
-      const jitter = cameraShake(s.chatter, s.pressure, speed, f.t);
+      const jitter = cameraShake(s.chatter, s.pressure, speed, f.t, s.suspensionVelocity);
       this.camera.translateLocal(jitter.x, jitter.y, jitter.z);
     }
     const liveSpeedChase = hasStartHouse(this.course.id) && this.cameraMode === 0 &&
@@ -534,7 +538,9 @@ export class Renderer {
     const targetFov = this.menu ? 62 : this.cameraMode === 2
       ? (crashCam ? 56 : 76) :
       crashCam ? 54 : (tvStart || tvFinish || this.cameraMode === 3)
-        ? broadcastFov : speedFov(this.cameraMode === 0 ? (liveSpeedChase ? SPEED_CHASE.fovDeg : 51) : 55, speed);
+        ? broadcastFov : this.cameraMode === 0 && !liveSpeedChase && this.course.id === "SL"
+          ? speedFov(SLALOM_FOV.baseDeg, speed, SLALOM_FOV.gainDeg, SLALOM_FOV.scaleMs)
+          : speedFov(this.cameraMode === 0 ? (liveSpeedChase ? SPEED_CHASE.fovDeg : 51) : 55, speed);
     const lens = this.camera.camera!;
     lens.fov = tvStart && broadcastCut ? targetFov :
       lens.fov + (targetFov - lens.fov) * (1 - Math.exp(-dt * 5));

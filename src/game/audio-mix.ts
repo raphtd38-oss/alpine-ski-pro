@@ -18,6 +18,9 @@ export interface SkiSoundExtra {
   chatter?: number;
   skid?: number;
   depth?: number;
+  /** Snow reaction on the skis in body weights (1 = standing). The edge
+   * sound swells and brightens as the pressure builds through a turn. */
+  pressure?: number;
 }
 const clamp = (n: number, min: number, max: number) =>
   Math.min(max, Math.max(min, n));
@@ -52,17 +55,21 @@ export function computeSkiSoundMix(
     clamp(Number.isFinite(n) ? (n as number) : 0, 0, 1);
   const rattle = safe(extra.chatter) * speedFactor *
     (0.6 + safe(extra.skid) * 0.4);
+  // Without a pressure reading the mix is the historical one (gain 1).
+  const pressure = Number.isFinite(extra.pressure) ? clamp(extra.pressure as number, 0, 3) : 1;
+  const pressureLift = clamp(pressure - 1, -1, 1.5);
+  const pressureGain = clamp(0.55 + 0.45 * pressure, 0.4, 1.5);
   const powder = safe(extra.depth) * clamp(v / 18, 0, 1) *
     (0.5 + 0.5 * clamp(e / 0.6, 0, 1));
   return {
     rattle: clamp(rattle * 0.36, 0, 0.36),
     powder: clamp(powder * 0.40, 0, 0.40),
     glide: clamp(v / 40, 0, 0.55),
-    carving: clamp(carving * (1 - ice * 0.3) *
+    carving: clamp(carving * (1 - ice * 0.3) * pressureGain *
       (1 - safe(extra.depth) * 0.6), 0, 0.6),
     ice: clamp(ice * 0.55, 0, 0.55),
     wind: clamp((v - 5) / 36, 0, 0.52),
-    filterHz: 250 + v * 35 + s * 75,
+    filterHz: 250 + v * 35 + s * 75 + 260 * pressureLift,
     windFilterHz: 430 + v * 30,
   };
 }

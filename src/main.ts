@@ -21,7 +21,7 @@ import {
   initialState,
   stepPhysics,
 } from "./game/physics";
-import { skiTelemetry } from "./game/ski-telemetry";
+import { skiTelemetry, interpolateSkiTelemetry } from "./game/ski-telemetry";
 import { Race, replayAt, formatTime } from "./game/race";
 import { PoleSimulation } from "./game/poles";
 import { gateWorld } from "./game/gate-frame";
@@ -31,6 +31,8 @@ import { Progress, useMeasuredProgressNamespace, useVenetoProgressNamespace, use
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
 import { PilotAssist } from "./game/pilot-assist";
+import { SteerShaper } from "./game/steer-shaping";
+import { SpeedBlur } from "./render/speed-blur";
 import { normalizeAssistLevel, assistLabel } from "./game/assist-level";
 import { AthleteInspection, inspectionCamera } from "./render/athlete-inspection";
 import { AthleteAudit } from "./render/athlete-audit";
@@ -39,6 +41,7 @@ import { LAYERID_SKYBOX, Vec3 } from "playcanvas";
 import { LiveGap } from "./game/live-gap";
 import { UI, type Settings } from "./ui/ui";
 import type { Frame, Controls, CrashCause, Discipline } from "./game/types";
+import { angleDiff } from "./game/types";
 
 async function boot(discipline: Discipline = "SG") {
   const terrainMode=new URLSearchParams(location.search).get("terrain");
@@ -70,6 +73,7 @@ async function boot(discipline: Discipline = "SG") {
     input = new Input(),
     audio = new SkiAudio();
   const renderer = await createRenderer(document.querySelector("#game")!, settings.quality);
+  const speedBlur = new SpeedBlur(document.querySelector("#game")!);
   renderer.build(
     COURSES[settings.course],
     raceEquipment(),
@@ -479,6 +483,9 @@ async function boot(discipline: Discipline = "SG") {
       ui.resetSplit();
     }
     ui.setGauges(state.z / race.course.length, Math.hypot(state.vx, state.vz) * 3.6);
+    // The blurred border costs a compositor pass: off on the low preset.
+    speedBlur.update(Math.hypot(state.vx, state.vz),
+      settings.motionBlur !== false && settings.quality !== "low" && playing && !paused && !replaying && race.phase === "racing" && !state.crashCause);
     ui.setLiveGap(
       !replaying && race.phase === "racing" && !state.crashCause ? liveGap.gap(state.z, race.time) : undefined,
     );
@@ -486,11 +493,12 @@ async function boot(discipline: Discipline = "SG") {
   const anatomy = new URLSearchParams(location.search).has("anatomie") ? new AthleteInspection() : null;
   /** DEV: the race-line driver steers instead of the player (anatomical audit). */
   let autoDriver = false;
+  const steerShaper = new SteerShaper();
   renderer.app.on("update", (realDt: number) => {
     if (import.meta.env.DEV && inspecting) return;
     const raceDt = anatomy && playing && !paused ? anatomy.seconds(realDt) : realDt;
     const dt = Math.min(raceDt, 0.1),
-      control = input.sample();
+      control = steerShaper.apply(input.sample(), input.analogSteer, Math.hypot(state.vx, state.vz), dt);
     let alpha = 1;
     let frame = snapshot(race.time);
     if (playing && !paused) {
@@ -542,8 +550,15 @@ async function boot(discipline: Discipline = "SG") {
         alpha = clock.advance(raceDt, (d) => fixed(d, control));
         frame = snapshot(race.time);
         if (race.phase === "racing" || celebrationPending) {
+          // Draw the state between the last two 120 Hz steps: position,
+          // heading, edges and the athlete's pose, so 60-144 Hz displays
+          // show even motion instead of steps repeated or skipped.
+          if (!state.crashCause && previous.athlete && state.athlete)
+            Object.assign(frame, interpolateSkiTelemetry({ ...skiTelemetry(previous) } as Frame, frame, alpha));
           frame.x = previous.x + (state.x - previous.x) * alpha;
           frame.z = previous.z + (state.z - previous.z) * alpha;
+          frame.heading = previous.heading + angleDiff(state.heading, previous.heading) * alpha;
+          frame.edge = previous.edge + (state.edge - previous.edge) * alpha;
         }
       }
     }
@@ -599,7 +614,7 @@ async function boot(discipline: Discipline = "SG") {
       playing && !paused && (replaying || race.phase === "racing" || celebrationPending),
       sampleSnowSurface(state.x, state.z, race.course, settings.weather).grip,
       {
-        chatter: state.chatter, skid: state.skid,
+        chatter: state.chatter, skid: state.skid, pressure: state.pressure,
         depth: sampleSnowSurface(state.x, state.z, race.course, settings.weather).depth,
       },
     );

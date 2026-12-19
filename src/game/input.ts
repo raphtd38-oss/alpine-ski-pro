@@ -13,6 +13,8 @@ export function steeringFromAnalog(axis: number): number {
 }
 export class Input {
   keys = new Set<string>();
+  /** True when the last sample's steering came from a stick (proportional). */
+  analogSteer = false;
   private readonly touches = {
     left: new Set<number>(),
     right: new Set<number>(),
@@ -84,8 +86,9 @@ export class Input {
         this.touches.brake.size > 0 || this.keys.has("KeyS") || this.keys.has("ArrowDown"),
       jump = this.keys.has("Space");
     const pad = navigator.getGamepads?.()[0];
+    this.analogSteer = false;
     if (pad) {
-      if (Math.abs(pad.axes[0]) > 0.12) steer = steeringFromAnalog(pad.axes[0]);
+      if (Math.abs(pad.axes[0]) > 0.12) { steer = steeringFromAnalog(pad.axes[0]); this.analogSteer = true; }
       else if (pad.buttons[14]?.pressed || pad.buttons[15]?.pressed)
         steer = steeringFromDirections(!!pad.buttons[14]?.pressed, !!pad.buttons[15]?.pressed);
       tuck ||= !!pad.buttons[7]?.pressed || !!pad.buttons[12]?.pressed;

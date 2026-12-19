@@ -1,3 +1,10 @@
+## Slalom : vitesse et nervosité — suites possibles (19 décembre 2026)
+
+- Essai par un joueur au clavier et à la manette : régler `TAP_START`, `BUILD_SECONDS`, la caméra et le flou.
+- Libérer l'ancienne carre en moins de 100 ms sans heurter la butée de carre.
+- Recaler le pilote de ligne de course sur la réponse du ski de SL.
+- Mesurer les images/s en 1080p sur un vrai GPU, avec et sans flou.
+
 ## Postures de course — suites possibles (19 décembre 2026)
 
 - Main intérieure vers la neige en GS, bâtons tenus droits pour le croisement en SL.

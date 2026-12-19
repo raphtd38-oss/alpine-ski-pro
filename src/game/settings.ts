@@ -13,6 +13,7 @@ export function readSettings(): Settings {
     ghost: true,
     raceLine: false,
     edges: true,
+    motionBlur: true,
     assist: "simulation",
     // Cortina reference: competition crimson (still fully customizable).
     suit: "#b71d38",
@@ -27,7 +28,7 @@ export function readSettings(): Settings {
       result.quality = v.quality;
     if (["clear", "overcast", "snow"].includes(v.weather))
       result.weather = v.weather;
-    for (const name of ["sound", "ghost", "raceLine", "edges", "autoPerformance"] as const)
+    for (const name of ["sound", "ghost", "raceLine", "edges", "autoPerformance", "motionBlur"] as const)
       if (typeof v[name] === "boolean") result[name] = v[name];
     result.assist = normalizeAssistLevel(v.assist);
     if (typeof v.suit === "string" && /^#[0-9a-f]{6}$/i.test(v.suit))

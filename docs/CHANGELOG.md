@@ -1,3 +1,13 @@
+## Slalom : vitesse et nervosité — 19 décembre 2026
+
+- Profil physique propre au slalom (`edgeRate`, `edgeBrake`, `bankRate`, `bankLead`, `kneeFloor`, `retraction`, `startPush`). Il ne change ni GS, ni SG, ni DH.
+- Libération de l'ancienne carre en 125 à 158 ms au lieu de 208 à 233 ms. Changement de cap de 50° en 0,94 à 1,21 s au lieu de 1,27 à 1,48 s.
+- Départ plus franc : 46 km/h 2 s après les poussées, au lieu de 16,5 km/h.
+- Sensibilité des commandes selon la vitesse (`steer-shaping.ts`). Elle ne lit que les commandes et la vitesse : ce n'est pas une assistance.
+- Caméra SL plus proche et plus basse, champ de vision dynamique, vibrations du relief, flou périphérique désactivable, son des carres selon la pression.
+- Le rendu interpole aussi le cap, la carre et la pose entre les pas de 120 Hz.
+- [Documentation](SLALOM_NERVOSITE.md).
+
 ## Postures de course — 19 décembre 2026
 
 - Le bassin pivote autour de l'axe des chevilles (`pose.swing`). Le tibia d'appui repose sur la languette : inclinaison de tige de 15° plus la flexion mesurée de la tige.

@@ -1,3 +1,16 @@
+## Slalom : vitesse et nervosité · 19 décembre 2026
+
+Le slalom change de carre plus vite. L'ancienne carre se libère en 125 à 158 ms
+au lieu de 208 à 233 ms. Le nouveau ski extérieur est presque à pleine carre en
+moins de 200 ms. Le corps passe sous un buste stable, et la pression ne
+s'effondre plus au croisement. Le départ est plus franc : 46 km/h 2 s après les
+poussées, au lieu de 16,5 km/h. La caméra est plus proche, le champ de vision
+s'élargit avec la vitesse, et un flou de bordure désactivable s'ajoute. Le son
+des carres suit la pression, et le rendu est interpolé entre les pas de
+physique. Ces réglages ne touchent que le slalom : GS, SG et DH ne changent pas.
+L'objectif de 60 à 100 ms pour la libération de la carre n'est pas atteint.
+Aucun joueur humain n'a encore vérifié les vitesses en course. [Mesures et limites](SLALOM_NERVOSITE.md)
+
 ## Postures de course · 19 décembre 2026
 
 En GS et en SL, le skieur ne paraît plus assis. Le bassin pivote autour des chevilles jusqu'à ce que les tibias reposent sur la languette des chaussures. Le buste se penche ensuite pour placer le centre de masse sur la réaction de la neige. La physique n'est pas modifiée. En slalom, le skieur porte des protège-tibias et des protège-mains verts. [Détails et mesures](POSTURES_COURSE.md)
