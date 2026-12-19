@@ -44,6 +44,7 @@ export class AthleteInspection {
       <label>Tourner <input aria-label="Angle autour du skieur" name="yaw" type="range" min="-180" max="180" value="18"></label>
       <label>Hauteur <input aria-label="Élévation de la caméra" name="pitch" type="range" min="-12" max="78" value="8"></label>
       <label>Distance <input aria-label="Distance de la caméra" name="distance" type="range" min="0.7" max="7" step=".1" value="2.8"></label>
+      <label>Cadrage <select name="focus"><option value="auto">Corps</option><option value="head">Casque</option><option value="feet">Chaussures et plaques</option></select></label>
       <label>Lecture <select name="speed"><option value="1">× 1</option><option value=".25">× ¼</option><option value="0">Arrêt</option></select></label>
       <button type="button" name="step">Un pas · 1/120 s</button><button type="button" name="record">Enregistrer CSV</button>
       <output></output></div>`;
@@ -93,7 +94,9 @@ export class AthleteInspection {
       const distance = Number(this.distance.value);
       const yaw = f.heading + Number(this.yaw.value) * Math.PI / 180;
       const pitch = Number(this.pitch.value) * Math.PI / 180;
-      const target = pelvis.clone().lerp(pelvis, j.Head.getPosition(), distance < 1.5 ? .91 : .32);
+      const focus = this.panel.querySelector<HTMLSelectElement>('[name="focus"]')!.value;
+      const target = focus === "feet" && j.LFoot && j.RFoot ? j.LFoot.getPosition().clone().lerp(j.LFoot.getPosition(), j.RFoot.getPosition(), .5)
+        : pelvis.clone().lerp(pelvis, j.Head.getPosition(), focus === "head" || (focus === "auto" && distance < 1.5) ? .91 : .32);
       renderer.camera.setPosition(inspectionCamera(target,target.x + Math.sin(yaw) * Math.cos(pitch) * distance,
         target.y + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * Math.cos(pitch) * distance,renderer.world.course));
       renderer.camera.lookAt(target);

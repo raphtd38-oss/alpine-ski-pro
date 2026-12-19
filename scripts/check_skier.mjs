@@ -61,6 +61,51 @@ for(const n of nodes.filter(n=>n.mesh!==undefined)) for(const p of g.meshes[n.me
 for(const side of ["L","R"])for(let finger=1;finger<=5;finger++)for(let joint=1;joint<=3;joint++) {
   assert.ok(used.has(skin.joints.indexOf(index("finger"+finger+"-"+joint+"."+side))));
 }
+// Head gear never enters the head: every helmet, strap and goggle vertex
+// keeps a gap to the bind-pose skin triangles; the hard shell keeps its liner.
+function world(i){const t=[0,0,0];for(let n=i;n!==undefined;n=parents.get(n)){
+  const node=nodes[n];assert.ok(!node.rotation&&!node.scale&&!node.matrix,node.name);
+  (node.translation??[0,0,0]).forEach((v,k)=>t[k]+=v);}return t;}
+function closest(p,a,b,c){
+  const sub=(u,v)=>[u[0]-v[0],u[1]-v[1],u[2]-v[2]],dot=(u,v)=>u[0]*v[0]+u[1]*v[1]+u[2]*v[2];
+  const at=(u,s,v,t)=>[a[0]+u[0]*s+v[0]*t,a[1]+u[1]*s+v[1]*t,a[2]+u[2]*s+v[2]*t];
+  const ab=sub(b,a),ac=sub(c,a),ap=sub(p,a),d1=dot(ab,ap),d2=dot(ac,ap);
+  if(d1<=0&&d2<=0)return a;
+  const bp=sub(p,b),d3=dot(ab,bp),d4=dot(ac,bp);if(d3>=0&&d4<=d3)return b;
+  const vc=d1*d4-d3*d2;if(vc<=0&&d1>=0&&d3<=0)return at(ab,d1/(d1-d3),ac,0);
+  const cp=sub(p,c),d5=dot(ab,cp),d6=dot(ac,cp);if(d6>=0&&d5<=d6)return c;
+  const vb=d5*d2-d1*d6;if(vb<=0&&d2>=0&&d6<=0)return at(ab,0,ac,d2/(d2-d6));
+  const va=d3*d6-d5*d4;if(va<=0&&d4-d3>=0&&d5-d6>=0){const w=(d4-d3)/((d4-d3)+(d5-d6));
+    return [b[0]+(c[0]-b[0])*w,b[1]+(c[1]-b[1])*w,b[2]+(c[2]-b[2])*w];}
+  const den=1/(va+vb+vc);return at(ab,vb*den,ac,vc*den);
+}
+const skinNode=nodes[index("skin")],skinBase=world(index("skin"));
+const headTris=[];
+for(const p of g.meshes[skinNode.mesh].primitives){
+  const pos=accessor(p.attributes.POSITION),ids=accessor(p.indices);
+  const v=i=>[pos[3*i]+skinBase[0],pos[3*i+1]+skinBase[1],pos[3*i+2]+skinBase[2]];
+  for(let i=0;i<ids.length;i+=3){const t=[v(ids[i]),v(ids[i+1]),v(ids[i+2])];if(t.some(q=>q[1]>1.50))headTris.push(t);}
+}
+assert.ok(headTris.length>500);
+const gaps={};
+for(const name of ["Race helmet","Goggles frame lens and band"]){
+  const n=index(name),base=world(n);let all=Infinity,shell=Infinity;
+  for(const p of g.meshes[nodes[n].mesh].primitives){
+    const pos=accessor(p.attributes.POSITION),hard=g.materials[p.material].name==="Lacquered composite";
+    for(let i=0;i<pos.length;i+=3){
+      const q=[pos[i]+base[0],pos[i+1]+base[1],pos[i+2]+base[2]];let best=Infinity;
+      for(const [a,b,c] of headTris){
+        if(Math.abs(a[1]-q[1])>.05&&Math.abs(b[1]-q[1])>.05)continue;
+        const r=closest(q,a,b,c);best=Math.min(best,Math.hypot(q[0]-r[0],q[1]-r[1],q[2]-r[2]));
+      }
+      all=Math.min(all,best);if(hard)shell=Math.min(shell,best);
+    }
+  }
+  gaps[name]={minimumGapMm:+(all*1000).toFixed(1),shellGapMm:Number.isFinite(shell)?+(shell*1000).toFixed(1):null};
+  assert.ok(all>.0008,name+" enters the head");
+  if(Number.isFinite(shell))assert.ok(shell>.008,name+" shell liner thinner than 8 mm");
+}
+console.info(JSON.stringify({headGear:gaps}));
 console.log(JSON.stringify({bytes:bytes.length,palette:skin.joints.length,weighted:used.size,
   unweighted:skin.joints.filter((_,i)=>!used.has(i)).map(i=>nodes[i].name),
   skinnedVertices,rigidAndSkinnedTriangles:triangles,materials:g.materials.length,clips:g.animations?.length??0}));

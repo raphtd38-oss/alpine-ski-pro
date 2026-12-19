@@ -200,7 +200,9 @@ def build():
                      for a in np.linspace(-pi,pi,57)])
     collar_mesh.grid(rows)
     collar.finish()
-    headgear(g,nodes["head"],positions["head"],positions["eye.L"],mats)
+    head_ids=sorted({vid for vid,_ in (c for f in faces["body"] for c in f)})
+    head_skin=v[head_ids]; head_skin=head_skin[head_skin[:,1]>1.50]-positions["head"]
+    headgear(g,nodes["head"],positions["head"],positions["eye.L"],mats,head_skin)
     for side in (-1,1):
         suffix="minus" if side<0 else "plus"
         mount=g.node("Ski mount "+suffix,top)

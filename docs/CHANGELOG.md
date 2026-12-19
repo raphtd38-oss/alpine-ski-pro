@@ -7,6 +7,12 @@
 - Manette : croix directionnelle, Start (pause), Y (caméra), Back (recommencer).
 - [Documentation](INTERFACE_V6.md).
 
+## Équipement 3D — 19 décembre 2026
+
+- Casque à coque rigide sur les oreilles, calé sur la tête. Jugulaire sous la mâchoire. Lunettes avec bandeau à silicone et jonc moulé.
+- Plaque de course, butée et talonnière carrées, bras de freins, talon et butée de semelle, strap de serrage.
+- Test de dégagement casque/lunettes contre la peau de la tête dans `scripts/check_skier.mjs`.
+
 ## Atelier matériel — 19 décembre 2026
 
 - Page Équipement refaite en atelier : onglets SL, GS, SG, DH, fiche technique, banc d'essai mesuré sur la physique, fiche de réglages (longueur, rayon, flex, angle de carre), bornes FIS.

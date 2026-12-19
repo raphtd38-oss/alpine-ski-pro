@@ -8,6 +8,8 @@ Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regional
 
 Le jeu charge `public/assets/racer/competitor.glb` pour les quatre disciplines. L’archive hors ligne `artwork/athlete/HM08-race-sources.zip` permet de reproduire le corps et ses poids à partir des fichiers ci-dessous. Le générateur utilise Python, NumPy et Pillow. Le joueur reçoit un seul GLB 2.0 avec textures intégrées et quatre influences de peau au maximum par sommet.
 
+Révision du 19 décembre 2026 : le casque à oreillettes rigides, la jugulaire, les lunettes, la plaque, les boîtiers de fixation, les freins, les semelles et le strap sont modélisés dans `scripts/athlete/race_hardware.py`. Ce sont des créations originales, sans marque. Voir `docs/EQUIPEMENT_3D.md`.
+
 | Ressource | Prix et droits | Formats et adaptation |
 |---|---|---|
 | MakeHuman HM08, Data Collection AB, Joel Palmius et Jonas Hauquier | Gratuit, CC0 1.0 | Corps et enveloppe textile OBJ, squelette et poids MakeHuman. Mise à l’échelle à 1,82 m, morphologie masculine, sélection des régions visibles, regroupement des influences, correctifs de rotule et UV du textile. [OBJ](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj) · [Rig](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/rigs/default.mhskel) · [Poids](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/rigs/default_weights.mhw) · [Droits](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md) |
