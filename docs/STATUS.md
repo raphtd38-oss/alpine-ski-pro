@@ -1,3 +1,20 @@
+## Enchaînements au clavier et au tactile en SL · 19 décembre 2026
+
+Dans le slalom, le dernier appui directionnel encore maintenu prend la priorité.
+La progression du braquage suit le pas physique de 120 Hz. Les autres épreuves
+conservent leurs commandes. Les réglages de la physique de la version nº 109
+restent inchangés.
+
+Sur la Planai sans assistance, les trois virages du [test navigateur](../tests/browser/slalom-input.spec.ts)
+aboutissent à la même position aux cinq cadences simulées. L'écart maximal
+sur l'axe X était de 42,5 cm sur `7a0d9b4`. Les appuis sont synchronisés avec les
+images. [Protocole et limites](SLALOM_NERVOSITE.md#fluidité-et-latence).
+
+Compilation réussie. Les deux tests SL et le contrôle tactile SG passent dans
+Chromium avec WebGL2 et le moteur physique du jeu. Le chargement externe
+d'Ammo.js était indisponible. Vitest compte 380 réussites, 9 tests ignorés et
+les 5 échecs connus sur les descentes automatisées en SL, GS et DH.
+
 ## Slalom : vitesse et nervosité · 19 décembre 2026
 
 Le slalom change de carre plus vite. L'ancienne carre se libère en 125 à 158 ms

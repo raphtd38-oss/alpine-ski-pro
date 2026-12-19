@@ -113,6 +113,11 @@ braque jamais seul. Ce n'est pas une assistance.
   donc une petite correction, une touche tenue la carre entière. Un changement
   de côté repart immédiatement de cette fraction. Gauche-droite-gauche n'accumule
   aucun retard.
+- **Appuis simultanés en SL**. Le dernier appui directionnel encore maintenu
+  l'emporte au clavier et sur l'écran tactile. Si le joueur maintient gauche,
+  puis enfonce droite, il tourne à droite dès la prochaine lecture de l'entrée.
+  S'il relâche droite en maintenant gauche, la gauche redevient active. Un
+  événement de répétition automatique ne change pas cet ordre.
 - **Manette** : la courbe `|x|^(1+0,7·haute vitesse)` adoucit le centre du stick
   à grande vitesse. Le stick poussé à fond donne toujours le braquage complet.
 
@@ -145,8 +150,10 @@ braque jamais seul. Ce n'est pas une assistance.
 
 - La physique reste à 120 Hz fixes (`FixedClock`). L'affichage n'est pas bridé :
   il suit `requestAnimationFrame`, donc 60, 120 ou 144 Hz selon l'écran.
-- L'entrée est lue une fois par image, juste avant les pas de physique de cette
-  image. La latence entre le clavier et la simulation est donc d'au plus une image.
+- Les périphériques sont lus à chaque image. En SL, la progression du braquage
+  est recalculée à chaque pas de 1/120 s avec la vitesse du moment. Une image
+  sans pas de physique ne fait pas progresser le braquage. Un appui entièrement
+  compris entre deux lectures peut encore passer inaperçu.
 - **Interpolation du rendu** : jusqu'ici, seules les positions x et z étaient
   interpolées entre les deux derniers pas de 120 Hz. Désormais, le cap, la carre,
   la télémétrie des skis et la pose de l'athlète le sont aussi
@@ -168,6 +175,13 @@ braque jamais seul. Ce n'est pas une assistance.
 
 ## Tests
 
+- `tests/browser/slalom-input.spec.ts` vérifie la priorité au dernier appui
+  et rejoue trois virages gauche-droite-gauche sur la Planai sans assistance.
+  Chaque touche est maintenue un tiers de seconde. Les appuis coïncident avec
+  des limites d'image communes aux cinq cadences simulées. À 24, 30, 60, 120
+  et 144 Hz, les positions, les vitesses et les angles de carre sont identiques
+  à la fin de chaque appui. Sur `7a0d9b4`, l'écart maximal de position sur
+  l'axe X en fin de séquence était de 42,5 cm.
 - `tests/slalom-nervosite.test.ts` (nouveau) couvre :
   - les délais de réaction, de libération et de changement de cap ;
   - la pression au croisement ;

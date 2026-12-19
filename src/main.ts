@@ -70,7 +70,7 @@ async function boot(discipline: Discipline = "SG") {
     settings.quality = requestedQuality as Settings["quality"];
   const progress = new Progress(),
     ui = new UI(document.querySelector("#app")!, settings, progress),
-    input = new Input(),
+    input = new Input(discipline),
     audio = new SkiAudio();
   const renderer = await createRenderer(document.querySelector("#game")!, settings.quality);
   const speedBlur = new SpeedBlur(document.querySelector("#game")!);
@@ -103,6 +103,7 @@ async function boot(discipline: Discipline = "SG") {
     lastCountdown = 4;
   let poles = new PoleSimulation(COURSES[settings.course]);
   const clock = new FixedClock();
+  const steerShaper = new SteerShaper();
   const pilotAssist = new PilotAssist();
   let runAssist = normalizeAssistLevel(settings.assist);
   let lastFrames: Frame[] = [];
@@ -172,6 +173,7 @@ async function boot(discipline: Discipline = "SG") {
     liveGap.reset(progress.data.ghosts[settings.course]?.frames ?? []);
     referenceSplits = progress.data.records[settings.course]?.[0]?.splits;
     pilotAssist.reset();
+    if (discipline === "SL") steerShaper.reset();
     runAssist = normalizeAssistLevel(settings.assist);
     state = initialState();
     if (hasStartHouse(settings.course)) Object.assign(state, startPose(settings.course));
@@ -231,6 +233,7 @@ async function boot(discipline: Discipline = "SG") {
     if (!playing || paused) return;
     paused = true;
     input.clear();
+    if (discipline === "SL") steerShaper.reset();
     audio.update(0, 0, 0, false);
     const guide = renderer.world.trainingGuide;
     ui.paused(guide && !replaying ? { enabled: guide.enabled, change: setRaceLine } : undefined);
@@ -493,12 +496,13 @@ async function boot(discipline: Discipline = "SG") {
   const anatomy = new URLSearchParams(location.search).has("anatomie") ? new AthleteInspection() : null;
   /** DEV: the race-line driver steers instead of the player (anatomical audit). */
   let autoDriver = false;
-  const steerShaper = new SteerShaper();
   renderer.app.on("update", (realDt: number) => {
     if (import.meta.env.DEV && inspecting) return;
     const raceDt = anatomy && playing && !paused ? anatomy.seconds(realDt) : realDt;
-    const dt = Math.min(raceDt, 0.1),
-      control = steerShaper.apply(input.sample(), input.analogSteer, Math.hypot(state.vx, state.vz), dt);
+    const dt = Math.min(raceDt, 0.1);
+    const raw = input.sample(), analog = input.analogSteer;
+    const frameControl = discipline === "SL" ? undefined :
+      steerShaper.apply(raw, analog, Math.hypot(state.vx, state.vz), dt);
     let alpha = 1;
     let frame = snapshot(race.time);
     if (playing && !paused) {
@@ -547,7 +551,12 @@ async function boot(discipline: Discipline = "SG") {
           ui.results(race.result!, best, race.training, runAssist);
         }
       } else {
-        alpha = clock.advance(raceDt, (d) => fixed(d, control));
+        // Sample devices once per frame. In SL, progress the 100 ms ramp
+        // on each physics tick, including when a frame spans several ticks.
+        alpha = clock.advance(raceDt, (d) => {
+          const control = frameControl ?? steerShaper.apply(raw, analog, Math.hypot(state.vx, state.vz), d);
+          fixed(d, control);
+        });
         frame = snapshot(race.time);
         if (race.phase === "racing" || celebrationPending) {
           // Draw the state between the last two 120 Hz steps: position,
