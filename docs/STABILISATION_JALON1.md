@@ -222,3 +222,70 @@ Essais sans effet notable : raideur de ce ressort, couple de braquage plus fort,
 
 - **SL et GS.** Il faut un vrai équilibre en roulis : l'inclinaison du centre de masse comme pendule, la carre égale à l'inclinaison plus l'angulation, et le passage des skis sous le corps. Il faut aussi un braquage par rotation des jambes, avec un bassin et un bâton qui servent d'appui. C'est le contenu du jalon 3 (physique ski et neige). Juger chaque réglage sur toute la suite : les pilotes du SG et du GS sont chaotiques.
 - **LiDAR Cortina (2 tests navigateur).** Le tracé place la porte 7 à 61 m latéralement pour 44 m de dénivelé dans la pente, juste avant une marche de terrain (60 % de pente, −48 % de dévers, z = 345 à 362). Cela demande un rayon d'environ 28 m à 7,4 m/s. C'est le placement des portes du jalon 2.
+
+## 8. Diagnostic du 19 décembre 2026 : GS mesuré (Adelboden), porte 5
+
+État de `main` après l'interface V6 : il reste 5 échecs, tous des descentes du pilote d'essai (`tests/measured-courses.test.ts` : SL 7 et 8 m/s, GS libre et plafonné à 18 m/s ; `tests/physique-jalon3.test.ts` : saut de Wengen). Rien n'a été corrigé ici. Cette section donne la cause mesurée de l'échec GS, pour la prochaine session.
+
+### 8.1 Ce qui se passe
+
+Le pilote passe 4 portes sur 53 et chute à t ≈ 15,6 s. Ce n'est pas un enfourchement : il **percute le piquet extérieur** de la porte d'indice 4 (x = 12,26 ; z = 116,98).
+
+Trace mesurée, à 120 Hz, dans le repère de la porte (x à travers, z normal) :
+
+| Tick | x local (m) | z local (m) | v (m/s) | Braquage | Carre (rad) | Latéral (m/s²) |
+|---|---|---|---|---|---|---|
+| 1830 | −3,80 | −20,8 | 14,0 | +0,97 | 1,19 | 33,5 |
+| 1866 | −3,28 | −16,5 | 15,3 | +0,55 | 0,92 | 14,9 |
+| 1896 | −1,88 | −12,9 | 15,5 | −0,97 | −0,13 | 3,1 |
+| 1950 | +0,91 | −6,1 | 17,1 | −0,97 | −0,56 | −6,0 |
+| 1962–1974 | +1,5 → +2,1 | −4,5 → −2,9 | 17,0 | −0,97 | −0,7 → −0,8 | 0 (en l'air, h = 0,04 m) |
+| 1992 | +2,92 | −0,5 | 17,2 | −0,97 | −0,61 | −10,2 |
+
+1. Après la porte d'indice 3, le pilote garde le braquage maximal jusqu'à 3,4 g et dépasse sa ligne : cap 0,58 rad au lieu d'environ 0,49 rad.
+2. Le changement de carres prend environ **0,7 s**. La carre passe de +0,92 à −0,56 rad entre les ticks 1866 et 1950. Pendant ce temps, les skis glissent à plat (skid 0,67) et le cap continue de monter.
+3. Un petit décollage (0,1 s) tombe juste au moment où la nouvelle carre devrait mordre.
+
+### 8.2 La ligne de course demande l'impossible
+
+`measuredRacingLine` enchaîne, sans segment de transition :
+- un arc de **R = 14,9 m** après la porte d'indice 3 (≈ 1,3 g à 14 m/s) ;
+- puis, au même point (s ≈ 114 m), un arc de sens opposé de **R = 25,4 m** ;
+- puis **R = 15,8 m** sur la porte d'indice 4 (≈ 1,65 g à 16 m/s).
+
+Le changement de carres serait donc instantané. Or la physique met environ 0,7 s, soit environ 10 m à 15 m/s. La réponse en virage établi suffirait pourtant à 17 m/s : 17,7 m/s², soit 1,8 g (`steer-response-table.ts`). Le blocage vient de la transition, pas de la force maximale.
+
+### 8.3 Essais faits (non retenus)
+
+| Essai | Portes GS passées |
+|---|---|
+| Base (anticipation `PREVIEW_S` 0,35 s) | 4/53 |
+| `PREVIEW_S` 0,5 s | 15/53 |
+| `PREVIEW_S` 0,65 s et 0,8 s | 3/53 |
+| Vitesse plafonnée à 14 m/s | 14/53 |
+| Vitesse plafonnée à 13 m/s | 15/53 (chute sur banderole) |
+| Vitesse plafonnée à 12 m/s | 24/53, et déjà 92 s à la porte 24 : trop lent pour la fenêtre 65–110 s |
+
+Le résultat saute d'un extrême à l'autre pour de petits changements. Régler les constantes du pilote ne suffira pas.
+
+### 8.4 Pistes pour finir le jalon 1
+
+- **Ligne avec transitions.** Entre deux arcs de sens opposé, insérer un segment de transition long de v · t_carre (t_carre ≈ 0,5–0,7 s), et resserrer les arcs en conséquence, sans dépasser la réponse établie de la table.
+- **Pilote prédictif.** Toutes les 0,1 à 0,2 s, simuler quelques braquages candidats sur environ 1 s avec la vraie physique, puis garder celui qui franchit la porte suivante avec une marge au piquet. Coût mesuré : `stepPhysics` 0,19 ms par pas, `structuredClone` de l'état 0,03 ms. Une décision toutes les 0,25 s, avec 5 candidats sur 0,8 s, coûte environ 50 s par manche de GS en test.
+  - Contrainte : `raceLineControls` sert aussi à l'assistance au pilotage en jeu (`pilot-assist.ts`). La version prédictive doit donc rester réservée aux tests et à l'inspecteur, sinon la fréquence d'images s'effondre.
+- **Physique (jalon 3) : transition de carres plus courte.** En GS, une transition dure environ 0,3–0,4 s en course réelle. Il faudrait vérifier ce qui retient la carre à plat dans `athlete/dynamics.ts`.
+
+### 8.5 Essai d'un pilote prédictif (non retenu)
+
+Essai fait le 19 décembre. Toutes les 0,2 s, le pilote simulait la vraie physique 2,4 s à l'avance, sur une copie de l'état. Si la suite prévue manquait ou enfourchait l'une des deux portes suivantes, touchait un piquet ou chutait, il décalait la ligne visée (de −3 à +3 m) et pouvait freiner 0,3 s.
+
+| Descente | Base | Prédictif | Prédictif sans freinage |
+|---|---|---|---|
+| GS (libre et à 18 m/s) | 4/53 | 24/53, 109 s | 15/53 |
+| SL à 7 m/s | 55/64 | 40/64, 106 s | — |
+| SL à 8 m/s | 51/64 | 46/64, 101 s | — |
+| DH à 20 et 22 m/s | 27/27 | 27/27 | — |
+
+La porte 5 du GS passe. Ensuite, le skieur perd sa vitesse, jusqu'à 4–7 m/s. Le freinage en pivot du pilote de base y contribue. Or, à basse vitesse, les skis de GS ne tournent presque plus : 1,6 m/s² à 6 m/s, soit R ≈ 22 m, contre R ≈ 14 m entre 11 et 14 m/s (`steer-response-table.ts`). Les manches deviennent trop lentes pour les fenêtres de temps, et la suite des 6 descentes prend plus de 6 min. Code retiré.
+
+**Conclusion.** Les 5 échecs relèvent de la physique du virage, c'est-à-dire du jalon 3 : transition de carres d'environ 0,7 s, rayon minimal élevé à basse vitesse en GS, et virages de SL plus serrés que la carre seule ne le permet. Un meilleur pilote d'essai ne suffit pas.
