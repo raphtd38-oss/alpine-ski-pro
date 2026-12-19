@@ -44,6 +44,7 @@ export class WorldCupStartCompound {
   private waiting?: {athlete:Athlete; frame:Frame};
   waitingSkiClearances() { return this.waiting?.athlete.skiClearances(this.course)??[]; }
   private lastClock="";
+  private startLamp?: pc.StandardMaterial;
   readonly stats={widthM:8.1,depthM:4.45,waitingRacers:0,
     coaches:0,officials:0,liveClocks:0,animatedRacers:0,
     animatedCoaches:0,waitingBeat:"wait",coachCue:"observe",
@@ -77,7 +78,10 @@ export class WorldCupStartCompound {
     return shape(parent,"box",name,[x,y,z],[w,h,d],mat);
   }
   private rod(name:string,a:pc.Vec3,b:pc.Vec3,r:number,mat:pc.Material){
-    return beam(this.root,a,b,r,mat,name);
+    const rod=beam(this.root,a,b,r,mat,name);
+    // Endpoints are in the rotated start frame, including the timing cable.
+    rod.setLocalRotation(new pc.Quat().setFromDirections(pc.Vec3.UP,b.clone().sub(a).normalize()));
+    return rod;
   }
   private panel(name:string,text:string,bg:string){
     const canvas=document.createElement("canvas");
@@ -176,7 +180,7 @@ export class WorldCupStartCompound {
       0,h(0,a)+1.87,a+.075,5.50,2.32,.03,rearMat);
     // Front facade is a large original navy+lime graphic with just one
     // narrow opening at x +/- 1.13m. Athlete starts at z=3, contact z=4.05.
-    const openingHalf=1.13;
+    const openingHalf=this.course.site==="cortina" ? 1.46 : 1.13;
     for(const side of [-1,1]){
       const left=side<0?-w:openingHalf;
       const right=side<0?-openingHalf:w;
@@ -220,10 +224,26 @@ export class WorldCupStartCompound {
         side*openingHalf,h(side*openingHalf,b)+1.55,b+.08,
         .12,3.10,.24,edge);
     }
+    if(this.course.site==="cortina") {
+      const trim=this.mat("Ramp brushed aluminium","#b4c5cc",.54,.48);
+      const pad=this.mat("Cortina padded door edges","#143a58",0,.14);
+      const red=this.mat("Red safety tape","#f34d35",.02,.25);
+      const white=this.mat("Reflective door seams","#dfeef2",.1,.38);
+      for (const side of [-1,1]) {
+        const x=side*openingHalf, y=h(x,b);
+        this.box("Entrance padding",x,y+1.47,b-.065,.19,2.94,.26,pad);
+        this.rod("Inner aluminium upright",new pc.Vec3(x-side*.105,y+.04,b-.12),
+          new pc.Vec3(x-side*.105,y+2.9,b-.12),.026,trim);
+        for(const level of [.18,.87,1.56,2.25]) {
+          this.box("Protection strap",x,y+level,b-.065,.196,.075,.265,white);
+          this.box("Strap stitching",x,y+level+.05,b-.065,.197,.016,.266,red);
+        }
+      }
+    }
     this.box("Black entrance lintel, narrow and flush",
-      0,h(0,b)+3.01,b+.08,2.26,.28,.24,edge);
+      0,h(0,b)+3.01,b+.08,openingHalf*2,.28,.24,edge);
     this.box("Matte dark interior lip of competition doorway",
-      0,h(0,b)+3.17,b+.02,2.32,.065,.17,interior);
+      0,h(0,b)+3.17,b+.02,openingHalf*2+.06,.065,.17,interior);
     // Roof is a shallow virtually FLAT technical cap; no snow-laden gable,
     // steep roof pitch, skylights or entire mountain lodge.
     const verts=[
@@ -251,7 +271,7 @@ export class WorldCupStartCompound {
     // athletes against entirely black walls despite the open doorway.
     const fill=new pc.Entity("Subtle cool interior athlete fill");
     fill.addComponent("light",{
-      type:"omni",color:new pc.Color(.78,.85,1),intensity:.58,
+      type:"omni",color:new pc.Color(.85,.91,1),intensity:this.course.site==="cortina"?1.5:.58,
       range:5.2,castShadows:false,
     });
     fill.setPosition(0,h(0,1.1)+2.58,1.1);
@@ -713,16 +733,30 @@ export class WorldCupStartCompound {
     hinge.setLocalPosition(x,y,z);this.root.addChild(hinge);
     shape(hinge,"cylinder","Weatherproof launch hinge",
       [0,0,0],[.125,.135,.125],rubber);
+    const cortina=this.course.site==="cortina";
+    const wandMat=cortina ? this.mat("Orange fibreglass start wand","#ff5738",0,.3) : metal;
     shape(hinge,"cylinder","One low athlete-contact timing bar",
-      [-g.wandLength*.5,0,0],[.035,g.wandLength,.035],metal)
+      [-g.wandLength*.5,0,0],[.035,g.wandLength,.035],wandMat)
       .setLocalEulerAngles(0,0,90);
     shape(hinge,"sphere","End rubber ski wand contact stopper",
       [-g.wandLength,0,0],[.065,.045,.045],rubber);
     this.box("Protected electrical contact housing",
       x+.14,y+.08,z,.24,.17,.24,rubber);
+    if(cortina) {
+      const porcelain=this.mat("Chronometer white polymer","#ecf1f3",.08,.44);
+      for (const d of [.14,.38,.61]) {
+        shape(hinge,"cylinder","Wand reflective sleeve",[-d,0,0],[.037,.092,.037],porcelain)
+          .setLocalEulerAngles(0,0,90);
+      }
+      const lamp=this.startLamp=this.mat("Start release light","#ff462e");
+      this.box("Timing unit face",x+.14,y+.08,z-.125,.208,.126,.016,porcelain);
+      this.box("Timing status display",x+.14,y+.08,z-.135,.182,.098,.012,rubber);
+      this.box("Start status light",x+.14,y+.08,z-.145,.134,.034,.014,lamp);
+      this.box("Timing post foot",x,this.h(x,z)+.02,z,.18,.04,.16,metal);
+    }
     this.rod("Timing cable beneath start gate",
-      new pc.Vec3(x+.15,y+.04,z-.1),
-      new pc.Vec3(x+.27,this.h(x,z)+.06,z-.5),.015,rubber);
+      new pc.Vec3(x+.15,y+.04,z-.08),
+      new pc.Vec3(x+.15,this.h(x+.15,z-.105)-.014,z-.105),.015,rubber);
     return hinge;
   }
   update(startPhase:number|undefined,elapsed:number,dt:number){
@@ -735,6 +769,12 @@ export class WorldCupStartCompound {
     const id=clock+"|"+state;
     if(id!==this.lastClock){
       this.lastClock=id;
+      if(this.startLamp && phase<3) {
+        const color=phase<0 ? new pc.Color(1,.075,.025) : new pc.Color(.05,1,.32);
+        this.startLamp.emissive.copy(color);
+        this.startLamp.diffuse.copy(color);
+        this.startLamp.update();
+      }
       for(const board of this.boards){
         const ctx=board.canvas.getContext("2d")!;
         ctx.fillStyle="#051b2d";ctx.fillRect(0,0,1024,256);

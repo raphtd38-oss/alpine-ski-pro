@@ -268,7 +268,11 @@ export class Renderer {
     this.physics?.sync(f, this.course);
     if (hasStartHouse(this.course.id)) {
       this.world.updateStartWands(f.startGateAngle ?? 0, dt);
-      this.world.updateStartProduction(f.startPhase, f.t, dt);
+      // Stop uploading the two live timing boards once the start is behind us.
+      // Distance (rather than a one-shot flag) also handles restart and seeking.
+      const visible = this.course.site !== "cortina" || this.menu || f.z < 80;
+      if (this.world.startBooth) this.world.startBooth.enabled = visible;
+      if (visible) this.world.updateStartProduction(f.startPhase, f.t, dt);
     }
     // Keep the banner visible on the start line, hide it once accelerating
     // so it cannot obstruct the chase view; restore it for the next start.
@@ -279,22 +283,33 @@ export class Renderer {
     this.effects.update(s, dt, active, this.camera.getPosition(), this.athlete.getSkiContacts());
     const y = terrainHeight(f.x, f.z, this.course) + f.height;
     const speed = Math.hypot(s.vx, s.vz);
+    const cortina = this.course.site === "cortina";
+    // Let the camera follow travel through a skid. Ski yaw can change before
+    // travel does, which made a clean reversal look like a second turn.
+    const slip = Math.atan2(s.vx,s.vz) - f.heading;
+    const follow = cortina && this.cameraMode===0 ? .68*Math.min(1,Math.max(0,(speed-3)/4)) : 0;
+    const viewHeading = f.heading + follow*Math.atan2(Math.sin(slip),Math.cos(slip));
     const forward = new pc.Vec3(
       // Keep chase view behind the actual running direction through sweeping
       // Cortina turns; the previous 0.6X skew made skis look misaligned.
-      Math.sin(f.heading),
+      Math.sin(viewHeading),
       0,
-      Math.cos(f.heading),
+      Math.cos(viewHeading),
     );
     const target = new pc.Vec3(f.x, y + 1, f.z);
     let eye: pc.Vec3, look: pc.Vec3;
     let broadcastFov = 42;
     let broadcastCut = false;
-    const tvStart = !this.menu && !this.skipStartFilm && this.cameraMode !== 2 &&
+    const playerStart = cortina && this.cameraMode < 2 && (f.startPhase ?? -11) >= -3.001;
+    const tvStart = !this.menu && !this.skipStartFilm && !playerStart && this.cameraMode !== 2 &&
       hasStartHouse(this.course.id) && f.fallen <= 0
       ? planStartBroadcast(f.startPhase, toStartFrame(this.course.id, f.x, f.z)[1]) : null;
     const previousStartShot = this.lastTVStartShotId;
     document.body.classList.toggle("tv-start-active", Boolean(tvStart));
+    document.body.classList.toggle("cortina-start", cortina && !this.menu && !tvStart &&
+      f.startPhase !== undefined && f.startPhase < 2.8 && f.fallen <= 0);
+    document.body.classList.toggle("cortina-go", cortina && !this.menu &&
+      f.startPhase !== undefined && f.startPhase >= 0 && f.startPhase < .65);
     document.body.classList.toggle("tv-prestart", Boolean(tvStart && tvStart.name !== "launch"));
     document.body.classList.toggle("tv-presenting", Boolean(tvStart && (f.startPhase ?? 0) < -3));
     if (tvStart) {
@@ -392,7 +407,8 @@ export class Renderer {
         f.z + forwardZ * shot.focusAheadM,
       );
     } else {
-      const inStartHouse = hasStartHouse(this.course.id) && toStartFrame(this.course.id, f.x, f.z)[1] < 12;
+      const station = toStartFrame(this.course.id, f.x, f.z)[1];
+      const inStartHouse = hasStartHouse(this.course.id) && station < 12 && !cortina;
       const speedChase = hasStartHouse(this.course.id) && this.cameraMode === 0;
       const measuredChase = speedChase && !!activeVenetoTerrain();
       // Slalom: closer and lower, so the poles rush past at the screen edge
@@ -411,7 +427,7 @@ export class Renderer {
         // Slight outward tracking shot exposes both steel edges and the spray
         // fan instead of hiding the downhill ski behind the racer.
         const bank = Math.max(-1, Math.min(1, f.edge));
-        const offset=bank*(measuredChase ? .88 : .43);
+        const offset=bank*(cortina ? .27 : measuredChase ? .88 : .43);
         eye.x += Math.cos(f.heading) * offset;
         eye.z -= Math.sin(f.heading) * offset;
       }
@@ -432,13 +448,28 @@ export class Renderer {
         // The player can ski away from it without rotating the camera sideways.
         const horizon = Math.max(14, Math.min(35, speed * 1.1));
         const aheadZ = f.z + forward.z * horizon;
-        const lineOffset = trainingLineX(this.course, aheadZ) - (f.x + forward.x * horizon);
+        const lineOffset = cortina ? 0 : trainingLineX(this.course, aheadZ) - (f.x + forward.x * horizon);
         look.x = f.x + forward.x * lookAhead + Math.max(-0.55, Math.min(0.55, lineOffset * 0.06));
         look.z = f.z + forward.z * lookAhead;
         if(measuredChase) {
           const slopeY=terrainHeight(look.x,look.z,this.course)-terrainHeight(f.x,f.z,this.course);
           look.y += slopeY*.65;
         }
+      }
+      if (cortina && station < 21) {
+        // Frame the racer inside the jambs and move back continuously
+        // with distance down the ramp.
+        const smooth = (x:number) => {const a=Math.max(0,Math.min(1,x));return a*a*(3-2*a);};
+        const exit = smooth((station - 4.2)/16.8);
+        const set = smooth(((f.startPhase ?? 0)+3)/2.8);
+        const portrait = window.innerHeight > window.innerWidth;
+        const side = (portrait ? .12 : .74)*(1-set) + (portrait ? 0 : .21);
+        const [cx,cz] = fromStartFrame("SG",side,station - (portrait ? 2.95 : 2.35 + .35*set));
+        const [lx,lz] = fromStartFrame("SG",0,station + .44);
+        const close = new pc.Vec3(cx,y+1.53+.28*set,cz);
+        const focus = new pc.Vec3(lx,y+.77+.11*set,lz);
+        eye.lerp(close,eye,exit);
+        look.lerp(focus,look,exit);
       }
     }
     // Dedicated side-on crash cinematography, automatically restored after
@@ -518,7 +549,10 @@ export class Renderer {
     // Reapply contact clearance after smoothing, before camera shake.
     if (hasStartHouse(this.course.id) && (this.cameraMode !== 2 || crashCam) && !this.menu) {
       const pos = this.camera.getPosition().clone();
-      const floor = terrainHeight(pos.x, pos.z, this.course) + (tvStart ? .75 : 1.9);
+      const clearance = cortina && tracking
+        ? 1.45 + .45*Math.max(0,Math.min(1,(toStartFrame("SG",f.x,f.z)[1]-6)/12))
+        : 1.9;
+      const floor = terrainHeight(pos.x, pos.z, this.course) + (tvStart ? .75 : clearance);
       if (pos.y < floor) {
         pos.y = floor;
         this.camera.setPosition(pos);

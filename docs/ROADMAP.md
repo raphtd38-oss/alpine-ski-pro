@@ -4,6 +4,12 @@
 - Orienter les bâtons vers l'arrière dans les virages très inclinés.
 - Essai par un joueur du SL avec la nouvelle posture.
 
+## Cortina · essais de pilotage à poursuivre · 19 décembre 2026
+
+- Faire essayer la sortie du portillon et la première série de portes à un joueur au clavier, en simulation à 0 %.
+- Revoir les inversions lentes en dévers en comparant la pression des deux skis et le cap réel. Le maximum mesuré reste de 767 ms sur 60 essais.
+- Contrôler le cadrage du portillon sur un téléphone réel et la fluidité sur GPU après la sortie de la zone de départ.
+
 ## Géant : changements de carre — suites possibles (19 décembre 2026)
 
 - Faire freiner le pilote de ligne de course avant les passages raides (chute à la porte 15 en course libre).

@@ -61,7 +61,7 @@ export function kneeMomentArm(angle: number, length: number) {
 }
 export interface LimbSample {
   heave: number; pitch: number; roll?:number; bend: number; twist: number; cuff: number;
-  shoulder: number; elbow: number; pronation: number; pole: number;
+  shoulder: number; elbow: number; pronation: number; pole: number; planted?: number;
 }
 export interface AthleteSample {
   fallShift?:number; axial?:number; hip: number; bank: number; trunk: number; counter: number;
@@ -73,13 +73,18 @@ export interface AthleteSample {
 export function interpolateAthlete(a: AthleteSample | undefined, b: AthleteSample | undefined, t: number) {
   if (!a || !b) return a ?? b;
   const mix = (x:number,y:number) => x + (y-x)*t;
+  const optional = (x?:number,y?:number) => x===undefined || y===undefined ? x??y : mix(x,y);
   function limb(x:LimbSample,y:LimbSample):LimbSample {
     return {heave:mix(x.heave,y.heave), roll:x.roll===undefined||y.roll===undefined?x.roll??y.roll:mix(x.roll,y.roll),pitch:mix(x.pitch,y.pitch), bend:mix(x.bend,y.bend),
       twist:mix(x.twist,y.twist), cuff:mix(x.cuff,y.cuff), shoulder:mix(x.shoulder,y.shoulder),
-      elbow:mix(x.elbow,y.elbow), pronation:mix(x.pronation,y.pronation), pole:mix(x.pole,y.pole)};
+      elbow:mix(x.elbow,y.elbow), pronation:mix(x.pronation,y.pronation), pole:mix(x.pole,y.pole),
+      planted:optional(x.planted,y.planted)};
   }
   const pose = a.pose && b.pose ? {incline:mix(a.pose.incline,b.pose.incline), roll:mix(a.pose.roll,b.pose.roll),
-    bend:mix(a.pose.bend,b.pose.bend), shift:mix(a.pose.shift,b.pose.shift), hip:mix(a.pose.hip,b.pose.hip)} : t < .5 ? a.pose : b.pose;
+    bend:mix(a.pose.bend,b.pose.bend), shift:mix(a.pose.shift,b.pose.shift), hip:mix(a.pose.hip,b.pose.hip),
+    swing:optional(a.pose.swing,b.pose.swing), flex:optional(a.pose.flex,b.pose.flex),
+    lean:optional(a.pose.lean,b.pose.lean), compact:optional(a.pose.compact,b.pose.compact),
+    guard:optional(a.pose.guard,b.pose.guard)} : t < .5 ? a.pose : b.pose;
   return {pose,axial:mix(a.axial??0,b.axial??0),fallShift:a.fallShift===undefined&&b.fallShift===undefined?undefined:mix(a.fallShift??.50*Math.sin(a.bank),b.fallShift??.50*Math.sin(b.bank)), hip:mix(a.hip,b.hip), bank:mix(a.bank,b.bank), trunk:mix(a.trunk,b.trunk),
     counter:mix(a.counter,b.counter), legs:[limb(a.legs[0],b.legs[0]),limb(a.legs[1],b.legs[1])] } satisfies AthleteSample;
 }

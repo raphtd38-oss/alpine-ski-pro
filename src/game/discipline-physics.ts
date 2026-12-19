@@ -46,6 +46,14 @@ export const DISCIPLINE_PHYSICS: Readonly<Record<PhysicsDiscipline, Readonly<Dis
   SG: {maxEdgeRad:1.10,edgeResponse:1,maxOutsideBias:.40,loadResponse:8,gripScale:1,dragUprightM2:.79,dragTuckM2:.40,suspensionOmega:18,flexScale:1,edgeRate:1,edgeBrake:0,bankRate:1,bankLead:0,kneeFloor:0,retraction:0,startPush:1},
   DH: {maxEdgeRad:1.02,edgeResponse:.80,maxOutsideBias:.36,loadResponse:6,gripScale:.96,dragUprightM2:.76,dragTuckM2:.36,suspensionOmega:16,flexScale:.94,edgeRate:1,edgeBrake:0,bankRate:1,bankLead:0,kneeFloor:0,retraction:0,startPush:1},
 };
+/** The measured Cortina course includes a level launch deck followed by
+ * steep crossfalls. Keep the legacy analytic course and its control
+ * calibration available for old races. The turn radius and drag are shared. */
+export const CORTINA_TECHNIQUE = {
+  ...DISCIPLINE_PHYSICS.SG, edgeResponse: 1.55, edgeRate: 2.5, edgeBrake: 9,
+  bankRate: 2, bankLead: .9, kneeFloor: .38, retraction: .22, startPush: 1.8,
+  bankScale: .78,
+} as const;
 const clamp = (x:number,a:number,b:number) => Math.max(a,Math.min(b,x));
 /** Signed load is the fraction on world -X ski. +edge turns to +X.
  * During edge reversal, do not load the new outside ski before the force

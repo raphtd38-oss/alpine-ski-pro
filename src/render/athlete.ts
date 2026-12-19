@@ -5,6 +5,7 @@ import type { PhysicsDiscipline } from "../game/discipline-physics";
 import { RAD, STANCE_HALF, type AthleteSample, type LimbSample } from "../game/athlete/anatomy";
 import { ANKLE_ABOVE_BASE, type RaceEquipment } from "../game/athlete/ski";
 import { pelvisSwing, type Boot } from "../game/athlete/posture";
+import { CORTINA_READY } from "../game/start-gate";
 import { RaceSki } from "./race-ski";
 import { ANATOMICAL_RANGES, SEGMENT_RADIUS, hipAngles, segmentDistance, type AthleteAudit } from "./athlete-audit";
 /** Wrist to the middle of the grip (m). */
@@ -83,6 +84,21 @@ export function archivedStance(f:Frame,c:Track):AthleteSample {
   const cross=gx*Math.cos(f.heading)-gz*Math.sin(f.heading);
   const limb=(side:number):LimbSample=>({heave:f.height+side*STANCE_HALF*cross,pitch,roll:Math.atan(-cross*Math.cos(pitch))+(side<0?f.edgeLeft??f.edge:f.edgeRight??f.edge),bend:.005,twist:0,
     cuff:.04,shoulder:.57,elbow:1.05,pronation:.40,pole:1.0});
+  if (c.site==="cortina" && f.startPhase!==undefined && f.startPhase<=0 && f.height===0) {
+    // Load both shins in the last second. The actor settles into the same
+    // joint configuration used to initialise the ski solver at release.
+    const t=f.startPhase, raw=clamp((t+1.25)/1.16,0,1);
+    const load=raw*raw*(3-2*raw);
+    const breath=.012*Math.sin(3*t)*(1-load);
+    const hip=CORTINA_READY.hip+.08*(1-load)+breath;
+    const prepared=(side:number):LimbSample=>({...limb(side),
+      shoulder:CORTINA_READY.shoulder-.32*(1-load)+breath,
+      elbow:CORTINA_READY.elbow+.34*(1-load),pole:CORTINA_READY.pole+.18*(1-load),planted:1});
+    return {hip,bank:0,trunk:CORTINA_READY.trunk-.27*(1-load),counter:0,
+      pose:{hip,shift:0,roll:0,bend:0,incline:0,swing:-.12-.13*load,
+        flex:.66+.67*load+breath,compact:.44*load},
+      legs:[prepared(-1),prepared(1)]};
+  }
   return {hip:.83+f.height-.10*f.tuck,bank:clamp(f.edge,-.65,.65),trunk:.44+.62*f.tuck,
     counter:-f.edge*.18,legs:[limb(-1),limb(1)]};
 }
@@ -470,9 +486,11 @@ export class Athlete {
     }
     // Arms after both legs: a hand must not pass through either thigh.
     const thighs=["R","L"].map(s=>[this.bones["upperleg01."+s].getPosition().clone(),this.bones["lowerleg01."+s].getPosition().clone()] as const);
-    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,resting?c:undefined,pose?.guard??0);
+    const launch = c.site==="cortina" && !resting && f.startPhase!==undefined
+      ? clamp((3.1-f.startPhase)/.7,0,1)*clamp((7-Math.hypot(f.vx??0,f.vz??0))/1.5,0,1) : 0;
+    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,resting?c:undefined,pose?.guard??0,launch,launch>0?c:undefined);
   }
-  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],snow?:Track,guard=0) {
+  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],snow?:Track,guard=0,launch=0,ramp?:Track) {
     const side=i===0?-1:1;
     const n=(name:string)=>this.bones[name+"."+suffix];
     n("clavicle").setLocalRotation(radians(.03,side*limb.shoulder*.14,side*limb.shoulder*.11));
@@ -490,12 +508,12 @@ export class Athlete {
     for(let lift=0;lift<=60*RAD;lift+=5*RAD) {
       const shoulder=limb.shoulder+guard*GUARD.flexion+lift;
       arm.setLocalRotation(Q.IDENTITY);elbow.setLocalRotation(Q.IDENTITY);
-      const down=new V(side*(.37-.05*tuck+guard*GUARD.width),-Math.cos(shoulder),Math.sin(shoulder)).normalize();
+      const down=new V(side*(.37-.05*tuck+guard*GUARD.width+.15*launch),-Math.cos(shoulder),Math.sin(shoulder)).normalize();
       align(arm,elbow,world.transformVector(down).mulScalar(a).add(arm.getPosition()));
       // Hands held ahead of the body come in toward the midline; a forearm
       // swung down along the body (end of a pole push) passes outside the hip.
       const ahead=clamp(Math.sin(shoulder+limb.elbow)/Math.sin(60*RAD),0,1);
-      const fore=new V(side*((1-guard)*(.12-(.55+.23*tuck)*ahead)+guard*GUARD.forearm),-Math.cos(shoulder+limb.elbow),Math.sin(shoulder+limb.elbow)).normalize();
+      const fore=new V(side*((1-guard)*(.12-(.55+.23*tuck)*ahead*(1-launch))+guard*GUARD.forearm),-Math.cos(shoulder+limb.elbow),Math.sin(shoulder+limb.elbow)).normalize();
       const foreWorld=world.transformVector(fore).normalize();
       align(elbow,wrist,foreWorld.clone().mulScalar(b).add(elbow.getPosition()));
       const e=elbow.getPosition(),w=wrist.getPosition(),tip=w.clone().add(foreWorld.clone().mulScalar(HAND_LENGTH));
@@ -538,15 +556,35 @@ export class Athlete {
     const twist=new Q().setFromAxisAngle(twistAxis,side*limb.pronation/RAD);
     n("lowerarm02").setRotation(twist.mul(n("lowerarm02").getRotation()));
     const gripAxis=this.handAxes[i];
-    const up=world.transformVector(new V(-side*.055,Math.cos(limb.pole),Math.sin(limb.pole))).normalize();
-    const handRotation=new Q().setFromDirections(world.transformVector(gripAxis),up).mul(world);
-    const across=(axis:pc.Vec3)=>axis.sub(up.clone().mulScalar(axis.dot(up))).normalize();
-    const palm=across(handRotation.transformVector(this.palmAxes[i]));
-    const direction=across(world.transformVector(new V(-side*.65,-.10,.92)));
-    const swivel=Math.atan2(up.dot(new V().cross(palm,direction)),palm.dot(direction));
-    const roll=new Q().setFromAxisAngle(up,(swivel+side*(limb.pronation-.4)*.50)/RAD);
-    wrist.setRotation(roll.mul(handRotation));
-    const grip=wrist.getWorldTransform().transformPoint(this.gripCenters[i]);
+    const up=world.transformVector(new V(-side*(.055+.065*launch),Math.cos(limb.pole),Math.sin(limb.pole))).normalize();
+    const orientGrip=()=>{
+      const handRotation=new Q().setFromDirections(world.transformVector(gripAxis),up).mul(world);
+      const across=(axis:pc.Vec3)=>axis.sub(up.clone().mulScalar(axis.dot(up))).normalize();
+      const palm=across(handRotation.transformVector(this.palmAxes[i]));
+      const direction=across(world.transformVector(new V(-side*.65,-.10,.92)));
+      const swivel=Math.atan2(up.dot(new V().cross(palm,direction)),palm.dot(direction));
+      const roll=new Q().setFromAxisAngle(up,(swivel+side*(limb.pronation-.4)*.50)/RAD);
+      wrist.setRotation(roll.mul(handRotation));
+      return wrist.getWorldTransform().transformPoint(this.gripCenters[i]);
+    };
+    let grip=orientGrip();
+    if (ramp) {
+      // The pole is rigid. Fit the actual curved ferrule to the ramp by
+      // turning wrist and grip together. Recovery swings can clear the snow.
+      const tip=new V(side*.003,-1.138,-.046);
+      const horizontal=new V(up.x,0,up.z).normalize();
+      const freeY=up.y;
+      for(let pass=0; pass<3; pass++) {
+        const end=new Q().setFromDirections(V.UP,up).transformVector(tip).add(grip);
+        const error=end.y-terrainHeight(end.x,end.z,ramp)+.012;
+        const contact=clamp(up.y+error/1.138,.02,.999);
+        const next=Math.min(contact,freeY+(contact-freeY)*(limb.planted??0)*launch);
+        if(Math.abs(next-up.y)<.002) break;
+        up.copy(horizontal).mulScalar(Math.sqrt(1-next*next));
+        up.y=next;
+        grip=orientGrip();
+      }
+    }
     this.poles[i].setPosition(grip);
     const middle=n("finger3-2").getPosition();
     const relative=diff(middle,grip);

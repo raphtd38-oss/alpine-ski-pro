@@ -68,9 +68,10 @@ async function boot(discipline: Discipline = "SG") {
     ["low", "medium", "high", "ultra"].includes(requestedQuality)
   )
     settings.quality = requestedQuality as Settings["quality"];
+  const preciseSteering = discipline === "SL" || COURSES[discipline].site === "cortina";
   const progress = new Progress(),
     ui = new UI(document.querySelector("#app")!, settings, progress),
-    input = new Input(),
+    input = new Input(preciseSteering),
     audio = new SkiAudio();
   const renderer = await createRenderer(document.querySelector("#game")!, settings.quality);
   const speedBlur = new SpeedBlur(document.querySelector("#game")!);
@@ -103,6 +104,7 @@ async function boot(discipline: Discipline = "SG") {
     lastCountdown = 4;
   let poles = new PoleSimulation(COURSES[settings.course]);
   const clock = new FixedClock();
+  const steerShaper = new SteerShaper();
   const pilotAssist = new PilotAssist();
   let runAssist = normalizeAssistLevel(settings.assist);
   let lastFrames: Frame[] = [];
@@ -172,6 +174,8 @@ async function boot(discipline: Discipline = "SG") {
     liveGap.reset(progress.data.ghosts[settings.course]?.frames ?? []);
     referenceSplits = progress.data.records[settings.course]?.[0]?.splits;
     pilotAssist.reset();
+    input.discardTap();
+    if (preciseSteering) steerShaper.reset();
     runAssist = normalizeAssistLevel(settings.assist);
     state = initialState();
     if (hasStartHouse(settings.course)) Object.assign(state, startPose(settings.course));
@@ -231,12 +235,14 @@ async function boot(discipline: Discipline = "SG") {
     if (!playing || paused) return;
     paused = true;
     input.clear();
+    if (preciseSteering) steerShaper.reset();
     audio.update(0, 0, 0, false);
     const guide = renderer.world.trainingGuide;
     ui.paused(guide && !replaying ? { enabled: guide.enabled, change: setRaceLine } : undefined);
   };
   ui.resume = () => {
     paused = false;
+    input.discardTap();
     clock.reset();
   };
   ui.home = () => {
@@ -291,7 +297,10 @@ async function boot(discipline: Discipline = "SG") {
     if (playing) start(race.training);
   };
   input.onAction = (key) => {
-    if (key === "KeyR" && playing) ui.restart();
+    if (key === "KeyR" && playing) {
+      if (race.course.site === "cortina") ui.restartQuick();
+      else ui.restart();
+    }
     if (key === "KeyC") ui.changeCamera();
     if (key === "KeyG" && playing && !paused && !replaying && renderer.world.trainingGuide) {
       setRaceLine(!renderer.world.trainingGuide.enabled);
@@ -471,6 +480,7 @@ async function boot(discipline: Discipline = "SG") {
       race.phase === "countdown"
         ? String(Math.ceil(race.countdown))
         : !replaying && !state.crashCause && state.z < 10 && race.time < 0.8 && race.phase === "racing"
+          && (race.course.site !== "cortina" || race.launchTime < .55)
           ? "GO"
           : "",
     );
@@ -493,12 +503,13 @@ async function boot(discipline: Discipline = "SG") {
   const anatomy = new URLSearchParams(location.search).has("anatomie") ? new AthleteInspection() : null;
   /** DEV: the race-line driver steers instead of the player (anatomical audit). */
   let autoDriver = false;
-  const steerShaper = new SteerShaper();
   renderer.app.on("update", (realDt: number) => {
     if (import.meta.env.DEV && inspecting) return;
     const raceDt = anatomy && playing && !paused ? anatomy.seconds(realDt) : realDt;
-    const dt = Math.min(raceDt, 0.1),
-      control = steerShaper.apply(input.sample(), input.analogSteer, Math.hypot(state.vx, state.vz), dt);
+    const dt = Math.min(raceDt, 0.1);
+    const raw = input.sample(), analog = input.analogSteer;
+    const frameControl = preciseSteering ? undefined :
+      steerShaper.apply(raw, analog, Math.hypot(state.vx, state.vz), dt);
     let alpha = 1;
     let frame = snapshot(race.time);
     if (playing && !paused) {
@@ -547,7 +558,13 @@ async function boot(discipline: Discipline = "SG") {
           ui.results(race.result!, best, race.training, runAssist);
         }
       } else {
-        alpha = clock.advance(raceDt, (d) => fixed(d, control));
+        // Sample devices once per frame. For digital input, progress the 100 ms ramp
+        // on each physics tick, including when a frame spans several ticks.
+        alpha = clock.advance(raceDt, (d) => {
+          if (race.phase !== "racing") input.discardTap();
+          const control = frameControl ?? steerShaper.apply(input.forTick(raw, d), analog, Math.hypot(state.vx, state.vz), d);
+          fixed(d, control);
+        });
         frame = snapshot(race.time);
         if (race.phase === "racing" || celebrationPending) {
           // Draw the state between the last two 120 Hz steps: position,
@@ -786,6 +803,11 @@ async function boot(discipline: Discipline = "SG") {
               headParent:actualHead?.parent?.name??null};
           };
           return {
+            poleTipGaps:renderer.athlete.poles.map((pole,i)=>{
+              const tip=pole.getWorldTransform().transformPoint(new Vec3(i===0?-.003:.003,-1.138,-.046));
+              return tip.y-terrainHeight(tip.x,tip.z,race.course);
+            }),
+            helmet:cam.camera!.worldToScreen(renderer.athlete.joints.Head.getPosition()).toArray(),
             camera:cam.getPosition().toArray(),
             look:renderer.smoothedLook?.toArray()??null,
             canvas:[renderer.canvas.clientWidth,renderer.canvas.clientHeight],

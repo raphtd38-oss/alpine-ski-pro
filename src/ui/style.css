@@ -162,6 +162,25 @@ kbd {
 .rail-skier { position: absolute; left: 50%; top: calc(var(--progress, 0) * 100%); width: 14px; height: 14px; transform: translate(-50%, -50%) rotate(45deg); background: var(--ice); border: 3px solid var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
 #countdown { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: italic 700 132px/1 var(--display); color: var(--ice); text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45); pointer-events: none; }
 #countdown:empty { display: none; }
+/* The starter signal stays above the helmet and clear of the wand. */
+.cortina-start #countdown:not(:empty) {
+  position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); display: flex; align-items: center; justify-content: center;
+  gap: 12px; padding: 7px 17px; min-width: 90px; font-size: clamp(29px, 5vh, 47px);
+  color: #fff; background: rgba(5, 23, 40, .9); border-bottom: 3px solid #ff6656;
+  border-radius: 4px; font-variant-numeric: tabular-nums; box-shadow: 0 3px 12px #0f233e32;
+}
+.cortina-start #countdown::before {
+  content: ""; width: .32em; height: .32em; border-radius: 50%; color: #ff6656;
+  background: currentColor; box-shadow: 0 0 .23em currentColor;
+}
+.cortina-start.cortina-go #countdown:not(:empty) { border-color: #5de8a1; }
+.cortina-go #countdown::before { color: #5de8a1; }
+.cortina-start :is(.race-keys,.course-rail,.altitude,.gate-info),
+.cortina-start #countdown:not(:empty) ~ .race-bottom .speed { visibility: hidden; }
+@media (max-width: 620px) {
+  .cortina-start #countdown:not(:empty) { min-width: 0; gap: 6px; padding: 5px 9px; font-size: 24px; }
+}
 #race-message { position: absolute; left: 50%; top: 28%; transform: translateX(-50%); font: 700 28px/1 var(--display); letter-spacing: 0.1em; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5); }
 #race-message:empty { display: none; }
 .race-bottom { position: absolute; left: 24px; right: 24px; bottom: 20px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 20px; }

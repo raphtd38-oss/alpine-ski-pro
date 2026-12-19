@@ -1,5 +1,6 @@
 import { gradient, measuredTerrain, terrainHeight } from "../course";
-import { DISCIPLINE_PHYSICS, type PhysicsDiscipline } from "../discipline-physics";
+import { CORTINA_TECHNIQUE, DISCIPLINE_PHYSICS, type PhysicsDiscipline } from "../discipline-physics";
+import { CORTINA_READY } from "../start-gate";
 import { angleDiff, clamp, type Controls, type Course, type SkierState } from "../types";
 import { ATHLETE_MASS, GRAVITY, JOINT, RAD, STANCE_HALF, THIGH, SHANK, drive,
   kneeFromLength, kneeMomentArm, motor, type Motor, type AthleteSample } from "./anatomy";
@@ -111,13 +112,14 @@ const PIVOT_FORE=.30;
 const PIVOT_DAMPING=.18;
 const airDensity = 1.05;
 const minimumLegLength=Math.sqrt(THIGH**2+SHANK**2+2*THIGH*SHANK*Math.cos(JOINT.knee.max));
-const edgeDrive=Object.fromEntries(Object.entries(DISCIPLINE_PHYSICS).map(([id,p])=>[id,{
+const techniques = { ...DISCIPLINE_PHYSICS, cortina: CORTINA_TECHNIQUE };
+const edgeDrive=Object.fromEntries(Object.entries(techniques).map(([id,p])=>[id,{
   ...JOINT.edge,stiffness:JOINT.edge.stiffness*p.edgeResponse**2,
   damping:JOINT.edge.damping*p.edgeResponse,maxTorque:JOINT.edge.maxTorque*p.edgeResponse*p.edgeRate,
-}])) as Record<PhysicsDiscipline,typeof JOINT.edge>;
-const bankDrive=Object.fromEntries(Object.entries(DISCIPLINE_PHYSICS).map(([id,p])=>[id,{
+}])) as Record<keyof typeof techniques,typeof JOINT.edge>;
+const bankDrive=Object.fromEntries(Object.entries(techniques).map(([id,p])=>[id,{
   ...JOINT.bank,maxTorque:JOINT.bank.maxTorque*p.bankRate,
-}])) as Record<PhysicsDiscipline,typeof JOINT.bank>;
+}])) as Record<keyof typeof techniques,typeof JOINT.bank>;
 /** Lateral acceleration (m/s²) of the arc the set edge carves at this speed:
  * the sidecut arc R_sc·cos(edge), bounded by the edge platform. */
 export function carveLateral(speed:number,edge:number,sidecutRadius:number){
@@ -225,13 +227,27 @@ function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:num
  * Terrain samples are refreshed every outer tick and transported within it. */
 export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,dt:number,
   grip:number,ice:number,depth:number,discipline:PhysicsDiscipline) {
+  const cortina = discipline === "SG" && c.site === "cortina";
+  const technique = cortina ? "cortina" : discipline;
+  const profile = techniques[technique];
+  if (!s.mechanics && cortina && input.push && !input.brake && Math.hypot(s.vx,s.vz)<.1) {
+    // Load the poles before the first thrust. Only physical contact with the
+    // snow can accelerate the skier and only the wand can start the clock.
+    const ready = s.mechanics = init(s,c);
+    ready.pelvisY = terrainHeight(s.x,s.z,c) + CORTINA_READY.hip;
+    ready.trunk.angle = CORTINA_READY.trunk;
+    for (const ski of ready.skis) {
+      ski.shoulder.angle = CORTINA_READY.shoulder;
+      ski.elbow.angle = CORTINA_READY.elbow;
+      ski.pole.angle = CORTINA_READY.pole;
+    }
+  }
   const m = s.mechanics ??= init(s,c);
-  const profile = DISCIPLINE_PHYSICS[discipline];
   const [gx,gz] = gradient(s.x,s.z,c);
 
   const startX=s.x,startZ=s.z,oldSpeed=Math.hypot(s.vx,s.vz);
   const oldAir=s.height>0 || (s.normalForceLeft+s.normalForceRight===0), previousVy=m.vy;
-  const tuck = input.tuck && !input.brake ? 1 : 0;
+  const tuck = input.tuck && !(cortina && input.push && oldSpeed < 4.5) && !input.brake ? 1 : 0;
   const steer = clamp(input.steer,-1,1);
   const measured=measuredTerrain(c);
   function groundPlane(x:number,z:number,triangle=measured?.triangleId(x,z)) {
@@ -277,8 +293,10 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // snow force follows within the edge change instead of gating it.
     const authority=.20+.80*clamp((oldSpeed-1)/8,0,1);
     const leadBank=profile.bankLead*Math.atan(carveLateral(oldSpeed,Math.abs(steer)*authority*profile.maxEdgeRad,e.radius)/GRAVITY);
-    const desiredBank = steer*Math.max(speedBank,Math.min(.78,Math.max(balanceBank,leadBank)))*(.60+.40*e.stability);
-    drive(m.bank,bankDrive[discipline],desiredBank,clamp(-s.lateralAcceleration*.85,-17,17),h);
+    // Transfer pressure without driving the new outside leg into its end
+    // stop. A violent extension can otherwise lift both skis off the snow.
+    const desiredBank = (cortina ? CORTINA_TECHNIQUE.bankScale : 1)*steer*Math.max(speedBank,Math.min(.78,Math.max(balanceBank,leadBank)))*(.60+.40*e.stability);
+    drive(m.bank,bankDrive[technique],desiredBank,clamp(-s.lateralAcceleration*.85,-17,17),h);
     drive(m.trunk,JOINT.trunk,.39+.70*tuck-.16*Math.abs(m.bank.angle),
       clamp(-m.speedChange*.37,-8,8),h);
     drive(m.counter,JOINT.counter,-.48*m.bank.angle,clamp(-s.yawRate*2,-8,8),h);
@@ -386,7 +404,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       let towardEdge=0;
       for(const c of ski.contacts) towardEdge+=(c.vSide??0)*Math.sign(edgeGoal)/ski.contacts.length;
       const catchGuard=1-(1-clamp(1-(towardEdge-.3)/1.2,0,1))*(1-straightBrake);
-      drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*edgeGoal, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h,profile.edgeBrake);
+      drive(ski.roll,edgeDrive[technique],ski.neutralRoll+catchGuard*edgeGoal, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h,profile.edgeBrake);
       drive(ski.cuff,JOINT.cuff,.013+.000048*ski.axialForce+.035*tuck,0,h);
       const plant=(input.push||input.tuck) && oldSpeed<5.5 && !input.brake;
       const armDrive=plant?(ski.anchor?-.25:.56):.57+.30*tuck-side*.24*m.bank.angle;
@@ -657,7 +675,8 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     boots:m.skis.map((k,i)=>({side:stanceSign(i),heave:k.y-ground,roll:k.roll.angle,pitch:k.pitch,yaw:angleDiff(k.yaw,s.heading)})) as [Boot,Boot]});
   s.athlete={hip:m.pelvisY-ground,bank:m.bank.angle,trunk:m.trunk.angle,counter:m.counter.angle,axial:angleDiff(m.axial.angle,s.heading),pose:{...pose},
     legs:m.skis.map(k=>({heave:k.y-ground,pitch:k.pitch,roll:k.roll.angle,bend:k.bend,twist:k.twist.angle,cuff:k.cuff.angle,
-      shoulder:k.shoulder.angle,elbow:k.elbow.angle,pronation:k.pronation.angle,pole:k.pole.angle})) as AthleteSample["legs"]};
+      shoulder:k.shoulder.angle,elbow:k.elbow.angle,pronation:k.pronation.angle,pole:k.pole.angle,
+      planted:cortina && input.push ? Number(Boolean(k.anchor)) : undefined})) as AthleteSample["legs"]};
   return {maxShock,impactSpeed};
 }
 

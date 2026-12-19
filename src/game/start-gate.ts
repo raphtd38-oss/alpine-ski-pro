@@ -51,8 +51,16 @@ export function fromStartFrame(course: string, lateral: number, along: number): 
  * facing down the start axis. */
 export function startPose(course: string) {
   const [x, z] = fromStartFrame(course, 0, START_STANCE_Z);
-  return { x, z, heading: startHeading(course) };
+  // Both runners are already in the tracks during the countdown. Their
+  // headings are world angles, not angles relative to the boot.
+  const heading = startHeading(course);
+  return { x, z, heading, skiYawLeft: heading, skiYawRight: heading };
 }
+
+/** Loaded stance at the measured Cortina wand, in metres and radians. */
+export const CORTINA_READY = {
+  hip: .805, trunk: .70, shoulder: .88, elbow: .75, pole: .55,
+} as const;
 
 /** Courses raced from a start house with a timed wand: the Super-G, and
  * every course set on a measured site (registered by configureMeasuredCourse).

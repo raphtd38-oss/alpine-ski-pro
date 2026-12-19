@@ -7,6 +7,51 @@ est tenu sur skis à plat, et les mains reviennent devant dès qu'on carve.
 Rendu seulement : physique, commandes, chronos et autres disciplines inchangés.
 [Mesures et limites](SL_POSTURE.md)
 
+## Cortina · départ et direction manuelle · 19 décembre 2026
+
+Le Super-G sur le relief du Veneto démarre skis parallèles dans l’axe du portillon.
+Le skieur se fléchit avant le signal. Les deux bâtons prennent appui sur la neige.
+La poussée passe par les forces de contact et le chrono attend l’ouverture de la baguette.
+La caméra de poursuite prend le relais à trois secondes du départ. R relance directement
+le décompte court. Les écrans du départ cessent de se mettre à jour au-delà de 80 m.
+La neige projetée garde une teinte claire et se dissipe à proximité de la caméra.
+
+En SG à Cortina et en SL, la dernière direction appuyée prend la priorité au clavier et
+au tactile. Le jeu traite la montée en appui à 120 Hz et conserve les pressions très
+brèves entre deux images. La commande manuelle ignore la position des portes. Les réglages
+du transfert de poids et de la poussée sont propres au SG sur le terrain mesuré. Le rendu
+interpole aussi les angles du buste et du bassin, y compris dans les replays.
+
+Comparaison avec `cab09e5` (même code de jeu que `7fb61c1`). Le test
+`tests/cortina-controls.test.ts` couvre dix secteurs, trois vitesses initiales
+(16, 21 et 26 m/s) et les deux sens de virage. Chaque essai inverse la commande après
+0,7 s d’appui. Les mesures portent sur la simulation avec les skis de série, sans pilote.
+
+| Mesure | Avant | Après |
+| --- | ---: | ---: |
+| Délai du GO au déclenchement de la baguette | 1,01 s | 0,48 s |
+| Vitesse à 4 s du GO, sans schuss | 4,1 km/h | 29,8 km/h |
+| Libération de l’ancienne carre, moyenne sur 60 inversions | 247 ms | 143 ms |
+| Changement de direction du déplacement, médiane | 521 ms | 325 ms |
+| Inversions réussies en moins d’une seconde | 58/60 | 60/60 |
+| Angle supplémentaire parcouru dans l’ancien sens, maximum | 8,49° | 4,33° |
+
+La direction est mesurée sur la vitesse, dès que son angle dépasse de 0,01 radian le
+cap à l’inversion dans le nouveau sens. Le cas le plus lent après modification demande
+767 ms. Ces temps ne mesurent ni la latence du périphérique ni le ressenti d’un joueur.
+
+La compilation et l’audit des actifs passent. Les trois descentes automatisées de
+qualification à Cortina valident 43/43 portes. Les neuf essais Chromium ciblés couvrent
+le départ, la baguette, les mains et bâtons, les chaussures, les touches et les contacts
+tactiles. Les séquences d’entrée alignées sur les mêmes instants donnent les mêmes
+états à 24, 30, 60, 120 et 144 Hz simulés. Le rendu logiciel ne mesure pas les
+performances sur le matériel du joueur.
+
+Suite unitaire complète avec 401 succès, 9 tests ignorés et 4 échecs reproduits sur
+la base avant modification. Les pilotes de test du SL limité à 7 et 8 m/s passent
+59 et 55 portes sur 64, celui du GS en course en passe 15 sur 53 et celui de la descente
+de Wengen 25 sur 27. Les règles de validation et ces quatre tests restent inchangés.
+
 ## Géant : changements de carre et tracés · 19 décembre 2026
 
 Le géant change de carre plus vite. L'ancienne carre se libère en 150 à 167 ms

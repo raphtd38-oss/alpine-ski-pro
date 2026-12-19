@@ -40,6 +40,10 @@ export class SnowEffects {
   sprayMat: pc.StandardMaterial;
   particleLimit: number;
   powderTexture: pc.Texture;
+  private contact?: pc.Entity;
+  private contactMat?: pc.StandardMaterial;
+  private contactGrid: number[] = [];
+  private contactPositions: number[] = [];
   measured: boolean;
 
   constructor(
@@ -49,6 +53,35 @@ export class SnowEffects {
   ) {
     app.root.addChild(this.root);
     this.measured = Boolean(activeVenetoTerrain());
+    if (c.site === "cortina") {
+      // One feathered patch for both runners. The close chase lens also needs
+      // contact shading on devices where cascaded shadows are switched off.
+      const indices: number[] = [], colors: number[] = [];
+      const mat = this.contactMat = material("Ski contact on snow","#19314a");
+      mat.opacityVertexColor = true;
+      mat.opacityVertexColorChannel = "a";
+      mat.blendType = pc.BLEND_NORMAL;
+      mat.depthWrite = false;
+      mat.depthBias = -2;
+      mat.slopeDepthBias = -2;
+      mat.cull = pc.CULLFACE_NONE;
+      mat.update();
+      for (let i=0; i<=8; i++) for (let j=0; j<=12; j++) {
+        const x = (j-6)*.096, z = (i-4)*.26;
+        const underBoot = Math.exp(-(((Math.abs(x)-.192)/.105)**2+(z/.59)**2));
+        const ambient = Math.exp(-((x/.38)**2+(z/.55)**2));
+        const alpha = i>0 && j>0 && i<8 && j<12 ? .31*underBoot+.19*ambient : 0;
+        this.contactGrid.push(x,z);
+        this.contactPositions.push(x,0,z);
+        colors.push(1,1,1,alpha);
+        const k=i*13+j;
+        if (i<8 && j<12) indices.push(k,k+13,k+1,k+1,k+13,k+14);
+      }
+      this.contact = meshEntity(app.graphicsDevice,this.root,"Contact under the ski bases",
+        this.contactPositions,indices,mat,colors);
+      this.contact.render!.castShadows = false;
+      this.contact.enabled = false;
+    }
     this.mat = material("Carved ski grooves", "#9bb4c1");
     this.mat.opacity = this.measured ? 0.48 : 0.43;
     this.mat.blendType = pc.BLEND_NORMAL;
@@ -108,6 +141,15 @@ export class SnowEffects {
     this.sprayMat.opacity = 0.86;
     this.sprayMat.blendType = pc.BLEND_NORMAL;
     this.sprayMat.depthWrite = false;
+    if (c.site === "cortina") {
+      // The billboard normals follow the lens. Sunlight on those normals
+      // turned the spray into blue discs whenever the camera faced the sun.
+      this.sprayMat.useLighting = false;
+      this.sprayMat.emissive.set(1.16,1.19,1.22);
+      this.sprayMat.opacity = .54;
+      this.sprayMat.opacityVertexColor = true;
+      this.sprayMat.opacityVertexColorChannel = "a";
+    }
     // A soft granular opacity mask replaces visible square particle cards.
     const powder = document.createElement("canvas");
     powder.width = powder.height = 64;
@@ -144,6 +186,23 @@ export class SnowEffects {
     dt = Math.min(0.1, Math.max(0, dt));
     const speed = Math.hypot(s.vx, s.vz);
     const grounded = s.height <= 0.005;
+    if (this.contact && feet) {
+      this.contact.enabled = grounded && !s.crashCause;
+      if (this.contact.enabled) {
+        const x = (feet.left.x+feet.right.x)/2, z = (feet.left.z+feet.right.z)/2;
+        const angle = Math.atan2(feet.left.z-feet.right.z,feet.right.x-feet.left.x);
+        const co = Math.cos(angle), si = Math.sin(angle), p = this.contactPositions;
+        for (let i=0,k=0; i<this.contactGrid.length; i+=2,k+=3) {
+          const u = this.contactGrid[i], v = this.contactGrid[i+1];
+          p[k] = x+co*u+si*v;
+          p[k+2] = z-si*u+co*v;
+          p[k+1] = terrainHeight(p[k],p[k+2],this.c)+.003;
+        }
+        const mesh = this.contact.render!.meshInstances[0].mesh!;
+        mesh.setPositions(p);
+        mesh.update();
+      }
+    }
     if (!active || !grounded || s.crashCause) {
       // Do not connect tracks across a jump or a restart.
       this.lastSample = null;
@@ -300,6 +359,7 @@ export class SnowEffects {
     const idx: number[] = [];
     const normals: number[] = [];
     const uv: number[] = [];
+    const colors: number[] | undefined = this.c.site === "cortina" ? [] : undefined;
     for (const a of this.particles) {
       if (a.life <= 0) continue;
       const k = p.length / 3;
@@ -315,13 +375,17 @@ export class SnowEffects {
       const h = Math.max(1e-5, Math.hypot(nx, nz));
       const rx = nz / h, rz = -nx / h;
       const ux = -ny * nx / h, uy = h, uz = -ny * nz / h;
-      const size = radius * (this.measured ? 2.4 : 1.7);
+      // Dissipate in front of the chase lens and at the end of the flight.
+      const alpha = colors ? Math.min(1,a.life/.2)*Math.min(1,Math.max(0,(d-1.6)/2.3)) : 1;
+      if (alpha <= 0) continue;
+      const size = radius * (colors ? 1.15 : this.measured ? 2.4 : 1.7);
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         p.push(a.x + rx * size * sx + ux * size * sy,
           a.y + uy * size * sy,
           a.z + rz * size * sx + uz * size * sy);
         normals.push(nx, ny, nz);
         uv.push((sx+1)/2,(sy+1)/2);
+        colors?.push(1,1,1,alpha);
       }
       idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
     }
@@ -329,12 +393,16 @@ export class SnowEffects {
       this.spray.enabled = false;
       return;
     }
-    const mesh = this.spray.render!.meshInstances[0].mesh!;
+    const spray = this.spray.render!.meshInstances[0];
+    const mesh = spray.mesh!;
     mesh.setPositions(p);
     mesh.setNormals(normals);
     mesh.setUvs(0,uv);
+    if (colors) mesh.setColors(colors);
     mesh.setIndices(idx);
     mesh.update();
+    // Refresh shader inputs after replacing the initial triangle buffer.
+    spray.mesh = mesh;
     this.spray.enabled = true;
   }
 
@@ -367,5 +435,6 @@ export class SnowEffects {
     this.ridgeMat.destroy();
     this.sprayMat.destroy();
     this.powderTexture.destroy();
+    this.contactMat?.destroy();
   }
 }
