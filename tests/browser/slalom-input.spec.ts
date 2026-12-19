@@ -85,3 +85,45 @@ test("SL applies the same steering ramp at 24, 30, 60, 120 and 144 Hz", async ({
     expect(sample).toEqual(samples[0]);
   }
 });
+
+test("SL keeps a 17 ms tap between frames without adding a second turn", async ({ page }) => {
+  await page.goto("/?discipline=SL&quality=low&renderer=webgl2");
+  await expect(page.locator("#loading")).toHaveCount(0, { timeout: 75000 });
+  const result = await page.evaluate(async () => {
+    const api = (window as any).__ski;
+    const url = performance.getEntriesByType("resource").find(r => r.name.includes("/deps/playcanvas.js"))!.name;
+    const pc = await import(url) as typeof import("playcanvas");
+    const app = pc.Application.getApplication()!;
+    function run(mode: "neutral" | "held" | "tap" | "restart") {
+      const start = () => {
+        api.start(false, true);
+        api.prepareAthleteTrial(170, 12.5);
+        api.freezeSimulation(false);
+      };
+      start();
+      const direction = (type: string, age: number) => {
+        const e = new KeyboardEvent(type, { code: "ArrowLeft", bubbles: true });
+        Object.defineProperty(e, "timeStamp", { value: performance.now() - age });
+        document.body.dispatchEvent(e);
+      };
+      if (mode !== "neutral") {
+        direction("keydown", 17);
+        if (mode === "held") app.fire("update", 2 / 120);
+        direction("keyup", 0);
+        if (mode === "restart") start();
+      }
+      // Reading the HUD must not consume input. Compare a 30 Hz frame
+      // against two ticks on the key and two ticks off it.
+      api.getControls();
+      app.fire("update", mode === "held" ? 2 / 120 : 4 / 120);
+      for (let i = 0; i < 5; i++) app.fire("update", 1 / 30);
+      api.freezeSimulation(true);
+      const { x, z, vx, vz, edge } = api.getState();
+      return { x, z, vx, vz, edge };
+    }
+    return { neutral: run("neutral"), held: run("held"), tap: run("tap"), restart: run("restart") };
+  });
+  expect(result.held).not.toEqual(result.neutral);
+  expect(result.tap).toEqual(result.held);
+  expect(result.restart).toEqual(result.neutral);
+});

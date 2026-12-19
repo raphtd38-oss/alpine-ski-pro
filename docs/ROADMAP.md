@@ -1,7 +1,8 @@
 ## Slalom : vitesse et nervosité — suites possibles (19 décembre 2026)
 
 - [x] Tester les inversions au clavier et au tactile avec deux directions maintenues et comparer les mêmes virages à cinq cadences d'affichage.
-- [ ] Mesurer sur téléphone les appuis très brefs qui commencent et se terminent entre deux lectures des commandes.
+- [x] Conserver une impulsion très brève au clavier ou au tactile entre deux images et tester son expiration.
+- [ ] Vérifier sur téléphone les changements de direction rapides après un ralentissement de l'affichage.
 - Essai par un joueur au clavier et à la manette : régler `TAP_START`, `BUILD_SECONDS`, la caméra et le flou.
 - Libérer l'ancienne carre en moins de 100 ms sans heurter la butée de carre.
 - Recaler le pilote de ligne de course sur la réponse du ski de SL.

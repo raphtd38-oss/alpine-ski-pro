@@ -1,4 +1,5 @@
 import type { Controls, Discipline } from "./types";
+import { SlalomDirections } from "./slalom-directions";
 
 /**
  * The chase camera looks along world +Z, so SCREEN RIGHT is world -X.
@@ -16,7 +17,7 @@ export class Input {
   // A skier can press the next direction before releasing the old one.
   // Map insertion order keeps the last held key or finger in control, even
   // with two keys on the same side or multiple contacts on one button.
-  private readonly slDirections?: Map<string | number, 1 | -1>;
+  private readonly slDirections?: SlalomDirections;
   /** True when the last sample's steering came from a stick (proportional). */
   analogSteer = false;
   private readonly touches = {
@@ -30,7 +31,7 @@ export class Input {
   private static readonly PAD_ACTIONS: readonly [number, string][] = [[9, "Escape"], [3, "KeyC"], [8, "KeyR"]];
   private padHeld = new Set<number>();
   constructor(discipline: Discipline = "SG") {
-    if (discipline === "SL") this.slDirections = new Map();
+    if (discipline === "SL") this.slDirections = new SlalomDirections();
     // Menu buttons must also work while the race is paused, when sample() is idle.
     const pollPad = () => {
       const pad = navigator.getGamepads?.()[0];
@@ -60,14 +61,14 @@ export class Input {
         e.preventDefault();
       this.keys.add(e.code);
       if (this.slDirections && !e.repeat) {
-        if (e.code === "KeyA" || e.code === "ArrowLeft") this.slDirections.set(e.code, 1);
-        if (e.code === "KeyD" || e.code === "ArrowRight") this.slDirections.set(e.code, -1);
+        if (e.code === "KeyA" || e.code === "ArrowLeft") this.slDirections.press(e.code, 1, e.timeStamp);
+        if (e.code === "KeyD" || e.code === "ArrowRight") this.slDirections.press(e.code, -1, e.timeStamp);
       }
       if (!e.repeat) this.onAction(e.code);
     });
     window.addEventListener("keyup", (e) => {
       this.keys.delete(e.code);
-      this.slDirections?.delete(e.code);
+      this.slDirections?.release(e.code, e.timeStamp);
     });
     window.addEventListener("blur", () => this.clear());
     for (const action of ["left", "right", "tuck", "brake"] as const) {
@@ -78,10 +79,11 @@ export class Input {
         button.setPointerCapture(event.pointerId);
         pointers.add(event.pointerId);
         if (action === "left" || action === "right")
-          this.slDirections?.set(event.pointerId, action === "left" ? 1 : -1);
+          this.slDirections?.press(event.pointerId, action === "left" ? 1 : -1, event.timeStamp);
       });
       const release = (event: PointerEvent) => {
-        if (pointers.delete(event.pointerId)) this.slDirections?.delete(event.pointerId);
+        if (pointers.delete(event.pointerId))
+          this.slDirections?.release(event.pointerId, event.timeStamp, event.type !== "pointerup");
       };
       button.addEventListener("pointerup", release);
       button.addEventListener("pointercancel", release);
@@ -93,12 +95,17 @@ export class Input {
     this.slDirections?.clear();
     for (const pointers of Object.values(this.touches)) pointers.clear();
   }
+  discardTap() { this.slDirections?.discardTap(); }
+  forTick(raw: Controls, dt: number): Controls {
+    if (!this.slDirections) return raw;
+    const steer = this.slDirections.tick(raw.steer, dt, performance.now());
+    return steer === raw.steer ? raw : { ...raw, steer };
+  }
   sample(): Controls {
-    let steer = this.slDirections ? 0 : steeringFromDirections(
+    let steer = this.slDirections?.direction ?? steeringFromDirections(
       this.keys.has("KeyA") || this.keys.has("ArrowLeft"),
       this.keys.has("KeyD") || this.keys.has("ArrowRight"),
     );
-    if (this.slDirections) for (const sign of this.slDirections.values()) steer = sign;
     let tuck = this.touches.tuck.size > 0 || this.keys.has("KeyW") || this.keys.has("ArrowUp"),
       brake =
         this.touches.brake.size > 0 || this.keys.has("KeyS") || this.keys.has("ArrowDown"),

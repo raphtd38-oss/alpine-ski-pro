@@ -152,8 +152,14 @@ braque jamais seul. Ce n'est pas une assistance.
   il suit `requestAnimationFrame`, donc 60, 120 ou 144 Hz selon l'écran.
 - Les périphériques sont lus à chaque image. En SL, la progression du braquage
   est recalculée à chaque pas de 1/120 s avec la vitesse du moment. Une image
-  sans pas de physique ne fait pas progresser le braquage. Un appui entièrement
-  compris entre deux lectures peut encore passer inaperçu.
+  sans pas de physique ne fait pas progresser le braquage.
+- En SL, un appui gauche ou droite au clavier ou au tactile peut commencer
+  et finir entre deux pas de physique. Le jeu garde le dernier de ces appuis
+  et arrondit sa durée au nombre de pas le plus proche, entre 1 et 4 pas
+  (8 à 33 ms). Un appui déjà pris en compte par la physique ne se répète pas.
+  Une autre direction, l'annulation du geste, la pause ou le redémarrage
+  l'effacent. Un appui relâché depuis plus de 100 ms expire pour éviter un
+  virage tardif après un blocage de l'affichage.
 - **Interpolation du rendu** : jusqu'ici, seules les positions x et z étaient
   interpolées entre les deux derniers pas de 120 Hz. Désormais, le cap, la carre,
   la télémétrie des skis et la pose de l'athlète le sont aussi
@@ -182,6 +188,11 @@ braque jamais seul. Ce n'est pas une assistance.
   et 144 Hz, les positions, les vitesses et les angles de carre sont identiques
   à la fin de chaque appui. Sur `7a0d9b4`, l'écart maximal de position sur
   l'axe X en fin de séquence était de 42,5 cm.
+- Le même test compare un appui de 17 ms entre deux images à 30 Hz avec
+  deux pas de direction à 120 Hz. Après 200 ms, la position, la vitesse
+  et la carre doivent coïncider. Une nouvelle manche doit rester au neutre.
+  `tests/slalom-directions.test.ts` vérifie les durées, les changements
+  de commande, l'expiration et l'annulation des contacts tactiles.
 - `tests/slalom-nervosite.test.ts` (nouveau) couvre :
   - les délais de réaction, de libération et de changement de cap ;
   - la pression au croisement ;

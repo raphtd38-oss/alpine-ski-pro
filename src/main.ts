@@ -173,6 +173,7 @@ async function boot(discipline: Discipline = "SG") {
     liveGap.reset(progress.data.ghosts[settings.course]?.frames ?? []);
     referenceSplits = progress.data.records[settings.course]?.[0]?.splits;
     pilotAssist.reset();
+    input.discardTap();
     if (discipline === "SL") steerShaper.reset();
     runAssist = normalizeAssistLevel(settings.assist);
     state = initialState();
@@ -240,6 +241,7 @@ async function boot(discipline: Discipline = "SG") {
   };
   ui.resume = () => {
     paused = false;
+    input.discardTap();
     clock.reset();
   };
   ui.home = () => {
@@ -554,7 +556,8 @@ async function boot(discipline: Discipline = "SG") {
         // Sample devices once per frame. In SL, progress the 100 ms ramp
         // on each physics tick, including when a frame spans several ticks.
         alpha = clock.advance(raceDt, (d) => {
-          const control = frameControl ?? steerShaper.apply(raw, analog, Math.hypot(state.vx, state.vz), d);
+          if (race.phase !== "racing") input.discardTap();
+          const control = frameControl ?? steerShaper.apply(input.forTick(raw, d), analog, Math.hypot(state.vx, state.vz), d);
           fixed(d, control);
         });
         frame = snapshot(race.time);

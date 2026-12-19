@@ -1,3 +1,35 @@
+## Slalom : vitesse et nervosité · 19 décembre 2026
+
+Le slalom change de carre plus vite. L'ancienne carre se libère en 125 à 158 ms
+au lieu de 208 à 233 ms. Le nouveau ski extérieur est presque à pleine carre en
+moins de 200 ms. Le corps passe sous un buste stable, et la pression ne
+s'effondre plus au croisement. Le départ est plus franc : 46 km/h 2 s après les
+poussées, au lieu de 16,5 km/h. La caméra est plus proche, le champ de vision
+s'élargit avec la vitesse, et un flou de bordure désactivable s'ajoute. Le son
+des carres suit la pression, et le rendu est interpolé entre les pas de
+physique. Ces réglages ne touchent que le slalom : GS, SG et DH ne changent pas.
+L'objectif de 60 à 100 ms pour la libération de la carre n'est pas atteint.
+Aucun joueur humain n'a encore vérifié les vitesses en course. [Mesures et limites](SLALOM_NERVOSITE.md)
+
+## Commandes de slalom · appuis brefs · 19 décembre 2026
+
+Le slalom tient compte d'un appui directionnel effectué entre deux lectures
+du clavier ou de l'écran tactile. Seul le dernier appui manqué est conservé
+pour éviter de rejouer une suite de virages en retard. Il expire après
+100 ms. Les portes, l'assistance et les forces exercées sur les skis restent
+inchangées. [Détails et protocole](SLALOM_NERVOSITE.md#fluidité-et-latence).
+
+Sur la Planai, le test dans Chromium reproduit une impulsion au clavier de
+17 ms entièrement comprise entre deux images. Avant la correction, le skieur
+la perdait. Après la correction, sa trajectoire correspond à celle obtenue
+en maintenant une touche pendant deux pas de physique. La compilation et
+les 31 tests unitaires ciblés passent. Le tactile reste à vérifier sur appareil.
+
+Contrôle local avec les changements de la PR nº 110 (`3d4286b`). Les trois
+tests de commandes dans Chromium passent avec le moteur du jeu, sans le
+module externe Ammo.js. Vitest compte 395 réussites, 9 tests ignorés et
+les 4 échecs connus de cette PR (SL à 7 et 8 m/s, GS sans plafond, Wengen).
+
 ## Enchaînements au clavier et au tactile en SL · 19 décembre 2026
 
 Dans le slalom, le dernier appui directionnel encore maintenu prend la priorité.
@@ -14,19 +46,6 @@ Compilation réussie. Les deux tests SL et le contrôle tactile SG passent dans
 Chromium avec WebGL2 et le moteur physique du jeu. Le chargement externe
 d'Ammo.js était indisponible. Vitest compte 380 réussites, 9 tests ignorés et
 les 5 échecs connus sur les descentes automatisées en SL, GS et DH.
-
-## Slalom : vitesse et nervosité · 19 décembre 2026
-
-Le slalom change de carre plus vite. L'ancienne carre se libère en 125 à 158 ms
-au lieu de 208 à 233 ms. Le nouveau ski extérieur est presque à pleine carre en
-moins de 200 ms. Le corps passe sous un buste stable, et la pression ne
-s'effondre plus au croisement. Le départ est plus franc : 46 km/h 2 s après les
-poussées, au lieu de 16,5 km/h. La caméra est plus proche, le champ de vision
-s'élargit avec la vitesse, et un flou de bordure désactivable s'ajoute. Le son
-des carres suit la pression, et le rendu est interpolé entre les pas de
-physique. Ces réglages ne touchent que le slalom : GS, SG et DH ne changent pas.
-L'objectif de 60 à 100 ms pour la libération de la carre n'est pas atteint.
-Aucun joueur humain n'a encore vérifié les vitesses en course. [Mesures et limites](SLALOM_NERVOSITE.md)
 
 ## Postures de course · 19 décembre 2026
 
