@@ -12,12 +12,38 @@ export interface DisciplinePhysics {
   dragTuckM2: number;
   suspensionOmega: number;
   flexScale: number;
+  /** Peak angular velocity of the edging joint relative to the SG
+   * athlete (its torque ceiling over its damping). Slalom edge changes
+   * reach 9-10 rad/s: the old edge is released in about 0.1 s. */
+  edgeRate: number;
+  /** Active braking of the edging joint (N·m·s) that ends a fast edge
+   * change on the set angle instead of in the joint stop. */
+  edgeBrake: number;
+  /** Same for the body crossover (inclination joint). Slalom racers
+   * cross under: the legs swing beneath a quiet trunk, so the
+   * inclination reverses in about 0.35 s instead of 0.7 s. */
+  bankRate: number;
+  /** 0..1: how much the athlete inclines into the arc the set edge will
+   * carve before the snow force builds, instead of waiting for it. */
+  bankLead: number;
+  /** Least knee flexion (rad) the athlete aims for on the long outside leg.
+   * Slalom racers keep it bent (about 25°): a leg driven to its stop by a
+   * fast crossover rebounds and drops the new edge at turn entry. */
+  kneeFloor: number;
+  /** Extra knee flexion (rad) of both legs at the crossover, fading out as
+   * the inclination builds (cross-under). The legs retract under the body
+   * so the hips stay low between turns instead of rising and falling back
+   * onto the new edge. */
+  retraction: number;
+  /** Peak pole-push reaction at the start relative to the SG athlete. A
+   * slalom start on a flat ramp is won by an explosive double-pole push. */
+  startPush: number;
 }
 export const DISCIPLINE_PHYSICS: Readonly<Record<PhysicsDiscipline, Readonly<DisciplinePhysics>>> = {
-  SL: {maxEdgeRad:1.16,edgeResponse:1.65,maxOutsideBias:.43,loadResponse:13,gripScale:1.10,dragUprightM2:.81,dragTuckM2:.57,suspensionOmega:24,flexScale:1.15},
-  GS: {maxEdgeRad:1.13,edgeResponse:1.25,maxOutsideBias:.42,loadResponse:10,gripScale:1.07,dragUprightM2:.79,dragTuckM2:.48,suspensionOmega:21,flexScale:1.08},
-  SG: {maxEdgeRad:1.10,edgeResponse:1,maxOutsideBias:.40,loadResponse:8,gripScale:1,dragUprightM2:.79,dragTuckM2:.40,suspensionOmega:18,flexScale:1},
-  DH: {maxEdgeRad:1.02,edgeResponse:.80,maxOutsideBias:.36,loadResponse:6,gripScale:.96,dragUprightM2:.76,dragTuckM2:.36,suspensionOmega:16,flexScale:.94},
+  SL: {maxEdgeRad:1.16,edgeResponse:1.65,maxOutsideBias:.43,loadResponse:13,gripScale:1.10,dragUprightM2:.81,dragTuckM2:.57,suspensionOmega:24,flexScale:1.15,edgeRate:3,edgeBrake:16,bankRate:2.6,bankLead:1,kneeFloor:.45,retraction:.5,startPush:1.7},
+  GS: {maxEdgeRad:1.13,edgeResponse:1.25,maxOutsideBias:.42,loadResponse:10,gripScale:1.07,dragUprightM2:.79,dragTuckM2:.48,suspensionOmega:21,flexScale:1.08,edgeRate:1,edgeBrake:0,bankRate:1,bankLead:0,kneeFloor:0,retraction:0,startPush:1},
+  SG: {maxEdgeRad:1.10,edgeResponse:1,maxOutsideBias:.40,loadResponse:8,gripScale:1,dragUprightM2:.79,dragTuckM2:.40,suspensionOmega:18,flexScale:1,edgeRate:1,edgeBrake:0,bankRate:1,bankLead:0,kneeFloor:0,retraction:0,startPush:1},
+  DH: {maxEdgeRad:1.02,edgeResponse:.80,maxOutsideBias:.36,loadResponse:6,gripScale:.96,dragUprightM2:.76,dragTuckM2:.36,suspensionOmega:16,flexScale:.94,edgeRate:1,edgeBrake:0,bankRate:1,bankLead:0,kneeFloor:0,retraction:0,startPush:1},
 };
 const clamp = (x:number,a:number,b:number) => Math.max(a,Math.min(b,x));
 /** Signed load is the fraction on world -X ski. +edge turns to +X.

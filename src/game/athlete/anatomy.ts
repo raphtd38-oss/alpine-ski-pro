@@ -33,8 +33,11 @@ export interface Motor { angle: number; speed: number; torque: number }
 export const motor = (angle = 0): Motor => ({angle, speed: 0, torque: 0});
 /** Antagonist groups represented by a net, activation-limited moment.
  * Short-range damping is passive and remains effective during activation lag. */
-export function drive(m: Motor, p: JointMechanics, intention: number, external: number, dt: number) {
-  const command = clamp(p.stiffness * (clamp(intention,p.min,p.max) - m.angle), -p.maxTorque, p.maxTorque);
+/** `anticipation` (N·m·s) is active braking in the command: the muscles
+ * start decelerating the joint before it reaches its target, so a fast
+ * movement stops there instead of overshooting into the joint stop. */
+export function drive(m: Motor, p: JointMechanics, intention: number, external: number, dt: number, anticipation = 0) {
+  const command = clamp(p.stiffness * (clamp(intention,p.min,p.max) - m.angle) - anticipation * m.speed, -p.maxTorque, p.maxTorque);
   const tau = Math.abs(command) > Math.abs(m.torque) ? .035 : .055;
   m.torque += (command - m.torque) * (1 - Math.exp(-dt / tau));
   m.speed = (m.speed + (m.torque + external) * dt / p.inertia) / (1 + p.damping * dt / p.inertia);

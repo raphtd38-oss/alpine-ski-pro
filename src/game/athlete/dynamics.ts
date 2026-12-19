@@ -113,8 +113,17 @@ const airDensity = 1.05;
 const minimumLegLength=Math.sqrt(THIGH**2+SHANK**2+2*THIGH*SHANK*Math.cos(JOINT.knee.max));
 const edgeDrive=Object.fromEntries(Object.entries(DISCIPLINE_PHYSICS).map(([id,p])=>[id,{
   ...JOINT.edge,stiffness:JOINT.edge.stiffness*p.edgeResponse**2,
-  damping:JOINT.edge.damping*p.edgeResponse,maxTorque:JOINT.edge.maxTorque*p.edgeResponse,
+  damping:JOINT.edge.damping*p.edgeResponse,maxTorque:JOINT.edge.maxTorque*p.edgeResponse*p.edgeRate,
 }])) as Record<PhysicsDiscipline,typeof JOINT.edge>;
+const bankDrive=Object.fromEntries(Object.entries(DISCIPLINE_PHYSICS).map(([id,p])=>[id,{
+  ...JOINT.bank,maxTorque:JOINT.bank.maxTorque*p.bankRate,
+}])) as Record<PhysicsDiscipline,typeof JOINT.bank>;
+/** Lateral acceleration (m/s²) of the arc the set edge carves at this speed:
+ * the sidecut arc R_sc·cos(edge), bounded by the edge platform. */
+export function carveLateral(speed:number,edge:number,sidecutRadius:number){
+  const e=Math.min(1.45,Math.abs(edge));
+  return Math.min(speed**2/(sidecutRadius*Math.cos(e)),.89*GRAVITY*Math.tan(e+Math.atan(BASE_FRICTION)));
+}
 
 function init(s:SkierState,c:Track):Mechanics {
   const ground = terrainHeight(s.x,s.z,c);
@@ -166,7 +175,7 @@ function constrainLegs(m:Mechanics,heading:number,h:number,bank?:number,shift?:n
   }
 }
 
-function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:number, dt:number,braking:number,closing:number) {
+function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:number, dt:number,braking:number,closing:number,kneeFloor=0,retraction=0) {
   // Coupled knee coordinate. Virtual work: F_axial * dL = -tau_knee * dtheta.
   const {dx:lateral,dz:foreAft,dyOffset}=legOffsets(m,ski,side,heading);
   const dy=m.pelvisY-ski.y+dyOffset;
@@ -175,7 +184,7 @@ function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:num
   const lever = kneeMomentArm(knee,length);
   // Straight braking (snowplough) spreads the load; a skidded turn keeps it
   // on the outer ski like a carved one.
-  const desired = clamp(1.16 + .53*tuck + side*m.bank.angle*(1.35-.80*braking), JOINT.knee.min, JOINT.knee.max);
+  const desired = clamp(1.16 + .53*tuck + retraction*clamp(1-Math.abs(m.bank.angle)/.78,0,1) + side*m.bank.angle*(1.35-.80*braking), Math.max(JOINT.knee.min,kneeFloor), JOINT.knee.max);
   const share = .5 - side*(.43-.24*braking)*Math.sin(m.bank.angle);
   const relativeSpeed = (m.vy-ski.vy)*dy/length;
   const reducedMass = 1/(1/SKI_SYSTEM_MASS + 1/ATHLETE_MASS);
@@ -264,8 +273,12 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // The trunk supplies balance and modifies drag through its actual flexion.
     const speedBank=Math.min(.78,.08+oldSpeed*oldSpeed/540);
     const balanceBank=Math.atan(Math.max(0,Math.sign(steer)*s.lateralAcceleration)/GRAVITY);
-    const desiredBank = steer*Math.max(speedBank,Math.min(.78,balanceBank))*(.60+.40*e.stability);
-    drive(m.bank,JOINT.bank,desiredBank,clamp(-s.lateralAcceleration*.85,-17,17),h);
+    // The athlete inclines into the arc the edge being set will carve; the
+    // snow force follows within the edge change instead of gating it.
+    const authority=.20+.80*clamp((oldSpeed-1)/8,0,1);
+    const leadBank=profile.bankLead*Math.atan(carveLateral(oldSpeed,Math.abs(steer)*authority*profile.maxEdgeRad,e.radius)/GRAVITY);
+    const desiredBank = steer*Math.max(speedBank,Math.min(.78,Math.max(balanceBank,leadBank)))*(.60+.40*e.stability);
+    drive(m.bank,bankDrive[discipline],desiredBank,clamp(-s.lateralAcceleration*.85,-17,17),h);
     drive(m.trunk,JOINT.trunk,.39+.70*tuck-.16*Math.abs(m.bank.angle),
       clamp(-m.speedChange*.37,-8,8),h);
     drive(m.counter,JOINT.counter,-.48*m.bank.angle,clamp(-s.yawRate*2,-8,8),h);
@@ -361,7 +374,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       // Until the skid angle that brakes is reached (the skis still carve),
       // the athlete keeps metering the snowplough's base friction.
       const meteredBrake=input.brake ? 1-pivot*clamp(Math.sign(steer)*slipAngle/Math.max(.05,brakeSkid),0,1) : 0;
-      const axial=legForce(m,ski,side,tuck,s.heading,h,straightBrake,closing[i]);
+      const axial=legForce(m,ski,side,tuck,s.heading,h,straightBrake,closing[i],profile.kneeFloor,profile.retraction);
       bodySupport+=axial;
       const speedAuthority=.20+.80*clamp((oldSpeed-1)/8,0,1);
       const edgeGoal=edgeReady*Math.sign(steer)*Math.max(Math.abs(steer)*(speedAuthority+(1-speedAuthority)*pivot)*profile.maxEdgeRad,
@@ -373,7 +386,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       let towardEdge=0;
       for(const c of ski.contacts) towardEdge+=(c.vSide??0)*Math.sign(edgeGoal)/ski.contacts.length;
       const catchGuard=1-(1-clamp(1-(towardEdge-.3)/1.2,0,1))*(1-straightBrake);
-      drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*edgeGoal, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h);
+      drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*edgeGoal, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h,profile.edgeBrake);
       drive(ski.cuff,JOINT.cuff,.013+.000048*ski.axialForce+.035*tuck,0,h);
       const plant=(input.push||input.tuck) && oldSpeed<5.5 && !input.brake;
       const armDrive=plant?(ski.anchor?-.25:.56):.57+.30*tuck-side*.24*m.bank.angle;
@@ -409,7 +422,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
           ski.anchor=undefined;ski.recovering=true;
         }else{
           goalPole=Math.atan2(dx*sx+dz*sz,dy);
-          const reaction=Math.min(170,2200*Math.max(0,1.138-length));
+          const reaction=Math.min(170*profile.startPush,2200*profile.startPush*Math.max(0,1.138-length));
           ski.poleForce=reaction;
           fx+=reaction*dx/length;fz+=reaction*dz/length;bodySupport+=reaction*dy/length;
         }
