@@ -1,3 +1,8 @@
+## Slalom manuel · 19 décembre 2026
+
+- [x] Accélérer la libération de l’ancienne carre et vérifier les inversions sans assistance sur la Planai.
+- [ ] Évaluer les appuis brefs et les enchaînements sur une manche au clavier. Vérifier séparément le passage des portes par le pilote de test à 7 et 8 m/s.
+
 ## Postures de course — suites possibles (19 décembre 2026)
 
 - Main intérieure vers la neige en GS, bâtons tenus droits pour le croisement en SL.

@@ -11,6 +11,8 @@ export interface JointMechanics {
   stiffness: number;
   damping: number;
   maxTorque: number;
+  /** Multiplier on the activation and release time constants. */
+  activationTimeScale?: number;
 }
 export const RAD = Math.PI / 180;
 function joint(axis: JointMechanics["axis"], min: number, max: number, inertia: number,
@@ -35,7 +37,7 @@ export const motor = (angle = 0): Motor => ({angle, speed: 0, torque: 0});
  * Short-range damping is passive and remains effective during activation lag. */
 export function drive(m: Motor, p: JointMechanics, intention: number, external: number, dt: number) {
   const command = clamp(p.stiffness * (clamp(intention,p.min,p.max) - m.angle), -p.maxTorque, p.maxTorque);
-  const tau = Math.abs(command) > Math.abs(m.torque) ? .035 : .055;
+  const tau = (Math.abs(command) > Math.abs(m.torque) ? .035 : .055) * (p.activationTimeScale ?? 1);
   m.torque += (command - m.torque) * (1 - Math.exp(-dt / tau));
   m.speed = (m.speed + (m.torque + external) * dt / p.inertia) / (1 + p.damping * dt / p.inertia);
   m.angle += m.speed * dt;

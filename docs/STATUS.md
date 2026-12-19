@@ -1,3 +1,17 @@
+## Slalom manuel · changement de carre · 19 décembre 2026
+
+En SL, lâcher la direction ou l’inverser libère plus vite l’ancienne carre de chaque ski. Le couple maximal disponible pendant le relâchement est multiplié par 1,8 et les constantes de temps du moteur de carre sont divisées par deux. L’engagement reprend les réglages habituels. Le skieur conserve les limites articulaires et la protection contre les fautes de carre. La commande ne consulte aucune porte. Le réglage s’applique aussi aux commandes du pilote de test.
+
+Comparaison locale avec `918e4253`, à 120 Hz et sans assistance. Le délai va de l’inversion de la commande au premier changement de signe de l’angle de carre pondéré par les appuis. Il exclut la latence du clavier et de l’affichage.
+
+| Essai | Avant | Après |
+|---|---:|---:|
+| Délai médian sur 40 inversions sur pente uniforme à 30 % | 275 ms | 167 ms |
+| Dépassement maximal du cap après inversion, mêmes essais | 14,1° | 7,5° |
+| Délai médian sur 16 inversions sur la Planai, Chromium WebGL2 | 308 ms | 183 ms |
+
+Les essais sur la Planai couvrent quatre positions, deux vitesses initiales et les deux directions. Ils mesurent des virages isolés. Le ressenti au clavier sur une manche reste à évaluer. Les deux tests Playwright ciblés passent avec le moteur du jeu, le module externe Ammo.js étant indisponible. Compilation réussie. Vitest compte 371 réussites, 9 tests ignorés et les 5 échecs déjà présents sur la base. Le pilote de test SL passe de 55 à 54 portes sur 64 à 7 m/s et de 51 à 55 à 8 m/s. Les deux échecs en GS et celui à Wengen restent inchangés.
+
 ## Postures de course · 19 décembre 2026
 
 En GS et en SL, le skieur ne paraît plus assis. Le bassin pivote autour des chevilles jusqu'à ce que les tibias reposent sur la languette des chaussures. Le buste se penche ensuite pour placer le centre de masse sur la réaction de la neige. La physique n'est pas modifiée. En slalom, le skieur porte des protège-tibias et des protège-mains verts. [Détails et mesures](POSTURES_COURSE.md)

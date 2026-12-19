@@ -115,6 +115,11 @@ const edgeDrive=Object.fromEntries(Object.entries(DISCIPLINE_PHYSICS).map(([id,p
   ...JOINT.edge,stiffness:JOINT.edge.stiffness*p.edgeResponse**2,
   damping:JOINT.edge.damping*p.edgeResponse,maxTorque:JOINT.edge.maxTorque*p.edgeResponse,
 }])) as Record<PhysicsDiscipline,typeof JOINT.edge>;
+// Only unload faster. Keep the normal torque and damping when engaging a new
+// edge so short key presses remain small corrections.
+const slReleaseDrive = {
+  ...edgeDrive.SL, maxTorque: edgeDrive.SL.maxTorque * 1.8, activationTimeScale: .5,
+};
 
 function init(s:SkierState,c:Track):Mechanics {
   const ground = terrainHeight(s.x,s.z,c);
@@ -373,7 +378,10 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       let towardEdge=0;
       for(const c of ski.contacts) towardEdge+=(c.vSide??0)*Math.sign(edgeGoal)/ski.contacts.length;
       const catchGuard=1-(1-clamp(1-(towardEdge-.3)/1.2,0,1))*(1-straightBrake);
-      drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*edgeGoal, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h);
+      const roll = ski.roll.angle - ski.neutralRoll;
+      const releasing = discipline === "SL" && (steer === 0 || roll * steer < 0);
+      drive(ski.roll, releasing ? slReleaseDrive : edgeDrive[discipline],
+        ski.neutralRoll + catchGuard * edgeGoal, -roll * ski.load * .003, h);
       drive(ski.cuff,JOINT.cuff,.013+.000048*ski.axialForce+.035*tuck,0,h);
       const plant=(input.push||input.tuck) && oldSpeed<5.5 && !input.brake;
       const armDrive=plant?(ski.anchor?-.25:.56):.57+.30*tuck-side*.24*m.bank.angle;
