@@ -274,3 +274,18 @@ Le résultat saute d'un extrême à l'autre pour de petits changements. Régler 
 - **Pilote prédictif.** Toutes les 0,1 à 0,2 s, simuler quelques braquages candidats sur environ 1 s avec la vraie physique, puis garder celui qui franchit la porte suivante avec une marge au piquet. Coût mesuré : `stepPhysics` 0,19 ms par pas, `structuredClone` de l'état 0,03 ms. Une décision toutes les 0,25 s, avec 5 candidats sur 0,8 s, coûte environ 50 s par manche de GS en test.
   - Contrainte : `raceLineControls` sert aussi à l'assistance au pilotage en jeu (`pilot-assist.ts`). La version prédictive doit donc rester réservée aux tests et à l'inspecteur, sinon la fréquence d'images s'effondre.
 - **Physique (jalon 3) : transition de carres plus courte.** En GS, une transition dure environ 0,3–0,4 s en course réelle. Il faudrait vérifier ce qui retient la carre à plat dans `athlete/dynamics.ts`.
+
+### 8.5 Essai d'un pilote prédictif (non retenu)
+
+Essai fait le 19 décembre. Toutes les 0,2 s, le pilote simulait la vraie physique 2,4 s à l'avance, sur une copie de l'état. Si la suite prévue manquait ou enfourchait l'une des deux portes suivantes, touchait un piquet ou chutait, il décalait la ligne visée (de −3 à +3 m) et pouvait freiner 0,3 s.
+
+| Descente | Base | Prédictif | Prédictif sans freinage |
+|---|---|---|---|
+| GS (libre et à 18 m/s) | 4/53 | 24/53, 109 s | 15/53 |
+| SL à 7 m/s | 55/64 | 40/64, 106 s | — |
+| SL à 8 m/s | 51/64 | 46/64, 101 s | — |
+| DH à 20 et 22 m/s | 27/27 | 27/27 | — |
+
+La porte 5 du GS passe. Ensuite, le skieur perd sa vitesse, jusqu'à 4–7 m/s. Le freinage en pivot du pilote de base y contribue. Or, à basse vitesse, les skis de GS ne tournent presque plus : 1,6 m/s² à 6 m/s, soit R ≈ 22 m, contre R ≈ 14 m entre 11 et 14 m/s (`steer-response-table.ts`). Les manches deviennent trop lentes pour les fenêtres de temps, et la suite des 6 descentes prend plus de 6 min. Code retiré.
+
+**Conclusion.** Les 5 échecs relèvent de la physique du virage, c'est-à-dire du jalon 3 : transition de carres d'environ 0,7 s, rayon minimal élevé à basse vitesse en GS, et virages de SL plus serrés que la carre seule ne le permet. Un meilleur pilote d'essai ne suffit pas.
