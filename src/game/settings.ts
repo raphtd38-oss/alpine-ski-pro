@@ -1,5 +1,6 @@
 import type { Settings } from "../ui/ui";
 import { normalizeAssistLevel } from "./assist-level";
+import { normalizeGamePace } from "./game-pace";
 import { isStockSetup, normalizeSetup } from "./ski-setup";
 const KEY = "alpine-ski-pro:settings:v1";
 export function readSettings(): Settings {
@@ -15,6 +16,7 @@ export function readSettings(): Settings {
     edges: true,
     motionBlur: true,
     assist: "simulation",
+    pace: "calm",
     // Cortina reference: competition crimson (still fully customizable).
     suit: "#b71d38",
   };
@@ -31,6 +33,7 @@ export function readSettings(): Settings {
     for (const name of ["sound", "ghost", "raceLine", "edges", "autoPerformance", "motionBlur"] as const)
       if (typeof v[name] === "boolean") result[name] = v[name];
     result.assist = normalizeAssistLevel(v.assist);
+    result.pace = normalizeGamePace(v.pace);
     if (typeof v.suit === "string" && /^#[0-9a-f]{6}$/i.test(v.suit))
       result.suit = v.suit;
     if (v.setups && typeof v.setups === "object") for (const d of ["SL", "GS", "SG", "DH"] as const) {

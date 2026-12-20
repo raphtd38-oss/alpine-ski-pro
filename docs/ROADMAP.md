@@ -1,3 +1,8 @@
+## Rythme de jeu calme — suites possibles (19 décembre 2026)
+
+- Essai par un joueur : régler 80 % / 65 % et le taux de lissage de la direction.
+- Décider si les records en rythme Calme ou Détente sont classés à part.
+
 ## Posture de slalomeur — suites possibles (19 décembre 2026)
 
 - Audit anatomique d'une descente SL complète : 382 dépassements sur main, 400 avec la nouvelle posture (jambes, rotations du tronc et de la hanche).

@@ -32,6 +32,7 @@ import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
 import { PilotAssist } from "./game/pilot-assist";
 import { SteerShaper } from "./game/steer-shaping";
+import { SteerEase, gamePace } from "./game/game-pace";
 import { SpeedBlur } from "./render/speed-blur";
 import { normalizeAssistLevel, assistLabel } from "./game/assist-level";
 import { AthleteInspection, inspectionCamera } from "./render/athlete-inspection";
@@ -104,6 +105,7 @@ async function boot(discipline: Discipline = "SG") {
   let poles = new PoleSimulation(COURSES[settings.course]);
   const clock = new FixedClock();
   const pilotAssist = new PilotAssist();
+  const steerEase = new SteerEase();
   let runAssist = normalizeAssistLevel(settings.assist);
   let lastFrames: Frame[] = [];
   let lastResult: ReturnType<typeof Object.assign> | null = null;
@@ -172,6 +174,7 @@ async function boot(discipline: Discipline = "SG") {
     liveGap.reset(progress.data.ghosts[settings.course]?.frames ?? []);
     referenceSplits = progress.data.records[settings.course]?.[0]?.splits;
     pilotAssist.reset();
+    steerEase.reset();
     runAssist = normalizeAssistLevel(settings.assist);
     state = initialState();
     if (hasStartHouse(settings.course)) Object.assign(state, startPose(settings.course));
@@ -485,7 +488,7 @@ async function boot(discipline: Discipline = "SG") {
     ui.setGauges(state.z / race.course.length, Math.hypot(state.vx, state.vz) * 3.6);
     // The blurred border costs a compositor pass: off on the low preset.
     speedBlur.update(Math.hypot(state.vx, state.vz),
-      settings.motionBlur !== false && settings.quality !== "low" && playing && !paused && !replaying && race.phase === "racing" && !state.crashCause);
+      settings.motionBlur !== false && !gamePace(settings.pace).calmCamera && settings.quality !== "low" && playing && !paused && !replaying && race.phase === "racing" && !state.crashCause);
     ui.setLiveGap(
       !replaying && race.phase === "racing" && !state.crashCause ? liveGap.gap(state.z, race.time) : undefined,
     );
@@ -496,9 +499,14 @@ async function boot(discipline: Discipline = "SG") {
   const steerShaper = new SteerShaper();
   renderer.app.on("update", (realDt: number) => {
     if (import.meta.env.DEV && inspecting) return;
-    const raceDt = anatomy && playing && !paused ? anatomy.seconds(realDt) : realDt;
+    // Game pace (docs/RYTHME_CALME.md): fewer race seconds per real second,
+    // same physics. The anatomical inspection keeps its own clock.
+    const pace = gamePace(settings.pace);
+    renderer.calmCamera = pace.calmCamera;
+    const raceDt = anatomy && playing && !paused ? anatomy.seconds(realDt) : realDt * pace.timeScale;
     const dt = Math.min(raceDt, 0.1),
-      control = steerShaper.apply(input.sample(), input.analogSteer, Math.hypot(state.vx, state.vz), dt);
+      shaped = steerShaper.apply(input.sample(), input.analogSteer, Math.hypot(state.vx, state.vz), dt),
+      control = input.analogSteer ? shaped : { ...shaped, steer: steerEase.apply(shaped.steer, pace.steerRate, dt) };
     let alpha = 1;
     let frame = snapshot(race.time);
     if (playing && !paused) {

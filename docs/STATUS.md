@@ -1,3 +1,11 @@
+## Rythme de jeu calme · 19 décembre 2026
+
+Nouveau réglage « Rythme de jeu », Calme (80 %) par défaut : l'horloge de course
+ralentit, la direction au clavier monte en 0,17 s au lieu de sauter, et le SL
+garde la caméra standard, plus éloignée et plus stable. Physique, vitesses
+affichées et chronos inchangés ; le rythme Course garde le jeu d'avant.
+[Mesures et limites](RYTHME_CALME.md)
+
 ## Posture de slalomeur · 19 décembre 2026
 
 En SL, le skieur ne prend plus la silhouette du schuss entre les piquets : jambes
