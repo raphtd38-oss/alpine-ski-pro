@@ -17,8 +17,9 @@ Scénario rejoué hors navigateur (`tests/jouabilite-v1.test.ts`) : départ de C
 
 À l'appui sur la droite, l'athlète s'incline bien à droite (−44°), mais :
 
-- la nouvelle carre reste à plat pendant 0,8 s : à +0,25 s elle est à −1°, à +0,45 s à −10° ;
-- les skis continuent de pivoter vers la gauche : le cap gagne +4,3° en 0,8 s alors que la
+- la nouvelle carre extérieure reste presque à plat : −0,3° à +0,25 s, −9,5° au plus dans les
+  0,5 s ;
+- les skis continuent de pivoter vers la gauche : le cap gagne +6,9° en 0,8 s alors que la
   commande est à droite.
 
 La garde anti-accrochage de `athlete/dynamics.ts` (`catchGuard`) refuse de poser une carre vers
@@ -29,22 +30,36 @@ grandissait, et la garde bloquait encore plus : c'est la « feinte ».
 
 ### Correction
 
-En super-G et en descente, la garde lit l'**angle** de glissement (vitesse latérale / vitesse) :
-elle commence à retenir la carre à 0,06 rad (3,4°) et la laisse à plat au-delà de 0,28 rad (16°)
-(`CATCH_SLIDE_ANGLE`). À basse vitesse, le comportement reste proche de l'ancien seuil. Le slalom
-et le géant gardent leur bande, réglée avec leurs transitions. Avec l'angle aussi, le robot de test
-manque une porte de plus en GS plafonné à 18 m/s.
+En super-G et en descente, la garde du **ski extérieur du nouveau virage** lit l'**angle** de
+glissement (vitesse latérale / vitesse) : elle commence à retenir la carre à 0,06 rad (3,4°) et la
+laisse à plat au-delà de 0,28 rad (16°) (`CATCH_SLIDE_ANGLE`). À basse vitesse, le comportement
+reste proche de l'ancien seuil.
 
-### Résultat (même scénario)
+Le ski intérieur garde l'ancienne bande de vitesse. Une première version appliquait l'angle aux deux
+skis. Dans la descente de référence du contrôle `athlete-biomechanics.spec.ts`, le ski intérieur,
+délesté (0 N) et poussé vers l'intérieur à environ 2 m/s, restait alors carré à 42-50°. La jambe
+intérieure dessinée atteignait 42,1° d'abduction de hanche à z = 188 m, au-delà de la limite de 40°.
+Ce contrôle a échoué sur GitHub. Avec l'ancienne bande, ce ski se remet à plat comme sur `main`, et
+le contrôle repasse.
 
-| | avant | après |
+Le slalom et le géant gardent leur bande, réglée avec leurs transitions. Avec l'angle aussi, le
+robot de test manque une porte de plus en GS plafonné à 18 m/s.
+
+### Résultat (même scénario, mesuré sur la branche rebasée)
+
+| | `main` | cette version |
 |---|---|---|
-| carre moyenne à +0,25 s | −1° | −38° |
-| carre max. dans les 0,5 s | −10° | −70° |
-| variation du cap en 0,8 s (droite = négatif) | +4,3° | −9,0° |
+| carre du ski extérieur à +0,25 s | −0,3° | −41,5° |
+| carre max. du ski extérieur dans les 0,5 s | −9,5° | −69,5° |
+| carre du ski intérieur à +0,25 s | −10,8° | −12,2° |
+| variation du cap en 0,5 s (droite = négatif) | +5,0° | −0,5° |
+| variation du cap en 0,8 s | +6,9° | −8,4° |
+
+Avec l'angle sur les deux skis, le cap variait de −9,8° en 0,8 s : la version retenue tourne presque
+autant.
 
 Limite : la trajectoire du centre de masse ne tourne franchement qu'après environ 0,7 s. Pendant la
-bascule, les skis sont peu chargés : 300 à 700 N au lieu d'environ 750 N. Ce délé­tage n'est pas
+bascule, les skis sont peu chargés : 300 à 700 N au lieu d'environ 750 N. Ce délestage n'est pas
 traité ici.
 
 Essai annexe : faire réaligner les skis par les jambes au changement de carre (moment de hanche du
@@ -88,11 +103,18 @@ l'éclairage y diffèrent donc de la vidéo.
 
 ## Vérifications
 
-- `npx vitest run --exclude 'tests/browser/**'` : 394 réussis, 4 échecs déjà présents sur `main` et
-  inchangés (SL plafonné à 7 et 8 m/s, GS en course libre, réception à Wengen). 4 nouveaux tests.
-- Les deux tests physiques de `jouabilite-v1` échouent sur l'ancienne physique et passent sur la
-  nouvelle.
-- Playwright (`game`, `lobby`, `touch-controls`, `worldcup-start-tv`) : 12/12.
+- `npx vitest run --exclude 'tests/browser/**'` : 398 réussis, 9 ignorés, 5 échecs.
+  - 4 échecs existent déjà sur `main` : SL plafonné à 7 et 8 m/s, GS en course libre, réception à
+    Wengen.
+  - Échec nouveau : `athlete-course` « keeps the gates reachable on snowy terrain with delayed
+    buttons ». Ce robot à touches passe les 42 portes, puis franchit la ligne d'arrivée à
+    x = −8,07 m, alors que la limite est 7,99 m : il la manque de 8 cm. Le même test sur 7 départs
+    décalés de 0 à ±30 cm : 6 descentes valides sur 7 (7/7 sur `main`). La version du même test par
+    temps clair, que le dépôt a déjà passée à 7 départs parce qu'une seule descente « testait la
+    chance » (`docs/JALON3_PHYSIQUE.md`), donne 30 descentes propres sur 35 au lieu de 26 sur `main`.
+    Le test n'a pas été modifié.
+- Les deux tests physiques de `jouabilite-v1` échouent sur la physique de `main` et passent ici.
+- Playwright : voir la PR (suite complète relancée après le passage au seul ski extérieur).
 - `npm run build` : OK.
 
 ## Restes à traiter (mesurés, non corrigés)
@@ -102,7 +124,8 @@ l'éclairage y diffèrent donc de la vidéo.
   accroche une porte entre la 2e et la 10e. Le pilote de ligne de référence freine 18 s sur 102 s et
   reste 23 % plus lent que la gagnante de 2026 (1:23,41) : le tracé demande plus que ce que les
   skis du jeu tiennent sans freiner. Avec l'assistance « Intermédiaire », ce robot atteint en moyenne
-  la porte 27 au lieu de 8.
+  la porte 27 au lieu de 8. Ces mesures du robot datent de la première version (angle sur les deux
+  skis), avant le rebase sur le rythme « Calme ». Elles n'ont pas été refaites.
 - Le délestage à la bascule retarde le virage d'environ 0,7 s (voir § 1).
 - Hors du tracé, des pics de 20 à 100 g apparaissent encore au contact des filets et des pentes
   raides.

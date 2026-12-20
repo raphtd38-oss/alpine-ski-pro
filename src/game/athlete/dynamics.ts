@@ -394,8 +394,13 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       // a catch, yet the 0.3-1.5 m/s band kept the new edge flat for up to
       // 0.8 s after a turn: the player's command did nothing (docs/JOUABILITE_V1.md).
       // The technical events keep their band, tuned with their transitions.
-      const slide=speedEvent ? towardEdge/Math.max(3,oldSpeed) : towardEdge;
-      const [catchStart,catchSpan]=speedEvent ? CATCH_SLIDE_ANGLE : [.3,1.2];
+      // Only the outside ski of the new turn reads the angle: the inside
+      // ski, lifted in the turn, slides toward its edge without load, and
+      // the speed band keeps it as flat there as the drawn inside leg was
+      // checked with (hip abduction ≤ 40°, athlete-biomechanics.spec.ts).
+      const angleCatch=speedEvent && side*steer<=0;
+      const slide=angleCatch ? towardEdge/Math.max(3,oldSpeed) : towardEdge;
+      const [catchStart,catchSpan]=angleCatch ? CATCH_SLIDE_ANGLE : [.3,1.2];
       const catchGuard=1-(1-clamp(1-(slide-catchStart)/catchSpan,0,1))*(1-straightBrake);
       drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*edgeGoal, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h,profile.edgeBrake);
       drive(ski.cuff,JOINT.cuff,.013+.000048*ski.axialForce+.035*tuck,0,h);

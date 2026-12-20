@@ -1,6 +1,6 @@
 ## Super-G : changements de carre, AZERTY, départ — 19 décembre 2026
 
-- `dynamics.ts` : en SG et en DH, la garde anti-accrochage lit l'angle de glissement (`CATCH_SLIDE_ANGLE` = 0,06 rad puis 0,22 rad) au lieu d'une vitesse fixe (0,3 à 1,5 m/s). Carre à +0,25 s du changement de direction : −38° au lieu de −1° ; cap sur 0,8 s : −9,0° au lieu de +4,3°. SL et GS inchangés.
+- `dynamics.ts` : en SG et en DH, la garde anti-accrochage du ski extérieur du nouveau virage lit l'angle de glissement (`CATCH_SLIDE_ANGLE` = 0,06 rad puis 0,22 rad) au lieu d'une vitesse fixe (0,3 à 1,5 m/s). Ski extérieur à +0,25 s du changement de direction : −41,5° au lieu de −0,3° ; cap sur 0,8 s : −8,4° au lieu de +6,9°. Le ski intérieur garde l'ancienne bande : avec l'angle, la jambe intérieure dessinée dépassait 40° d'abduction de hanche (`athlete-biomechanics.spec.ts`). SL et GS inchangés.
 - `input.ts` : `KeyQ` tourne aussi à gauche et `KeyZ` met aussi en schuss (`STEER_KEYS`). L'aide affiche les lettres du clavier du joueur (Q D Z S sur AZERTY).
 - Départ : murs, toit, cadre de porte, écrans et coureur en attente sont masqués quand la caméra du joueur est dans la cabane (`setCameraInside`). Les plans TV ne changent pas.
 - R relance avec un décompte de 3 s, sans la cinématique, qui reste disponible dans la pause. Le message de porte manquée indique « R pour repartir ».
