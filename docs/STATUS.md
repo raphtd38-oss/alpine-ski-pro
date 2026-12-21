@@ -1,3 +1,11 @@
+## Direction à la souris · 21 décembre 2026
+
+Nouveau réglage « Direction : Souris » : la position horizontale du pointeur dirige le skieur, en
+proportion, comme un stick. Mesure : un joueur modèle au clavier tout ou rien chute avant la
+16e porte de Cortina, même sans aucun délai. Le même joueur avec une commande proportionnelle finit
+les 43 portes sans assistance avec 0,12 s de retard. Le clavier reste le réglage par défaut.
+[Mesures et limites](DIRECTION_SOURIS.md)
+
 ## Super-G : changements de carre, AZERTY, départ · 19 décembre 2026
 
 En super-G et en descente, la nouvelle carre se pose dès qu'on change de

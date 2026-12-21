@@ -75,6 +75,7 @@ async function boot(discipline: Discipline = "SG") {
     audio = new SkiAudio();
   // Hints show the letters printed on the player's keys (ZQSD on AZERTY).
   ui.setKeyboardLayout(input.layout);
+  input.mouseSteering = settings.steering === "mouse";
   input.onLayout = (layout) => ui.setKeyboardLayout(layout);
   void (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } })
     .keyboard?.getLayoutMap?.().then((map) => {
@@ -296,6 +297,7 @@ async function boot(discipline: Discipline = "SG") {
       lastFrames[lastFrames.length - 1].t;
   };
   ui.settingsChanged = () => {
+    input.mouseSteering = settings.steering === "mouse";
     if (!writeSettings(settings))
       ui.toast("Préférences conservées pour cette session uniquement.");
     build();

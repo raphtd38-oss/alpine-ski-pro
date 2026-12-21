@@ -52,9 +52,12 @@ export interface Settings {
   assist?: AssistLevel;
   /** Race clock pace and calm feel (src/game/game-pace.ts); "calm" when absent. */
   pace?: GamePace;
+  /** Steering device: keys and pad, or the mouse's horizontal position. */
+  steering?: "keys" | "mouse";
   /** Workshop setups per discipline (src/game/ski-setup.ts); stock ski when absent. */
   setups?: Partial<Record<Discipline, SkiSetup>>;
 }
+const steerHint = (steering: Settings["steering"]) => steering === "mouse" ? `<kbd>souris ←→</kbd>` : move("left") + move("right");
 export class UI {
   start: (training: boolean) => void = () => {};
   pause: () => void = () => {};
@@ -76,6 +79,10 @@ export class UI {
   shownSplit = -1;
   lastStatus = "";
   /** Shows the movement letters printed on the player's keyboard. */
+  /** Shows how to steer (keys or mouse) in the race hints. */
+  setSteeringHint(steering: Settings["steering"]) {
+    this.el.querySelectorAll<HTMLElement>("[data-steer-hint]").forEach(s => { s.innerHTML = steerHint(steering); });
+  }
   setKeyboardLayout(layout: KeyboardLayout) {
     currentLayout = layout;
     const labels = keyLabels(layout);
@@ -131,7 +138,7 @@ export class UI {
       <div class="race-instruments">
         <span id="race-status" class="status-pill">EN PISTE</span>
         <div class="gate-info"><span class="gate-label">PORTES</span><strong id="gates">0 / 42</strong><span class="gate-next" id="next-gate">PORTE 01 · 55 m</span></div>
-        <div class="race-keys">${move("left")}${move("right")} direction ${move("tuck")} schuss ${move("brake")} frein ${key("Espace")} impulsion ${key("C")} caméra ${key("R")} recommencer</div>
+        <div class="race-keys"><span data-steer-hint>${steerHint(settings.steering)}</span> direction ${move("tuck")} schuss ${move("brake")} frein ${key("Espace")} impulsion ${key("C")} caméra ${key("R")} recommencer</div>
       </div>
       <div class="altitude">
         <div class="edge-info"><span id="equipment-label">SUPER-G 212</span><span id="surface-label">NEIGE DAMÉE</span><span id="edge-label"></span><span id="pilot-assist-label"></span><span id="fps-meter" aria-label="Images par seconde">FPS —</span></div>
@@ -336,7 +343,7 @@ export class UI {
     if (view === "settings") {
       this.panel(
         "Paramètres",
-        `<div class="settings-grid"><label>Qualité graphique<select id="quality">${(["low", "medium", "high", "ultra"] as Quality[]).map((q, i) => `<option value="${q}" ${q === this.settings.quality ? "selected" : ""}>${["Faible", "Moyenne", "Élevée", "Ultra"][i]}</option>`).join("")}</select></label><label>Conditions<select id="weather">${(["clear", "overcast", "snow"] as Weather[]).map((q) => `<option value="${q}" ${q === this.settings.weather ? "selected" : ""}>${WEATHER_LABEL[q]}</option>`).join("")}</select></label><label>Assistance au pilotage<select id="assist">${ASSIST_LEVELS.map((l) => `<option value="${l.id}" ${l.id === normalizeAssistLevel(this.settings.assist) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Rythme de jeu<select id="pace">${GAME_PACES.map((l) => `<option value="${l.id}" ${l.id === normalizeGamePace(this.settings.pace) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label></div><div class="toggles">${[
+        `<div class="settings-grid"><label>Qualité graphique<select id="quality">${(["low", "medium", "high", "ultra"] as Quality[]).map((q, i) => `<option value="${q}" ${q === this.settings.quality ? "selected" : ""}>${["Faible", "Moyenne", "Élevée", "Ultra"][i]}</option>`).join("")}</select></label><label>Conditions<select id="weather">${(["clear", "overcast", "snow"] as Weather[]).map((q) => `<option value="${q}" ${q === this.settings.weather ? "selected" : ""}>${WEATHER_LABEL[q]}</option>`).join("")}</select></label><label>Assistance au pilotage<select id="assist">${ASSIST_LEVELS.map((l) => `<option value="${l.id}" ${l.id === normalizeAssistLevel(this.settings.assist) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Rythme de jeu<select id="pace">${GAME_PACES.map((l) => `<option value="${l.id}" ${l.id === normalizeGamePace(this.settings.pace) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Direction<select id="steering"><option value="keys" ${this.settings.steering !== "mouse" ? "selected" : ""}>Clavier ou manette</option><option value="mouse" ${this.settings.steering === "mouse" ? "selected" : ""}>Souris (gauche-droite)</option></select></label></div><div class="toggles">${[
           ["sound", "Ambiance sonore"],
           ["ghost", "Fantôme du meilleur chrono"],
           ["edges", "Télémétrie (carres, FPS)"],
@@ -354,6 +361,8 @@ export class UI {
         this.settings.weather = (this.modal.querySelector("#weather") as HTMLSelectElement).value as Weather;
         this.settings.assist = normalizeAssistLevel((this.modal.querySelector("#assist") as HTMLSelectElement).value);
         this.settings.pace = normalizeGamePace((this.modal.querySelector("#pace") as HTMLSelectElement).value);
+        this.settings.steering = (this.modal.querySelector("#steering") as HTMLSelectElement).value === "mouse" ? "mouse" : "keys";
+        this.setSteeringHint(this.settings.steering);
         for (const k of ["sound", "ghost", "edges", "autoPerformance", "motionBlur"] as const)
           this.settings[k] = (this.modal.querySelector("#" + k) as HTMLInputElement).checked;
         this.settingsChanged();
@@ -427,7 +436,7 @@ export class UI {
     const c = COURSES[this.settings.course];
     this.panel(
       "Pause",
-      `<p class="panel-intro">${DISCIPLINE_NAME[c.id]} · ${esc(c.name)}<br><span>Le chronomètre est arrêté.</span></p><div class="pause-buttons"><button id="continue" class="menu-item primary-item">Reprendre <span>${key("Échap")}</span></button><button id="restart" class="menu-item">Recommencer <span>${key("R")}</span></button><button id="restart-film" class="menu-item">Recommencer avec la cinématique</button>${guide ? `<label class="menu-item menu-toggle">Trajectoire pointillée<input type="checkbox" id="race-line" ${guide.enabled ? "checked" : ""}></label>` : ""}<button id="home" class="menu-item">Menu de l’épreuve</button><a href="./" class="menu-item">Menu principal · changer de discipline</a></div><div class="pause-keys">${move("left")}${move("right")} direction ${move("tuck")} schuss ${move("brake")} frein ${key("Espace")} impulsion ${key("C")} caméra ${key("G")} trajectoire</div>`,
+      `<p class="panel-intro">${DISCIPLINE_NAME[c.id]} · ${esc(c.name)}<br><span>Le chronomètre est arrêté.</span></p><div class="pause-buttons"><button id="continue" class="menu-item primary-item">Reprendre <span>${key("Échap")}</span></button><button id="restart" class="menu-item">Recommencer <span>${key("R")}</span></button><button id="restart-film" class="menu-item">Recommencer avec la cinématique</button>${guide ? `<label class="menu-item menu-toggle">Trajectoire pointillée<input type="checkbox" id="race-line" ${guide.enabled ? "checked" : ""}></label>` : ""}<button id="home" class="menu-item">Menu de l’épreuve</button><a href="./" class="menu-item">Menu principal · changer de discipline</a></div><div class="pause-keys">${steerHint(this.settings.steering)} direction ${move("tuck")} schuss ${move("brake")} frein ${key("Espace")} impulsion ${key("C")} caméra ${key("G")} trajectoire</div>`,
       "pause",
     );
     const line = this.modal.querySelector<HTMLInputElement>("#race-line");

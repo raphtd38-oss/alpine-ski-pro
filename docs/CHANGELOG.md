@@ -1,3 +1,10 @@
+## Direction à la souris — 21 décembre 2026
+
+- `input.ts` : réglage `steering` (« keys » par défaut, « mouse »). Avec la souris, l'écart du pointeur au milieu de l'écran donne une direction proportionnelle (`steeringFromMouse` : zone morte 4 %, braquage maximal à 60 % de la demi-largeur), mise en forme comme un stick. Une touche tenue l'emporte.
+- Paramètres : liste « Direction ». Aides de course et de pause : « souris ←→ direction ».
+- Nouveaux tests `tests/direction-souris.test.ts` (descente valide de Cortina à la souris, sans assistance) et `tests/browser/mouse-steering.spec.ts`.
+- [Documentation](DIRECTION_SOURIS.md).
+
 ## Super-G : changements de carre, AZERTY, départ — 19 décembre 2026
 
 - `dynamics.ts` : en SG et en DH, la garde anti-accrochage du ski extérieur du nouveau virage lit l'angle de glissement (`CATCH_SLIDE_ANGLE` = 0,06 rad puis 0,26 rad) au lieu d'une vitesse fixe (0,3 à 1,5 m/s). Ski extérieur à +0,25 s du changement de direction : −43,5° au lieu de −0,3° ; cap sur 0,8 s : −8,2° au lieu de +6,9°. Robots à touches : 31/35 descentes propres au lieu de 26/35. Le ski intérieur garde l'ancienne bande : avec l'angle, la jambe intérieure dessinée dépassait 40° d'abduction de hanche (`athlete-biomechanics.spec.ts`). SL et GS inchangés.
