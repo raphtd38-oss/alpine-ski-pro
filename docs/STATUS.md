@@ -2,7 +2,7 @@
 
 En super-G et en descente, la nouvelle carre se pose dès qu'on change de
 direction. Avant, elle restait à plat jusqu'à 0,8 s après un virage et les skis
-continuaient de tourner du mauvais côté (+6,9° en 0,8 s ; −8,4° maintenant). Sur clavier
+continuaient de tourner du mauvais côté (+6,9° en 0,8 s ; −8,2° maintenant). Sur clavier
 AZERTY, Q et Z marchent, et l'aide affiche Q D Z S. Au départ, la caméra n'est
 plus masquée par les murs de la cabane. R relance sans la cinématique. Le
 virage du centre de masse garde environ 0,7 s de retard, et un robot qui joue

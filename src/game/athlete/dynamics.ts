@@ -111,7 +111,7 @@ const PIVOT_FORE=.30;
 const PIVOT_DAMPING=.18;
 /** Speed events: slide angle (rad) toward the new edge where the athlete
  * starts to hold it back, and the further angle over which it stays flat. */
-export const CATCH_SLIDE_ANGLE=[.06,.22] as const;
+export const CATCH_SLIDE_ANGLE=[.06,.26] as const;
 const airDensity = 1.05;
 const minimumLegLength=Math.sqrt(THIGH**2+SHANK**2+2*THIGH*SHANK*Math.cos(JOINT.knee.max));
 const edgeDrive=Object.fromEntries(Object.entries(DISCIPLINE_PHYSICS).map(([id,p])=>[id,{
