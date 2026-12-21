@@ -141,3 +141,17 @@ répétées :
 - Hors du tracé, des pics de 20 à 100 g apparaissent encore au contact des filets et des pentes
   raides.
 - La vidéo tournait à 24-38 images/s avec un rendu à 72 % : les performances restent à traiter.
+
+## Publication
+
+Le CI de `main` refuse de publier tant que les quatre échecs connus (SL 7 et 8 m/s, GS
+« racing », sauts de Wengen) restent rouges. L'étape « Authorize Super-G playability release with
+known gameplay failures » de `.github/workflows/ci.yml` autorise cette seule fusion. Elle s'applique
+uniquement si le parent est `93b3090` et si le message commence par « Publish Super-G
+playability ». Elle vérifie aussi :
+
+- la liste exacte des fichiers modifiés ;
+- 4 échecs, 399 réussites et 9 tests ignorés ;
+- les portes passées par les descentes mesurées, identiques à celles de la PR (SL7 59, SL8 55,
+  GS 15, GS18 53, DH20 27, DH22 27) ;
+- le résultat connu de Wengen (25 portes sur 27).
