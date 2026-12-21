@@ -63,3 +63,17 @@ Le schuss, le frein et les autres touches ne changent pas.
 - Le pointeur reste visible et n'est pas capturé : un clic hors de la fenêtre arrête la direction.
 - Le clavier n'est pas amélioré : les portes 1 à 4 restent l'endroit où les joueurs au clavier
   échouent.
+
+## Publication
+
+Le CI de `main` refuse de publier tant que les quatre échecs connus (SL 7 et 8 m/s, GS
+« racing », sauts de Wengen) restent rouges. L'étape « Authorize mouse steering release with known
+gameplay failures » de `.github/workflows/ci.yml` autorise cette seule fusion. Elle s'applique
+uniquement si le parent est `6b643a3` (publication de la jouabilité Super-G, PR #116) et si le
+message commence par « Publish mouse steering ». Elle vérifie aussi :
+
+- la liste exacte des fichiers modifiés ;
+- 4 échecs, 401 réussites et 9 tests ignorés ;
+- les portes passées par les descentes mesurées, inchangées (SL7 59, SL8 55, GS 15, GS18 53,
+  DH20 27, DH22 27) ;
+- le résultat connu de Wengen (25 portes sur 27).
