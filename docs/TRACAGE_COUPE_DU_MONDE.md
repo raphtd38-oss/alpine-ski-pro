@@ -100,9 +100,9 @@ lissée. Les paramètres par discipline sont dans `src/game/measured-gate-sets.t
 7. **Passes de réparation.** Elles restent dans les distances FIS.
    - Tous les piquets restent dans les filets.
    - Un rayon de ligne trop serré pour la vitesse de course (charge `aMaxG`) rapproche la
-     porte de ses voisines. En SG et DH, `aMaxG` reste une charge de Coupe du monde. En SL
-     et GS, depuis le 19 décembre 2026, c'est 1,6 g, ce que tiennent les skis simulés,
-     moins la pente latérale (`deversLoad`). Voir [GS_TRANSITIONS.md](GS_TRANSITIONS.md).
+     porte de ses voisines. Depuis le 21 décembre 2026, cette charge
+     vaut 1,2 à 1,4 g, soit 70 à 80 % de ce que tiennent les skis simulés, moins la pente
+     latérale (`deversLoad`) et la raideur (`pitchLoad`). Voir [JALON1_PORTES.md](JALON1_PORTES.md).
    - En SG et DH, aucun piquet d'une porte n'est à moins de 25 m (30 m en DH) d'un piquet
      de la suivante, retard compris. L'ICR 1003.1.1 permet 15 m pour un retard ; le projet
      garde 25 m.

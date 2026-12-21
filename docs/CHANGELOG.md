@@ -1,3 +1,12 @@
+## Jalon 1 : portes franchissables à vitesse de course — 21 décembre 2026
+
+- `course-setter.ts` : charge de virage diminuée du dévers et de la raideur (`pitchLoad`), virage limité en vol et à la réception (`landingSwingM`, `landings()`), intervalle minimal (`minStepM`), ligne naturelle sur les murs en dévers (`wallShiftM`).
+- `measured-gate-sets.ts` : Super-G à 1,2 g, géant et slalom à 1,4 g, descente à 1,3 g ; portes verticales du slalom de 5,3 à 5,9 m. Tables FIS de `docs/traces/` régénérées, 0 écart.
+- `race-line-driver.ts` : la vitesse prévue compte la pente latérale, la raideur et les bosses (SL, GS, DH) ; réglages par discipline ; skis à plat en l'air.
+- Nouveaux `tests/simulated-player.ts` et `tests/joueurs-simules.test.ts` : joueurs imparfaits au clavier et à la souris sur Cortina.
+- `ci.yml` : suppression des étapes qui autorisaient une publication avec des échecs connus.
+- [Documentation](JALON1_PORTES.md).
+
 ## Direction à la souris — 21 décembre 2026
 
 - `input.ts` : réglage `steering` (« keys » par défaut, « mouse »). Avec la souris, l'écart du pointeur au milieu de l'écran donne une direction proportionnelle (`steeringFromMouse` : zone morte 4 %, braquage maximal à 60 % de la demi-largeur), mise en forme comme un stick. Une touche tenue l'emporte.

@@ -63,8 +63,10 @@
 - [x] Caméra de poursuite SG recadrée pour le rig HM08.
 - [x] Contact ski-neige : plateforme orientée, accrochage de carre, flexion et lacet semi-implicites.
 - [x] Super-G : ligne de course, 5 profils à boutons, neige et collision sur la descente complète.
-- [ ] SL Planai (10 manches) et GS (3 manches) : appui actif de la jambe intérieure, équilibre en inclinaison et angulation. Ce travail revient aux jalons 3 et 4. Les tests restent inchangés.
-- [x] GS plafonné à 18 m/s : 53/53 portes, manche valide (19 décembre 2026, [GS_TRANSITIONS.md](GS_TRANSITIONS.md)). Restent : GS en course libre, SL à 7 et 8 m/s, saut de Wengen.
+- [x] SL Planai à 7 et 8 m/s, GS en course libre et Wengen : toutes les portes, tests inchangés (21 décembre 2026, [JALON1_PORTES.md](JALON1_PORTES.md)).
+- [x] GS plafonné à 18 m/s : 53/53 portes, manche valide (19 décembre 2026, [GS_TRANSITIONS.md](GS_TRANSITIONS.md)).
+- [x] Super-G de Cortina : joueurs simulés sans assistance, 15 manches propres sur 16 ([JALON1_PORTES.md](JALON1_PORTES.md)).
+- [ ] SL en course libre, à 10 m/s et plus.
 - [ ] Vérifier en CI la suite LiDAR Veneto et `ultimate-realism`, qui ont besoin des actifs téléchargés en CI.
 
 ## Qualification du compétiteur partagé

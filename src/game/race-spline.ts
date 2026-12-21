@@ -99,7 +99,7 @@ const racingPaths=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
 /** Lateral swing of the line through a vertical combination (ICR 801.2.3,
  * hairpins and flushes): the racer crosses each pole line sideways, leaving
  * it on the side the next gate is entered from. */
-export const VERTICAL_LINE_SWING_M=.6;
+export const VERTICAL_LINE_SWING_M=.5;
 /** Apex of the turn out of a combination, below the last lower pole (m). */
 const VERTICAL_EXIT_BELOW_M=.45;
 /** The racing targets, plus the sideways crossing points of vertical gates.

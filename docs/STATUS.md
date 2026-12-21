@@ -1,3 +1,11 @@
+## Jalon 1 · portes à vitesse de course · 21 décembre 2026
+
+Tous les tests unitaires passent (407), y compris les quatre qui échouaient : slalom à 7 et 8 m/s, géant
+libre, Wengen. Les tracés comptent maintenant le dévers, la raideur et les sauts, et le pilote de référence
+aussi. À Cortina, un joueur simulé sans assistance finit 15 manches propres sur 16, contre 1 sur 16. Le
+temps de référence passe de 101,8 à 88,5 s (83,4 s en vrai). La CI exige de nouveau que tout passe
+pour publier. [Mesures et limites](JALON1_PORTES.md)
+
 ## Direction à la souris · 21 décembre 2026
 
 Nouveau réglage « Direction : Souris » : la position horizontale du pointeur dirige le skieur, en
