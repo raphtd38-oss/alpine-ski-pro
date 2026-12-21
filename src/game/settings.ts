@@ -17,6 +17,7 @@ export function readSettings(): Settings {
     motionBlur: true,
     assist: "simulation",
     pace: "calm",
+    steering: "keys",
     // Cortina reference: competition crimson (still fully customizable).
     suit: "#b71d38",
   };
@@ -34,6 +35,7 @@ export function readSettings(): Settings {
       if (typeof v[name] === "boolean") result[name] = v[name];
     result.assist = normalizeAssistLevel(v.assist);
     result.pace = normalizeGamePace(v.pace);
+    if (v.steering === "mouse" || v.steering === "keys") result.steering = v.steering;
     if (typeof v.suit === "string" && /^#[0-9a-f]{6}$/i.test(v.suit))
       result.suit = v.suit;
     if (v.setups && typeof v.setups === "object") for (const d of ["SL", "GS", "SG", "DH"] as const) {

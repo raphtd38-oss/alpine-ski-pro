@@ -45,14 +45,29 @@ export function layoutFromKey(code: string, key: string): KeyboardLayout | null 
     (code === "KeyQ" && k === "q") || (code === "KeyZ" && k === "z")) return "qwerty";
   return null;
 }
+/** Mouse steering (setting « Souris »): the pointer's offset from the
+ * middle of the screen works as a steering wheel, as a stick does. Offset in
+ * half-widths: full lock at MOUSE_FULL_LOCK, nothing inside MOUSE_DEAD_ZONE.
+ * A key held still steers, and wins over the mouse. */
+export const MOUSE_FULL_LOCK = .6, MOUSE_DEAD_ZONE = .04;
+export function steeringFromMouse(offset: number): number {
+  if (!Number.isFinite(offset)) return 0;
+  const a = Math.abs(offset);
+  if (a <= MOUSE_DEAD_ZONE) return 0;
+  return -Math.sign(offset) * Math.min(1, (a - MOUSE_DEAD_ZONE) / (MOUSE_FULL_LOCK - MOUSE_DEAD_ZONE));
+}
 const held = (keys: Set<string>, codes: readonly string[]) => codes.some(c => keys.has(c));
 export class Input {
   /** Keyboard layout, guessed from the language then read from key presses. */
   layout: KeyboardLayout = guessLayout(typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language]);
   onLayout: (layout: KeyboardLayout) => void = () => {};
   keys = new Set<string>();
-  /** True when the last sample's steering came from a stick (proportional). */
+  /** True when the last sample's steering came from a stick or the mouse (proportional). */
   analogSteer = false;
+  /** Steer with the mouse's horizontal position (setting « Souris »). */
+  mouseSteering = false;
+  /** Pointer offset from the middle of the window, in half-widths; null outside it. */
+  private mouseOffset: number | null = null;
   private readonly touches = {
     left: new Set<number>(),
     right: new Set<number>(),
@@ -64,6 +79,15 @@ export class Input {
   private static readonly PAD_ACTIONS: readonly [number, string][] = [[9, "Escape"], [3, "KeyC"], [8, "KeyR"]];
   private padHeld = new Set<number>();
   constructor() {
+    if (typeof window !== "undefined") {
+      window.addEventListener("mousemove", (e) => {
+        const half = Math.max(1, window.innerWidth / 2);
+        this.mouseOffset = (e.clientX - half) / half;
+      });
+      // Out of the window or of focus, the mouse no longer steers.
+      document.documentElement.addEventListener("mouseleave", () => { this.mouseOffset = null; });
+      window.addEventListener("blur", () => { this.mouseOffset = null; });
+    }
     // Menu buttons must also work while the race is paused, when sample() is idle.
     const pollPad = () => {
       const pad = navigator.getGamepads?.()[0];
@@ -132,6 +156,10 @@ export class Input {
       jump ||= !!pad.buttons[0]?.pressed;
     }
     const touchSteer = steeringFromDirections(this.touches.left.size > 0, this.touches.right.size > 0);
+    if (!steer && !touchSteer && !this.analogSteer && this.mouseSteering && this.mouseOffset !== null) {
+      steer = steeringFromMouse(this.mouseOffset);
+      this.analogSteer = true;
+    }
     return { steer: steer || touchSteer, tuck, brake, jump };
   }
 }

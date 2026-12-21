@@ -1,3 +1,9 @@
+## Direction à la souris — suites possibles (21 décembre 2026)
+
+- Essai du propriétaire à la souris sur Cortina ; régler la zone morte et la largeur de braquage.
+- Capturer le pointeur pendant la course (Pointer Lock) avec une jauge de direction à l'écran.
+- Clavier : chercher une commande qui permette de doser la direction (les rampes essayées n'ont rien donné).
+
 ## Jouabilité du super-G — suites possibles (19 décembre 2026)
 
 - Recharger les skis pendant la bascule (300 à 700 N au lieu d'environ 750 N) pour que la trajectoire suive la carre en moins de 0,7 s.
