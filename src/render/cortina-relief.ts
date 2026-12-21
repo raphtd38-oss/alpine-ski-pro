@@ -2,7 +2,8 @@ import * as pc from "playcanvas";
 import type { CortinaSurroundings } from "../game/cortina-surroundings";
 import type { VenetoTerrain } from "../game/veneto-terrain";
 import type { Quality } from "../game/types";
-import { terrainLightTint, type measuredSun } from "./measured-light";
+import { applyTerrainShading, encodeCover, type TerrainTextures } from "./terrain-shading";
+import type { measuredSun } from "./measured-light";
 
 /**
  * The measured Dolomites around the Cortina LiDAR: Tofane, Pomagagnon,
@@ -15,12 +16,11 @@ import { terrainLightTint, type measuredSun } from "./measured-light";
  * skirt from its edges, as deep as the largest height change hidden by its
  * decimation, so that neighbouring chunks never show a crack.
  */
-export interface ReliefColourInput {
+export interface ReliefNode {
   slope: number;      // tangent of the steepest slope
   tree: number;       // WorldCover tree share (0..1)
   rock: number;       // WorldCover bare/snow-ice/moss share (0..1)
   elevation: number;  // metres above sea level
-  noise: number;      // 0..1, stable per node
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -29,32 +29,26 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Winter colour of a measured node (linear-ish sRGB albedo, before light).
+/** Bare share of a slope. The colours are drawn per pixel (terrain-shading.ts).
  * Dolomite walls steeper than ~40 degrees hold no snow; WorldCover bare
- * ground lowers that threshold (couloirs and scree under the walls).
- * Forest seen from kilometres away is dark spruce with snow between crowns. */
+ * ground lowers that threshold (couloirs and scree under the walls). */
 export function reliefBareness(slope: number, rock: number) {
   const threshold = .95 - .25 * clamp01(rock);     // tan 43.5 deg .. tan 35 deg
   // A wide transition: on 25-50 m cells a narrow one draws saw teeth.
   return smooth(threshold - .32, threshold + .36, slope);
 }
-export function reliefAlbedo(p: ReliefColourInput): [number, number, number] {
+/** Bare wall and closed forest shares of a node (0..1). */
+export function reliefCover(p: ReliefNode) {
   // The 25-50 m regional relief smooths the walls; WorldCover bare ground
   // above the tree line marks them (scree under them stays snow-covered).
   const walls = clamp01(p.rock) * .75 * smooth(.38, .8, p.slope) * smooth(2050, 2400, p.elevation);
   const bare = Math.max(reliefBareness(p.slope, p.rock), walls);
   const forest = clamp01(p.tree) * (1 - bare) * smooth(2350, 2150, p.elevation);
-  const snow: [number, number, number] = [.90 + .03 * p.noise, .925 + .025 * p.noise, .96 + .02 * p.noise];
-  // Pale Dolomia Principale with warm ochre bands and grey shadows.
-  const warm = .5 + .5 * Math.sin(p.elevation * .021 + p.noise * 3.1);
-  const stone: [number, number, number] = [.66 + .08 * warm, .62 + .06 * warm, .56 + .03 * warm];
-  const spruce: [number, number, number] = [.055, .085, .065];
-  const crowns = forest * .88;                     // snow still shows between trees
-  return [0, 1, 2].map(c => {
-    const ground = snow[c] * (1 - bare) + stone[c] * bare;
-    return ground * (1 - crowns) + spruce[c] * crowns;
-  }) as [number, number, number];
+  return { bare, forest };
 }
+
+/** Nodes along the side of one merged relief mesh (3 x 3 chunks). */
+const MESH_NODES = 144;
 
 interface ReliefChunk { i0: number; j0: number; i1: number; j1: number; step: number }
 
@@ -87,7 +81,7 @@ const inside = (i: number, j: number, inner: readonly number[]) =>
 
 export function buildCortinaRelief(app: pc.Application, parent: pc.Entity, layer: pc.Layer,
   terrain: VenetoTerrain, env: CortinaSurroundings, quality: Quality,
-  sun: ReturnType<typeof measuredSun>) {
+  sun: ReturnType<typeof measuredSun>, maps: TerrainTextures) {
   const m = env.meta, inner = m.lidarInner, base = terrain.meta.startElevation;
   const [de, dn] = terrain.meta.direction;
   // Sun direction in east/north.
@@ -102,7 +96,7 @@ export function buildCortinaRelief(app: pc.Application, parent: pc.Entity, layer
     const t = clamp01((sun.rise - horizon + .06) / .12);
     return t * t * (3 - 2 * t);
   };
-  const cache = new Map<number, { colour: [number, number, number]; normal: [number, number, number] }>();
+  const cache = new Map<number, { colour: [number, number, number, number]; normal: [number, number, number] }>();
   const shade = (i: number, j: number) => {
     const key = j * m.columns + i;
     let v = cache.get(key);
@@ -113,11 +107,9 @@ export function buildCortinaRelief(app: pc.Application, parent: pc.Entity, layer
     // Game-frame gradient (x = east-ish lateral, z = along the course).
     const gx = ge * dn - gn * de, gz = ge * de + gn * dn;
     const length = Math.hypot(gx, 1, gz);
-    const hash = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
-    const albedo = reliefAlbedo({ slope: Math.hypot(ge, gn), tree: p.tree, rock: p.rock,
-      elevation: p.h, noise: hash - Math.floor(hash) });
-    const tint = terrainLightTint(visibility(p.e, p.n, p.h));
-    v = { colour: [albedo[0] * tint[0], albedo[1] * tint[1], albedo[2] * tint[2]],
+    const { bare, forest } = reliefCover({ slope: Math.hypot(ge, gn), tree: p.tree, rock: p.rock, elevation: p.h });
+    // Even the great walls keep snow on their ledges: never quite bare.
+    v = { colour: [visibility(p.e, p.n, p.h), 1, encodeCover(forest, bare * .8), 0],
       normal: [-gx / length, 1 / length, -gz / length] };
     cache.set(key, v);
     return v;
@@ -132,11 +124,13 @@ export function buildCortinaRelief(app: pc.Application, parent: pc.Entity, layer
   material.gloss = .22;
   material.useSkybox = quality !== "low";
   material.cull = pc.CULLFACE_NONE; // skirts are seen from both sides
-  material.update();
+  // 50 m nodes seen from 1 to 25 km: the rock beds are drawn 4 times larger.
+  applyTerrainShading(material, maps, .24);
 
   const entity = new pc.Entity("Measured Dolomites relief");
   parent.addChild(entity);
   const meshInstances: pc.MeshInstance[] = [];
+  const meshes = new Map<string, { positions: number[]; normals: number[]; colours: number[]; indices: number[] }>();
   let triangles = 0;
   for (const c of reliefChunks(env, terrain, quality)) {
     const s = c.step;
@@ -145,7 +139,11 @@ export function buildCortinaRelief(app: pc.Application, parent: pc.Entity, layer
     is.push(c.i1);
     for (let j = c.j0; j < c.j1; j += s) js.push(j);
     js.push(c.j1);
-    const positions: number[] = [], normals: number[] = [], colours: number[] = [], indices: number[] = [];
+    // Neighbouring chunks share one mesh: 224 small draw calls become about 30.
+    const key = `${Math.floor(c.i0 / MESH_NODES)}:${Math.floor(c.j0 / MESH_NODES)}`;
+    let merged = meshes.get(key);
+    if (!merged) meshes.set(key, merged = { positions: [], normals: [], colours: [], indices: [] });
+    const { positions, normals, colours, indices } = merged;
     const index = new Map<number, number>();
     const vertex = (i: number, j: number, drop = 0) => {
       const key = (j * m.columns + i) * 2 + (drop ? 1 : 0);
@@ -154,7 +152,7 @@ export function buildCortinaRelief(app: pc.Application, parent: pc.Entity, layer
       const p = env.node(i, j), [x, z] = terrain.project(p.e, p.n), v = shade(i, j);
       positions.push(x, p.h - base - drop, z);
       normals.push(...v.normal);
-      colours.push(...v.colour, 1);
+      colours.push(...v.colour);
       const k = positions.length / 3 - 1;
       if (!drop) index.set(key, k);
       return k;
@@ -197,6 +195,8 @@ export function buildCortinaRelief(app: pc.Application, parent: pc.Entity, layer
       skirt(js.filter(j => j >= inner[1] && j <= inner[3]).map(j => [ib, j] as [number, number]));
     for (const jb of [inner[1], inner[3]]) if (jb > c.j0 && jb < c.j1)
       skirt(is.filter(i => i >= inner[0] && i <= inner[2]).map(i => [i, jb] as [number, number]));
+  }
+  for (const { positions, normals, colours, indices } of meshes.values()) {
     if (!indices.length) continue;
     const mesh = new pc.Mesh(app.graphicsDevice);
     mesh.setPositions(positions);

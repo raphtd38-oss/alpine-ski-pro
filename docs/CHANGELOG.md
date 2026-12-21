@@ -1,3 +1,13 @@
+## Jalon 6 : graphismes — 21 décembre 2026
+
+- `terrain-shading.ts` : shader de terrain au pixel (dolomie litée, neige sur les vires, forêt lointaine, neige soufflée), en GLSL et en WGSL. Remplace la couleur de roche par sommet.
+- `conifer-cards.ts` : arbres repeints, plus étroits, avec de vraies branches en volume près de la piste.
+- `race-tracks.ts` : traces des coureurs précédents le long de la ligne de course.
+- `cortina-environment-light.ts` : les ombres reçoivent la lumière renvoyée par la neige et les nuages ; exposition de jour 0,84.
+- `prop-batches.ts` : objets fixes regroupés. Au départ de Cortina, 962 appels de dessin au lieu de 2 354 et 9,9 ms de processeur par image au lieu de 19,7.
+- Nouveaux `tests/terrain-shading.test.ts`, `tests/browser/terrain-shader.spec.ts` et `scripts/measure-render-cost.cjs`.
+- [Documentation](JALON6_GRAPHISMES.md).
+
 ## Jalon 1 : portes franchissables à vitesse de course — 21 décembre 2026
 
 - `course-setter.ts` : charge de virage diminuée du dévers et de la raideur (`pitchLoad`), virage limité en vol et à la réception (`landingSwingM`, `landings()`), intervalle minimal (`minStepM`), ligne naturelle sur les murs en dévers (`wallShiftM`).

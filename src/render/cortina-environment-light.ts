@@ -1,6 +1,17 @@
 import * as pc from "playcanvas";
 import { cortinaSkyRGB, type CortinaLightMode } from "./cortina-sky-profile";
 
+const mix = (a: readonly number[], b: readonly number[], t: number) => a.map((v, k) => v + (b[k] - v) * t);
+/** What lights a shadow on a sunny day in a snowy valley (sRGB): not the blue
+ * sky alone, but also the clouds, the sunlit slopes on the horizon and the
+ * snow all around, which reflects 80-90 % of the sunlight. */
+export function daylightRadiance(elevation: number): number[] {
+  const slopes = [.70, .75, .82], snow = [.76, .79, .83], clouds = [.82, .87, .92];
+  if (elevation < 0) return snow;
+  const sky = mix(cortinaSkyRGB(elevation, "daylight"), clouds, .42);
+  return mix(slopes, sky, Math.min(1, elevation / .22));
+}
+
 /** Original sky/ground radiance, prefiltered once for PBR reflections and fill.
  * The atlas lights materials; the existing visible sky remains the background.
  * This is an artistic environment, not a captured Cortina HDR panorama. */
@@ -13,7 +24,7 @@ export function createCortinaEnvironment(app: pc.Application, mode: CortinaLight
       const sun = mode === "sunset" ? Math.pow(Math.max(0,
         Math.cos((x / width - .18) * Math.PI * 2)), 24) *
         Math.exp(-Math.pow((elevation - .23) / .11, 2)) : 0;
-      const rgb = elevation < 0 ? [.48,.56,.64] :
+      const rgb = mode === "daylight" ? daylightRadiance(elevation) : elevation < 0 ? [.48,.56,.64] :
         [sky[0] * .78 + sun * .16, sky[1] * .90 + .04 + sun * .10,
           sky[2] * .95 + .10 + sun * .04];
       const i = (y * width + x) * 4;

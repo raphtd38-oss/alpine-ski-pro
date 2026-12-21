@@ -720,6 +720,8 @@ async function boot(discipline: Discipline = "SG") {
     Object.assign(window, {
       __ski: {
         getControls: () => input.sample(),
+        /** DEV ONLY: PlayCanvas application, for scripts/measure-render-cost.cjs. */
+        getApp: () => renderer.app,
         /** DEV ONLY: world-space contact diagnostics for animation regression.
          * Production builds never expose these graph/bone references.
          */

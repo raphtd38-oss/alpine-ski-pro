@@ -7,9 +7,9 @@ import { formatTime } from "../game/race";
 import { AlpineAssets } from "./alpine-assets";
 import { terrainHeight, courseCenterX, courseEdgeDistance, courseHalfWidth, courseNetX } from "../game/course";
 import { activeCortinaSurroundings } from "../game/cortina-surroundings";
-import { buildCortinaRelief, reliefAlbedo, reliefBareness } from "./cortina-relief";
+import { buildCortinaRelief, reliefBareness } from "./cortina-relief";
 import { activeFarRelief } from "./far-relief";
-import { appendConiferCards, cardMesh, coniferAtlas, coniferMaterial, emptyCardBatch, type CardBatch } from "./conifer-cards";
+import { appendConiferBoughs, appendConiferCards, cardMesh, coniferAtlas, coniferMaterial, emptyCardBatch, type CardBatch } from "./conifer-cards";
 import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
@@ -31,6 +31,10 @@ import { addCortinaReferenceLandmarks } from "./cortina-reference-landmarks";
 import { addCortinaSnowShoulders } from "./cortina-snow-banks";
 import { createCortinaLightAccents } from "./cortina-light-accents";
 import type { Course, Quality, Weather } from "../game/types";
+import { measuredRacingLine } from "../game/race-spline";
+import { paintRaceTracks, raceTrackPoints, TRACK_REPEAT_M } from "./race-tracks";
+import { PropBatches } from "./prop-batches";
+import { applyTerrainShading, encodeCover, encodeEdge, terrainTextures, type TerrainTextures } from "./terrain-shading";
 import { material, meshEntity, shape, beam, rng, color } from "./geometry";
 import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
 import { measuredSun, mountainSunVisibility, terrainLightTint } from "./measured-light";
@@ -62,12 +66,16 @@ export class World {
   redFlag: pc.StandardMaterial;
   blueFlag: pc.StandardMaterial;
   gateVisualTime = 0;
+  private propBatches: PropBatches | null = null;
+  /** Shared by the LiDAR terrain and the regional relief. */
+  private terrainMaps: TerrainTextures | null = null;
   private cortinaLightUpdate: ((z: number) => void) | null = null;
   private cortinaLightDiagnostics: (() => {
     total: number; active: number; shadows: number;
     closestDistanceM: number; spotlights: boolean;
   }) | null = null;
-  private forestBatches: { coarse:pc.Entity; fine:pc.Entity; bounds:[number,number,number,number] }[]=[];
+  /** Real boughs of the trees beside the piste, drawn only near the racer. */
+  private nearBoughs: { fine:pc.Entity; bounds:[number,number,number,number] }[]=[];
   private forestLastZ=Infinity;
   blueBorderDye = false;
   /** True when the measured regional relief is drawn by the far camera. */
@@ -118,7 +126,7 @@ export class World {
       const env=activeCortinaSurroundings(), far=activeFarRelief();
       if(env&&far) {
         const relief=buildCortinaRelief(this.app,this.root,far.layer,activeVenetoTerrain()!,env,this.quality,
-          measuredSun(cortinaLightingMode(window.location.search,true)));
+          measuredSun(cortinaLightingMode(window.location.search,true)),this.terrainMaps!);
         this.materials.push(relief.material);
         this.farRelief=true;
       }
@@ -132,10 +140,12 @@ export class World {
       this.cortinaLightUpdate=atmosphere.update;
       this.cortinaLightDiagnostics=atmosphere.getDiagnostics;
       this.gates();
+      this.raceTracks();
       this.superGBlueDye();
       this.fences();
       this.finishArena();
       this.alpineAssets?.populate(this.root,this.course,this.quality);
+      this.propBatches = new PropBatches(this.app, this.root);
       return;
     }
     const shoulderSnow = addCortinaSnowShoulders(
@@ -203,7 +213,10 @@ export class World {
     this.finishArena();
     // The Cortina Duca d\'Aosta lift is generated outside the piste by addCortinaScenery().
     this.alpineAssets?.populate(this.root, this.course, this.quality);
+    this.propBatches = new PropBatches(this.app, this.root);
   }
+  /** Per-frame visibility of the merged props, from the camera. */
+  updateProps(eye: pc.Vec3) { this.propBatches?.update(eye); }
   mat(name: string, hex: string, metal = 0, gloss = 0.25) {
     const m = material(name, hex, metal, gloss);
     this.materials.push(m);
@@ -289,12 +302,18 @@ export class World {
       powder.bumpiness=.24;
       powder.useSkybox=this.quality!=="low";
       powder.update();
+      // One per-pixel surface for all terrain materials: the border between
+      // piste, powder, forest and rock no longer follows the 5 m triangles.
+      const maps=this.terrainMaps=terrainTextures(this.app.graphicsDevice,this.quality==="low"?256:512,
+        ENVIRONMENT_PROFILES[this.quality].anisotropy);
+      this.resources.push(maps.noise,maps.gradient);
       const ice=this.mat("Veneto polished race ice PBR","#dcebf5",0,.76);
       ice.diffuseVertexColor=true;
       ice.normalMap=this.snow.normalMap;
       ice.bumpiness=.085;
       ice.useSkybox=this.quality!=="low";
       ice.update();
+      for(const m of [this.snow,powder,ice,rock]) applyTerrainShading(m,maps);
       // Preserve native 5 m geometry and refine distant mountains on high quality.
       const farStep={low:9,medium:6,high:5,ultra:4}[this.quality];
       const sun=measuredSun(cortinaLightingMode(window.location.search,true));
@@ -315,9 +334,9 @@ export class World {
       const reach=ENVIRONMENT_PROFILES[this.quality].forestReach;
       const native=m.nativeWindow??[0,0,m.columns-1,m.rows-1];
       // Cache shared edge vertices so adjacent chunks use identical shadows.
-      const shadowCache=new Map<string,readonly [number,number,number]>();
+      const shadowCache=new Map<string,number>();
       for(const chunk of measured.chunks(64,farStep,extent)) {
-        const colors:number[]=[], rockColors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
+        const colors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
         const exposure:number[]=[], surfaceNormals:number[]=[], edges:number[]=[], iceField:number[]=[];
         const powderIndices:number[]=[],iceIndices:number[]=[];
         for(let i=0;i<chunk.positions.length;i+=3) {
@@ -339,58 +358,39 @@ export class World {
           const length=Math.hypot(dx,1,dz);
           // Continuous heightfield normals across materials and chunk edges.
           surfaceNormals.push(-dx/length,1/length,-dz/length);
-          const n=.5+.5*Math.sin(x*.17+z*.09)*Math.cos(x*.07-z*.13);
           const off=Math.max(0,Math.min(1,edge/24));
           const icy=sampleSnowSurface(x,z,this.course).ice*(1-off);
           edges.push(edge); iceField.push(icy);
-          const shade=.98-off*.11+n*.045;
           const shadowKey=x.toFixed(3)+":"+z.toFixed(3);
-          let tint=shadowCache.get(shadowKey);
-          if(!tint){
-            tint=terrainLightTint(mountainSunVisibility(lightSurface,x,y,z,sun));
-            shadowCache.set(shadowKey,tint);
+          let sunlight=shadowCache.get(shadowKey);
+          if(sunlight===undefined){
+            sunlight=mountainSunVisibility(lightSurface,x,y,z,sun);
+            shadowCache.set(shadowKey,sunlight);
           }
-          // Off the piste: the same measured winter albedo as the regional
-          // relief (WorldCover forest and bare ground, slope-driven walls),
-          // so both surfaces meet without a colour seam. Where spruce meshes
-          // stand (native window, forest reach) the ground stays snowy.
+          // Off the piste: the same measured cover as the regional relief
+          // (WorldCover forest and bare ground, slope-driven walls), so both
+          // surfaces meet without a seam. Where spruce cards stand (native
+          // window, forest reach) the ground stays snowy.
           const [east,north]=measured.unproject(x,z);
           const u=(east-m.east)/5,v=(m.north-north)/5;
           const treesHere=u>native[0]&&u<native[2]&&v>native[1]&&v<native[3]&&
             Math.abs(x-measured.center(z))<reach-30;
           const forest=env?env.forest(east,north):0, rock=env?env.rockFraction(east,north):0;
-          // 5 m nodes: horizontal bedding of the Dolomia (2-4 m strata) and
-          // a finer mottle, so a close cliff is not one flat tone.
-          const strata=.5+.5*Math.sin(y*1.9+Math.sin(x*.23-z*.19)*1.6);
-          const wild=reliefAlbedo({slope,tree:forest*(treesHere?.18:1),rock,
-            elevation:y+m.startElevation,noise:chunk.native?.35*n+.65*strata:n});
           // Gentle ground beside the nets is still prepared snow; a rock wall
           // (steeper than 45 deg, where the measured nets now stop) shows
           // its own colour right past the net.
           const wall=Math.max(0,Math.min(1,(slope-.8)/.4));
           const bare=reliefBareness(slope,rock)*Math.max(0,Math.min(1,(edge-6*(1-wall))/(10-8*wall)));
-          const piste=[shade-icy*.085,shade-icy*.035,Math.min(1,shade+.012)];
-          const blend=Math.max(0,Math.min(1,(edge+2)/(14-10*wall)));
-          // The snow material is brighter than the textured limestone; on a
-          // wall its vertices take the limestone's apparent tone, so the
-          // triangle-wise material border at the cliff foot does not show.
-          const stoneShade=1-.42*wall*blend*reliefBareness(slope,rock);
-          for(let channel=0;channel<3;channel++){
-            const c=(piste[channel]*(1-blend)+wild[channel]*blend)*tint[channel];
-            colors.push(c*stoneShade); rockColors.push(c);
-          }
-          colors.push(1); rockColors.push(1);
+          const crowns=forest*(treesHere?.18:1)*Math.max(0,Math.min(1,(edge-4)/10));
+          colors.push(sunlight,encodeEdge(edge),encodeCover(crowns,bare),icy);
           // Textured limestone only on true walls (> ~51 deg): its edge then
           // follows the cliff tops and feet, as on the real Tofane faces.
           exposure.push(bare>.9&&slope>1.25?1:0);
         }
         for(let i=0;i<chunk.indices.length;i+=3) {
           const a=chunk.indices[i],b=chunk.indices[i+1],c=chunk.indices[i+2];
-          // Limestone texture only on triangles bare at all three corners: the
-          // rock material stays beige even where a corner is snow-white, which
-          // drew saw teeth along the cliff foot. Partly bare triangles keep the
-          // snow material with stone-toned corners, i.e. a smooth gradient.
-          // (Measured walls are never groomed: limestone may start 2 m past the nets.)
+          // The shader draws the border of the rock inside the triangles; the split
+          // only keeps separate materials for polished ice, powder and rock.
           const votes=exposure[a]+exposure[b]+exposure[c];
           const kind=winterSurface((edges[a]+edges[b]+edges[c])/3,(iceField[a]+iceField[b]+iceField[c])/3,votes===3?votes:0,2);
           const target=kind==="rock"?rockIndices:kind==="ice"&&chunk.native&&(this.quality==="high"||this.quality==="ultra")?iceIndices:kind==="powder"?powderIndices:snowIndices;
@@ -398,7 +398,7 @@ export class World {
         }
         for(const [name,indices,mat,col] of [
           [chunk.native?"Veneto native LiDAR terrain":"Veneto distant snow mountains",snowIndices,this.snow,colors],
-          [chunk.native?"Veneto measured limestone":"Veneto distant limestone",rockIndices,rock,rockColors],
+          [chunk.native?"Veneto measured limestone":"Veneto distant limestone",rockIndices,rock,colors],
           [chunk.native?"Veneto native powder":"Veneto distant snow mountains",powderIndices,powder,colors],
           ["Veneto race ice",iceIndices,ice,colors],
         ] as const) {
@@ -615,7 +615,11 @@ export class World {
       const spacing={low:11,medium:9,high:7.5,ultra:6.5}[this.quality];
       const reach=ENVIRONMENT_PROFILES[this.quality].forestReach;
       const m=measured.meta,nw=m.nativeWindow??[0,0,m.columns-1,m.rows-1];
-      const tile=150,tiles=new Map<string,CardBatch>();
+      // Trees within BOUGH_BAND metres of the nets get real boughs, shown
+      // only around the camera (updateForestLod); the others are cards.
+      const tile=240,tiles=new Map<string,CardBatch>();
+      const BOUGH_BAND=42,nearTile=80,nearTiles=new Map<string,{cards:CardBatch;boughs:CardBatch;bounds:[number,number,number,number]}>();
+      const boughs=this.quality!=="low";
       let count=0;
       for(let zz=-200;zz<this.course.length+260;zz+=spacing)
         for(let off=-reach;off<=reach;off+=spacing){
@@ -639,18 +643,37 @@ export class World {
           const kind=pick<eco.larch?"larch":pick<eco.larch+eco.pine?"pine":pick<.62?"spruce":"snowySpruce";
           // Norway spruce in the Ampezzo forests: 18-32 m, shorter near the tree line.
           const height=(kind==="pine"?9:kind==="larch"?14:16)*(1+grow*.75)*(.55+.45*eco.treeline);
+          const treeSeed=Math.floor(seed*4294967296);
+          count++;
+          if(boughs&&courseEdgeDistance(x,z,this.course)<BOUGH_BAND){
+            const key=Math.floor(x/nearTile)+":"+Math.floor(z/nearTile);
+            let near=nearTiles.get(key);
+            if(!near)nearTiles.set(key,near={cards:emptyCardBatch(),boughs:emptyCardBatch(),bounds:[x,z,x,z]});
+            near.bounds=[Math.min(near.bounds[0],x),Math.min(near.bounds[1],z),Math.max(near.bounds[2],x),Math.max(near.bounds[3],z)];
+            appendConiferCards(near.cards,x,y,z,height,kind,rng(treeSeed));
+            appendConiferBoughs(near.boughs,x,y,z,height,kind,rng(treeSeed+1));
+            continue;
+          }
           const key=Math.floor(x/tile)+":"+Math.floor(z/tile);
           let batch=tiles.get(key);
           if(!batch){batch=emptyCardBatch();tiles.set(key,batch);}
-          appendConiferCards(batch,x,y,z,height,kind,rng(Math.floor(seed*4294967296)));
-          count++;
+          appendConiferCards(batch,x,y,z,height,kind,rng(treeSeed));
         }
-      for(const batch of tiles.values()){
-        const entity=new pc.Entity("Batched spruce forest");
+      const stand=(name:string,batch:CardBatch)=>{
+        const entity=new pc.Entity(name);
         entity.addComponent("render",{meshInstances:[new pc.MeshInstance(cardMesh(this.app.graphicsDevice,batch),mat)]});
         entity.render!.castShadows=this.quality!=="low";
         entity.render!.receiveShadows=true;
         this.root.addChild(entity);
+        return entity;
+      };
+      for(const batch of tiles.values()) stand("Batched spruce forest",batch);
+      for(const {cards,boughs:branches,bounds} of nearTiles.values()){
+        stand("Piste-side forest",cards);
+        if(!branches.i.length)continue;
+        const fine=stand("Piste-side boughs",branches);
+        fine.enabled=false;
+        this.nearBoughs.push({fine,bounds});
       }
       this.forestTreeCount=count;
       this.updateForestLod(0);
@@ -1005,6 +1028,33 @@ export class World {
     mat.opacity=.86;mat.update();
     const mesh=meshEntity(this.app.graphicsDevice,this.root,
       "FIS inspired sprayed blue piste edges gate approaches and jump lines",p,indices,mat,rgba,uv);
+    mesh.render!.castShadows=false;
+    mesh.render!.receiveShadows=true;
+  }
+
+  /** Traces left by the previous racers on the racing line (race-tracks.ts). */
+  raceTracks() {
+    const measured=activeVenetoTerrain();
+    if(!measured||this.quality==="low")return;
+    const points=raceTrackPoints(measuredRacingLine(this.course.gates,this.course.length),this.course.id,2,this.course.length+4);
+    const {positions,indices,uvs,colors}=dyeMesh([{points}],(x,z)=>terrainHeight(x,z,this.course),
+      measured.creaseFields(),.006,TRACK_REPEAT_M);
+    if(!indices.length)return;
+    const source=document.createElement("canvas");
+    source.width=512;source.height=512;
+    paintRaceTracks(source.getContext("2d")!,512,512,rng(27));
+    const texture=new pc.Texture(this.app.graphicsDevice,{name:"Ski traces of the previous racers",mipmaps:true,
+      addressU:pc.ADDRESS_CLAMP_TO_EDGE,addressV:pc.ADDRESS_REPEAT,anisotropy:ENVIRONMENT_PROFILES[this.quality].anisotropy});
+    texture.setSource(source);
+    this.resources.push(texture);
+    const mat=this.mat("Race line ski traces","#ffffff",0,.45);
+    mat.diffuseMap=texture;
+    mat.opacityMap=texture;mat.opacityMapChannel="a";
+    mat.opacityVertexColor=true;mat.opacityVertexColorChannel="a";
+    mat.blendType=pc.BLEND_NORMAL;mat.depthWrite=false;mat.cull=pc.CULLFACE_NONE;
+    mat.depthBias=-1;mat.slopeDepthBias=-1;
+    mat.update();
+    const mesh=meshEntity(this.app.graphicsDevice,this.root,"Race line ski traces",positions,indices,mat,colors,uvs);
     mesh.render!.castShadows=false;
     mesh.render!.receiveShadows=true;
   }
@@ -1583,12 +1633,8 @@ export class World {
     if(Math.abs(z-this.forestLastZ)<8)return;
     this.forestLastZ=z;
     const x=courseCenterX(z,this.course);
-    for(const batch of this.forestBatches){
-      const distance=forestBatchDistance(x,z,batch.bounds);
-      const detail=forestHighDetail(batch.fine.enabled,distance,this.quality);
-      batch.fine.enabled=detail;
-      batch.coarse.enabled=!detail;
-    }
+    for(const {fine,bounds} of this.nearBoughs)
+      fine.enabled=forestHighDetail(fine.enabled,forestBatchDistance(x,z,bounds),this.quality);
   }
   updateCortinaLights(skierZ: number) {
     this.updateForestLod(skierZ);
@@ -1598,9 +1644,11 @@ export class World {
     return this.cortinaLightDiagnostics?.() ?? null;
   }
   destroy() {
+    this.propBatches?.destroy();
+    this.propBatches = null;
     this.cortinaLightUpdate = null;
     this.cortinaLightDiagnostics = null;
-    this.forestBatches.length=0;
+    this.nearBoughs.length=0;
     this.realGateRigs.forEach((rig) => rig.destroy());
     this.root.destroy();
     this.resources.forEach((t) => t.destroy());

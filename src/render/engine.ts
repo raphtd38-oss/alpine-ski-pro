@@ -222,8 +222,9 @@ export class Renderer {
       ? (measured ? (day ? 1.32 : 1.55) : (day ? 1.54 : 1.70)) : 0.8;
     if(measured) {
       this.app.scene.ambientLight=color(day ? "#8298ae" : "#65798f");
-      this.app.scene.skyboxIntensity=.85;
-      this.app.scene.exposure=weather==="clear"?.92:1.02;
+      this.app.scene.skyboxIntensity=day?.74:.85;
+      // Sunlit snow must stay below white, or the relief of the piste disappears.
+      this.app.scene.exposure=weather==="clear"?(day?.84:.92):1.02;
     }
     this.sun.light!.color = color(weather === "clear"
       ? (day ? "#fff3db" : "#ffd5ad") : "#dce4f5");
@@ -269,6 +270,7 @@ export class Renderer {
     dt = Math.min(0.1, dt);
     this.athlete.update(f, this.course, dt);
     this.world.updateCortinaLights(f.z);
+    this.world.updateProps(this.camera.getPosition());
     this.physics?.sync(f, this.course);
     if (hasStartHouse(this.course.id)) {
       this.world.updateStartWands(f.startGateAngle ?? 0, dt);

@@ -1,3 +1,10 @@
+## Jalon 6 · graphismes · 21 décembre 2026
+
+Parois de dolomie litée, montagnes et forêts détaillées au pixel, arbres repeints avec de vraies branches
+près de la piste, ombres naturelles et traces des coureurs précédents. Le rendu demande deux fois moins de
+temps au processeur : 9,9 ms par image au départ de Cortina au lieu de 19,7. À vérifier sur une vraie carte
+graphique : images par seconde et rendu WebGPU. [Mesures et limites](JALON6_GRAPHISMES.md)
+
 ## Jalon 1 · portes à vitesse de course · 21 décembre 2026
 
 Tous les tests unitaires passent (407), y compris les quatre qui échouaient : slalom à 7 et 8 m/s, géant

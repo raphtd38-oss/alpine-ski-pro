@@ -3,7 +3,8 @@ import { gatePoles, turningPole } from "../game/gate-geometry";
 import { measuredRacingLine } from "../game/race-spline";
 import { indexAtZ, nearestSample, sampleAt, type RacingLine } from "../game/racing-line";
 
-export type DyePoint = { x: number; z: number; width: number };
+/** `alpha` (default 1) scales the mark at this point. */
+export type DyePoint = { x: number; z: number; width: number; alpha?: number };
 /**
  * inside: line on the inside of a speed turn, through the foot of the
  * turning pole (ICR 614.1.2.4, "inside of the racing line before and after
@@ -190,9 +191,11 @@ function clip(polygon: V[], field: (x: number, z: number) => number): V[][] {
  * cut along the creases of the ground (the edges of the terrain triangles
  * shared by the physics and the terrain mesh), so every piece lies on one
  * ground plane and the paint follows the snow exactly, `lift` above it. The
- * material adds a depth bias against z-fighting.
+ * material adds a depth bias against z-fighting. The texture repeats every
+ * `repeatM` metres along the stroke.
  */
-export function dyeMesh(strokes: DyeStroke[], ground: Ground, creases: Creases, lift = .008): DyeMesh {
+export function dyeMesh(strokes: { points: DyePoint[] }[], ground: Ground, creases: Creases, lift = .008,
+  repeatM = 1.6): DyeMesh {
   const positions: number[] = [], indices: number[] = [], uvs: number[] = [], colors: number[] = [];
   const polygon = (poly: V[]) => {
     let pieces = [poly];
@@ -218,7 +221,7 @@ export function dyeMesh(strokes: DyeStroke[], ground: Ground, creases: Creases, 
       const a = pts[Math.max(0, j - 1)], b = pts[Math.min(pts.length - 1, j + 1)];
       const dx = b.x - a.x, dz = b.z - a.z, l = Math.max(1e-6, Math.hypot(dx, dz));
       const ox = dz / l * c.width / 2, oz = -dx / l * c.width / 2, s = along[j];
-      const fade = Math.max(.25, Math.min(1, s / ramp, (total - s) / ramp)), v = s / 1.6;
+      const fade = Math.max(.25, Math.min(1, s / ramp, (total - s) / ramp)) * (c.alpha ?? 1), v = s / repeatM;
       return [[c.x - ox, c.z - oz, 0, v, fade], [c.x, c.z, .5, v, fade], [c.x + ox, c.z + oz, 1, v, fade]];
     });
     for (let j = 0; j < rows.length - 1; j++) for (let k = 0; k < 2; k++) {

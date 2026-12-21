@@ -1,5 +1,11 @@
 # Registre des ressources
 
+## Terrain, conifères et traces du jalon 6
+
+Œuvres originales du projet, calculées au chargement, sans fichier importé : bruit et pentes du terrain
+(`src/render/terrain-shading.ts`), atlas des conifères et des branches (`src/render/conifer-cards.ts`), traces
+de skis (`src/render/race-tracks.ts`).
+
 ## Relief et axe de piste de Cortina
 
 Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale. Les six archives DTM LiDAR 5 m, leur mosaïque GeoTIFF et la grille Float32 sont redistribuées sous IODL 2.0. Les deux géométries XML et leur axe dérivé proviennent d’OpenStreetMap, © les contributeurs d’OpenStreetMap, ODbL 1.0. [Sources, empreintes et reproduction](CORTINA_TERRAIN_REFERENCE.md) · [Notice livrée avec le terrain](../public/terrain/NOTICE.txt)

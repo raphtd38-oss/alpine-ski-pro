@@ -1,3 +1,10 @@
+## Jalon 6 · Graphismes — suites possibles (21 décembre 2026)
+
+- [ ] Mesurer les images/s en 1080p sur la machine du propriétaire, en WebGPU et en WebGL2.
+- [ ] Voir l'image WebGPU sur une vraie carte graphique (le shader compile, l'image n'a pas été vue).
+- Relief régional plus fin que 50 m pour les sommets.
+- Traces plus creusées en slalom et en géant à mesure que les coureurs passent.
+
 ## Direction à la souris — suites possibles (21 décembre 2026)
 
 - Essai du propriétaire à la souris sur Cortina ; régler la zone morte et la largeur de braquage.
