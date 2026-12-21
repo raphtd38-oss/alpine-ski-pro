@@ -16,6 +16,7 @@ import type {Frame} from "../game/types";
 import {createPhysioPass} from "./start-physio";
 
 
+const CAMERA_OCCLUDER=/sidewall|facade panel|doorway vertical jamb|entrance lintel|interior lip of competition doorway|flat navy roof|roof fascia|roof green perimeter|outer corner pipe|event plaque|start lane header|Queue accreditation panel|protective case|compact LED|Roof-mounted television camera|Roof camera|remote television camera|Waiting athlete/i;
 export const START_HOUSE_DIMENSIONS=Object.freeze({
   halfWidth:4.05,backZ:-1.12,frontZ:3.33,eaveHeight:3.18,ridgeHeight:3.26,
 });
@@ -64,6 +65,20 @@ export class WorldCupStartCompound {
     this.production();
     this.people();
     this.wand=this.makeWand();
+    this.cameraOccluders=this.root.children.filter(c=>CAMERA_OCCLUDER.test(c.name)) as pc.Entity[];
+  }
+  /** Parts of the cabin between a chase camera inside it and the piste:
+   * front facade, doorway frame, roof, sidewalls, what hangs on them and
+   * the racer waiting next to the lens. */
+  readonly cameraOccluders:pc.Entity[];
+  private cameraInside=false;
+  /** Hides those parts while the player's chase camera stands inside the
+   * cabin, so the start shows the racer and the piste instead of two
+   * navy panels filling the screen (docs/JOUABILITE_V1.md). */
+  setCameraInside(inside:boolean){
+    if(inside===this.cameraInside) return;
+    this.cameraInside=inside;
+    for(const e of this.cameraOccluders) e.enabled=!inside;
   }
   /** Snow height under a point of the start frame (lateral x, along z). */
   private h(x:number,z:number){

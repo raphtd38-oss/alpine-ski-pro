@@ -11,7 +11,45 @@ export function steeringFromDirections(left: boolean, right: boolean): number {
 export function steeringFromAnalog(axis: number): number {
   return Number.isFinite(axis) ? Math.max(-1, Math.min(1, -axis)) : 0;
 }
+/** Physical keys (KeyboardEvent.code) of each movement. The codes name
+ * QWERTY positions: on a French AZERTY keyboard KeyA/KeyW are the keys
+ * printed Q/Z (the ZQSD cluster), and the keys printed A/W are KeyQ/KeyZ.
+ * Both are accepted, so a player who presses the printed letter shown by
+ * an older hint still steers (docs/JOUABILITE_V1.md). */
+export const STEER_KEYS = {
+  left: ["KeyA", "KeyQ", "ArrowLeft"],
+  right: ["KeyD", "ArrowRight"],
+  tuck: ["KeyW", "KeyZ", "ArrowUp"],
+  brake: ["KeyS", "ArrowDown"],
+} as const;
+export type KeyboardLayout = "azerty" | "qwerty";
+export type MoveKeyLabels = { left: string; right: string; tuck: string; brake: string };
+/** Letters printed on the keys of the ZQSD/WASD cluster. */
+export function keyLabels(layout: KeyboardLayout): MoveKeyLabels {
+  return layout === "azerty"
+    ? { left: "Q", right: "D", tuck: "Z", brake: "S" }
+    : { left: "A", right: "D", tuck: "W", brake: "S" };
+}
+/** First guess before any key is pressed: French outside Canada and
+ * Switzerland types on AZERTY. */
+export function guessLayout(languages: readonly string[]): KeyboardLayout {
+  const fr = languages.find(l => /^fr\b/i.test(l));
+  return fr && !/-(CA|CH)$/i.test(fr) ? "azerty" : "qwerty";
+}
+/** Layout read from one key press: the printed character of a cluster key. */
+export function layoutFromKey(code: string, key: string): KeyboardLayout | null {
+  const k = key.toLowerCase();
+  if ((code === "KeyA" && k === "q") || (code === "KeyQ" && k === "a") ||
+    (code === "KeyW" && k === "z") || (code === "KeyZ" && k === "w")) return "azerty";
+  if ((code === "KeyA" && k === "a") || (code === "KeyW" && k === "w") ||
+    (code === "KeyQ" && k === "q") || (code === "KeyZ" && k === "z")) return "qwerty";
+  return null;
+}
+const held = (keys: Set<string>, codes: readonly string[]) => codes.some(c => keys.has(c));
 export class Input {
+  /** Keyboard layout, guessed from the language then read from key presses. */
+  layout: KeyboardLayout = guessLayout(typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language]);
+  onLayout: (layout: KeyboardLayout) => void = () => {};
   keys = new Set<string>();
   /** True when the last sample's steering came from a stick (proportional). */
   analogSteer = false;
@@ -54,6 +92,8 @@ export class Input {
       )
         e.preventDefault();
       this.keys.add(e.code);
+      const layout = typeof e.key === "string" ? layoutFromKey(e.code, e.key) : null;
+      if (layout && layout !== this.layout) { this.layout = layout; this.onLayout(layout); }
       if (!e.repeat) this.onAction(e.code);
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
@@ -77,13 +117,9 @@ export class Input {
     for (const pointers of Object.values(this.touches)) pointers.clear();
   }
   sample(): Controls {
-    let steer = steeringFromDirections(
-      this.keys.has("KeyA") || this.keys.has("ArrowLeft"),
-      this.keys.has("KeyD") || this.keys.has("ArrowRight"),
-    );
-    let tuck = this.touches.tuck.size > 0 || this.keys.has("KeyW") || this.keys.has("ArrowUp"),
-      brake =
-        this.touches.brake.size > 0 || this.keys.has("KeyS") || this.keys.has("ArrowDown"),
+    let steer = steeringFromDirections(held(this.keys, STEER_KEYS.left), held(this.keys, STEER_KEYS.right));
+    let tuck = this.touches.tuck.size > 0 || held(this.keys, STEER_KEYS.tuck),
+      brake = this.touches.brake.size > 0 || held(this.keys, STEER_KEYS.brake),
       jump = this.keys.has("Space");
     const pad = navigator.getGamepads?.()[0];
     this.analogSteer = false;

@@ -1,3 +1,4 @@
+import { START_HOUSE_DIMENSIONS } from "./worldcup-start-compound";
 import * as pc from "playcanvas";
 import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import { loadAmmoPhysics, AmmoGateSensors } from "./ammo-physics";
@@ -462,6 +463,13 @@ export class Renderer {
         f.z + sideVecZ * lateral - Math.cos(travelHeading) * 3.1,
       );
       look = new pc.Vec3(f.x, y + 0.75, f.z + 0.4);
+    }
+    // A chase camera inside the start cabin looks through the piste-side
+    // walls instead of at them; TV shots keep the cabin as authored.
+    const startBox=this.world.worldCupStart;
+    if(startBox){
+      const [cx,cz]=toStartFrame(this.course.id,eye.x,eye.z),d=START_HOUSE_DIMENSIONS;
+      startBox.setCameraInside(!this.menu && !tvStart && Math.abs(cx)<d.halfWidth+.2 && cz>d.backZ-.2 && cz<d.frontZ+.4);
     }
     const remaining=this.course.length-f.z;
     // Do not steal the player's steering view before timing. The side-on
