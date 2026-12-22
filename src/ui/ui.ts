@@ -317,7 +317,13 @@ export class UI {
     }
     this.close();
   }
+  private setBackgroundInert(inert: boolean) {
+    this.menu.inert = inert;
+    this.hud.inert = inert;
+    this.el.querySelector<HTMLElement>("#replay-controls")!.inert = inert;
+  }
   close() {
+    this.setBackgroundInert(false);
     this.modal.hidden = true;
     this.modal.className = "modal-backdrop";
     this.modal.innerHTML = "";
@@ -325,13 +331,15 @@ export class UI {
   panel(title: string, body: string, variant = "") {
     this.modal.className = "modal-backdrop" + (variant ? " modal-" + variant : "");
     this.modal.innerHTML = `<section class="panel ${variant ? "panel-" + variant : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="panel-header"><div><small>ALPINE SKI PRO</small><h2>${title}</h2></div><button class="close icon-button" aria-label="Fermer">×</button></div>${body}</section>`;
+    this.setBackgroundInert(true);
     this.modal.hidden = false;
     this.modal.querySelector(".close")!.addEventListener("click", () => {
       this.close();
       if (!this.hud.hidden) this.resume();
     });
     // Enter after a fall must start another run, not switch the assistance on.
-    this.modal.querySelector<HTMLButtonElement>(".panel button:not(.close):not(#restart-help)")?.focus({ preventScroll: true });
+    const firstAction = this.modal.querySelector<HTMLButtonElement>(".panel button:not(.close):not(#restart-help):enabled");
+    (firstAction ?? this.modal.querySelector<HTMLButtonElement>(".close")!).focus({ preventScroll: true });
   }
   open(view: string) {
     this.el.querySelectorAll<HTMLElement>("header [data-nav]").forEach((b) =>
