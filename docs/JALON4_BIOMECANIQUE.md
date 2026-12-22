@@ -30,6 +30,49 @@ Le noyau mécanique du jalon 3 (forces, appuis, longueur des jambes) n'est pas m
 
 ![Virage le plus fort, vu de face](jalon4/virage-face.jpg)
 
+## Les quatre disciplines (22 décembre 2026)
+
+L'audit anatomique ne portait que sur le Super-G. Les descentes complètes de géant, de descente et de
+slalom, dessinées une image sur deux pas de physique, montraient encore des défauts : genou poussé hors du
+plan de la jambe, hanche trop ouverte ou trop tournée, mollet ou genou dans l'autre ski, main dans la
+poitrine. Ces trois descentes sont maintenant sans défaut, et le Super-G le reste.
+
+| Descente complète | Images | Défauts avant | Défauts après | Temps |
+|---|---|---|---|---|
+| Géant d'Adelboden | 4 955 | 280 | 0 | 81,87 s |
+| Descente de Wengen | 6 722 | 177 | 0 | 111,34 s |
+| Slalom de Schladming | 3 619 | 60 | 0 | 59,61 s |
+| Super-G de Cortina | 6 227 | 0 | 0 | 103,16 s |
+
+Les temps sont ceux d'avant au centième : seule la posture dessinée change, pas la physique.
+
+![Géant à z 1 150 et z 788, avant à gauche, après à droite](references/jalon4-disciplines/avant-apres.jpg)
+
+**Cause.** Les pieds sont imposés par les skis et le bassin par les forces. Entre les deux, rien ne
+vérifiait que la jambe ait une pose possible : quand le ski intérieur monte ou s'écarte, la cinématique
+inverse sort des amplitudes ou traverse l'autre jambe.
+
+**Correction** (`src/render/athlete.ts`) :
+- `relieve()` cherche à chaque image le plus petit déplacement du bassin (16 cm de côté, 30 cm en hauteur,
+  18 cm en long, 12° de roulis au plus) et le partage de rotation du genou qui redonnent une marge à toutes
+  les articulations et à toutes les distances. Sans défaut à corriger, il vaut 0.
+- La recherche part du déplacement de l'image précédente, qui s'éteint en 0,14 s. Sans cette mémoire, le
+  bassin et les mains sautaient d'une image à l'autre. Mesure à 60 images/s en géant : le pire à-coup du
+  genou gauche passe de 34,0 à 8,7 cm, celui des poignets (99e centile) de 3,8 à 1,3 cm.
+- La rotation dessinée du tronc est bornée à 27° (limite de l'audit : 30°).
+- Les bras évitent les cuisses, la tête et la poitrine avec la vraie capsule de la main, doigts compris.
+  Hors de la recherche de vitesse, les mains restent devant et écartées, sans passer devant la fermeture
+  éclair ([Slalom](https://medium.com/alpine-race-method-for-adults/slalom-969d345745),
+  [forme du virage](https://medium.com/alpine-race-method-for-adults/turn-shape-791de526b0ba)).
+- `skiGap()` (`athlete-audit.ts`) donne une distance signée au ski : elle devient négative dans le ski, ce
+  qui montre à la recherche par où sortir.
+
+**Test** : `tests/browser/athlete-disciplines.spec.ts` rejoue les trois descentes et exige zéro défaut et
+aucune distance négative.
+
+**Limites** : le déplacement du bassin est une correction de dessin, sans effet sur les forces. Les poses
+restent à juger par un œil de skieur. Les bâtons ne sont pas dans l'audit.
+
 ## Principe : une couche de posture, sans rétroaction sur la mécanique
 
 Le jalon 3 calcule les forces avec un modèle réduit : bassin vertical, deux skis à écartement
@@ -273,8 +316,7 @@ Lecture des deux colonnes « Corps » :
   l'inertie restent celles du modèle réduit du jalon 3.
 - **Retard** : l'inclinaison dessinée suit la réaction avec environ 50 ms de retard.
 - **Vol** : les jambes suivent la mécanique, tendues dans les longs vols (voir plus haut).
-- **Disciplines** : l'audit porte sur le SG de Cortina. SL, GS et DH viendront avec ces
-  disciplines, comme au jalon 3.
+- **Disciplines** : les quatre sont auditées depuis le 22 décembre 2026 (voir plus haut).
 - **Mesure de la rotation de hanche** : en flexion profonde (compression à z 190), elle est
   sensible à l'orientation du plan du genou, que l'IK impose par le ski. Elle atteint 40,6°
   pour une limite de 42°.

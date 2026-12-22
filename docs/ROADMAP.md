@@ -34,7 +34,7 @@
 
 ## Posture de slalomeur — suites possibles (19 décembre 2026)
 
-- Audit anatomique d'une descente SL complète : 382 dépassements sur main, 400 avec la nouvelle posture (jambes, rotations du tronc et de la hanche).
+- Fait le 22 décembre 2026 : audit anatomique complet des descentes SL, GS et DH, zéro défaut ([détails](JALON4_BIOMECANIQUE.md)).
 - Orienter les bâtons vers l'arrière dans les virages très inclinés.
 - Essai par un joueur du SL avec la nouvelle posture.
 

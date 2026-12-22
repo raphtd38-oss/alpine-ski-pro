@@ -1,3 +1,9 @@
+## Jalon 4 · anatomie dans les quatre disciplines · 22 décembre 2026
+
+Géant, descente et slalom complets : aucune articulation hors de ses amplitudes, aucun membre dans le corps,
+les skis ou la neige (280, 177 et 60 images en défaut avant). Le bassin et les mains ne sautent plus d'une
+image à l'autre. La physique et les temps ne changent pas. [Mesures et limites](JALON4_BIOMECANIQUE.md)
+
 ## Jalon 7 · ambiance de course · 22 décembre 2026
 
 Nouvelle cabane de départ, nouvelle aire d'arrivée avec tribunes, un millier de spectateurs et un écran géant

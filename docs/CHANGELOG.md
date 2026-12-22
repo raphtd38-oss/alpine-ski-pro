@@ -1,3 +1,10 @@
+## Jalon 4 : anatomie dans les quatre disciplines — 22 décembre 2026
+
+- `athlete.ts` : `relieve()` déplace le bassin et tourne les genoux du minimum nécessaire pour que chaque jambe ait une pose possible ; rotation du tronc bornée ; mains devant et écartées hors recherche de vitesse.
+- `athlete-audit.ts` : distance signée entre un membre et un ski.
+- Nouveau `tests/browser/athlete-disciplines.spec.ts` : descentes complètes de GS, SL et DH sans aucun défaut anatomique.
+- [Documentation](JALON4_BIOMECANIQUE.md).
+
 ## Jalon 7 : ambiance de course — 22 décembre 2026
 
 - `finish-compound.ts` et `finish-arena.ts` : aire d'arrivée calculée sur le terrain mesuré (portique, tribunes, écran géant en direct, tentes, barrière au-delà des distances d'arrêt). Remplace l'ancienne arène en cubes et le public en capsules.
