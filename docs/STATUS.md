@@ -1,3 +1,9 @@
+## Descente de Wengen : nouveau départ · 22 décembre 2026
+
+La descente partait à l'arrêt au début d'une longue traversée, franchie à 30 km/h. Elle part maintenant à 1 814 m, en
+haut d'une vraie pente : 76 km/h au bout de 10 s au lieu de 42. Au clavier et sans aide, 64 joueurs simulés sur 96
+passent toutes les portes, contre 9 avant. [Mesures et limites](DEPART_DESCENTE.md)
+
 ## Géant au clavier sans aide · 22 décembre 2026
 
 Freiner en tournant au clavier mettait aussitôt les skis en travers. En géant, le pivot ne vient plus qu'après

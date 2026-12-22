@@ -65,10 +65,10 @@ SITES = {
                       name="Adelboden — Chuenisbärgli", piste="Weltcup (piste 80)",
                       dem_credit="swissALTI3D 2 m © swisstopo (Open Government Data)"),
     # Wengen downhill, 17 Jan 2026: started at the Hundschopf because of wind;
-    # finish 1287 m. The game starts at 1870 m, at the foot of the Hundschopf,
-    # where the remaining piste can be laid in a start-finish frame (see
-    # docs/CARTES_MESUREES.md).
-    "wengen": dict(crs="EPSG:2056", dem="swissalti3d", start_elevation=1870.0, finish_elevation=1287.0,
+    # finish 1287 m. The game starts at 1814 m, below the long traverse under
+    # the Hundschopf: from a standing start it was crossed at 30 km/h
+    # (docs/DEPART_DESCENTE.md; move-start.py rewrites the frame alone).
+    "wengen": dict(crs="EPSG:2056", dem="swissalti3d", start_elevation=1814.0, finish_elevation=1287.0,
                    ways=3, name="Wengen — Lauberhorn", piste="Lauberhorn Weltcup-Abfahrt (piste 45)",
                    dem_credit="swissALTI3D 2 m © swisstopo (Open Government Data)"),
 }

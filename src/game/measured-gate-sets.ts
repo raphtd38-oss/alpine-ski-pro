@@ -40,8 +40,10 @@ import { SUPER_G_GLIDE } from "./setter-line";
  *   changes over 420 m (12.1 %).
  * - SG (Cortina, Olympia delle Tofane, 12 Feb 2026, codex 5183): 43 gates,
  *   39 direction changes.
- * - DH (Wengen, Lauberhorn, 17 Jan 2026, start lowered to the Hundschopf):
- *   27 gates for the game section (see the doc).
+ * - DH (Wengen, Lauberhorn): 22 gates for the game section, which starts at
+ *   1814 m, below the long traverse under the Hundschopf. The seed is the one
+ *   of 48 tried that every test racer and most simulated players ski clean
+ *   (docs/DEPART_DESCENTE.md).
  */
 export const PLANAI_SL_SPEC: SetterSpec = Object.freeze({
   label: "Planai SL", discipline: "SL" as const,
@@ -112,7 +114,7 @@ export const CORTINA_SG_SPEC: SetterSpec = Object.freeze({
 
 export const WENGEN_DH_SPEC: SetterSpec = Object.freeze({
   label: "Wengen DH", discipline: "DH" as const,
-  gates: 27, directionChanges: 23,
+  gates: 22, directionChanges: 18,
   firstGateM: 60, lastGateBeforeFinishM: 40,
   openWidthM: [8.5, 11.5] as [number, number],
   poleGapM: [30, Infinity] as [number, number],
@@ -127,7 +129,7 @@ export const WENGEN_DH_SPEC: SetterSpec = Object.freeze({
   ],
   netClearanceM: 6, traverseShare: .1, traverseWavelengthM: 900, deversShiftM: 1.5,
   approachWeight: .75, schussGrade: .45, schussSwingM: 1.5,
-  glide: { mu: .06, cda: .3, vMax: 38 }, lineSigmaM: 60, lineInsetM: 14, seed: 2026_01_17,
+  glide: { mu: .06, cda: .3, vMax: 38 }, lineSigmaM: 60, lineInsetM: 14, seed: 2026_01_21,
 });
 
 export const GATE_SETS: Readonly<Record<Discipline, SetterSpec>> = Object.freeze({

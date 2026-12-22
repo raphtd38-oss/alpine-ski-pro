@@ -34,7 +34,7 @@ compétition en deux manches sont conservés (`src/game/slalom/gates.ts`,
 |---|---|---|---|---|---|---|
 | Planai (SL) | DGM Österreich 10 m via Terrain Tiles z15, EPSG:32633 | 824 × 836 | 963,9 → 749,9 m | 214 m | 466 m | 522 m |
 | Adelboden (GS) | swissALTI3D 2 m (moyenne en 5 m), EPSG:2056 | 551 × 606 | 1 729,1 → 1 309,1 m | 420 m | 1 225 m | 1 294 m (officiel : 1 290 m) |
-| Wengen (DH) | swissALTI3D 2 m (moyenne en 5 m), EPSG:2056 | 778 × 789 | 1 870 → 1 287 m | 583 m | 2 080 m | 2 282 m |
+| Wengen (DH) | swissALTI3D 2 m (moyenne en 5 m), EPSG:2056 | 778 × 789 | 1 814 → 1 287 m | 527 m | 1 777 m | 1 942 m |
 
 - Axes de piste : OSM, lus dans Overture Maps 2026-11-18.0 (S3, accès anonyme), parce
   qu'Overpass coupait la connexion. Les chemins retenus sont figés dans
@@ -47,7 +47,10 @@ compétition en deux manches sont conservés (`src/game/slalom/gates.ts`,
   `data/terrain/<site>/SHA256SUMS` et `OUTPUTS.SHA256`.
 - Licences : `public/terrain/NOTICE.txt` et le pied du menu Réglages.
 
-### Wengen : pourquoi le départ est au pied du Hundschopf
+### Wengen : pourquoi le départ est sous le Hundschopf
+
+> Depuis le 22 décembre 2026, le jeu part à 1 814 m et non plus à 1 870 m :
+> [DEPART_DESCENTE.md](DEPART_DESCENTE.md).
 
 Le moteur suppose que la piste avance toujours en z (`center(z)` est une fonction ;
 environ 150 usages). Le Lauberhorn complet change de cap de plus de 180° entre le
@@ -55,7 +58,7 @@ départ et l'arrivée, ce qui est impossible dans ce repère. Le 17 janvier 2026
 descente est partie du Hundschopf à cause du vent : Odermatt a gagné en 1:33.14
 ([FIS](https://www.fis-ski.com/alpine-skiing/news/2025-26/odermatt-wins-record-fourth-wengen-downhill),
 [SRF](https://www.srf.ch/sport/ski-alpin/weltcup-maenner/verkuerzter-klassiker-in-wengen-immer-wieder-odermatt-4-streich-am-lauberhorn)).
-Le jeu part à 1 870 m, au pied du Hundschopf, là où le repère reste valide (angle maximal
+Le jeu partait à 1 870 m, au pied du Hundschopf, là où le repère reste valide (angle maximal
 de 57° avec la corde). Le saut du Hundschopf lui-même (environ 1 973 → 1 899 m) n'est
 donc pas inclus. La piste complète demandera un repère curviligne dans le moteur.
 
@@ -72,9 +75,9 @@ géométrie de filets unique.
 | | SL Planai | GS Adelboden | DH Wengen |
 |---|---|---|---|
 | Course de référence | 28 janv. 2026, codex 0012 : 64 portes, 62 changements | 10 janv. 2026 : 53 portes, 51 changements | 17 janv. 2026, départ réduit |
-| Portes | 64, dont 3 épingles, 2 verticales et 1 retard | 53, dont 1 retard | 27, dont 3 de glisse |
-| Largeur (FIS) | 4,2 à 5,2 m (4 à 6) | 5,8 à 6,7 m (4 à 8) | 9,5 à 10,6 m (≥ 8) |
-| Distance entre piquets de virage (FIS) | 6 à 15,5 m ; combinaisons 0,75 à 1 m ; retard 13 à 18 m | 16,6 à 33 m (≥ 10) | 36,6 à 131 m (≥ 30 m ici) |
+| Portes | 64, dont 3 épingles, 2 verticales et 1 retard | 53, dont 1 retard | 22, dont 3 de glisse |
+| Largeur (FIS) | 4,2 à 5,2 m (4 à 6) | 5,8 à 6,7 m (4 à 8) | 9,4 à 10,6 m (≥ 8) |
+| Distance entre piquets de virage (FIS) | 6 à 15,5 m ; combinaisons 0,75 à 1 m ; retard 13 à 18 m | 16,6 à 33 m (≥ 10) | 47,1 à 138 m (≥ 30 m ici) |
 | Portes | piquets nus et souples, sans panneau | panneaux | panneaux, toutes rouges |
 
 Le pilote de test du slalom vise un point à 0,9 m à l'intérieur du piquet de virage

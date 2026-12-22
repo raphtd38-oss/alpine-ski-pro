@@ -1,3 +1,11 @@
+## Départ de la descente — 22 décembre 2026
+
+- Wengen part à 1 814 m au lieu de 1 870 m : 1 777 m, 527 m de dénivelé, 22 portes.
+- `tools/terrain/move-start.py` : déplace le départ d'un site sans retélécharger le relief.
+- Les temps de l'ancien parcours ne sont plus affichés ; la progression est conservée.
+- `tests/simulated-player.ts` : vitesse au fil de la manche (`speeds`).
+- Nouveau `tests/depart-descente.test.ts`. [Documentation](DEPART_DESCENTE.md).
+
 ## Géant au clavier sans aide — 22 décembre 2026
 
 - `steer-shaping.ts` : en géant, frein et flèche donnent un virage freiné, puis le pivot après 0,4 s.

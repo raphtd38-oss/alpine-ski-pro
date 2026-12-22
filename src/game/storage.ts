@@ -12,12 +12,15 @@ export function useFinishTimingNamespace() {
   if(KEY===VENETO_V4_KEY || priorTimingKey!==null) return;
   priorTimingKey=KEY; KEY += ":finish-v4";
 }
+/** Downhill times from the start at 1870 m, before it moved to 1814 m
+ * (docs/DEPART_DESCENTE.md): only the career totals are kept. */
+const PREVIOUS_DOWNHILL_KEY = "alpine-ski-pro:dh-measured:v1:finish-v4";
 /** Each measured course (SL Planai, GS Adelboden, DH Wengen) keeps its own
  * times and ghost; career totals are migrated from the previous save. */
 export function useMeasuredProgressNamespace(course: Exclude<Discipline, "SG">) {
   priorTimingKey=null;
   ACTIVE=course;
-  KEY = `alpine-ski-pro:${course.toLowerCase()}-measured:v1`;
+  KEY = `alpine-ski-pro:${course.toLowerCase()}-measured:${course === "DH" ? "v2" : "v1"}`;
 }
 /** Opt in only when the V4 course is active, not for the historical layout. */
 export function useVenetoProgressNamespace(layout: "v2" | "v4" = "v2") {
@@ -26,6 +29,7 @@ export function useVenetoProgressNamespace(layout: "v2" | "v4" = "v2") {
 }
 function previousVenetoSave(): string | null {
   return (priorTimingKey ? localStorage.getItem(priorTimingKey) : null)
+    ?? (ACTIVE === "DH" ? localStorage.getItem(PREVIOUS_DOWNHILL_KEY) : null)
     ?? (KEY === VENETO_V4_KEY ? localStorage.getItem(VENETO_V2_KEY) : null)
     ?? localStorage.getItem(VENETO_V1_KEY) ?? localStorage.getItem(PROFILE_KEY);
 }
