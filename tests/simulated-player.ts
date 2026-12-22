@@ -12,6 +12,7 @@ import { SteerShaper, analogSteer } from "../src/game/steer-shaping";
 import { SteerEase } from "../src/game/game-pace";
 import { PilotAssist } from "../src/game/pilot-assist";
 import type { AssistLevel } from "../src/game/assist-level";
+import type { Discipline } from "../src/game/types";
 
 export interface Player {
   device: "keys" | "mouse";
@@ -41,9 +42,11 @@ function random(seed: number) {
 }
 
 /** One Super-G run on the course loaded, on the game's pace and clear weather. */
-export function playSuperG({ device, reaction, error, seed, assist: level = "simulation" }: Player) {
-  const gauss = random(seed), course = COURSES.SG, race = new Race(course, "SG"), poles = new PoleSimulation(course);
-  const s = Object.assign(initialState(), startPose("SG"));
+export const playSuperG = (player: Player) => play("SG", player);
+/** One run of any discipline on the course loaded, in the same conditions. */
+export function play(discipline: Discipline, { device, reaction, error, seed, assist: level = "simulation" }: Player) {
+  const gauss = random(seed), course = COURSES[discipline], race = new Race(course, discipline), poles = new PoleSimulation(course);
+  const s = Object.assign(initialState(), startPose(discipline));
   race.start(true); while (race.phase === "countdown") race.tickCountdown(FIXED_DT);
   const shaper = new SteerShaper(), ease = new SteerEase(), assist = new PilotAssist();
   const pending: { at: number; key: number; aim: number; brake: boolean; tuck: boolean }[] = [];
@@ -85,9 +88,9 @@ export function playSuperG({ device, reaction, error, seed, assist: level = "sim
     const snow = sampleSnowSurface(s.x, s.z, course, "clear");
     c = assist.apply(c, s, course, race.nextGate, FIXED_DT, level, snow.grip);
     const prev = { ...s };
-    stepPhysics(s, { ...c, push: !!c.push || race.launchTime < 2.6 }, EQUIPMENT.SG, course, FIXED_DT, snow.grip, snow.ice, snow.depth);
+    stepPhysics(s, { ...c, push: !!c.push || race.launchTime < 2.6 }, EQUIPMENT[discipline], course, FIXED_DT, snow.grip, snow.ice, snow.depth, discipline);
     race.launchTime += FIXED_DT;
-    const f = startGateImpulseFraction("SG", prev.z, s.z, prev.x, s.x);
+    const f = startGateImpulseFraction(discipline, prev.z, s.z, prev.x, s.x);
     if (f !== null) race.openStartGate(f, FIXED_DT);
     poles.update(prev, s, FIXED_DT);
     if (poles.lastBannerCrash) race.registerBannerCrash(poles.lastBannerGate);

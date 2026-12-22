@@ -87,8 +87,8 @@ anticipé. En l'air, le pilote garde les skis à plat.
 
 | | Part de la prise utilisée | Compte le terrain | Anticipation | Gain d'écart à la ligne |
 |---|---|---|---|---|
-| SL | 50 % | oui | 0,28 s | 4 |
-| GS | 60 % | oui | 0,35 s | 2 |
+| SL | 66 % (50 % avant le 22 décembre) | oui, freinage compris | 0,28 s | 4 |
+| GS | 72 % (60 % avant le 22 décembre) | oui, freinage compris | 0,35 s | 2 |
 | SG | 50 % | non | 0,35 s | 2 |
 | DH | 55 % | oui | 0,35 s | 2 |
 
@@ -110,7 +110,7 @@ demande de nouveau que tous les tests unitaires et navigateur passent.
 ## Limites
 
 - Les positions réelles des portes de 2026 ne sont pas publiées : ces tracés restent calculés.
-- Le slalom en course libre (10 m/s et plus) manque encore des portes dans les combinaisons.
+- Corrigé le 22 décembre 2026 : le slalom en course libre passe les 64 portes ([CHANGEMENT_DE_CARRE.md](CHANGEMENT_DE_CARRE.md)).
 - La porte 5 de Wengen, juste après le Hundschopf (dévers de 50 à 78 % et deux vols à 45 km/h), reste la plus
   sensible : de petits changements de tracé suffisent à la faire manquer.
 - Le temps de référence du Super-G (88,5 s) reste 5 s au-dessus du temps réel.

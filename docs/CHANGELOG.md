@@ -1,3 +1,12 @@
+## Changement de carre et aide au pilotage — 22 décembre 2026
+
+- `athlete/dynamics.ts` : en slalom et en géant, un dérapage resté de l'ancien virage est aligné dès que le joueur braque de l'autre côté ; la garde de carre lit l'angle du dérapage.
+- `race-line-driver.ts` : en slalom et en géant, la vitesse prévue compte la pente pendant le freinage ; nouvelles marges.
+- `pilot-assist.ts` : allure plus calme aux niveaux « Débutant » et « Intermédiaire ».
+- `ui.ts` : « Relancer avec l'aide » après une manche perdue sans aide ; la ligne « Aucun temps validé » s'affiche sur une seule ligne.
+- Nouveaux `tests/changement-de-carre.test.ts`, `tests/course-libre.test.ts`, `tests/aide-au-pilotage.test.ts` et `tests/browser/assist-offer.spec.ts`.
+- [Documentation](CHANGEMENT_DE_CARRE.md).
+
 ## Jalon 4 : anatomie dans les quatre disciplines — 22 décembre 2026
 
 - `athlete.ts` : `relieve()` déplace le bassin et tourne les genoux du minimum nécessaire pour que chaque jambe ait une pose possible ; rotation du tronc bornée ; mains devant et écartées hors recherche de vitesse.

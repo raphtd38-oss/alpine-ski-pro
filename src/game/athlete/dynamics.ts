@@ -82,6 +82,17 @@ const PIVOT_FLAT_EDGE=.8, PIVOT_FLAT_STEER=3;
 const PIVOT_BRAKE=.4;
 /** Time constant (s) with which the athlete enters and leaves the pivot. */
 const PIVOT_LAG=.1;
+/** Skid angle (rad) into the old turn from which the athlete, steering the
+ * other way, gives all it has to line the skis up with the travel: the legs
+ * rotate the flat skis, the trunk lets its twist go instead of holding them
+ * across, and the hips keep the two skis parallel (PARALLEL_HOLD times their
+ * usual coupling). Without it the skis stayed flat and across the travel for
+ * up to 1.4 s after a braked turn: the command did nothing. Slalom and giant
+ * slalom only: the speed events keep the edge change their tests were set
+ * with (docs/CHANGEMENT_DE_CARRE.md). */
+const LEFTOVER_ANGLE=.03, PARALLEL_HOLD=6;
+/** Steer from which that reaction is complete. */
+const LEFTOVER_STEER=.3;
 /** Speed (m/s) above which a pivot cannot turn tighter than the carve: the
  * edge's arc R_sc·cos(edge) then needs more grip than the snow platform
  * g·tan(edge + friction) gives, so the turn is grip-bound, not sidecut-bound,
@@ -109,7 +120,7 @@ const PIVOT_MEMORY=.6;
 const PIVOT_FORE=.30;
 /** Anticipation (s) of the skid-angle rate in that fore/aft steering. */
 const PIVOT_DAMPING=.18;
-/** Speed events: slide angle (rad) toward the new edge where the athlete
+/** Slide angle (rad) toward the new edge where the athlete
  * starts to hold it back, and the further angle over which it stays flat. */
 export const CATCH_SLIDE_ANGLE=[.06,.26] as const;
 const airDensity = 1.05;
@@ -236,7 +247,6 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   const oldAir=s.height>0 || (s.normalForceLeft+s.normalForceRight===0), previousVy=m.vy;
   const tuck = input.tuck && !input.brake ? 1 : 0;
   const steer = clamp(input.steer,-1,1);
-  const speedEvent=discipline==="SG" || discipline==="DH";
   const measured=measuredTerrain(c);
   function groundPlane(x:number,z:number,triangle=measured?.triangleId(x,z)) {
     const [gx,gz]=gradient(x,z,c);
@@ -315,6 +325,9 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const loadShare=(m.skis[0].load+20)/(m.skis[0].load+m.skis[1].load+40);
     const headingSlip=angleDiff(s.heading,travel);
     const slipAngle=angleDiff(m.skis[1].yaw+loadShare*angleDiff(m.skis[0].yaw,m.skis[1].yaw),travel);
+    // A skid still pointing into the old turn while the athlete steers the
+    // other way: 0 (none) .. 1.
+    const leftover=grounded && (discipline==="SL" || discipline==="GS") ? clamp(-Math.sign(steer)*slipAngle/LEFTOVER_ANGLE,0,1)*Math.min(1,Math.abs(steer)/LEFTOVER_STEER) : 0;
     // Braking with the steer short of full lock stays the snowplough of
     // before; only braking at full lock pivots the skis.
     const pivotLimit=pivotSpeedLimit(e.radius,profile.maxEdgeRad);
@@ -360,15 +373,15 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // So is a skid still pointing into the old turn at an edge change: the
     // skis line up with the travel before the new edge can be set.
     const skidControl=Math.max(pivot,skidMemory*Math.max(clamp((Math.abs(slipAngle)-.15)/.2,0,1),
-      clamp(-Math.sign(steer)*slipAngle/.08,0,1)*Math.min(1,Math.abs(steer)/.5)));
+      clamp(-Math.sign(steer)*slipAngle/.08,0,1)*Math.min(1,Math.abs(steer)/.5)),leftover);
     // Outside a skid the hip moment still reads the mean heading of the two
     // skis, as before: the carve is unchanged.
-    const steeringMoment=grounded && oldSpeed>2 ? (short+(1-short)*pivot)*120*(1+PIVOT_FLAT_STEER*flatness*pivot)*(skidGoal-(headingSlip+skidMemory*(slipAngle-headingSlip))) : 0;
+    const steeringMoment=grounded && oldSpeed>2 ? (short+(1-short)*pivot)*120*(1+PIVOT_FLAT_STEER*flatness*Math.max(pivot,leftover))*(skidGoal-(headingSlip+Math.max(skidMemory,leftover)*(slipAngle-headingSlip))) : 0;
     // In flight the hip rotators turn the skis back toward the direction of
     // travel; the pelvis takes the reaction, so total angular momentum holds.
     const skiRate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5;
     const flightAlign=-(160*angleDiff(s.heading,travel)+25*skiRate);
-    const yawDemand=clamp(!grounded?flightAlign:200*(goal-skew)-29*rate+steeringMoment,-95,95);
+    const yawDemand=clamp(!grounded?flightAlign:200*(1-leftover)*(goal-skew)-29*rate+steeringMoment,-95,95);
     m.axial.torque+=(yawDemand-m.axial.torque)*(1-Math.exp(-h/.035));
     m.axial.speed-=h*m.axial.torque/5.5;
 
@@ -389,16 +402,16 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       // edge is set as the sideslip toward it dies out.
       let towardEdge=0;
       for(const c of ski.contacts) towardEdge+=(c.vSide??0)*Math.sign(edgeGoal)/ski.contacts.length;
-      // Speed events: the catch depends on the angle of the slide, not on
-      // its speed. At 25 m/s a 1.5 m/s sideslip is a 3.4° carving slip, not
-      // a catch, yet the 0.3-1.5 m/s band kept the new edge flat for up to
-      // 0.8 s after a turn: the player's command did nothing (docs/JOUABILITE_V1.md).
-      // The technical events keep their band, tuned with their transitions.
+      // The catch depends on the angle of the slide, not on its speed. At
+      // 25 m/s a 1.5 m/s sideslip is a 3.4° carving slip, not a catch, yet
+      // the 0.3-1.5 m/s band kept the new edge flat for up to 0.8 s after a
+      // turn: the player's command did nothing (docs/JOUABILITE_V1.md for
+      // the speed events, docs/CHANGEMENT_DE_CARRE.md for SL and GS).
       // Only the outside ski of the new turn reads the angle: the inside
       // ski, lifted in the turn, slides toward its edge without load, and
       // the speed band keeps it as flat there as the drawn inside leg was
       // checked with (hip abduction ≤ 40°, athlete-biomechanics.spec.ts).
-      const angleCatch=speedEvent && side*steer<=0;
+      const angleCatch=side*steer<=0;
       const slide=angleCatch ? towardEdge/Math.max(3,oldSpeed) : towardEdge;
       const [catchStart,catchSpan]=angleCatch ? CATCH_SLIDE_ANGLE : [.3,1.2];
       const catchGuard=1-(1-clamp(1-(slide-catchStart)/catchSpan,0,1))*(1-straightBrake);
@@ -451,7 +464,8 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       // and opposite moments; transferring support changes the resultant turn.
       const wedge=.045*straightBrake;
       const axialShare=(ski.load+40)/(m.skis[0].load+m.skis[1].load+80);
-      let yawMoment=axialShare*m.axial.torque+side*(22*(separation-2*wedge)+5.9*relativeRate);
+      const parallel=1+(PARALLEL_HOLD-1)*leftover;
+      let yawMoment=axialShare*m.axial.torque+side*(22*parallel*(separation-2*wedge)+5.9*Math.sqrt(parallel)*relativeRate);
       for(const [j,u] of STATIONS.entries()) {
         const along=u*.5*e.length*RUNNING_FRACTION;
         const roll=sectionRoll(along,e.length,ski.roll.angle,ski.twist.angle);

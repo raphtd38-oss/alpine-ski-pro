@@ -23,7 +23,7 @@
 
 - Recharger les skis pendant la bascule (300 à 700 N au lieu d'environ 750 N) pour que la trajectoire suive la carre en moins de 0,7 s.
 - Rendre Cortina finissable au clavier sans assistance : vitesse d'entrée des portes, tolérance aux piquets et aux filets.
-- Proposer l'assistance « Intermédiaire » au premier lancement.
+- Fait le 22 décembre 2026 : l'aide « Intermédiaire » est proposée après une manche perdue ([détails](CHANGEMENT_DE_CARRE.md)).
 - Mesurer les images/s sur la machine du propriétaire (24 à 38 images/s, rendu à 72 % dans sa vidéo).
 - Essai par le propriétaire au clavier AZERTY après ces corrections.
 
@@ -40,9 +40,9 @@
 
 ## Géant : changements de carre — suites possibles (19 décembre 2026)
 
-- Faire freiner le pilote de ligne de course avant les passages raides (chute à la porte 15 en course libre).
+- Fait le 22 décembre 2026 : le pilote freine en tenant compte de la pente ([détails](CHANGEMENT_DE_CARRE.md)).
 - Améliorer le virage du ski de GS à basse vitesse (moins de 6 m/s).
-- SL : franchir les combinaisons (portes 26-28 et 42-44).
+- Fait le 22 décembre 2026 : SL, combinaisons franchies en course libre ([détails](CHANGEMENT_DE_CARRE.md)).
 - Essai par un joueur du GS d'Adelboden avec le nouveau tracé.
 
 ## Slalom : vitesse et nervosité — suites possibles (19 décembre 2026)
@@ -81,7 +81,8 @@
 - [x] SL Planai à 7 et 8 m/s, GS en course libre et Wengen : toutes les portes, tests inchangés (21 décembre 2026, [JALON1_PORTES.md](JALON1_PORTES.md)).
 - [x] GS plafonné à 18 m/s : 53/53 portes, manche valide (19 décembre 2026, [GS_TRANSITIONS.md](GS_TRANSITIONS.md)).
 - [x] Super-G de Cortina : joueurs simulés sans assistance, 15 manches propres sur 16 ([JALON1_PORTES.md](JALON1_PORTES.md)).
-- [ ] SL en course libre, à 10 m/s et plus.
+- [x] SL en course libre : 64 portes sur 64 en 57,2 s (22 décembre 2026, [CHANGEMENT_DE_CARRE.md](CHANGEMENT_DE_CARRE.md)).
+- [ ] Géant finissable au clavier sans aide.
 - [ ] Vérifier en CI la suite LiDAR Veneto et `ultimate-realism`, qui ont besoin des actifs téléchargés en CI.
 
 ## Qualification du compétiteur partagé

@@ -1,3 +1,10 @@
+## Changement de carre et aide au pilotage · 22 décembre 2026
+
+En slalom et en géant, les skis ne restent plus à plat et en travers après un virage freiné (jusqu'à 1,4 s sans
+réponse avant, 0,97 s au pire maintenant). Le slalom libre passe les 64 portes en 57,2 s. L'aide « Débutant » ou
+« Intermédiaire » roule moins vite : tous les joueurs simulés finissent le géant et le super-G sans faute. Elle
+est proposée après une manche perdue. [Mesures et limites](CHANGEMENT_DE_CARRE.md)
+
 ## Jalon 4 · anatomie dans les quatre disciplines · 22 décembre 2026
 
 Géant, descente et slalom complets : aucune articulation hors de ses amplitudes, aucun membre dans le corps,
