@@ -1,3 +1,11 @@
+## Coût d'une image · 22 décembre 2026
+
+Le jalon 6 avait augmenté d'environ moitié le calcul des pixels, sans que ce soit mesuré, et le test
+`environment-v4` dépassait son temps sur `main`. Les objets sont maintenant dessinés du plus proche au plus
+lointain et le bruit du terrain est moins filtré : 1 980 → 1 159 ms par image en rendu logiciel, moins que la
+version publiée (1 293 ms), pour la même image. Reste à mesurer sur une vraie carte graphique.
+[Mesures](COUT_IMAGE.md)
+
 ## Changement de carre et aide au pilotage · 22 décembre 2026
 
 En slalom et en géant, les skis ne restent plus à plat et en travers après un virage freiné (jusqu'à 1,4 s sans

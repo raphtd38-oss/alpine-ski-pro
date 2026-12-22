@@ -37,6 +37,8 @@ export class FarRelief {
   constructor(private readonly app: pc.Application, private readonly main: pc.Entity,
     private readonly mainSun: pc.Entity) {
     this.layer = new pc.Layer({ name: FAR_RELIEF_LAYER_NAME });
+    // Mountains from near to far, then the sky where none was drawn.
+    this.layer.opaqueSortMode = pc.SORTMODE_FRONT2BACK;
     const layers = app.scene.layers;
     layers.insert(this.layer, Math.max(0, layers.layerList.indexOf(layers.getLayerById(pc.LAYERID_WORLD)!)));
     // Race camera keeps every default layer except the far relief.
@@ -67,6 +69,11 @@ export class FarRelief {
     app.on("prerender", this.sync);
   }
 
+  /** Moves the sky dome to the far layer, behind every mountain. */
+  addSky(sky: pc.Entity) {
+    sky.render!.layers = [this.layer.id];
+    for (const instance of sky.render!.meshInstances) instance.drawBucket = 255;
+  }
   /** Only the measured Cortina world has far relief; other courses keep one camera. */
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
