@@ -1,4 +1,5 @@
-import { clamp, type Controls } from "./types";
+import { clamp, type Controls, type Discipline } from "./types";
+import { PIVOT_STEER } from "./athlete/dynamics";
 
 /** Speed-dependent steering sensitivity at the human-input boundary.
  *
@@ -17,6 +18,16 @@ export const SHAPING_SLOW_MS = 8, SHAPING_FAST_MS = 20;
 export const TAP_START = [.72, .48] as const;
 /** Seconds from the start fraction to full lock while a key is held. */
 export const BUILD_SECONDS = .1;
+/** Giant slalom, brake and arrow key together. A key is worth full lock, and
+ * braking at full lock pivots the skis across the travel at about 100°/s: a
+ * short press already overshot the gate, which no player could take back in
+ * time. The press is first an ordinary braked turn, just short of the pivot;
+ * holding both keys this long (s) asks for the pivot, which then builds up.
+ * The other disciplines keep the immediate pivot: it changes nothing for
+ * their players in slalom and super-G, and it helps them in downhill
+ * (docs/CHANGEMENT_DE_CARRE.md). */
+export const PIVOT_HOLD_SECONDS = .4;
+const PIVOT_BUILD_SECONDS = .15, BRAKED_TURN = PIVOT_STEER[0] - .02;
 
 const highSpeed = (speed: number) =>
   clamp(((Number.isFinite(speed) ? speed : 0) - SHAPING_SLOW_MS) / (SHAPING_FAST_MS - SHAPING_SLOW_MS), 0, 1);
@@ -35,13 +46,18 @@ export function analogSteer(axis: number, speed: number): number {
 export class SteerShaper {
   private sign = 0;
   private held = 0;
-  reset() { this.sign = 0; this.held = 0; }
-  apply(c: Controls, analog: boolean, speed: number, dt: number): Controls {
+  private braked = 0;
+  reset() { this.sign = 0; this.held = 0; this.braked = 0; }
+  apply(c: Controls, analog: boolean, speed: number, dt: number, discipline?: Discipline): Controls {
     const raw = clamp(Number.isFinite(c.steer) ? c.steer : 0, -1, 1);
     if (analog) { this.reset(); return { ...c, steer: analogSteer(raw, speed) }; }
-    const sign = Math.sign(raw);
+    const sign = Math.sign(raw), step = Math.max(0, Number.isFinite(dt) ? dt : 0);
+    this.braked = c.brake && sign && sign === this.sign ? this.braked + step : 0;
     if (sign !== this.sign) { this.sign = sign; this.held = 0; }
-    else if (sign) this.held += Math.max(0, Number.isFinite(dt) ? dt : 0);
-    return { ...c, steer: digitalSteer(sign, this.held, speed) * Math.abs(raw) };
+    else if (sign) this.held += step;
+    const steer = digitalSteer(sign, this.held, speed) * Math.abs(raw);
+    if (discipline !== "GS" || !c.brake) return { ...c, steer };
+    const most = BRAKED_TURN + (1 - BRAKED_TURN) * clamp((this.braked - PIVOT_HOLD_SECONDS) / PIVOT_BUILD_SECONDS, 0, 1);
+    return { ...c, steer: clamp(steer, -most, most) };
   }
 }

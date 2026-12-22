@@ -7,6 +7,10 @@ export const ENVIRONMENT_PROFILES = {
   high:   { snowSize: 512, skyWidth: 1536, anisotropy: 8, shadowDistance: 180, treeDetail: 4, forestReach: 720 },
   ultra:  { snowSize: 1024, skyWidth: 2048, anisotropy: 12, shadowDistance: 240, treeDetail: 5, forestReach: 850 },
 } as const satisfies Record<Quality, Record<string, number>>;
+/** Anisotropy of the two procedural maps of the terrain shader. A rock pixel
+ * reads them up to 27 times, so each extra sample costs 27 fetches, and their
+ * soft noise gains nothing visible from it (docs/COUT_IMAGE.md). */
+export const TERRAIN_MAP_ANISOTROPY = { low: 1, medium: 1, high: 2, ultra: 4 } as const satisfies Record<Quality, number>;
 
 export type WinterSurface = "groomed" | "powder" | "ice" | "rock";
 /** Majority face classification; never edits the DEM, gates or friction.

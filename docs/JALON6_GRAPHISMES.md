@@ -58,6 +58,9 @@ processeur ; il ne dépend pas de la carte graphique.
 À 60 images/s, une image dispose de 16,7 ms. L'ancien rendu dépassait donc ce budget sur le processeur
 seul, avant même la physique et la carte graphique (mesuré sur la machine de travail, 4 cœurs).
 
+Ce tableau ne dit rien du calcul des pixels, que ce jalon avait augmenté d'environ moitié. Corrigé ensuite :
+[COUT_IMAGE.md](COUT_IMAGE.md).
+
 ## Tests
 
 - `tests/terrain-shading.test.ts` : codage des sommets, textures sans couture, mêmes réglages en GLSL et
