@@ -340,14 +340,32 @@ em.behind { color: var(--bad); }
 .result-stats strong { display: block; font: 700 21px/1 var(--display); }
 .result-stats small { display: block; margin-top: 5px; font-size: 10px; letter-spacing: 0.16em; color: var(--muted); }
 .result-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.watch-best, .result-sectors { margin-top: 12px; }
+.result-sectors summary { padding: 10px 12px; cursor: pointer; background: var(--ink-2); font-weight: 600; }
+.result-sectors p { margin: 8px 0; }
+.result-sectors button {
+  display: grid; width: 100%; gap: 6px; grid-template-columns: 1fr auto 58px 14px;
+  padding: 10px 8px; border-bottom: 1px solid var(--line); background: var(--ink);
+  text-align: right; font: 600 16px/1.2 var(--display); font-variant-numeric: tabular-nums;
+}
+.result-sectors button:hover, .result-sectors button:focus-visible { background: #1a2a38; }
+.result-sectors button span:first-child { text-align: left; }
+.result-sectors button span:last-child { color: var(--accent); }
+.result-sectors em { font-style: normal; }
 
 /* ---------- Replay ---------- */
 #replay-controls {
   position: absolute; z-index: 8; left: 50%; bottom: 26px; width: min(720px, 92vw); transform: translateX(-50%);
   padding: 10px 14px 12px; color: var(--ice); background: var(--ink-a); border-top: 3px solid var(--ice); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
 }
-#hud.in-replay .race-bottom { bottom: 120px; }
-.replay-title { display: flex; align-items: center; gap: 8px; font: 700 12px/1 var(--display); letter-spacing: 0.18em; margin-bottom: 10px; }
+#hud.in-replay .race-bottom { bottom: 135px; }
+.replay-heading { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.replay-title { display: flex; align-items: center; gap: 8px; font: 700 12px/1 var(--display); letter-spacing: 0.18em; }
+#replay-sector, #replay-exit { font: 600 14px/1.2 Barlow, sans-serif; min-height: 34px; padding: 5px 9px; }
+#replay-sector { margin-left: auto; }
+#replay-exit { color: var(--ink); background: var(--ice); }
+#replay-sector[hidden] + #replay-exit { margin-left: auto; }
+#replay-exit:hover { background: var(--gold); }
 .replay-title i { width: 9px; height: 9px; background: var(--ice); clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .replay-toolbar { display: flex; gap: 13px; align-items: center; font-size: 12px; }
 .replay-toolbar #replay-timecode { font: 700 15px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -472,6 +490,8 @@ em.behind { color: var(--bad); }
   .pause-keys { display: none; }
 }
 @media (max-width: 700px) {
+  .replay-title { display: none; }
+  #replay-sector { margin-left: 0; min-width: 0; flex: 1; }
   .replay-toolbar { flex-wrap: wrap; gap: 9px; }
   #replay-seek { min-width: 50%; }
 }

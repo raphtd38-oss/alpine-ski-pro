@@ -180,6 +180,8 @@ export interface Frame extends Partial<SkiContactTelemetry> {
 }
 export type RacePhase = "ready" | "countdown" | "racing" | "finished";
 export interface Result {
+  /** Absent on times saved before workshop settings were recorded. */
+  configuration?: import("./records").RunConfiguration;
   time: number;
   valid: boolean;
   retirement?: CrashCause;
