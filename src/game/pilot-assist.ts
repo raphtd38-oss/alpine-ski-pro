@@ -57,6 +57,12 @@ export function gatePredictionRisk(gate:Gate|undefined,s:Pick<SkierState,"x"|"z"
 /** Recalculate path advice at 20 Hz; interpolate steering at 120 Hz.
  * This bounds CPU use without changing the existing physics timestep.
  * The player can still miss a gate, crash or deliberately leave the line. */
+/** Share of the reference racer's speed margin the assistance plans with
+ * (beginner and intermediate). A player answers 0.2 to 0.3 s late: at the
+ * racer's own pace the help carried them into the gates too fast, and with
+ * the beginner level 2 simulated players in 12 finished the Super-G, against
+ * 11 with no help at all (docs/CHANGEMENT_DE_CARRE.md). */
+const ASSIST_CALM:Record<Course["id"],number>={SL:.5,GS:.65,SG:.65,DH:1};
 export class PilotAssist {
   private remaining=0;
   private gate=-1;
@@ -71,7 +77,8 @@ export class PilotAssist {
     this.remaining-=dt;
     if(!this.advice || this.remaining<=1e-8 || this.gate!==nextGate || this.course!==course) {
       this.remaining=.05;this.gate=nextGate;this.course=course;
-      const recommended=raceLineControls(s,course,nextGate);
+      const calm=level==="expert" ? 1 : ASSIST_CALM[course.id];
+      const recommended=raceLineControls(s,course,nextGate,calm);
       const speed=Math.hypot(s.vx,s.vz);
       const net=courseNet(s.x+s.vx*.6,s.z+s.vz*.6,course);
       const gateRisk=gatePredictionRisk(course.gates[nextGate],s);
@@ -79,7 +86,7 @@ export class PilotAssist {
       const balanceRisk=clamp((.7-finite(s.balance,1))/.55,0,1);
       const boundaryRisk=clamp((net.edge+4)/4,0,1);
       const risk=Math.max(gateRisk,edgeRisk,balanceRisk,boundaryRisk);
-      const cap=course.gates[0]?.heading!==undefined ? plannedSpeed(course,s)*Math.sqrt(clamp(finite(grip,1),.55,1)) : Infinity;
+      const cap=course.gates[0]?.heading!==undefined ? plannedSpeed(course,s,calm)*Math.sqrt(clamp(finite(grip,1),.55,1)) : Infinity;
       const overspeed=speed>cap+1.5;
       const brake=recommended.brake || (overspeed && Math.abs(recommended.steer)<.8);
       this.advice={steer:finite(recommended.steer),brake,tuck:recommended.tuck&&!overspeed,risk,airborne:false,overspeed};

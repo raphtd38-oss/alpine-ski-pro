@@ -1,3 +1,18 @@
+## Jalon 7 · Ambiance course — suites possibles (22 décembre 2026)
+
+- [x] Cabane et portillon de départ, arrivée, tribunes, écran géant, personnel, caméras, gestuelle du skieur.
+- [ ] Mesurer les images/s à l'arrivée en 1080p sur la machine du propriétaire.
+- Un deuxième modèle de personne (femme) pour varier le public et le personnel.
+- Son du public et annonces du speaker qui suivent le résultat.
+- Cérémonie : passage au coin du leader après un meilleur temps.
+
+## Jalon 6 · Graphismes — suites possibles (21 décembre 2026)
+
+- [ ] Mesurer les images/s en 1080p sur la machine du propriétaire, en WebGPU et en WebGL2.
+- [ ] Voir l'image WebGPU sur une vraie carte graphique (le shader compile, l'image n'a pas été vue).
+- Relief régional plus fin que 50 m pour les sommets.
+- Traces plus creusées en slalom et en géant à mesure que les coureurs passent.
+
 ## Direction à la souris — suites possibles (21 décembre 2026)
 
 - Essai du propriétaire à la souris sur Cortina ; régler la zone morte et la largeur de braquage.
@@ -8,7 +23,7 @@
 
 - Recharger les skis pendant la bascule (300 à 700 N au lieu d'environ 750 N) pour que la trajectoire suive la carre en moins de 0,7 s.
 - Rendre Cortina finissable au clavier sans assistance : vitesse d'entrée des portes, tolérance aux piquets et aux filets.
-- Proposer l'assistance « Intermédiaire » au premier lancement.
+- Fait le 22 décembre 2026 : l'aide « Intermédiaire » est proposée après une manche perdue ([détails](CHANGEMENT_DE_CARRE.md)).
 - Mesurer les images/s sur la machine du propriétaire (24 à 38 images/s, rendu à 72 % dans sa vidéo).
 - Essai par le propriétaire au clavier AZERTY après ces corrections.
 
@@ -19,15 +34,15 @@
 
 ## Posture de slalomeur — suites possibles (19 décembre 2026)
 
-- Audit anatomique d'une descente SL complète : 382 dépassements sur main, 400 avec la nouvelle posture (jambes, rotations du tronc et de la hanche).
+- Fait le 22 décembre 2026 : audit anatomique complet des descentes SL, GS et DH, zéro défaut ([détails](JALON4_BIOMECANIQUE.md)).
 - Orienter les bâtons vers l'arrière dans les virages très inclinés.
 - Essai par un joueur du SL avec la nouvelle posture.
 
 ## Géant : changements de carre — suites possibles (19 décembre 2026)
 
-- Faire freiner le pilote de ligne de course avant les passages raides (chute à la porte 15 en course libre).
+- Fait le 22 décembre 2026 : le pilote freine en tenant compte de la pente ([détails](CHANGEMENT_DE_CARRE.md)).
 - Améliorer le virage du ski de GS à basse vitesse (moins de 6 m/s).
-- SL : franchir les combinaisons (portes 26-28 et 42-44).
+- Fait le 22 décembre 2026 : SL, combinaisons franchies en course libre ([détails](CHANGEMENT_DE_CARRE.md)).
 - Essai par un joueur du GS d'Adelboden avec le nouveau tracé.
 
 ## Slalom : vitesse et nervosité — suites possibles (19 décembre 2026)
@@ -63,8 +78,11 @@
 - [x] Caméra de poursuite SG recadrée pour le rig HM08.
 - [x] Contact ski-neige : plateforme orientée, accrochage de carre, flexion et lacet semi-implicites.
 - [x] Super-G : ligne de course, 5 profils à boutons, neige et collision sur la descente complète.
-- [ ] SL Planai (10 manches) et GS (3 manches) : appui actif de la jambe intérieure, équilibre en inclinaison et angulation. Ce travail revient aux jalons 3 et 4. Les tests restent inchangés.
-- [x] GS plafonné à 18 m/s : 53/53 portes, manche valide (19 décembre 2026, [GS_TRANSITIONS.md](GS_TRANSITIONS.md)). Restent : GS en course libre, SL à 7 et 8 m/s, saut de Wengen.
+- [x] SL Planai à 7 et 8 m/s, GS en course libre et Wengen : toutes les portes, tests inchangés (21 décembre 2026, [JALON1_PORTES.md](JALON1_PORTES.md)).
+- [x] GS plafonné à 18 m/s : 53/53 portes, manche valide (19 décembre 2026, [GS_TRANSITIONS.md](GS_TRANSITIONS.md)).
+- [x] Super-G de Cortina : joueurs simulés sans assistance, 15 manches propres sur 16 ([JALON1_PORTES.md](JALON1_PORTES.md)).
+- [x] SL en course libre : 64 portes sur 64 en 57,2 s (22 décembre 2026, [CHANGEMENT_DE_CARRE.md](CHANGEMENT_DE_CARRE.md)).
+- [ ] Géant finissable au clavier sans aide.
 - [ ] Vérifier en CI la suite LiDAR Veneto et `ultimate-realism`, qui ont besoin des actifs téléchargés en CI.
 
 ## Qualification du compétiteur partagé

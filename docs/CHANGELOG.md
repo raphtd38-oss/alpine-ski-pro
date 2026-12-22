@@ -1,3 +1,49 @@
+## Changement de carre et aide au pilotage — 22 décembre 2026
+
+- `athlete/dynamics.ts` : en slalom et en géant, un dérapage resté de l'ancien virage est aligné dès que le joueur braque de l'autre côté ; la garde de carre lit l'angle du dérapage.
+- `race-line-driver.ts` : en slalom et en géant, la vitesse prévue compte la pente pendant le freinage ; nouvelles marges.
+- `pilot-assist.ts` : allure plus calme aux niveaux « Débutant » et « Intermédiaire ».
+- `ui.ts` : « Relancer avec l'aide » après une manche perdue sans aide ; la ligne « Aucun temps validé » s'affiche sur une seule ligne.
+- Nouveaux `tests/changement-de-carre.test.ts`, `tests/course-libre.test.ts`, `tests/aide-au-pilotage.test.ts` et `tests/browser/assist-offer.spec.ts`.
+- [Documentation](CHANGEMENT_DE_CARRE.md).
+
+## Jalon 4 : anatomie dans les quatre disciplines — 22 décembre 2026
+
+- `athlete.ts` : `relieve()` déplace le bassin et tourne les genoux du minimum nécessaire pour que chaque jambe ait une pose possible ; rotation du tronc bornée ; mains devant et écartées hors recherche de vitesse.
+- `athlete-audit.ts` : distance signée entre un membre et un ski.
+- Nouveau `tests/browser/athlete-disciplines.spec.ts` : descentes complètes de GS, SL et DH sans aucun défaut anatomique.
+- [Documentation](JALON4_BIOMECANIQUE.md).
+
+## Jalon 7 : ambiance de course — 22 décembre 2026
+
+- `finish-compound.ts` et `finish-arena.ts` : aire d'arrivée calculée sur le terrain mesuré (portique, tribunes, écran géant en direct, tentes, barrière au-delà des distances d'arrêt). Remplace l'ancienne arène en cubes et le public en capsules.
+- `people-atlas.ts` : environ 1 000 spectateurs tirés du modèle du personnel, un seul atlas calculé au chargement.
+- `start-house.ts` : cabane de départ imprimée, meublée et éclairée, barrières, drapeaux du pays hôte et public dehors. Dossard 41 en bleu, vêtements du personnel mats.
+- `athlete/finish-gesture.ts` : le coureur arrêté réagit à son résultat (quatre humeurs) en regardant l'écran géant.
+- `engine.ts` : plans TV d'arrivée devant la tribune, puis de face ; le bandeau du départ nomme le bon site et la bonne discipline.
+- Résultats affichés 2,8 s après l'arrêt au lieu de 1,8 s.
+- Nouveaux `tests/finish-compound.test.ts`, `tests/finish-gesture.test.ts` et `tests/browser/finish-moods.spec.ts`.
+- [Documentation](JALON7_AMBIANCE.md).
+
+## Jalon 6 : graphismes — 21 décembre 2026
+
+- `terrain-shading.ts` : shader de terrain au pixel (dolomie litée, neige sur les vires, forêt lointaine, neige soufflée), en GLSL et en WGSL. Remplace la couleur de roche par sommet.
+- `conifer-cards.ts` : arbres repeints, plus étroits, avec de vraies branches en volume près de la piste.
+- `race-tracks.ts` : traces des coureurs précédents le long de la ligne de course.
+- `cortina-environment-light.ts` : les ombres reçoivent la lumière renvoyée par la neige et les nuages ; exposition de jour 0,84.
+- `prop-batches.ts` : objets fixes regroupés. Au départ de Cortina, 962 appels de dessin au lieu de 2 354 et 9,9 ms de processeur par image au lieu de 19,7.
+- Nouveaux `tests/terrain-shading.test.ts`, `tests/browser/terrain-shader.spec.ts` et `scripts/measure-render-cost.cjs`.
+- [Documentation](JALON6_GRAPHISMES.md).
+
+## Jalon 1 : portes franchissables à vitesse de course — 21 décembre 2026
+
+- `course-setter.ts` : charge de virage diminuée du dévers et de la raideur (`pitchLoad`), virage limité en vol et à la réception (`landingSwingM`, `landings()`), intervalle minimal (`minStepM`), ligne naturelle sur les murs en dévers (`wallShiftM`).
+- `measured-gate-sets.ts` : Super-G à 1,2 g, géant et slalom à 1,4 g, descente à 1,3 g ; portes verticales du slalom de 5,3 à 5,9 m. Tables FIS de `docs/traces/` régénérées, 0 écart.
+- `race-line-driver.ts` : la vitesse prévue compte la pente latérale, la raideur et les bosses (SL, GS, DH) ; réglages par discipline ; skis à plat en l'air.
+- Nouveaux `tests/simulated-player.ts` et `tests/joueurs-simules.test.ts` : joueurs imparfaits au clavier et à la souris sur Cortina.
+- `ci.yml` : suppression des étapes qui autorisaient une publication avec des échecs connus.
+- [Documentation](JALON1_PORTES.md).
+
 ## Direction à la souris — 21 décembre 2026
 
 - `input.ts` : réglage `steering` (« keys » par défaut, « mouse »). Avec la souris, l'écart du pointeur au milieu de l'écran donne une direction proportionnelle (`steeringFromMouse` : zone morte 4 %, braquage maximal à 60 % de la demi-largeur), mise en forme comme un stick. Une touche tenue l'emporte.

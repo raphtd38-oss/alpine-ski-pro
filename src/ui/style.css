@@ -256,6 +256,7 @@ meter { width: 100%; height: 6px; }
 .leaderboard strong { font: 700 22px/1 var(--display); font-variant-numeric: tabular-nums; }
 .leaderboard em { font: 600 14px/1 var(--display); font-style: normal; text-align: right; color: var(--bad); }
 .leaderboard.compact > div { grid-template-columns: 34px 1fr auto; padding: 8px 12px; }
+.leaderboard > .empty-state { display: block; }
 .leaderboard.compact strong { font-size: 19px; }
 .empty-state { padding: 18px; color: #cbd9e3; background: var(--ink); line-height: 1.6; }
 .empty-state small { color: var(--muted); }
@@ -306,6 +307,9 @@ a.menu-item { font-size: 15px; color: var(--muted); }
 .panel-results .splits .split-finish, .panel-results .splits .empty-state { grid-column: 1 / -1; }
 #app:has(.modal-results) #hud { visibility: hidden; }
 .modal-results { background: rgba(3, 9, 15, 0.72); }
+.result-help { display: flex; align-items: center; gap: 20px; margin: 14px 0; padding: 14px 18px; border-left: 4px solid var(--accent); background: var(--ink); }
+.result-help p { flex: 1; margin: 0; font-size: 15px; line-height: 1.45; }
+.result-help button { flex: none; }
 .result-hero { display: flex; align-items: stretch; background: var(--ink); border-left: 4px solid var(--accent); }
 .result-hero.record { border-left-color: var(--gold); }
 .result-hero.invalid { border-left-color: var(--bad); }

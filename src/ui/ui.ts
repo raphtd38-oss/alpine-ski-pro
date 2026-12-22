@@ -330,7 +330,8 @@ export class UI {
       this.close();
       if (!this.hud.hidden) this.resume();
     });
-    this.modal.querySelector<HTMLButtonElement>(".panel button:not(.close)")?.focus({ preventScroll: true });
+    // Enter after a fall must start another run, not switch the assistance on.
+    this.modal.querySelector<HTMLButtonElement>(".panel button:not(.close):not(#restart-help)")?.focus({ preventScroll: true });
   }
   open(view: string) {
     this.el.querySelectorAll<HTMLElement>("header [data-nav]").forEach((b) =>
@@ -452,6 +453,8 @@ export class UI {
   results(r: Result, best: boolean, training: boolean, assist: AssistLevel = "simulation") {
     const course = COURSES[r.course];
     const ranked = r.valid && !training && assist === "simulation";
+    // A run lost without assistance: offer the level that gets it finished.
+    const offerHelp = !r.valid && assist === "simulation";
     const records = (this.progress.data.records[r.course] ?? []).filter((x) => x.valid);
     const mine = records.findIndex((x) => x.date === r.date && x.time === r.time);
     const others = records.filter((_, i) => i !== mine);
@@ -488,11 +491,16 @@ export class UI {
       .join("");
     this.panel(
       r.valid ? "Arrivée" : "Course terminée",
-      `<div class="result-hero ${r.valid ? "" : "invalid"} ${best && ranked ? "record" : ""}"><div class="result-rank"><small>${ranked ? "RANG PERSO" : "STATUT"}</small><strong>${status}</strong></div><div class="result-main"><div class="result-badge">${badge}</div><div class="result-time">${formatTime(r.time)}</div>${gap === undefined ? "" : `<div class="result-gap ${gap <= 0 ? "ahead" : "behind"}">${signed(gap)} <small>vs meilleur temps précédent</small></div>`}</div></div><div class="result-grid"><div><h3 class="section-title">Temps intermédiaires</h3><div class="splits">${splitRows || '<div class="empty-state">Aucun intermédiaire franchi.</div>'}<div class="split-finish"><span>ARRIVÉE</span><b>${formatTime(r.time)}</b><em class="${gap === undefined ? "" : gap <= 0 ? "ahead" : "behind"}">${gap === undefined ? "" : signed(gap)}</em></div></div></div><div><h3 class="section-title">Vos meilleurs temps · ${r.course}</h3><div class="leaderboard compact">${board || '<div class="empty-state">Aucun temps validé pour l’instant.</div>'}</div><div class="result-stats"><div><strong>${r.passed ?? course.gates.length - r.missed} / ${course.gates.length}</strong><small>PORTES VALIDÉES</small></div><div><strong>${esc(EQUIPMENT[r.equipment].name)}</strong><small>ÉQUIPEMENT</small></div></div></div></div><p class="footnote">${training ? "Les entraînements ne modifient pas les records." : assist !== "simulation" ? `Assistance ${assistLabel(assist)} · chrono indicatif, hors records simulation.` : r.valid ? (this.progress.available ? "Résultat et progression enregistrés sur ce navigateur." : "Stockage indisponible : résultat conservé uniquement pour cette session.") : "Le temps est affiché à titre indicatif et ne compte pas au classement."}</p><div class="result-actions"><button id="again" class="primary">UNE AUTRE DESCENTE ${arrowIcon}</button><button id="restart-quick" class="secondary">Sans cinématique</button><button id="replay" class="secondary">Voir le replay</button><button id="home" class="text-button">Menu</button></div>`,
+      `<div class="result-hero ${r.valid ? "" : "invalid"} ${best && ranked ? "record" : ""}"><div class="result-rank"><small>${ranked ? "RANG PERSO" : "STATUT"}</small><strong>${status}</strong></div><div class="result-main"><div class="result-badge">${badge}</div><div class="result-time">${formatTime(r.time)}</div>${gap === undefined ? "" : `<div class="result-gap ${gap <= 0 ? "ahead" : "behind"}">${signed(gap)} <small>vs meilleur temps précédent</small></div>`}</div></div><div class="result-grid"><div><h3 class="section-title">Temps intermédiaires</h3><div class="splits">${splitRows || '<div class="empty-state">Aucun intermédiaire franchi.</div>'}<div class="split-finish"><span>ARRIVÉE</span><b>${formatTime(r.time)}</b><em class="${gap === undefined ? "" : gap <= 0 ? "ahead" : "behind"}">${gap === undefined ? "" : signed(gap)}</em></div></div></div><div><h3 class="section-title">Vos meilleurs temps · ${r.course}</h3><div class="leaderboard compact">${board || '<div class="empty-state">Aucun temps validé pour l’instant.</div>'}</div><div class="result-stats"><div><strong>${r.passed ?? course.gates.length - r.missed} / ${course.gates.length}</strong><small>PORTES VALIDÉES</small></div><div><strong>${esc(EQUIPMENT[r.equipment].name)}</strong><small>ÉQUIPEMENT</small></div></div></div></div><p class="footnote">${training ? "Les entraînements ne modifient pas les records." : assist !== "simulation" ? `Assistance ${assistLabel(assist)} · chrono indicatif, hors records simulation.` : r.valid ? (this.progress.available ? "Résultat et progression enregistrés sur ce navigateur." : "Stockage indisponible : résultat conservé uniquement pour cette session.") : "Le temps est affiché à titre indicatif et ne compte pas au classement."}</p>${offerHelp ? '<div class="result-help"><p><b>Envie d’aller au bout ?</b> Avec l’aide « Intermédiaire », le jeu corrige la trajectoire et freine avant les virages serrés. Vous gardez la main ; le temps ne compte pas pour les records.</p><button id="restart-help" class="secondary">Relancer avec l’aide</button></div>' : ""}<div class="result-actions"><button id="again" class="primary">UNE AUTRE DESCENTE ${arrowIcon}</button><button id="restart-quick" class="secondary">Sans cinématique</button><button id="replay" class="secondary">Voir le replay</button><button id="home" class="text-button">Menu</button></div>`,
       "results",
     );
     this.modal.querySelector("#again")!.addEventListener("click", () => this.restart());
     this.modal.querySelector("#restart-quick")!.addEventListener("click", () => this.restartQuick());
+    this.modal.querySelector("#restart-help")?.addEventListener("click", () => {
+      this.settings.assist = "intermediate";
+      this.settingsChanged();
+      this.restartQuick();
+    });
     this.modal.querySelector("#replay")!.addEventListener("click", () => {
       this.close();
       this.replay();

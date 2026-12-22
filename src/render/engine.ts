@@ -7,7 +7,8 @@ import { World, configureWeather } from "./world";
 import { installFarRelief, type FarRelief } from "./far-relief";
 import { AlpineAssets } from "./alpine-assets";
 import { SnowEffects } from "./effects";
-import { terrainHeight, courseCenterX, courseNetX } from "../game/course";
+import { terrainHeight, courseCenterX, courseNetX, courseSite } from "../game/course";
+import { finishCompound, RUNOUT_HALF_M } from "../game/finish-compound";
 import { activeVenetoTerrain } from "../game/veneto-terrain";
 import type {
   Course,
@@ -60,6 +61,7 @@ export class Renderer {
   private lastBroadcastShotId = -1;
   private lastTVStartShotId = -1;
   private finishShot = -1;
+  private startTVEvent!: HTMLElement;
   private readonly startTVOverlay: HTMLDivElement;
   private readonly startTVSubject = document.createElement("strong");
   private readonly startTVClock = document.createElement("span");
@@ -118,7 +120,7 @@ export class Renderer {
     this.startTVOverlay.setAttribute("aria-hidden", "true");
     const eventLabel = document.createElement("span");
     eventLabel.className = "tv-event";
-    eventLabel.textContent = "Direct · Cortina Super-G";
+    this.startTVEvent = eventLabel;
     this.startTVClock.className = "tv-clock";
     this.startTVOverlay.append(eventLabel, this.startTVSubject, this.startTVClock);
     document.body.appendChild(this.startTVOverlay);
@@ -195,6 +197,8 @@ export class Renderer {
     this.app.scene.envAtlas = quality === "low" ? null : this.environmentAtlas;
     this.weather = weather;
     this.course = c;
+    const place = { cortina: "Cortina", planai: "Schladming", adelboden: "Adelboden", wengen: "Wengen" }[courseSite(c) ?? "cortina"];
+    this.startTVEvent.textContent = `Direct · ${place} ${{ SG: "Super-G", GS: "Géant", SL: "Slalom", DH: "Descente" }[c.id]}`;
     const baseRatio = {
       low: 0.65,
       medium: 1,
@@ -222,8 +226,9 @@ export class Renderer {
       ? (measured ? (day ? 1.32 : 1.55) : (day ? 1.54 : 1.70)) : 0.8;
     if(measured) {
       this.app.scene.ambientLight=color(day ? "#8298ae" : "#65798f");
-      this.app.scene.skyboxIntensity=.85;
-      this.app.scene.exposure=weather==="clear"?.92:1.02;
+      this.app.scene.skyboxIntensity=day?.74:.85;
+      // Sunlit snow must stay below white, or the relief of the piste disappears.
+      this.app.scene.exposure=weather==="clear"?(day?.84:.92):1.02;
     }
     this.sun.light!.color = color(weather === "clear"
       ? (day ? "#fff3db" : "#ffd5ad") : "#dce4f5");
@@ -269,6 +274,7 @@ export class Renderer {
     dt = Math.min(0.1, dt);
     this.athlete.update(f, this.course, dt);
     this.world.updateCortinaLights(f.z);
+    this.world.updateProps(this.camera.getPosition());
     this.physics?.sync(f, this.course);
     if (hasStartHouse(this.course.id)) {
       this.world.updateStartWands(f.startGateAngle ?? 0, dt);
@@ -480,12 +486,20 @@ export class Renderer {
       const shot=remaining>3?0:remaining> -7?1:speed>5?2:3;
       broadcastCut ||= shot!==this.finishShot;
       this.finishShot=shot;
-      const side= f.x<0?-1:1;
-      const offset=shot===0?13:shot===1?10:shot===2?7:3.4;
-      const longitudinal=shot===0?14:shot===1?0:shot===2?-6:4;
-      eye=new pc.Vec3(f.x+side*offset, y+(shot===0?4:shot===3?2.2:3), f.z+longitudinal);
-      look=new pc.Vec3(f.x,y+(shot===3?1.25:.85),f.z);
-      broadcastFov=shot===0?53:shot===1?43:shot===2?49:38;
+      // The lens stands across from the grandstand, inside the padded fence,
+      // so the crowd is behind the racer; the last shot faces him as he
+      // reads the giant screen.
+      const {line,standSide}=finishCompound(this.course);
+      if(shot===3){
+        const facing=f.heading+(f.finishLookYaw??0)*Math.PI/180*.7;
+        eye=new pc.Vec3(f.x+Math.sin(facing)*4.9,y+1.9,f.z+Math.cos(facing)*4.9);
+      } else {
+        const reach=RUNOUT_HALF_M-3;
+        const lateral=line.x+Math.max(-reach,Math.min(reach,f.x-line.x-standSide*(shot===0?13:shot===1?10:6)));
+        eye=new pc.Vec3(lateral,y+(shot===0?4:2.4),f.z+(shot===0?14:shot===1?2.5:11));
+      }
+      look=new pc.Vec3(f.x,y+(shot===3?1.12:.85),f.z);
+      broadcastFov=shot===0?53:shot===1?43:shot===2?40:39;
     } else this.finishShot=-1;
     eye.y = Math.max(eye.y, terrainHeight(eye.x, eye.z, this.course) + 0.7);
     // Smooth both camera position and focal target. A moving target without

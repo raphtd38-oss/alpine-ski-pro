@@ -49,6 +49,10 @@ export interface SetterSpec {
   /** FIS distance between turning poles of successive gates, measured on
    * the snow (3D). */
   poleGapM: [number, number];
+  /** Shortest interval between two open gates along the line, metres (none
+   * by default). At the start the racer is slow: a rhythm in seconds alone
+   * asks for less than the FIS distance there. */
+  minStepM?: number;
   /** FIS distance for a delayed gate (turning pole to turning pole). */
   delayGapM?: [number, number];
   /** FIS gap between the gates of a hairpin or vertical combination. */
@@ -69,11 +73,21 @@ export interface SetterSpec {
    * from aMaxG before the turn radius is set. 0 (default) ignores the side
    * slope, as the speed-event sets are tuned. */
   deversLoad?: number;
+  /** Also counts the pitch: on a steep slope the skis press the snow, and so
+   * hold, by the cosine of the slope only. */
+  pitchLoad?: boolean;
   /** Shortest carved radius of the discipline's FIS skis (sidecut radius,
    * ICR/FIS equipment rules, times cos 65° of edge angle), metres. */
   minRadiusM: number;
+  /** How far the setter line moves downhill on a wall, a side slope above
+   * 40 to 60 % (m, none by default): skis cannot traverse it, the gates
+   * follow the line the slope gives. */
+  wallShiftM?: number;
   /** Combinations and straight gates, at a fraction of the gate list. */
   combos: ComboPlan[];
+  /** Largest swing of a gate where the racer flies or lands from a jump,
+   * metres (no limit by default). */
+  landingSwingM?: number;
   netClearanceM: number;
   /** Share of the free half-width used by slow traverses of the setter line. */
   traverseShare: number;
@@ -126,8 +140,12 @@ interface Sample {
  * racing speed. On a side slope the turn towards the uphill side also has to
  * hold the slope's pull downhill (g times the side grade), so the load left
  * for the turn is smaller there. */
-function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers">) {
+function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers" | "grade">) {
   const v = clamp(p.v, .8 * S.turnSpeedMS, S.turnSpeedMS);
+  if (S.pitchLoad) {
+    const press = 1 / Math.hypot(1, p.grade, p.devers);
+    return Math.max(S.minRadiusM, v * v / (Math.max(.3, (S.aMaxG - (S.deversLoad ?? 0) * Math.abs(p.devers)) * press) * G));
+  }
   const side = (S.deversLoad ?? 0) * Math.abs(p.devers) / Math.sqrt(1 + p.devers * p.devers);
   return Math.max(S.minRadiusM, v * v / (Math.max(.5, S.aMaxG - side) * G));
 }
@@ -217,6 +235,33 @@ function gateTypes(S: SetterSpec, sAt: (i: number) => number, at: (s: number) =>
   return { kinds, combos };
 }
 
+/** Shortest flight that keeps a racer from steering (s), and the time after
+ * landing before the edges are set again (s). */
+const MIN_FLIGHT_S = .3, LANDING_SETTLE_S = .8;
+
+/** Stretches of the course where a racer at the glide speed is in the air or
+ * has just landed: the skier leaves along the snow of the last metres, and
+ * flies until that parabola meets the snow again. Stations [from, to]. */
+function landings(samples: readonly Sample[]): [number, number][] {
+  const zones: [number, number][] = [];
+  for (let i = 4; i < samples.length - 1; i++) {
+    const a = samples[i - 4], p = samples[i], run = Math.hypot(p.z - a.z, p.x - a.x);
+    const slope = (p.h - a.h) / run, vx = p.v / Math.hypot(1, slope);
+    let t = 0;
+    for (let j = i + 1, d = 0; j < samples.length; j++) {
+      const q = samples[j], o = samples[j - 1];
+      d += Math.hypot(q.z - o.z, q.x - o.x);
+      const u = d / vx;
+      if (p.h + slope * d - G * u * u / 2 <= q.h) break;
+      t = u;
+    }
+    if (t < MIN_FLIGHT_S) continue;
+    const to = p.s + p.v * (t + LANDING_SETTLE_S), last = zones.at(-1);
+    if (last && p.s <= last[1]) last[1] = Math.max(last[1], to); else zones.push([p.s, to]);
+  }
+  return zones;
+}
+
 /** Rhythm classes, section by section, from the terrain. */
 function rhythm(S: SetterSpec, at: (s: number) => Sample, rng: () => number, lips: number[]) {
   const classes: TurnClass[] = [];
@@ -257,6 +302,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
   const lips: number[] = [];
   for (const p of [...samples].filter(p => p.convex > .12).sort((a, b) => b.convex - a.convex))
     if (!lips.some(s => Math.abs(s - p.s) < 60)) lips.push(p.s);
+  const airborne = S.landingSwingM ? landings(samples) : [];
 
   const verticalWidth = (k: number) => S.verticalWidthM ? S.verticalWidthM[0] + (S.verticalWidthM[1] - S.verticalWidthM[0]) * (.35 + .3 * Math.sin(k * 1.7)) : S.openWidthM[0];
   const comboGap = S.comboGapM ? (S.comboGapM[0] + S.comboGapM[1]) / 2 : 0;
@@ -290,7 +336,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
         // The rhythm is a distance between turning poles; part of it is
         // taken across the piste by the alternating swing.
         const d = base(cls, s) * scale, across = 2 * S.swing[cls];
-        step = Math.sqrt(Math.max(.3 * d * d, d * d - across * across));
+        step = Math.max(S.minStepM ?? 0, Math.sqrt(Math.max(.3 * d * d, d * d - across * across)));
       }
       s += step;
     }
@@ -324,7 +370,8 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     // gates keep their rhythm around it instead of forming a staircase.
     const amplitude = Math.min(S.traverseShare * free, .125 * S.traverseWavelengthM / (2 * Math.PI));
     const drift = amplitude * Math.sin(2 * Math.PI * p.s / S.traverseWavelengthM + phase);
-    return drift - S.deversShiftM * clamp(p.devers / .3, -1, 1);
+    const wall = Math.min(S.wallShiftM ?? 0, free) * clamp((Math.abs(p.devers) - .4) / .2, 0, 1) * Math.sign(p.devers);
+    return drift + wall - S.deversShiftM * clamp(p.devers / .3, -1, 1);
   };
   const unit = (x: number, z: number) => { const l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; };
   const rng = random(S.seed + 13);
@@ -353,6 +400,9 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     // The minimum swing keeps a visible direction change, but never at the
     // cost of a turn tighter than the skis carve at racing speed.
     swing = Math.max(.6, Math.min(budget, Math.max(S.minSwingM, Math.min(swing, budget))));
+    // Where the racer flies or lands, the gate asks for little turning: the
+    // skis steer nothing in the air, and the landing is taken on flat skis.
+    if (S.landingSwingM && airborne.some(([from, to]) => slot.s > from && slot.s < to)) swing = Math.min(swing, S.landingSwingM);
     if (slot.kind === "delay") swing += 1.2;
     if (slot.kind === "glide" || i === 0) swing = 0;
     // Where the piste runs across the downhill axis, alternating gates along

@@ -25,6 +25,8 @@ const FLAG_TOP = 1.76 / POLE_LENGTH;
 const PARTNER_DISTANCE = PANEL_POLE_SPACING_M;
 const EXTRA_PANEL_Z = PANEL_OUTER_POLE_Z_M;
 const MAX_RENDER_DISTANCE = 190;
+/** Beyond this, a strap or a pole cap covers less than one pixel at 1080p. */
+const SMALL_PART_RANGE = 110;
 const GATE_DRAW_RANGE: Record<Quality, number> = { low: 240, medium: 350, high: 500, ultra: 650 };
 const TWO_PI = Math.PI * 2;
 
@@ -488,6 +490,8 @@ class FlagPair {
   private readonly innerTip: pc.Entity;
   private readonly outerTip?: pc.Entity;
   private readonly clips: { entity: pc.Entity; outer: boolean; t: number }[] = [];
+  /** Straps, rubber joints and pole caps: a few centimetres wide. */
+  private readonly smallParts: pc.Entity[] = [];
 
   constructor(
     device: pc.GraphicsDevice,
@@ -525,6 +529,7 @@ class FlagPair {
       [0, 0.08, 0], [0.082, 0.16, 0.082], clipMaterial,
     );
     innerBoot.render!.castShadows = false;
+    this.smallParts.push(this.innerTip, innerBoot);
     // Slalom: a bare flexible pole, no panel (ICR 801.2.1); in Single Pole
     // Slalom only on the turning side (ICR 804).
     if (gate.gateKind === "slalom") return;
@@ -565,8 +570,10 @@ class FlagPair {
       this.partner, "sphere", "Outer pole protective cap",
       [0, POLE_LENGTH, 0], [0.052, 0.052, 0.052], poleMaterial,
     );
-    shape(this.partner, "cylinder", "Partner flexible pole rubber joint",
+    const outerBoot = shape(this.partner, "cylinder", "Partner flexible pole rubber joint",
       [0, 0.08, 0], [0.082, 0.16, 0.082], clipMaterial);
+    outerBoot.render!.castShadows = false;
+    this.smallParts.push(this.outerTip, outerBoot);
 
     for (const outer of [false, true]) {
       for (const t of [FLAG_BOTTOM + 0.04, FLAG_TOP - 0.04]) {
@@ -576,9 +583,14 @@ class FlagPair {
         );
         entity.render!.castShadows = false;
         this.clips.push({ entity, outer, t });
+        this.smallParts.push(entity);
       }
     }
     this.updateStraps();
+  }
+
+  setSmallParts(visible: boolean): void {
+    for (const part of this.smallParts) part.enabled = visible;
   }
 
   private updateStraps(): void {
@@ -639,6 +651,7 @@ export class RealisticSuperGGate {
   private readonly left?: FlagPair;
   private readonly right?: FlagPair;
   private readonly gateZ: number;
+  private smallParts = true;
   private readonly drawRange: number;
 
   constructor(
@@ -682,6 +695,12 @@ export class RealisticSuperGGate {
     const distance = Number.isFinite(focusZ) ? Math.abs(this.gateZ - focusZ!) : 0;
     const margin = this.entity.enabled ? 15 : -15;
     this.entity.enabled = distance <= this.drawRange + margin;
+    const small = distance <= SMALL_PART_RANGE + (this.smallParts ? 8 : -8);
+    if (small !== this.smallParts) {
+      this.smallParts = small;
+      this.left?.setSmallParts(small);
+      this.right?.setSmallParts(small);
+    }
     if (!this.entity.enabled || distance > MAX_RENDER_DISTANCE) return;
     if (leftPole) this.left?.update(leftPole, dt, time);
     if (rightPole) this.right?.update(rightPole, dt, time);

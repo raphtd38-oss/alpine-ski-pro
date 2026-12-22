@@ -231,7 +231,8 @@ que la revue de la PR 97 demande de reprendre.
    (flexion-extension anticipée) relève du jalon 4.
 3. **SL sans plafond de vitesse** sur Schladming : 62/64 portes à 63 km/h de pointe. Le pilote
    gère mal sa vitesse ; ce n'est pas un manque d'adhérence. Les courses plafonnées à 7 et 8 m/s
-   passent.
+   passent. **Corrigé le 22 décembre 2026** : 64/64 portes en 57,2 s
+   ([CHANGEMENT_DE_CARRE.md](CHANGEMENT_DE_CARRE.md)).
 4. **Frein** : il reste une friction longitudinale proportionnelle à la charge. Avec un appui
    très asymétrique (compression), il crée un moment de lacet. Un freinage par dérapage serait
    plus réaliste.

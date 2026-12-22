@@ -5,18 +5,27 @@ import type { PhysicsDiscipline } from "../game/discipline-physics";
 import { RAD, STANCE_HALF, type AthleteSample, type LimbSample } from "../game/athlete/anatomy";
 import { ANKLE_ABOVE_BASE, type RaceEquipment } from "../game/athlete/ski";
 import { pelvisSwing, type Boot } from "../game/athlete/posture";
+import { finishGesture, type ArmGesture } from "../game/athlete/finish-gesture";
 import { RaceSki } from "./race-ski";
-import { ANATOMICAL_RANGES, SEGMENT_RADIUS, hipAngles, segmentDistance, type AthleteAudit } from "./athlete-audit";
+import { ANATOMICAL_RANGES, SEGMENT_RADIUS, hipAngles, segmentDistance, skiGap, type AthleteAudit } from "./athlete-audit";
 /** Wrist to the middle of the grip (m). */
 const HAND_LENGTH=.09;
 /** Centre of the cuff mouth in the cuff frame: top of the shell above its
  * pivot, and ahead of it (scripts/athlete/race_hardware.py). */
 const CUFF_MOUTH=new pc.Vec3(0,.15,.025);
 
+/** Largest move of the pelvis for the ranges of the legs: cm, degrees. */
+const RELIEF=[16,30,18,12];
+/** Rate at which that move fades once it is no longer needed, 1/s. */
+const RELIEF_FADE=7;
+/** Shoulder flexion (radians) and opening to the side tried for an arm that
+ * meets the body. */
+const ARM_MOVES=[0,10,20,30,40,50,60].flatMap(lift=>[0,.1,.2,.3,.4,.5,.6,.7,.8].map((wide):[number,number]=>[lift*RAD,wide]));
 const V=pc.Vec3,Q=pc.Quat;
 type Track = Course<PhysicsDiscipline>;
 const radians = (x:number,y:number,z:number) => new Q().setFromEulerAngles(x/RAD,y/RAD,z/RAD);
 const diff=(a:pc.Vec3,b:pc.Vec3)=>new V().sub2(a,b);
+const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 function align(joint:pc.GraphNode,end:pc.GraphNode,wanted:pc.Vec3) {
   const pos=joint.getPosition();
   const rotate=new Q().setFromDirections(diff(end.getPosition(),pos).normalize(),diff(wanted,pos).normalize());
@@ -24,9 +33,11 @@ function align(joint:pc.GraphNode,end:pc.GraphNode,wanted:pc.Vec3) {
 }
 /** Deepest knee flexion drawn: within the 135° of the audit (AAOS). */
 const KNEE_MAX=134.5*RAD;
-function solveLeg(hip:pc.GraphNode,knee:pc.GraphNode,ankle:pc.GraphNode,target:pc.Vec3,
-  forward:pc.Vec3,a:number,b:number,plane?:pc.Vec3,share=1) {
-  const origin=hip.getPosition().clone();
+/** Largest turn of the shoulders over the pelvis drawn: 30° in the audit,
+ * less what the lateral bend of the trunk adds to it. */
+const TRUNK_TURN=27*RAD;
+/** Knee and ankle of a leg from the hip centre `origin` to `target`. */
+function kneeOf(origin:pc.Vec3,target:pc.Vec3,forward:pc.Vec3,a:number,b:number,plane?:pc.Vec3,share=1) {
   const line=diff(target,origin);
   const folded=Math.sqrt(a*a+b*b+2*a*b*Math.cos(KNEE_MAX));
   const distance=clamp(line.length(),Math.max(Math.abs(a-b)+.0001,folded),a+b-.0001);
@@ -53,9 +64,15 @@ function solveLeg(hip:pc.GraphNode,knee:pc.GraphNode,ankle:pc.GraphNode,target:p
     }
   }
   const k=origin.clone().add(line.mulScalar(along)).add(pole.mulScalar(h));
-  align(hip,knee,k);align(knee,ankle,reach);
-  return Math.acos(clamp((distance*distance-a*a-b*b)/(2*a*b),-1,1));
+  return {knee:k,ankle:reach,flex:Math.acos(clamp((distance*distance-a*a-b*b)/(2*a*b),-1,1))};
 }
+function solveLeg(hip:pc.GraphNode,knee:pc.GraphNode,ankle:pc.GraphNode,target:pc.Vec3,
+  forward:pc.Vec3,a:number,b:number,plane?:pc.Vec3,share=1) {
+  const leg=kneeOf(hip.getPosition().clone(),target,forward,a,b,plane,share);
+  align(hip,knee,leg.knee);align(knee,ankle,leg.ankle);
+  return leg.flex;
+}
+const within=(v:number,[lo,hi]:readonly [number,number])=>Math.min(v-lo,hi-v);
 /** Turn a limb segment about its proximal joint, keeping its length and its
  * heading on the slope, until its far end lies on the snow (radius r). */
 function onSnow(base:pc.Vec3,dir:pc.Vec3,length:number,r:number,c:Track):pc.Vec3 {
@@ -91,6 +108,8 @@ export const RACER_URL="assets/racer/competitor.glb";
 /** Slalom hand guard, added to the mechanical arm angles: further shoulder
  * flexion (rad), lateral spread of the upper arm and outward lean of the
  * forearm (direction components in the trunk frame). */
+/** Share of the slalom guard kept out of the tuck in the other disciplines. */
+const SPEED_GUARD=.6;
 const GUARD={flexion:22*RAD,width:.07,forearm:.06};
 export class Athlete {
   readonly root=new pc.Entity("Skier");
@@ -106,6 +125,10 @@ export class Athlete {
   private gripCenters:pc.Vec3[]=[];
   private poleGripError=[0,0];
   private visualTuck=0;
+  private gestureTime=0;
+  private swivels:[number,number]=[1,1];
+  private relief=[0,0,0,0];
+  private armMoves:[number,number][]=[[0,0],[0,0]];
   private suit:pc.StandardMaterial;
   private skiMaterial:pc.StandardMaterial;
   private numberedFabric?:pc.Texture;
@@ -185,6 +208,11 @@ export class Athlete {
         canvas.width=original.width;canvas.height=original.height;
         const ctx=canvas.getContext("2d")!;
         ctx.drawImage(source as CanvasImageSource,0,0);
+        // Another racer, another team: turn the red cloth blue. The white
+        // and black parts have no hue and keep their colour.
+        ctx.globalCompositeOperation="hue";ctx.fillStyle="#1f5fd0";
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.globalCompositeOperation="source-over";
         ctx.fillStyle="#dedacc";ctx.font="bold 103px sans-serif";
         ctx.textAlign="center";ctx.textBaseline="middle";
         for(const x of [0,512,1024]) {
@@ -194,6 +222,12 @@ export class Athlete {
         const texture=new pc.Texture(app.graphicsDevice,{name:"Race bib "+bib,
           width:canvas.width,height:canvas.height,format:pc.PIXELFORMAT_SRGBA8,flipY:original.flipY});
         texture.setSource(canvas);this.numberedFabric=texture;this.suit.diffuseMap=texture;this.suit.update();
+        const helmet=(this.rig.findByName("Race helmet") as pc.Entity|null)?.render?.meshInstances[0];
+        if(helmet){
+          const shell=(helmet.material as pc.StandardMaterial).clone();
+          shell.diffuseVertexColor=false;shell.diffuse.set(.86,.89,.92);shell.update();
+          helmet.material=shell;this.ghostMaterials.push(shell);
+        }
       }
     }
     if(ghost) {
@@ -239,7 +273,7 @@ export class Athlete {
       shinInCuff:[1,0].map(i=>{const [pivotM,acrossM,alongM]=this.shinInCuff[i];return {pivotM,acrossM,alongM};}),
       femurM:this.lengths[0][0],tibiaM:this.lengths[0][1]};
   }
-  resetCompetitionPose() {this.lengthError=0;}
+  resetCompetitionPose() {this.lengthError=0;this.relief=[0,0,0,0];this.armMoves=[[0,0],[0,0]];}
   /** Joint positions in the skier frame, for diagnostics. */
   dump(c:Track) {
     const inverse=this.root.getWorldTransform().clone().invert(),out:Record<string,number[]>={};
@@ -250,7 +284,7 @@ export class Athlete {
   }
   /** Measure the drawn posture (joint ranges, clearances) into an audit. */
   audit(audit:AthleteAudit,c:Track,z:number) {audit.sample(this.bones,this.root,this.mounts,this.equipment,c,z);}
-  update(f:Frame,c:Track,_dt:number) {
+  update(f:Frame,c:Track,dt:number) {
     const sample=f.athlete??archivedStance(f,c);
     const floor=terrainHeight(f.x,f.z,c);
     this.root.setPosition(f.x,floor,f.z);this.root.setEulerAngles(0,f.heading/RAD,0);
@@ -279,13 +313,19 @@ export class Athlete {
       root.setLocalPosition(origin[0],origin[1],origin[2]);
       root.setLocalRotation(new Q().setFromAxisAngle(axis,swing/RAD).mul(radians(0,0,-roll)));
     }
-    for(let i=1;i<=5;i++) this.bones["spine0"+i].setLocalRotation(radians((flex-(swing??0))/5,
-      (sample.axial??0)/5,-bend/5));
+    // Stopped in the finish area: the mood of the result (finish-gesture.ts)
+    // blends over the posture; the head and upper trunk turn to the screen.
+    const reacting=sample.fallShift===undefined&&f.finishMood&&(f.finishReaction??0)>0;
+    this.gestureTime=reacting?this.gestureTime+dt:0;
+    const gesture=reacting?finishGesture(f.finishMood!,f.finishReaction!,f.finishLookYaw??0,this.gestureTime):undefined;
+    const by=gesture?.share??0,look=by*(gesture?.look??0),nod=by*(gesture?.nod??0);
+    for(let i=1;i<=5;i++) this.bones["spine0"+i].setLocalRotation(radians((flex+by*(gesture?.flex??0)-(swing??0))/5,
+      clamp((sample.axial??0)+look*.22,-TRUNK_TURN,TRUNK_TURN)/5,-bend/5));
     // The neck brings the head back toward the horizon: about a third of the
     // inclination, well inside the 45° of cervical lateral flexion (AAOS 1965).
     const neck=pose?pose.incline*.10:sample.bank*.09/3, head=pose?pose.incline*.12:sample.bank*.1;
-    for(let i=1;i<=3;i++) this.bones["neck0"+i].setLocalRotation(radians(-flex*.65/3,0,neck));
-    this.bones.head.setLocalRotation(radians(-.08,0,head));
+    for(let i=1;i<=3;i++) this.bones["neck0"+i].setLocalRotation(radians((nod*.5-flex*.65)/3,look*.13,neck));
+    this.bones.head.setLocalRotation(radians(-.08+nod*.5,look*.39,head));
     // A fallen body lies on the snow, never in it: the pelvis rises until the
     // trunk, the shoulders and the head rest on the surface.
     const resting=sample.fallShift!==undefined;
@@ -336,6 +376,14 @@ export class Athlete {
         root.setLocalPosition(p.x+step.x,p.y+step.y,p.z+step.z);
       }
     }
+    // Outside his ranges by a few degrees, the athlete moves his hips.
+    if(!resting) {
+      const relief=this.relieve([0,1].map(placeMount),dt);
+      if(relief)for(let i=1;i<=5;i++) {
+        const spine=this.bones["spine0"+i],e=new Q().setFromEulerAngles(0,0,relief/RAD/5);
+        spine.setLocalRotation(e.mul(spine.getLocalRotation()));
+      }
+    }
     // The arms hang in the frame of the upper trunk.
     const shoulders=pose?-(roll+bend):0;
     // Worst margin left by the knee search of a fallen body (below zero: no
@@ -365,35 +413,7 @@ export class Athlete {
       const front=mount.getRotation().transformVector(new V(side*.11,.05,1));
       const [a,b]=this.lengths[i];
       const plane=resting?undefined:mount.getWorldTransform().getX(new V()).normalize();
-      let flex=solveLeg(hip,knee,foot,target,front,a,b,plane);
-      // The hip keeps its anatomical ranges (AAOS) and the thigh stays clear of
-      // the other leg and of the hands: where the knee in the boot plane would break either, it
-      // swivels only part of the way, never to a worse margin (degrees, cm)
-      // than the unswivelled bend.
-      if(plane) {
-        const o=suffix==="R"?"L":"R",hp=hip.getPosition().clone(),other=this.bones["upperleg01."+o].getPosition().clone();
-        const ok=this.bones["lowerleg01."+o].getPosition().clone(),of=this.bones["foot."+o].getPosition().clone();
-        const heading=new V();this.root.getWorldTransform().getZ(heading);
-        // The hands as last drawn: the arms are posed after the legs.
-        const hands=["R","L"].map(s=>[this.bones["wrist."+s].getPosition().clone(),this.bones["finger3-2."+s].getPosition().clone()]);
-        const rg=ANATOMICAL_RANGES,R=SEGMENT_RADIUS,within=(v:number,[lo,hi]:readonly [number,number])=>Math.min(v-lo,hi-v);
-        const margin=()=>{
-          const kp=knee.getPosition(),fp=foot.getPosition();
-          const h=suffix==="L"?hipAngles(hp,other,"L",kp,fp,heading):hipAngles(other,hp,"R",kp,fp,heading);
-          const legs=Math.min(segmentDistance(hp,kp,other,ok)-2*R.thigh,segmentDistance(kp,fp,ok,of)-2*R.shank,
-            segmentDistance(hp,kp,ok,of)-R.thigh-R.shank,segmentDistance(kp,fp,other,ok)-R.thigh-R.shank,
-            ...hands.map(([w,f])=>segmentDistance(hp,kp,w,f)-R.thigh-R.hand));
-          return Math.min(within(h.flexion,rg.hipFlexion),within(h.abduction,rg.hipAbduction),within(h.rotation,rg.hipRotation),100*legs+.7);
-        };
-        const swivel=(share:number)=>{hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
-          return solveLeg(hip,knee,foot,target,front,a,b,plane,share);};
-        if(margin()<1) {
-          swivel(0);const floor=Math.min(1,margin());
-          let lo=0,hi=1;
-          for(let k=0;k<7;k++){const mid=.5*(lo+hi);swivel(mid);if(margin()>=floor)lo=mid;else hi=mid;}
-          flex=swivel(lo);
-        }
-      }
+      let flex=solveLeg(hip,knee,foot,target,front,a,b,plane,this.swivels[i]);
       // Lying on the snow, the knee swings about the hip–ankle line to the
       // bend nearest the natural forward one that keeps thigh and shank on
       // the surface and the hip within its abduction range (AAOS).
@@ -470,10 +490,100 @@ export class Athlete {
     }
     // Arms after both legs: a hand must not pass through either thigh.
     const thighs=["R","L"].map(s=>[this.bones["upperleg01."+s].getPosition().clone(),this.bones["lowerleg01."+s].getPosition().clone()] as const);
-    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,resting?c:undefined,pose?.guard??0);
+    // Out of the tuck the hands stay ahead and apart in every discipline, never
+    // in front of the zip; less raised at speed than in slalom, for the drag.
+    const guard=pose?pose.guard??SPEED_GUARD*(1-compact):0;
+    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,resting?c:undefined,guard,gesture&&{...gesture.arms[i],share:by},Math.exp(-dt*RELIEF_FADE));
   }
-  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],snow?:Track,guard=0) {
-    const side=i===0?-1:1;
+  /** Fits the legs between the pelvis and the boots. The hips keep their
+   * anatomical ranges (AAOS) and the legs stay clear of one another and of
+   * the skis: where a knee in the plane of its boot would break either, it
+   * swivels only part of the way (`swivels`). Where no swivel is enough, the
+   * pelvis solved from the forces makes the smallest move (cm along the
+   * heading axes, degrees of roll) that is, by projection on the worst
+   * margin. Returns the roll added to the pelvis, radians. */
+  private relieve(feet:pc.Vec3[],dt:number):number {
+    const root=this.bones.root,rg=ANATOMICAL_RANGES,R=SEGMENT_RADIUS,frame=this.root.getWorldTransform();
+    const axes=[frame.getX(new V()).normalize().clone(),new V(0,1,0),frame.getZ(new V()).normalize().clone()];
+    const centre=root.getPosition().clone(),names=["R","L"] as const;
+    const offsets=names.map(s=>diff(this.bones["upperleg01."+s].getPosition(),centre));
+    const planes=this.mounts.map(m=>m.getWorldTransform().getX(new V()).normalize().clone());
+    const fronts=this.mounts.map((m,i)=>m.getRotation().transformVector(new V((i===0?-1:1)*.11,.05,1)));
+    const inverse=this.mounts.map(m=>m.getWorldTransform().clone().invert());
+    const hipsAt=(q:readonly number[])=>{
+      const turn=new Q().setFromAxisAngle(axes[2],q[3]);
+      return offsets.map(o=>turn.transformVector(o).add(centre)
+        .add(axes[0].clone().mulScalar(q[0]*.01)).add(axes[1].clone().mulScalar(q[1]*.01)).add(axes[2].clone().mulScalar(q[2]*.01)));
+    };
+    // Margins in degrees, and in cm with a gap of 3 mm worth 1.
+    const legAt=(hips:pc.Vec3[],i:number,share:number)=>{
+      const {knee,ankle}=kneeOf(hips[i],feet[i],fronts[i],this.lengths[i][0],this.lengths[i][1],planes[i],share);
+      const h=hipAngles(hips[1],hips[0],names[i],knee,ankle,axes[2]),cuff=knee.clone().lerp(knee,ankle,.6);
+      const ski=Math.min(skiGap(inverse[1-i],knee,cuff,R.shank,this.equipment),skiGap(inverse[1-i],hips[i],knee,R.thigh,this.equipment));
+      return {knee,cuff,own:Math.min(within(h.flexion,rg.hipFlexion),within(h.abduction,rg.hipAbduction),within(h.rotation,rg.hipRotation),100*ski+.7)};
+    };
+    type Leg=ReturnType<typeof legAt>;
+    const both=(hips:pc.Vec3[],r:Leg,l:Leg)=>Math.min(r.own,l.own,.7+100*Math.min(
+      segmentDistance(hips[0],r.knee,hips[1],l.knee)-2*R.thigh,segmentDistance(r.knee,r.cuff,l.knee,l.cuff)-2*R.shank,
+      segmentDistance(hips[0],r.knee,l.knee,l.cuff)-R.thigh-R.shank,segmentDistance(r.knee,r.cuff,hips[1],l.knee)-R.thigh-R.shank));
+    const corners=[[1,1],[0,0],[1,0],[0,1]] as const;
+    const search=(hips:pc.Vec3[])=>{
+      const ends=[0,1].map(i=>[0,1].map(share=>legAt(hips,i,share)));
+      const values=corners.map(([r,l])=>both(hips,ends[0][r],ends[1][l]));
+      return {values,best:Math.max(...values)};
+    };
+    // The move of the previous frame fades out unless it is still needed, so
+    // the pelvis neither jumps into a correction nor out of one.
+    const fade=Math.exp(-dt*RELIEF_FADE);
+    let q=this.relief.map(x=>Math.abs(x*fade)<.02?0:x*fade),hips=hipsAt(q),found=search(hips);
+    if(found.best<1.2) {
+      // From the pelvis of the forces first. In a deep absorption, with a foot
+      // near the height of the hips, two margins may oppose there: then from
+      // higher hips, brought over the feet.
+      let best=q;
+      for(const start of [q,[0,0,0,0],[0,10,0,0],[-6,16,0,-6],[6,16,0,6],[-6,16,0,0],[6,16,0,0]]) {
+        let p=start,m=search(hipsAt(p)).best;
+        for(let k=0;k<28;k++) {
+          if(m>found.best){best=p;found={...found,best:m};}
+          if(m>=1.2)break;
+          const slope=p.map((_,i)=>(search(hipsAt(p.map((x,j)=>i===j?x+.25:x))).best-m)/.25);
+          const steep=slope.reduce((sum,x)=>sum+x*x,0);
+          if(steep<1e-6)break;
+          const step=Math.min((1.3-m)/steep,3/Math.sqrt(steep));
+          p=p.map((x,i)=>clamp(x+slope[i]*step,-RELIEF[i],RELIEF[i]));
+          m=search(hipsAt(p)).best;
+        }
+        if(found.best>=.5)break;
+      }
+      q=best;hips=hipsAt(q);found=search(hips);
+    }
+    this.relief=q;
+    if(q.some(Boolean)) {
+      root.setPosition(centre.add(axes[0].clone().mulScalar(q[0]*.01)).add(axes[1].mulScalar(q[1]*.01)).add(axes[2].clone().mulScalar(q[2]*.01)));
+      root.setRotation(new Q().setFromAxisAngle(axes[2],q[3]).mul(root.getRotation()));
+    }
+    // Knees as close to the plane of their boot as the margins allow: both
+    // together from the natural bend, then each one alone.
+    const floor=Math.min(1,found.best),shares:[number,number]=[1,1];
+    if(found.values[0]<floor) {
+      const at=(s:readonly number[])=>both(hips,legAt(hips,0,s[0]),legAt(hips,1,s[1]));
+      const from=found.values[1]>=floor?[0,0]:corners[found.values.indexOf(found.best)];
+      const reach=(to:readonly number[],start:readonly number[])=>{
+        let lo=0,hi=1;
+        const mix=(t:number)=>start.map((x,k)=>x+(to[k]-x)*t);
+        for(let k=0;k<7;k++){const mid=.5*(lo+hi);if(at(mix(mid))>=floor)lo=mid;else hi=mid;}
+        return mix(lo);
+      };
+      let s=reach([1,1],from);
+      s=reach([1,s[1]],s);s=reach([s[0],1],s);
+      shares[0]=s[0];shares[1]=s[1];
+    }
+    this.swivels=shares;
+    return -q[3]*RAD;
+  }
+  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],snow?:Track,guard=0,gesture?:ArmGesture&{share:number},fade=0) {
+    const side=i===0?-1:1,by=gesture?.share??0;
+    if(gesture)limb={...limb,shoulder:lerp(limb.shoulder,gesture.shoulder,by),elbow:lerp(limb.elbow,gesture.elbow,by),pole:lerp(limb.pole,gesture.pole,by)};
     const n=(name:string)=>this.bones[name+"."+suffix];
     n("clavicle").setLocalRotation(radians(.03,side*limb.shoulder*.14,side*limb.shoulder*.11));
     n("shoulder01").setLocalRotation(radians(.04,side*limb.shoulder*.16,side*.08));
@@ -487,20 +597,59 @@ export class Athlete {
     // Slalom guard (posture.ts, share `guard`): the mechanical arm angles,
     // the upper arm further forward and out, the forearm pointing ahead
     // instead of in toward the midline, so the hands stay in front and apart.
-    for(let lift=0;lift<=60*RAD;lift+=5*RAD) {
+    // The attitude of the hand comes from the pole and not from the arm.
+    const gripAxis=this.handAxes[i];
+    const up=world.transformVector(new V(-side*.055,Math.cos(limb.pole),Math.sin(limb.pole))).normalize();
+    const handRotation=new Q().setFromDirections(world.transformVector(gripAxis),up).mul(world);
+    const across=(axis:pc.Vec3)=>axis.sub(up.clone().mulScalar(axis.dot(up))).normalize();
+    const palm=across(handRotation.transformVector(this.palmAxes[i]));
+    const direction=across(world.transformVector(new V(-side*.65,-.10,.92)));
+    const swivel=Math.atan2(up.dot(new V().cross(palm,direction)),palm.dot(direction));
+    const roll=new Q().setFromAxisAngle(up,(swivel+side*(limb.pronation-.4)*.50)/RAD);
+    const handTurn=roll.mul(handRotation);
+    const fingers=handTurn.transformVector(wrist.getWorldTransform().clone().invert().transformPoint(n("finger3-2").getPosition()).mul(wrist.getWorldTransform().getScale()));
+    const pelvis=this.bones.root.getPosition().clone(),neck=this.bones.neck01.getPosition().clone(),head=this.bones.head.getPosition().clone();
+    const place=(lift:number,wide:number)=>{
       const shoulder=limb.shoulder+guard*GUARD.flexion+lift;
       arm.setLocalRotation(Q.IDENTITY);elbow.setLocalRotation(Q.IDENTITY);
-      const down=new V(side*(.37-.05*tuck+guard*GUARD.width),-Math.cos(shoulder),Math.sin(shoulder)).normalize();
+      const down=new V(side*(lerp(.37-.05*tuck+guard*GUARD.width,gesture?.out??0,by)+wide),-Math.cos(shoulder),Math.sin(shoulder)).normalize();
       align(arm,elbow,world.transformVector(down).mulScalar(a).add(arm.getPosition()));
       // Hands held ahead of the body come in toward the midline; a forearm
       // swung down along the body (end of a pole push) passes outside the hip.
       const ahead=clamp(Math.sin(shoulder+limb.elbow)/Math.sin(60*RAD),0,1);
-      const fore=new V(side*((1-guard)*(.12-(.55+.23*tuck)*ahead)+guard*GUARD.forearm),-Math.cos(shoulder+limb.elbow),Math.sin(shoulder+limb.elbow)).normalize();
+      const fore=new V(side*(lerp((1-guard)*(.12-(.55+.23*tuck)*ahead)+guard*GUARD.forearm,gesture?.fore??0,by)+wide),-Math.cos(shoulder+limb.elbow),Math.sin(shoulder+limb.elbow)).normalize();
       const foreWorld=world.transformVector(fore).normalize();
       align(elbow,wrist,foreWorld.clone().mulScalar(b).add(elbow.getPosition()));
-      const e=elbow.getPosition(),w=wrist.getPosition(),tip=w.clone().add(foreWorld.clone().mulScalar(HAND_LENGTH));
-      const gap=Math.min(...thighs.map(([hip,knee])=>segmentDistance(e,tip,hip,knee)))-SEGMENT_RADIUS.thigh-SEGMENT_RADIUS.foreArm-.01;
-      if(gap>=0)break;
+      const R=SEGMENT_RADIUS,e=elbow.getPosition(),w=wrist.getPosition(),tip=w.clone().add(foreWorld.clone().mulScalar(HAND_LENGTH)),hand=w.clone().add(fingers);
+      return Math.min(...thighs.map(([hip,knee])=>Math.min(segmentDistance(e,tip,hip,knee)-R.thigh-R.foreArm-.01,segmentDistance(w,hand,hip,knee)-R.thigh-R.hand-.002)),
+        segmentDistance(e,w,head,head)-R.head-R.foreArm-.002,segmentDistance(w,hand,head,head)-R.head-R.hand-.002,
+        segmentDistance(e,w,pelvis,neck)-R.trunk-R.foreArm-.002,segmentDistance(w,hand,pelvis,neck)-R.trunk-R.hand-.002);
+    };
+    // An arm that meets the head, the trunk or a thigh flexes further at the
+    // shoulder, opens to the side, or both: the clear position closest to
+    // that of the previous frame, which itself fades back to the mechanics.
+    if(snow){place(0,0);this.armMoves[i]=[0,0];}
+    else {
+      const faded=this.armMoves[i].map(x=>Math.abs(x*fade)<.004?0:x*fade) as [number,number];
+      let move=faded;
+      if(place(...faded)<0) {
+        const near=(t:readonly number[])=>Math.hypot(t[0]-faded[0],t[1]-faded[1]);
+        let best=faded,bestGap=-Infinity;
+        for(const t of [...ARM_MOVES].sort((x,y)=>near(x)-near(y))) {
+          const gap=place(...t);
+          if(gap>bestGap){best=t;bestGap=gap;}
+          if(gap>=0)break;
+        }
+        move=best;
+        if(bestGap>=0) {
+          let lo=0,hi=1;
+          const mix=(t:number):[number,number]=>[lerp(faded[0],best[0],t),lerp(faded[1],best[1],t)];
+          for(let k=0;k<6;k++){const mid=.5*(lo+hi);if(place(...mix(mid))>=0)hi=mid;else lo=mid;}
+          move=mix(hi);
+        }
+        place(...move);
+      }
+      this.armMoves[i]=move;
     }
     // On the ground the arms are passive: each segment turns about its joint
     // to lie on the snow, and the forearm turns away from the trunk, the head
@@ -508,7 +657,6 @@ export class Athlete {
     if(snow) {
       const R=SEGMENT_RADIUS;
       const s=arm.getPosition().clone();
-      const pelvis=this.bones.root.getPosition().clone(),neck=this.bones.neck01.getPosition().clone(),head=this.bones.head.getPosition().clone();
       let upper=diff(elbow.getPosition(),s).normalize();
       for(let k=0;k<16;k++) {
         upper=onSnow(s,upper,a,R.upperArm,snow);
@@ -537,15 +685,7 @@ export class Athlete {
     const twistAxis=diff(wrist.getPosition(),n("lowerarm02").getPosition()).normalize();
     const twist=new Q().setFromAxisAngle(twistAxis,side*limb.pronation/RAD);
     n("lowerarm02").setRotation(twist.mul(n("lowerarm02").getRotation()));
-    const gripAxis=this.handAxes[i];
-    const up=world.transformVector(new V(-side*.055,Math.cos(limb.pole),Math.sin(limb.pole))).normalize();
-    const handRotation=new Q().setFromDirections(world.transformVector(gripAxis),up).mul(world);
-    const across=(axis:pc.Vec3)=>axis.sub(up.clone().mulScalar(axis.dot(up))).normalize();
-    const palm=across(handRotation.transformVector(this.palmAxes[i]));
-    const direction=across(world.transformVector(new V(-side*.65,-.10,.92)));
-    const swivel=Math.atan2(up.dot(new V().cross(palm,direction)),palm.dot(direction));
-    const roll=new Q().setFromAxisAngle(up,(swivel+side*(limb.pronation-.4)*.50)/RAD);
-    wrist.setRotation(roll.mul(handRotation));
+    wrist.setRotation(handTurn);
     const grip=wrist.getWorldTransform().transformPoint(this.gripCenters[i]);
     this.poles[i].setPosition(grip);
     const middle=n("finger3-2").getPosition();

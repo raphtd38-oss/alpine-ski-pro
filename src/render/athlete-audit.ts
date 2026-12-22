@@ -101,6 +101,21 @@ export function segmentDistance(p: Vec3, q: Vec3, r: Vec3, s: Vec3) {
   return c1.distance(c2);
 }
 
+/** Distance from a limb (capsule ab, radius r) to a ski: the box of its
+ * running length, waist-to-shovel width and stand height. `inverse` takes
+ * the world to the ski. */
+export function skiGap(inverse: Mat4, a: Vec3, b: Vec3, r: number, e: RaceEquipment) {
+  let gap = Infinity;
+  for (let n = 0; n <= 6; n++) {
+    const p = inverse.transformPoint(a.clone().lerp(a, b, n / 6));
+    if (Math.abs(p.z) > .5 * e.length) continue;
+    // Signed distance: inside the box, minus the way out of it.
+    const dx = Math.abs(p.x) - .5 * skiWidth(p.z, e), dy = Math.max(p.y - STAND_HEIGHT, -p.y);
+    gap = Math.min(gap, Math.hypot(Math.max(0, dx), Math.max(0, dy)) + Math.min(0, Math.max(dx, dy)) - r);
+  }
+  return gap;
+}
+
 export class AthleteAudit {
   samples = 0;
   readonly min: Record<string, Extreme> = {};
@@ -197,14 +212,8 @@ export class AthleteAudit {
       const own = i === 0 ? "R" : "L";
       for (const k of capsules) {
         if (k.name === "shank" + own) continue;
-        for (let n = 0; n <= 6; n++) {
-          const p = inverse.transformPoint(k.a.clone().lerp(k.a, k.b, n / 6));
-          if (Math.abs(p.z) > .5 * e.length) continue;
-          const half = .5 * skiWidth(p.z, e);
-          const dx = Math.max(0, Math.abs(p.x) - half), dy = Math.max(0, p.y - STAND_HEIGHT, -p.y);
-          const gap = Math.hypot(dx, dy) - k.r;
-          if (gap < skis) { skis = gap; skiWorst = k.name + "/ski" + own; }
-        }
+        const gap = skiGap(inverse, k.a, k.b, k.r, e);
+        if (gap < skis) { skis = gap; skiWorst = k.name + "/ski" + own; }
       }
     }
     this.detail = skiWorst;

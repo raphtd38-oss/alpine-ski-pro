@@ -1,3 +1,38 @@
+## Changement de carre et aide au pilotage · 22 décembre 2026
+
+En slalom et en géant, les skis ne restent plus à plat et en travers après un virage freiné (jusqu'à 1,4 s sans
+réponse avant, 0,97 s au pire maintenant). Le slalom libre passe les 64 portes en 57,2 s. L'aide « Débutant » ou
+« Intermédiaire » roule moins vite : tous les joueurs simulés finissent le géant et le super-G sans faute. Elle
+est proposée après une manche perdue. [Mesures et limites](CHANGEMENT_DE_CARRE.md)
+
+## Jalon 4 · anatomie dans les quatre disciplines · 22 décembre 2026
+
+Géant, descente et slalom complets : aucune articulation hors de ses amplitudes, aucun membre dans le corps,
+les skis ou la neige (280, 177 et 60 images en défaut avant). Le bassin et les mains ne sautent plus d'une
+image à l'autre. La physique et les temps ne changent pas. [Mesures et limites](JALON4_BIOMECANIQUE.md)
+
+## Jalon 7 · ambiance de course · 22 décembre 2026
+
+Nouvelle cabane de départ, nouvelle aire d'arrivée avec tribunes, un millier de spectateurs et un écran géant
+en direct, sur les quatre sites. Le coureur réagit à son résultat une fois arrêté. Le départ demande moins
+d'appels de dessin qu'avant (834 au lieu de 962). À vérifier sur une vraie carte graphique : images par
+seconde et rendu WebGPU. [Mesures et limites](JALON7_AMBIANCE.md)
+
+## Jalon 6 · graphismes · 21 décembre 2026
+
+Parois de dolomie litée, montagnes et forêts détaillées au pixel, arbres repeints avec de vraies branches
+près de la piste, ombres naturelles et traces des coureurs précédents. Le rendu demande deux fois moins de
+temps au processeur : 9,9 ms par image au départ de Cortina au lieu de 19,7. À vérifier sur une vraie carte
+graphique : images par seconde et rendu WebGPU. [Mesures et limites](JALON6_GRAPHISMES.md)
+
+## Jalon 1 · portes à vitesse de course · 21 décembre 2026
+
+Tous les tests unitaires passent (407), y compris les quatre qui échouaient : slalom à 7 et 8 m/s, géant
+libre, Wengen. Les tracés comptent maintenant le dévers, la raideur et les sauts, et le pilote de référence
+aussi. À Cortina, un joueur simulé sans assistance finit 15 manches propres sur 16, contre 1 sur 16. Le
+temps de référence passe de 101,8 à 88,5 s (83,4 s en vrai). La CI exige de nouveau que tout passe
+pour publier. [Mesures et limites](JALON1_PORTES.md)
+
 ## Direction à la souris · 21 décembre 2026
 
 Nouveau réglage « Direction : Souris » : la position horizontale du pointeur dirige le skieur, en
