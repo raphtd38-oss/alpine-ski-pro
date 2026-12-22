@@ -97,6 +97,8 @@ Manches sans faute au clavier, sans aide, 32 joueurs simulés (16 à 0,18 s et 1
 
 Contrôle sur 64 autres joueurs à l'allure 0,6 : 62 sans faute. Avec 0,3 s de réaction : 12 sur 16.
 
+> Depuis, le slalom a sa propre règle : [SLALOM_CLAVIER.md](SLALOM_CLAVIER.md).
+
 Les autres disciplines gardent le pivot immédiat. Avec ce réglage, le slalom et le super-G ne changeaient pas, et la
 descente perdait des portes (18 à 24 portes passées en moyenne avant, 6 à 12 après).
 
@@ -125,6 +127,6 @@ changement de carre, géant libre) gardent ce qui marchait déjà.
   proche de celui d'un virage coupé.
 - Sans aide, au clavier, le géant se finit à allure prudente (environ 130 s). À l'allure de course, aucun joueur
   simulé ne le finit.
-- Sans aide, au clavier, les joueurs simulés finissent le slalom mais manquent toujours des portes, et la descente
-  reste irrégulière.
+- Sans aide, au clavier, les joueurs simulés finissent le slalom mais manquent encore des portes
+  ([SLALOM_CLAVIER.md](SLALOM_CLAVIER.md)). La descente a été reprise depuis ([DEPART_DESCENTE.md](DEPART_DESCENTE.md)).
 - Les joueurs simulés ne remplacent pas un essai par une personne.

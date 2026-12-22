@@ -58,10 +58,8 @@ carre à la réception 1,7° (limite 12°). La physique n'est pas modifiée.
 
 ## Slalom au clavier, sans aide
 
-Mesuré au même moment, sans changement du jeu. Les joueurs simulés finissent, mais manquent des portes. Deux causes
-possibles ont été écartées : un frein trop vite relâché (le tenir plus longtemps aggrave les résultats) et l'adoucissement
-des touches (le supprimer n'aide que les joueurs sans temps de réaction). La souris donne le même résultat à 0,18 s de
-réaction : la limite vient du rythme des portes face au temps de réaction du joueur simulé, qui n'anticipe pas ce rythme.
+L'explication donnée ici le 22 décembre 2026 (le temps de réaction) était fausse. La cause et la correction sont dans
+[SLALOM_CLAVIER.md](SLALOM_CLAVIER.md).
 
 ## Limites
 
