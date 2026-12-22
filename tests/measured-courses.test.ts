@@ -59,7 +59,7 @@ const geometry = {
   // least 10 m apart, 11-15 % direction changes; DH gates at least 8 m.
   SL: { width: [4, 6], pole: [6, 13], changes: [.27, .38], dropM: 214 },
   GS: { width: [4, 8], pole: [10, Infinity], changes: [.11, .15], dropM: 420 },
-  DH: { width: [8, 12], pole: [30, Infinity], changes: [0, 1], dropM: 583 },
+  DH: { width: [8, 12], pole: [30, Infinity], changes: [0, 1], dropM: 527 },
 } as const;
 
 for (const d of ["SL", "GS", "DH"] as const) describe(`Measured ${d} course`, () => {

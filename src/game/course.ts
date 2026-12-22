@@ -123,7 +123,7 @@ export const COURSES: Record<Discipline, Course> = {
   GS: unmeasured("GS", "adelboden", "Adelboden — Chuenisbärgli",
     "Slalom géant · Weltcup-Piste", 1225),
   DH: unmeasured("DH", "wengen", "Wengen — Lauberhorn",
-    "Descente · départ réduit au Hundschopf (2026)", 2080),
+    "Descente · départ abaissé à 1 814 m", 1777),
 };
 
 /** Site of each discipline's course. */

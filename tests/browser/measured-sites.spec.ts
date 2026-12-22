@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "fs";
 const SITES = [
   { d: "SL", site: "planai", gates: 64, shots: [["start", 0], ["middle", .5], ["finish", 1]] },
   { d: "GS", site: "adelboden", gates: 53, shots: [["start", 0], ["middle", .5], ["finish", 1]] },
-  { d: "DH", site: "wengen", gates: 27, shots: [["start", 0], ["middle", .5], ["finish", 1]] },
+  { d: "DH", site: "wengen", gates: 22, shots: [["start", 0], ["middle", .5], ["finish", 1]] },
 ] as const;
 
 for (const { d, site, gates, shots } of SITES) test(`${d} runs on the measured ${site} terrain`, async ({ page }) => {

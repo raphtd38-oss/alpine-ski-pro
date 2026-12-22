@@ -83,7 +83,8 @@
 - [x] Super-G de Cortina : joueurs simulés sans assistance, 15 manches propres sur 16 ([JALON1_PORTES.md](JALON1_PORTES.md)).
 - [x] SL en course libre : 64 portes sur 64 en 57,2 s (22 décembre 2026, [CHANGEMENT_DE_CARRE.md](CHANGEMENT_DE_CARRE.md)).
 - [x] Géant finissable au clavier sans aide, à allure prudente : 32 joueurs simulés sur 32 (22 décembre 2026, [CHANGEMENT_DE_CARRE.md](CHANGEMENT_DE_CARRE.md)).
-- [ ] Slalom sans porte manquée et descente régulière au clavier, sans aide.
+- [x] Descente de Wengen : départ lancé sur une vraie pente, et 64 manches sans faute sur 96 au clavier sans aide, contre 9 (22 décembre 2026, [DEPART_DESCENTE.md](DEPART_DESCENTE.md)).
+- [ ] Slalom sans porte manquée au clavier, sans aide.
 - [x] Suite LiDAR Veneto et `ultimate-realism` exécutées en CI, aucun test ignoré (vérifié le 22 décembre 2026).
 
 ## Qualification du compétiteur partagé

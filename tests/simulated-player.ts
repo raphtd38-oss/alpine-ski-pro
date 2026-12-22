@@ -54,8 +54,11 @@ export function play(discipline: Discipline, { device, reaction, error, seed, as
   const shaper = new SteerShaper(), ease = new SteerEase(), assist = new PilotAssist();
   const pending: { at: number; key: number; aim: number; brake: boolean; tuck: boolean }[] = [];
   let input = { key: 0, aim: 0, brake: false, tuck: false }, key = 0, applied = 0, drift = 0, heading = s.heading, t = 0, top = 0;
+  /** Speed every tenth of a second of the run (km/h). */
+  const speeds: number[] = [];
   for (let tick = 0; tick < 120 * 170 && race.phase === "racing" && !s.crashCause; tick++, t += FIXED_DT) {
     const v = Math.hypot(s.vx, s.vz); top = Math.max(top, v);
+    if (tick % 12 === 0) speeds.push(v * 3.6);
     if (tick % LOOK_TICKS === 0) {
       // Where the skier will be when this input takes effect, at the present turn rate.
       const psi = v > 1.5 ? Math.atan2(s.vx, s.vz) : s.heading;
@@ -99,5 +102,5 @@ export function play(discipline: Discipline, { device, reaction, error, seed, as
     if (poles.lastBannerCrash) race.registerBannerCrash(poles.lastBannerGate);
     race.update(prev, s, FIXED_DT, c.tuck);
   }
-  return { finished: race.phase === "finished", passed: race.gateStatus.filter(g => g === "passed").length, time: race.time, topKmh: top * 3.6 };
+  return { finished: race.phase === "finished", passed: race.gateStatus.filter(g => g === "passed").length, time: race.time, topKmh: top * 3.6, speeds };
 }

@@ -37,7 +37,7 @@ const sameCombination = (a: GateAudit, b: GateAudit) =>
  * over the game's racing line. SG: official length 2105 m, 1:23.41 (FIS
  * codex 5183), used directly. SL Schladming 28 Jan 2026: 1:53.80 over two
  * runs. GS Adelboden 10 Jan 2026: 2:31.23 over two runs. DH Wengen: the
- * game section starts at the Hundschopf, its time is an estimate (80 s). */
+ * game section starts at 1814 m, its time is an estimate (80 s). */
 const REFERENCE = { SL: { run: 113.8 / 2 }, GS: { run: 151.23 / 2 }, SG: { meanSpeed: 2105 / 83.41 }, DH: { run: 80 } } as const;
 
 describe.each(["SL", "GS", "SG", "DH"] as const)("%s course audit", { timeout: 120000 }, d => {
