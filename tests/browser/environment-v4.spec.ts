@@ -35,13 +35,19 @@ for (const quality of ["low","medium","high","ultra"] as const) {
         api.inspectScenery({...api.getState(),x:g.x,z:g.z,t:0,heading:g.heading,edge:0,height:0,tuck:0,fallen:0});
       },i);
       await waitForGameFrame(page);
-      await page.screenshot({path:info.outputPath("sector-"+String(i).padStart(2,"0")+".png")});
       // Capture all sectors first; don't spend 20 slow software-rendered frames per shot.
       const snapshot=await page.evaluate(()=>{
         const api=(window as any).__ski;
         return {stats:api.getRenderMetrics(),browser:navigator.userAgent,
           viewport:[innerWidth,innerHeight],devicePixelRatio};
       });
+      // The scene is frozen, so keep its last drawn frame on screen for the
+      // picture: a screenshot of the running loop redraws the same image six or
+      // seven times, over half of this test's time in software rendering. The
+      // metrics are read first, while the loop still draws.
+      await page.evaluate(()=>{ (window as any).__ski.getApp().autoRender=false; });
+      await page.screenshot({path:info.outputPath("sector-"+String(i).padStart(2,"0")+".png")});
+      await page.evaluate(()=>{ (window as any).__ski.getApp().autoRender=true; });
       report.push({gate:i+1,quality,...snapshot});
       // Persist partial results even if a later sector hits the CI timeout.
       writeFileSync(info.outputPath("sector-metrics.json"),JSON.stringify(report,null,2));

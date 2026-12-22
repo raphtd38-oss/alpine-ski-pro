@@ -47,6 +47,17 @@ L'image reste la même :
 Un masque invisible du terrain devant les montagnes lointaines : le relief régional s'arrête déjà au bord du
 terrain LiDAR, donc très peu de pixels étaient cachés. Aucun gain mesurable.
 
+## Durée du test « V4 medium » en CI
+
+Ce test place le skieur devant dix portes et prend une capture à chacune. En CI, il a dépassé sa limite de 8 minutes le
+22 décembre 2026, sur une PR qui ne touchait pas au rendu. Les deux passages précédents étaient déjà lents : 11,3 puis
+12,2 minutes pour ses quatre qualités.
+
+La scène est figée, mais chaque capture attendait que le jeu redessine six ou sept fois la même image. Le dessin est
+maintenant suspendu pendant la capture, et les mesures sont lues avant. En local, le test passe de 2,2 à 1,1 minute.
+Les dix captures sont les mêmes : l'écart moyen est d'au plus 0,14 niveau sur 255, comme entre deux captures successives
+de la même scène. Les vérifications et la limite de temps ne changent pas.
+
 ## Vérifier
 
 - `tests/browser/draw-order.spec.ts` dessine la même image dans les deux ordres et compare les pixels.

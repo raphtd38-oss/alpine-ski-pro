@@ -1,3 +1,8 @@
+## Test du décor deux fois plus court — 22 décembre 2026
+
+- `environment-v4.spec.ts` ne redessine plus la même image pendant ses captures : 1,1 minute au lieu de 2,2 en local.
+  Mêmes images, mêmes vérifications. [Détails](COUT_IMAGE.md).
+
 ## Départ de la descente — 22 décembre 2026
 
 - Wengen part à 1 814 m au lieu de 1 870 m : 1 777 m, 527 m de dénivelé, 22 portes.
