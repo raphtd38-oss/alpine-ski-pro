@@ -5,7 +5,7 @@ import { COURSES, EQUIPMENT } from "../src/game/course";
 import { initialState, FIXED_DT, stepPhysics } from "../src/game/physics";
 import { Race } from "../src/game/race";
 import { PoleSimulation } from "../src/game/poles";
-import { raceLineControls } from "../src/game/race-line-driver";
+import { plannedSpeed, raceLineControls } from "../src/game/race-line-driver";
 import { sampleSnowSurface } from "../src/game/surface";
 import { startGateImpulseFraction, startPose } from "../src/game/start-gate";
 import { SteerShaper, analogSteer } from "../src/game/steer-shaping";
@@ -25,6 +25,9 @@ export interface Player {
   /** Share of the reference racer's speed margin the player uses (1: racing
    * pace; lower: a careful player who brakes earlier). */
   pace?: number;
+  /** The player brakes whenever it is too fast, turning or not. By default it
+   * brakes when the reference racer does, which never does near full steer. */
+  brakesInTurns?: boolean;
 }
 
 /** Steering rate of the default « Calme » pace for keys (1/s, game-pace.ts). */
@@ -47,7 +50,7 @@ function random(seed: number) {
 /** One Super-G run on the course loaded, on the game's pace and clear weather. */
 export const playSuperG = (player: Player) => play("SG", player);
 /** One run of any discipline on the course loaded, in the same conditions. */
-export function play(discipline: Discipline, { device, reaction, error, seed, assist: level = "simulation", pace = 1 }: Player) {
+export function play(discipline: Discipline, { device, reaction, error, seed, assist: level = "simulation", pace = 1, brakesInTurns = false }: Player) {
   const gauss = random(seed), course = COURSES[discipline], race = new Race(course, discipline), poles = new PoleSimulation(course);
   const s = Object.assign(initialState(), startPose(discipline));
   race.start(true); while (race.phase === "countdown") race.tickCountdown(FIXED_DT);
@@ -83,7 +86,7 @@ export function play(discipline: Discipline, { device, reaction, error, seed, as
       if (Math.abs(wanted) < TOLERANCE) key = 0;
       else if (Math.sign(wanted) !== Math.sign(steer) || Math.abs(steer) < Math.abs(wanted) - TOLERANCE) key = Math.sign(wanted);
       else if (Math.abs(steer) > Math.abs(wanted) + TOLERANCE) key = 0;
-      pending.push({ at: t + Math.max(.03, reaction + gauss() * .015), key, aim, brake: !!line.brake,
+      pending.push({ at: t + Math.max(.03, reaction + gauss() * .015), key, aim, brake: brakesInTurns ? v > plannedSpeed(course, seen, pace) + .3 : !!line.brake,
         tuck: !line.brake && Math.abs(wanted) < TOLERANCE && !!line.tuck });
     }
     while (pending.length && pending[0].at <= t) input = pending.shift()!;

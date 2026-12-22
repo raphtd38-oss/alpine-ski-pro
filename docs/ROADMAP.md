@@ -84,7 +84,7 @@
 - [x] SL en course libre : 64 portes sur 64 en 57,2 s (22 décembre 2026, [CHANGEMENT_DE_CARRE.md](CHANGEMENT_DE_CARRE.md)).
 - [x] Géant finissable au clavier sans aide, à allure prudente : 32 joueurs simulés sur 32 (22 décembre 2026, [CHANGEMENT_DE_CARRE.md](CHANGEMENT_DE_CARRE.md)).
 - [x] Descente de Wengen : départ lancé sur une vraie pente, et 64 manches sans faute sur 96 au clavier sans aide, contre 9 (22 décembre 2026, [DEPART_DESCENTE.md](DEPART_DESCENTE.md)).
-- [ ] Slalom sans porte manquée au clavier, sans aide.
+- [ ] Slalom sans porte manquée au clavier, sans aide. Reste environ 3 portes manquées sur 64, contre 7 avant le virage freiné (22 décembre 2026, [SLALOM_CLAVIER.md](SLALOM_CLAVIER.md)).
 - [x] Suite LiDAR Veneto et `ultimate-realism` exécutées en CI, aucun test ignoré (vérifié le 22 décembre 2026).
 
 ## Qualification du compétiteur partagé

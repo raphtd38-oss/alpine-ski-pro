@@ -1,3 +1,9 @@
+## Slalom : ralentir en tournant au clavier · 22 décembre 2026
+
+Au clavier, freiner dans un virage de slalom mettait toujours les skis en travers. Un frein déjà tenu ralentit maintenant
+le skieur sans le faire pivoter ; un coup de frein pivote toujours. Sans aide, un joueur simulé qui freine quand il va trop
+vite manque 3 portes sur 64 au lieu de 7. Il reste des portes manquées. [Mesures et limites](SLALOM_CLAVIER.md)
+
 ## Descente de Wengen : nouveau départ · 22 décembre 2026
 
 La descente partait à l'arrêt au début d'une longue traversée, franchie à 30 km/h. Elle part maintenant à 1 814 m, en

@@ -1,3 +1,10 @@
+## Slalom au clavier — 22 décembre 2026
+
+- Frein déjà tenu puis flèche : virage freiné, sans pivot. Flèche puis frein : pivot immédiat, comme avant.
+- Les deux gestes sont indiqués dans la page « Commandes ».
+- `tests/simulated-player.ts` : option `brakesInTurns`. Nouveau `tests/slalom-clavier.test.ts`.
+- Correction : les portes manquées ne venaient pas du temps de réaction. [Documentation](SLALOM_CLAVIER.md).
+
 ## Test du décor deux fois plus court — 22 décembre 2026
 
 - `environment-v4.spec.ts` ne redessine plus la même image pendant ses captures : 1,1 minute au lieu de 2,2 en local.
