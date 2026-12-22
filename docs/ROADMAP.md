@@ -82,8 +82,9 @@
 - [x] GS plafonné à 18 m/s : 53/53 portes, manche valide (19 décembre 2026, [GS_TRANSITIONS.md](GS_TRANSITIONS.md)).
 - [x] Super-G de Cortina : joueurs simulés sans assistance, 15 manches propres sur 16 ([JALON1_PORTES.md](JALON1_PORTES.md)).
 - [x] SL en course libre : 64 portes sur 64 en 57,2 s (22 décembre 2026, [CHANGEMENT_DE_CARRE.md](CHANGEMENT_DE_CARRE.md)).
-- [ ] Géant finissable au clavier sans aide.
-- [ ] Vérifier en CI la suite LiDAR Veneto et `ultimate-realism`, qui ont besoin des actifs téléchargés en CI.
+- [x] Géant finissable au clavier sans aide, à allure prudente : 32 joueurs simulés sur 32 (22 décembre 2026, [CHANGEMENT_DE_CARRE.md](CHANGEMENT_DE_CARRE.md)).
+- [ ] Slalom sans porte manquée et descente régulière au clavier, sans aide.
+- [x] Suite LiDAR Veneto et `ultimate-realism` exécutées en CI, aucun test ignoré (vérifié le 22 décembre 2026).
 
 ## Qualification du compétiteur partagé
 

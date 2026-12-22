@@ -1,3 +1,9 @@
+## Géant au clavier sans aide · 22 décembre 2026
+
+Freiner en tournant au clavier mettait aussitôt les skis en travers. En géant, le pivot ne vient plus qu'après
+0,4 s d'appui sur les deux touches. À allure prudente, 32 joueurs simulés sur 32 passent toutes les portes sans
+aide (21 avant). [Mesures et limites](CHANGEMENT_DE_CARRE.md)
+
 ## Coût d'une image · 22 décembre 2026
 
 Le jalon 6 avait augmenté d'environ moitié le calcul des pixels, sans que ce soit mesuré, et le test

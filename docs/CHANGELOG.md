@@ -1,3 +1,10 @@
+## Géant au clavier sans aide — 22 décembre 2026
+
+- `steer-shaping.ts` : en géant, frein et flèche donnent un virage freiné, puis le pivot après 0,4 s.
+- `tests/simulated-player.ts` : allure du joueur (`pace`) ; le joueur tient compte du frein dans ce qu'il prévoit de ses touches.
+- Nouveau `tests/geant-clavier.test.ts`.
+- [Documentation](CHANGEMENT_DE_CARRE.md).
+
 ## Coût d'une image — 22 décembre 2026
 
 - `engine.ts`, `far-relief.ts` : objets opaques dessinés du plus proche au plus lointain, ciel en dernier.
