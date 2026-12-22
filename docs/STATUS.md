@@ -1,3 +1,29 @@
+## Slalom : ralentir en tournant au clavier · 22 décembre 2026
+
+Au clavier, freiner dans un virage de slalom mettait toujours les skis en travers. Un frein déjà tenu ralentit maintenant
+le skieur sans le faire pivoter ; un coup de frein pivote toujours. Sans aide, un joueur simulé qui freine quand il va trop
+vite manque 3 portes sur 64 au lieu de 7. Il reste des portes manquées. [Mesures et limites](SLALOM_CLAVIER.md)
+
+## Descente de Wengen : nouveau départ · 22 décembre 2026
+
+La descente partait à l'arrêt au début d'une longue traversée, franchie à 30 km/h. Elle part maintenant à 1 814 m, en
+haut d'une vraie pente : 76 km/h au bout de 10 s au lieu de 42. Au clavier et sans aide, 64 joueurs simulés sur 96
+passent toutes les portes, contre 9 avant. [Mesures et limites](DEPART_DESCENTE.md)
+
+## Géant au clavier sans aide · 22 décembre 2026
+
+Freiner en tournant au clavier mettait aussitôt les skis en travers. En géant, le pivot ne vient plus qu'après
+0,4 s d'appui sur les deux touches. À allure prudente, 32 joueurs simulés sur 32 passent toutes les portes sans
+aide (21 avant). [Mesures et limites](CHANGEMENT_DE_CARRE.md)
+
+## Coût d'une image · 22 décembre 2026
+
+Le jalon 6 avait augmenté d'environ moitié le calcul des pixels, sans que ce soit mesuré, et le test
+`environment-v4` dépassait son temps sur `main`. Les objets sont maintenant dessinés du plus proche au plus
+lointain et le bruit du terrain est moins filtré : 1 980 → 1 159 ms par image en rendu logiciel, moins que la
+version publiée (1 293 ms), pour la même image. Reste à mesurer sur une vraie carte graphique.
+[Mesures](COUT_IMAGE.md)
+
 ## Changement de carre et aide au pilotage · 22 décembre 2026
 
 En slalom et en géant, les skis ne restent plus à plat et en travers après un virage freiné (jusqu'à 1,4 s sans

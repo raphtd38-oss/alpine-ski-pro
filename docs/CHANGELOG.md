@@ -1,3 +1,37 @@
+## Slalom au clavier — 22 décembre 2026
+
+- Frein déjà tenu puis flèche : virage freiné, sans pivot. Flèche puis frein : pivot immédiat, comme avant.
+- Les deux gestes sont indiqués dans la page « Commandes ».
+- `tests/simulated-player.ts` : option `brakesInTurns`. Nouveau `tests/slalom-clavier.test.ts`.
+- Correction : les portes manquées ne venaient pas du temps de réaction. [Documentation](SLALOM_CLAVIER.md).
+
+## Test du décor deux fois plus court — 22 décembre 2026
+
+- `environment-v4.spec.ts` ne redessine plus la même image pendant ses captures : 1,1 minute au lieu de 2,2 en local.
+  Mêmes images, mêmes vérifications. [Détails](COUT_IMAGE.md).
+
+## Départ de la descente — 22 décembre 2026
+
+- Wengen part à 1 814 m au lieu de 1 870 m : 1 777 m, 527 m de dénivelé, 22 portes.
+- `tools/terrain/move-start.py` : déplace le départ d'un site sans retélécharger le relief.
+- Les temps de l'ancien parcours ne sont plus affichés ; la progression est conservée.
+- `tests/simulated-player.ts` : vitesse au fil de la manche (`speeds`).
+- Nouveau `tests/depart-descente.test.ts`. [Documentation](DEPART_DESCENTE.md).
+
+## Géant au clavier sans aide — 22 décembre 2026
+
+- `steer-shaping.ts` : en géant, frein et flèche donnent un virage freiné, puis le pivot après 0,4 s.
+- `tests/simulated-player.ts` : allure du joueur (`pace`) ; le joueur tient compte du frein dans ce qu'il prévoit de ses touches.
+- Nouveau `tests/geant-clavier.test.ts`.
+- [Documentation](CHANGEMENT_DE_CARRE.md).
+
+## Coût d'une image — 22 décembre 2026
+
+- `engine.ts`, `far-relief.ts` : objets opaques dessinés du plus proche au plus lointain, ciel en dernier.
+- `environment-profile.ts` : `TERRAIN_MAP_ANISOTROPY`, filtrage propre aux deux cartes de bruit du terrain.
+- Nouveau `tests/browser/draw-order.spec.ts` : même image dans les deux ordres de dessin.
+- [Documentation](COUT_IMAGE.md).
+
 ## Changement de carre et aide au pilotage — 22 décembre 2026
 
 - `athlete/dynamics.ts` : en slalom et en géant, un dérapage resté de l'ancien virage est aligné dès que le joueur braque de l'autre côté ; la garde de carre lit l'angle du dérapage.

@@ -119,7 +119,7 @@ function olympicSky(app:pc.Application,root:pc.Entity,course:Course,mode:Cortina
   const sky=meshEntity(app.graphicsDevice,root,
     "Cortina sunset sky dome — original color gradient",p,idx,mat,colors,texture?uv:undefined);
   sky.render!.castShadows=false;
-  if(far) sky.render!.layers=[far.layer.id];
+  far?.addSky(sky);
   return {mat,texture};
 }
 

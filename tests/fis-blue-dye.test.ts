@@ -33,7 +33,8 @@ describe.each(["SG", "DH"] as const)("%s speed marking", { timeout: 60000 }, d =
   it("draws an inside line through the foot of the turning pole of every direction change", async () => {
     const { c, strokes } = await dye(d);
     const turns = c.gates.filter(g => g.turning !== false);
-    expect(turns.length).toBeGreaterThan(20);
+    // DH: 18 direction changes since its start moved to 1814 m (docs/DEPART_DESCENTE.md).
+    expect(turns.length).toBeGreaterThan(d === "DH" ? 15 : 20);
     for (const g of turns) {
       const tp = turningPoleOf(c, g.id);
       const inside = strokes.filter(s => s.kind === "inside" && s.gate === g.id);

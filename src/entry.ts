@@ -20,11 +20,11 @@ const courses = [
   { id:"SL", title:"Slalom", place:"Schladming", country:"AUT", piste:"Planai", tag:"TECHNIQUE", desc:"Enchaînez les changements de carres, les portes serrées et les combinaisons.", ski:"165 cm", radius:"12,5 m", length:"466 m", drop:"214 m", color:"#f2a93b" },
   { id:"GS", title:"Géant", place:"Adelboden", country:"SUI", piste:"Chuenisbärgli", tag:"PRÉCISION", desc:"Maîtrisez la pression et les grandes courbes sur un relief exigeant.", ski:"193 cm", radius:"30 m", length:"1 225 m", drop:"420 m", color:"#5ec2f0" },
   { id:"SG", title:"Super-G", place:"Cortina d’Ampezzo", country:"ITA", piste:"Olympia delle Tofane", tag:"VITESSE", desc:"Anticipez les compressions, les sauts et les trajectoires à haute vitesse.", ski:"212 cm", radius:"46 m", length:"2 105 m", drop:"635 m", color:"#ff6a45" },
-  { id:"DH", title:"Descente", place:"Wengen", country:"SUI", piste:"Lauberhorn", tag:"ENGAGEMENT", desc:"Cherchez la vitesse et la stabilité sur les longues sections de glisse.", ski:"218 cm", radius:"50 m", length:"2 080 m", drop:"583 m", color:"#9fd37a" },
+  { id:"DH", title:"Descente", place:"Wengen", country:"SUI", piste:"Lauberhorn", tag:"ENGAGEMENT", desc:"Cherchez la vitesse et la stabilité sur les longues sections de glisse.", ski:"218 cm", radius:"50 m", length:"1 777 m", drop:"527 m", color:"#9fd37a" },
 ] as const;
 type CourseCard = (typeof courses)[number];
 const validDiscipline = (id: string | null): id is Discipline => courses.some(c=>c.id===id);
-const RECORD_KEYS: Record<Discipline,string> = {SL:"alpine-ski-pro:sl-measured:v1:finish-v4",GS:"alpine-ski-pro:gs-measured:v1:finish-v4",SG:"alpine-ski-pro:cortina-2026:veneto-lidar-v4",DH:"alpine-ski-pro:dh-measured:v1:finish-v4"};
+const RECORD_KEYS: Record<Discipline,string> = {SL:"alpine-ski-pro:sl-measured:v1:finish-v4",GS:"alpine-ski-pro:gs-measured:v1:finish-v4",SG:"alpine-ski-pro:cortina-2026:veneto-lidar-v4",DH:"alpine-ski-pro:dh-measured:v2:finish-v4"};
 const TIPS = [
   "Regardez deux portes à l’avance : la ligne se prépare avant la porte, pas dedans.",
   "En Super-G, un virage carvé conserve la vitesse ; un dérapage la détruit.",
@@ -211,7 +211,7 @@ function lobby() {
       content.innerHTML=`<div class="asp-page"><div class="asp-kicker">CHRONOMÉTRAGE</div><h1>Vos records</h1><p>Meilleurs temps validés dans ce navigateur, pour les tracés mesurés actuels. Pas de classement en ligne.</p><div class="asp-records">${rows}</div></div>`;
     } else {
       const group=(title:string,list:[string,string][])=>`<section><h2 class="asp-subtitle">${title}</h2><div class="asp-records asp-keymap">${list.map(([k,v])=>`<div><span>${v}</span><strong>${k.split(" / ").map(x=>`<kbd>${x}</kbd>`).join("")}</strong></div>`).join("")}</div></section>`;
-      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">GUIDE DE PILOTAGE</div><h1>Commandes</h1><div class="asp-keygroups">${group("En course",[["A / D","Changer de direction"],["W","Schuss"],["S","Freiner"],["ESPACE","Impulsion"]])}${group("Caméra et aides",[["C","Changer de caméra"],["G","Afficher / masquer la trajectoire"],["R","Recommencer"],["ÉCHAP","Pause"]])}${group("Manette",[["STICK G / CROIX","Direction"],["RT / ↑","Schuss"],["LT / ↓","Freiner"],["A","Impulsion"],["Y","Caméra"],["START","Pause"],["BACK","Recommencer"]])}</div></div>`;
+      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">GUIDE DE PILOTAGE</div><h1>Commandes</h1><div class="asp-keygroups">${group("En course",[["A / D","Changer de direction"],["W","Schuss"],["S","Freiner"],["S / PUIS A OU D","Slalom : ralentir en tournant"],["A OU D / PUIS S","Slalom : pivoter les skis"],["ESPACE","Impulsion"]])}${group("Caméra et aides",[["C","Changer de caméra"],["G","Afficher / masquer la trajectoire"],["R","Recommencer"],["ÉCHAP","Pause"]])}${group("Manette",[["STICK G / CROIX","Direction"],["RT / ↑","Schuss"],["LT / ↓","Freiner"],["A","Impulsion"],["Y","Caméra"],["START","Pause"],["BACK","Recommencer"]])}</div></div>`;
     }
   }
   root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.onclick=()=>open(b.dataset.view!));

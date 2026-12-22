@@ -75,6 +75,33 @@ part de cette allure (`ASSIST_CALM`).
 
 Les niveaux « Simulation » et « Expert » ne changent pas.
 
+## Géant au clavier sans aide : freiner en tournant
+
+**Constat.** Une flèche vaut un braquage à fond. Freiner à fond de braquage fait pivoter les skis en travers, à
+environ 100°/s en géant. Au clavier, le moindre appui sur le frein et une flèche déclenchait donc ce pivot. Un
+joueur qui réagit en 0,25 s ne pouvait plus le rattraper : il fallait ensuite plus d'une seconde pour repartir de
+l'autre côté.
+
+**Correction** (`src/game/steer-shaping.ts`), en géant et pour les touches seulement : frein et flèche donnent
+d'abord un virage freiné ordinaire, juste sous le seuil du pivot. Le pivot vient si on garde les deux touches plus
+de 0,4 s (`PIVOT_HOLD_SECONDS`). La souris, la manette, le virage sans frein et la physique ne changent pas.
+
+Manches sans faute au clavier, sans aide, 32 joueurs simulés (16 à 0,18 s et 16 à 0,25 s de réaction) :
+
+| Allure du joueur (part de la marge du pilote de référence) | Avant | Après | Temps |
+|---|---|---|---|
+| Prudente (0,5) | 14 | 31 | 145 s |
+| Prudente (0,6) | 21 | 32 | 131 s |
+| Rapide (0,75) | 20 | 21 | 97 s |
+| Course (1) | 0 sur 16 | 0 | |
+
+Contrôle sur 64 autres joueurs à l'allure 0,6 : 62 sans faute. Avec 0,3 s de réaction : 12 sur 16.
+
+> Depuis, le slalom a sa propre règle : [SLALOM_CLAVIER.md](SLALOM_CLAVIER.md).
+
+Les autres disciplines gardent le pivot immédiat. Avec ce réglage, le slalom et le super-G ne changeaient pas, et la
+descente perdait des portes (18 à 24 portes passées en moyenne avant, 6 à 12 après).
+
 ## Proposer l'aide après une manche perdue
 
 Le niveau par défaut reste « Simulation », car seuls ses temps comptent pour les records. Quand une manche sans
@@ -87,6 +114,8 @@ aide est perdue, l'écran de fin propose « Relancer avec l'aide ». Entrée rel
 - `tests/changement-de-carre.test.ts` : délai du virage opposé dans les quatre disciplines.
 - `tests/course-libre.test.ts` : slalom et géant complets sans plafond de vitesse, à un temps réaliste.
 - `tests/aide-au-pilotage.test.ts` : 48 manches de joueurs simulés avec aide.
+- `tests/geant-clavier.test.ts` : frein et flèche en géant, puis 32 manches au clavier sans aide. Sur le code
+  d'avant, trois de ses six tests échouent.
 - `tests/browser/assist-offer.spec.ts` : proposition de l'aide à l'écran de fin.
 
 Lancés sur le code d'avant, 9 des 12 tests unitaires échouent. Les trois autres (super-G et descente pour le
@@ -96,5 +125,8 @@ changement de carre, géant libre) gardent ce qui marchait déjà.
 
 - Le pire cas reste de 0,84 s en slalom et 0,97 s en géant, après un long virage freiné. Le délai moyen est
   proche de celui d'un virage coupé.
-- Sans aide, au clavier, le géant reste très difficile : aucun des joueurs simulés à 0,18 s de retard ne finit.
+- Sans aide, au clavier, le géant se finit à allure prudente (environ 130 s). À l'allure de course, aucun joueur
+  simulé ne le finit.
+- Sans aide, au clavier, les joueurs simulés finissent le slalom mais manquent encore des portes
+  ([SLALOM_CLAVIER.md](SLALOM_CLAVIER.md)). La descente a été reprise depuis ([DEPART_DESCENTE.md](DEPART_DESCENTE.md)).
 - Les joueurs simulés ne remplacent pas un essai par une personne.

@@ -14,7 +14,7 @@ import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
 import { snowTexel } from "./snow-texture";
-import { ENVIRONMENT_PROFILES, winterSurface, forestEcology, limestoneTint, rockExposure, forestBatchDistance, forestHighDetail } from "./environment-profile";
+import { ENVIRONMENT_PROFILES, TERRAIN_MAP_ANISOTROPY, winterSurface, forestEcology, limestoneTint, rockExposure, forestBatchDistance, forestHighDetail } from "./environment-profile";
 import { graniteTexel } from "./studio-rock-texel";
 import { gatePoleCanvas, gateBannerCanvas } from "./gate-textures";
 import { gateFlagFlutter } from "../game/gates-visual";
@@ -305,7 +305,7 @@ export class World {
       // One per-pixel surface for all terrain materials: the border between
       // piste, powder, forest and rock no longer follows the 5 m triangles.
       const maps=this.terrainMaps=terrainTextures(this.app.graphicsDevice,this.quality==="low"?256:512,
-        ENVIRONMENT_PROFILES[this.quality].anisotropy);
+        TERRAIN_MAP_ANISOTROPY[this.quality]);
       this.resources.push(maps.noise,maps.gradient);
       const ice=this.mat("Veneto polished race ice PBR","#dcebf5",0,.76);
       ice.diffuseVertexColor=true;

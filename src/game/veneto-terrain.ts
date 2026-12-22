@@ -8,7 +8,7 @@ export const MEASURED_SITES = Object.freeze({
   cortina: { crs: "EPSG:7795", startElevation: 2195, finishElevation: 1560, files: "cortina-veneto", context: "cortina" },
   planai: { crs: "EPSG:32633", startElevation: 963.9, finishElevation: 749.9, files: "planai", context: "planai" },
   adelboden: { crs: "EPSG:2056", startElevation: 1729.1, finishElevation: 1309.1, files: "adelboden", context: "adelboden" },
-  wengen: { crs: "EPSG:2056", startElevation: 1870, finishElevation: 1287, files: "wengen", context: "wengen" },
+  wengen: { crs: "EPSG:2056", startElevation: 1814, finishElevation: 1287, files: "wengen", context: "wengen" },
 });
 export type MeasuredSite = keyof typeof MEASURED_SITES;
 export const isMeasuredSite = (s: unknown): s is MeasuredSite =>

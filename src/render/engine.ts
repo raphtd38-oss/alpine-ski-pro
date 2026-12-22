@@ -140,6 +140,10 @@ export class Renderer {
     const sun=measuredSun(lightingMode);
     this.sun.setEulerAngles(sun.pitch,sun.yaw,0);
     this.app.root.addChild(this.sun);
+    // Nearest first: the depth test then rejects what they hide before its
+    // shader runs. Grouped by material, a tree or a slope drawn early was
+    // shaded in full and painted over (docs/COUT_IMAGE.md).
+    this.app.scene.layers.getLayerById(pc.LAYERID_WORLD)!.opaqueSortMode = pc.SORTMODE_FRONT2BACK;
     this.farRelief = installFarRelief(this.app, this.camera, this.sun);
     window.addEventListener("resize", () => this.app.resizeCanvas());
     this.app.resizeCanvas();
