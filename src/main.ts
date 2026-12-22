@@ -430,11 +430,14 @@ async function boot(discipline: Discipline = "SG") {
     }
   }
   const display = () => {
-    if (state.z > race.course.length - 110)
+    // Right after the frame is drawn, so the giant screen can show it.
+    if (state.z > race.course.length - 260)
       renderer.world.updateTiming(
         replaying ? replayTime : race.competitionTime,
         race.missed + (race.result && !race.result.valid && !race.missed ? 1 : 0),
         replaying ? 0 : finishRank,
+        Math.hypot(state.vx, state.vz) * 3.6,
+        renderer.app.graphicsDevice.canvas as HTMLCanvasElement,
       );
     ui.text("time", formatTime(replaying ? replayTime : race.competitionTime));
     ui.text("speed", String(Math.round(Math.hypot(state.vx, state.vz) * 3.6)));
@@ -605,8 +608,8 @@ async function boot(discipline: Discipline = "SG") {
       frame.finishReaction=finishReactionAmount(finishStoppedFor);
       frame.finishLookYaw=finishBoardLook(state,race.course);
       // A low-speed hold and reaction replace the former arbitrary six-second
-      // cut. The 12s fail-safe keeps a pathological terrain from trapping UI.
-      if ((celebrationTime>=3.5 && finishStoppedFor>=1.8) || celebrationTime>=12) {
+      // cut, long enough to read the gesture. The 12s fail-safe keeps a pathological terrain from trapping UI.
+      if ((celebrationTime>=3.5 && finishStoppedFor>=2.8) || celebrationTime>=12) {
         celebrationPending=false;
         ui.results(race.result!,best,race.training,runAssist);
       }
@@ -1013,6 +1016,18 @@ async function boot(discipline: Discipline = "SG") {
             }
           }
           return { ...audit.report(), cause: state.crashCause, crashAt: crashAt * FIXED_DT, phase: race.phase, track };
+        },
+        /** DEV ONLY: once stopped after the line, play the gesture of a mood
+         * for `seconds` and audit the drawn rig ten times a second. */
+        auditFinish: (mood: FinishMood, seconds = 8) => {
+          finishMood = mood;
+          const audit = new AthleteAudit(), rest = snapshot(race.time);
+          renderer.athlete.update({ ...rest, finishReaction: 0 }, race.course, 0);
+          for (let k = 0; k < seconds * 10; k++) {
+            renderer.athlete.update({ ...rest, finishReaction: finishReactionAmount(k / 10) }, race.course, .1);
+            renderer.athlete.audit(audit, race.course, state.z);
+          }
+          return { ...audit.report(), stoppedFor: finishStoppedFor };
         },
         /** DEV ONLY: joint positions of the drawn rig in the skier frame
          * (x right of the heading, y up from the snow under the skier, z ahead). */

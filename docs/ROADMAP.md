@@ -1,3 +1,11 @@
+## Jalon 7 · Ambiance course — suites possibles (22 décembre 2026)
+
+- [x] Cabane et portillon de départ, arrivée, tribunes, écran géant, personnel, caméras, gestuelle du skieur.
+- [ ] Mesurer les images/s à l'arrivée en 1080p sur la machine du propriétaire.
+- Un deuxième modèle de personne (femme) pour varier le public et le personnel.
+- Son du public et annonces du speaker qui suivent le résultat.
+- Cérémonie : passage au coin du leader après un meilleur temps.
+
 ## Jalon 6 · Graphismes — suites possibles (21 décembre 2026)
 
 - [ ] Mesurer les images/s en 1080p sur la machine du propriétaire, en WebGPU et en WebGL2.

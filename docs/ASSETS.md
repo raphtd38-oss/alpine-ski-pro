@@ -1,5 +1,12 @@
 # Registre des ressources
 
+## Départ et arrivée du jalon 7
+
+Œuvres originales du projet, calculées au chargement, sans fichier importé : bâches et panneaux imprimés, cabane
+(`src/render/start-house.ts`), tribunes et écran (`src/render/finish-arena.ts`), drapeaux nationaux redessinés et simplifiés
+(`src/render/waving-flags.ts`). Le public (`src/render/people-atlas.ts`) est une prise de vue du modèle Rocketbox déjà
+distribué avec le jeu sous licence MIT. [Licence du modèle](licenses/Rocketbox-MIT.txt)
+
 ## Terrain, conifères et traces du jalon 6
 
 Œuvres originales du projet, calculées au chargement, sans fichier importé : bruit et pentes du terrain

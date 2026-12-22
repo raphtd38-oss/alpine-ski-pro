@@ -33,6 +33,8 @@ import { createCortinaLightAccents } from "./cortina-light-accents";
 import type { Course, Quality, Weather } from "../game/types";
 import { measuredRacingLine } from "../game/race-spline";
 import { paintRaceTracks, raceTrackPoints, TRACK_REPEAT_M } from "./race-tracks";
+import { FinishArena } from "./finish-arena";
+import { FUNNEL_M } from "../game/finish-compound";
 import { PropBatches } from "./prop-batches";
 import { applyTerrainShading, encodeCover, encodeEdge, terrainTextures, type TerrainTextures } from "./terrain-shading";
 import { material, meshEntity, shape, beam, rng, color } from "./geometry";
@@ -54,9 +56,7 @@ export class World {
   trainingGuide: pc.Entity | null = null;
   resources: pc.Texture[] = [];
   materials: pc.StandardMaterial[] = [];
-  timingSign: { canvas: HTMLCanvasElement; texture: pc.Texture } | null = null;
-  timingLabel = "";
-  private finishCrowd: { arm: pc.Entity; phase: number }[] = [];
+  finishCompound: FinishArena | null = null;
   snow: pc.StandardMaterial;
   red: pc.StandardMaterial;
   blue: pc.StandardMaterial;
@@ -879,7 +879,6 @@ export class World {
       this.gateEntities.push(rig.entity);
     }
     if (hasStartHouse(this.course.id)) this.superGStartBooth();
-    this.arch(this.course.length, "ARRIVÉE", true);
   }
 
   /** Kept unchanged for fallback/testing; not called in the new version. */
@@ -939,7 +938,6 @@ export class World {
     }
     if (hasStartHouse(this.course.id)) this.superGStartBooth();
 
-    this.arch(this.course.length, "ARRIVÉE", true);
   }
 
   /**
@@ -1107,38 +1105,6 @@ export class World {
     m.update();
     return { m, width, height, canvas: c, texture: t };
   }
-  arch(z: number, label: string, finish: boolean) {
-    // Group the arch to hide the start banner after departure: it otherwise
-    // crosses the entire chase-camera viewport for several seconds.
-    const archRoot = new pc.Entity(finish ? "Finish arch" : "Start arch");
-    this.root.addChild(archRoot);
-    if (!finish) this.startArch = archRoot;
-    const w = finish ? (activeVenetoTerrain()?30:17) : 7,
-      h = activeVenetoTerrain()&&finish?Math.max(...Array.from({length:13},(_,i)=>terrainHeight(-w/2+i*w/12,z,this.course))):terrainHeight(0, z, this.course);
-    for (const x of [-w / 2, w / 2])
-      shape(
-        archRoot,
-        "box",
-        "Arch tower",
-        [x, (h + 4.2 + terrainHeight(x, z, this.course) - .16) / 2, z],
-        [finish ? 1.2 : 0.35, h + 4.36 - terrainHeight(x, z, this.course), finish ? 1.1 : 0.5],
-        finish ? this.red : this.dark,
-      );
-    const sign = this.sign(
-      finish ? "CORTINA   /   ARRIVÉE" : `ALPINE  /  ${label}`,
-      w,
-      1,
-      finish ? "#d82728" : "#152b3a",
-    );
-    shape(
-      archRoot,
-      "box",
-      label,
-      [0, h + 3.85, z],
-      [w, finish ? 1.3 : 1, finish ? 1 : 0.32],
-      sign.m,
-    );
-  }
   fences() {
     const measured=activeVenetoTerrain();
     const mat = this.mat("Safety mesh", measured ? "#ec5428" : "#f47242");
@@ -1172,7 +1138,7 @@ export class World {
     // (courseNetX: the measured corridor, perpendicular to the axis).
     const netX = (z: number, side: number) => courseCenterX(z, this.course) + side * courseNetX(z, side, this.course);
     for (const side of [-1, 1]) {
-      for (let z = 0; z < this.course.length + 30; z += segment) {
+      for (let z = 0; z < this.course.length - FUNNEL_M; z += segment) {
         const x = netX(z, side);
         const nextX = netX(z + segment, side);
         const a = terrainHeight(x, z, this.course);
@@ -1284,15 +1250,11 @@ export class World {
       );
     }
   }
+  /** The finish line and its timing cells; the area around them is FinishArena. */
   finishArena() {
     const z = this.course.length,
       c = this.course;
     const finish = finishGeometry(c);
-    const steel = this.mat("Arena aluminium", "#596e7a", 0.65, 0.5),
-      seats = this.mat("Arena seat red", "#bd2833"),
-      screen = this.mat("Timing display", "#071b27", 0.15, 0.2);
-    const coats = ["#294458","#bb403a","#e2ad33","#467764","#dedfe5"].map((hex,i)=>this.mat("Winter jacket "+i,hex));
-    const skin = this.mat("Spectator face","#c99e81");
     // The finish line is part of the blue dye mesh (superGBlueDye,
     // finishDye). Only a course without that mesh (schematic GS, SL or DH)
     // still gets this flat strip.
@@ -1307,181 +1269,6 @@ export class World {
       dye.cull=pc.CULLFACE_NONE;dye.update();
       meshEntity(this.app.graphicsDevice,this.root,"Continuous blue finish line",stripP,stripI,dye).render!.castShadows=false;
     }
-    for (const side of [-1, 1]) {
-      const x = finish.x + side * (finish.half + 13);
-      for (let tier = 0; tier < 4; tier++) {
-        const xx = x + side * tier * 1.2;
-        for (let segment = -1; segment <= 1; segment++) {
-          const zz = z + segment * 6.4;
-          const yy = terrainHeight(xx, zz, c) + tier * .65 + .35;
-          shape(this.root, "box", "Grandstand terrace", [xx, yy, zz],
-            [1.4, .28, 6.4], steel);
-          for (const dz of [-2.7, 2.7]) {
-            const ground = terrainHeight(xx, zz + dz, c) - .12;
-            const height = Math.max(.18, yy - ground);
-            shape(this.root, "box", "Grounded grandstand footing",
-              [xx, ground + height / 2, zz + dz], [.22, height, .22], steel);
-          }
-        }
-        for (let row = 0; row < 12; row++) {
-          const zz = z - 9 + row * 1.55,
-            xx = x + side * tier * 1.2,
-            yy = terrainHeight(xx, z + Math.max(-1, Math.min(1, Math.round((zz-z)/6.4))) * 6.4, c) + tier * 0.65 + 0.9;
-          shape(
-            this.root,
-            "box",
-            "Grandstand seat",
-            [xx, yy - 0.25, zz],
-            [0.6, 0.12, 0.58],
-            seats,
-          );
-          if ((row + tier) % 3 !== 0) {
-            const coat = coats[(row*7+tier*3+(side>0?1:0))%coats.length];
-            const person=new pc.Entity("Winter spectator");
-            person.setLocalPosition(xx,yy-.2,zz);
-            person.setLocalEulerAngles(0,-side*90,0);
-            this.root.addChild(person);
-            shape(person,"capsule","Padded ski jacket",[0,.65,0],[.40,.64,.31],coat);
-            shape(person,"sphere","Face",[0,1.05,0],[.23,.25,.23],skin);
-            shape(person,"sphere","Wool hat",[0,1.16,0],[.26,.17,.26],this.dark);
-            for(const sign of [-1,1]){
-              shape(person,"capsule","Winter trousers",[sign*.12,.18,0],[.19,.47,.21],this.dark);
-              const arm=new pc.Entity("Jacket shoulder");
-              arm.setLocalPosition(sign*.23,.81,0); person.addChild(arm);
-              shape(arm,"capsule","Sleeve",[0,-.17,0],[.13,.37,.15],coat);
-              shape(arm,"sphere","Mitten",[0,-.38,0],[.13,.15,.13],this.dark);
-              this.finishCrowd.push({arm,phase:row*.73+tier*.45+sign});
-            }
-          }
-        }
-      }
-      const banner = this.mat("Deep red finish fencing fabric", "#b72739", 0, .28);
-      // Bend the finish fencing away from the beam so there is genuine
-      // runout space. Each panel follows its own piece of sloped terrain.
-      const railP: number[] = [], railI: number[] = [];
-      const laneEdge = (zz: number) => finish.x + side * (finish.half + .65 + Math.min(12, Math.abs(zz-z)*.26));
-      for (let zz = z - 38; zz < z + 118; zz += 4) {
-        const x0 = laneEdge(zz), x1 = laneEdge(zz + 4);
-        const y0 = terrainHeight(x0, zz, c), y1 = terrainHeight(x1, zz + 4, c);
-        const n = railP.length / 3;
-        railP.push(x0, y0 - .06, zz, x1, y1 - .06, zz + 4,
-          x0, y0 + 1.22, zz, x1, y1 + 1.22, zz + 4);
-        railI.push(n, n+1, n+2, n+1, n+3, n+2);
-        shape(this.root, "cylinder", "Finish fence support",
-          [x0, y0 + .57, zz], [.085, 1.32, .085], steel);
-      }
-      banner.cull = pc.CULLFACE_NONE;
-      banner.update();
-      meshEntity(this.app.graphicsDevice, this.root,
-        "Ground-following Rumerlo finish fencing", railP, railI, banner);
-      for (const zz of [z - 25, z + 25]) {
-        const xx = side * (c.width / 2 + 4),
-          h = terrainHeight(xx, zz, c);
-        shape(
-          this.root,
-          "cylinder",
-          "Flag mast",
-          [xx, h + 4, zz],
-          [0.08, 8, 0.08],
-          steel,
-        );
-        shape(
-          this.root,
-          "box",
-          "Vertical race banner",
-          [xx + side * 0.5, h + 5, zz],
-          [1.2, 3.2, 0.04],
-          this.red,
-        );
-      }
-    }
-    const bx = -c.width / 2 - 7,
-      bz = z + 35,
-      by = terrainHeight(bx, bz, c);
-    const backdrop = this.sign("ALPINE SKI PRO   /   LEADER", 8, 3, "#cf292d");
-    shape(
-      this.root,
-      "box",
-      "Leader backdrop",
-      [bx, by + 2, bz],
-      [8, 3.5, 0.3],
-      backdrop.m,
-    );
-    shape(
-      this.root,
-      "box",
-      "Leader podium",
-      [bx, by + 0.25, bz - 2],
-      [5, 0.5, 3],
-      this.dark,
-    );
-    shape(
-      this.root,
-      "box",
-      "Red leader chair seat",
-      [bx, by + 1, bz - 2],
-      [1, 0.25, 1],
-      this.red,
-    );
-    shape(
-      this.root,
-      "box",
-      "Red leader chair back",
-      [bx, by + 1.65, bz - 1.6],
-      [1, 1.2, 0.2],
-      this.red,
-    );
-    const tx = c.width / 2 + 7,
-      tz = z + 18,
-      ty = terrainHeight(tx, tz, c);
-    shape(
-      this.root,
-      "box",
-      "Timing screen frame",
-      [tx, ty + 4, tz],
-      [6, 3, 0.4],
-      screen,
-    );
-    const label = this.sign("FINISH   /   ALPINE SKI PRO", 5.7, 2.6, "#102e3e");
-    this.timingSign = label;
-    shape(
-      this.root,
-      "box",
-      "Timing board",
-      [tx, ty + 4, tz - 0.22],
-      [5.7, 2.6, 0.04],
-      label.m,
-    );
-    for (const dx of [-2, 2])
-      shape(
-        this.root,
-        "cylinder",
-        "Screen support",
-        [tx + dx, ty + 1.5, tz],
-        [0.18, 3, 0.18],
-        steel,
-      );
-    for (const x of [-31, 31]) {
-      const zz = z + 51,
-        h = terrainHeight(x, zz, c);
-      shape(
-        this.root,
-        "box",
-        "Finish timing hut",
-        [x, h + 1.5, zz],
-        [3, 3, 3],
-        this.dark,
-      );
-      const roof = shape(
-        this.root,
-        "cone",
-        "Race tent canopy",
-        [x, h + 3.7, zz],
-        [5, 1.6, 5],
-        this.red,
-      );
-      roof.setEulerAngles(0, 45, 0);
-    }
     // Separate A and B housings in the same vertical finish plane.
     const glass=this.mat("Photocell lens","#75b5cf",.25,.25);
     for(const side of [-1,1]){
@@ -1493,14 +1280,9 @@ export class World {
         shape(this.root,"box","Photocell lens",[x-side*.11,beamY(c,x,channel),z],[.025,.055,.07],glass);
       }
     }
-    for(const [side,label,offset] of [[-1,"MIXED ZONE / MEDIA",65],[1,"COACHES / TEAM",65],[1,"RACE CONTROL",83]] as const){
-      const x=finish.x+side*(finish.half+17),zz=z+offset,y=terrainHeight(x,zz,c);
-      const panel=this.sign(label,5,1,"#16384e");
-      shape(this.root,"box",label+" compound",[x,y+.9,zz],[6,1.8,4],steel);
-      shape(this.root,"box",label+" sign",[x,y+2,zz-2.03],[5,.9,.09],panel.m);
-      shape(this.root,"box",label+" canopy",[x,y+2.7,zz],[6.5,.20,4.5],this.dark);
-      for(const dx of [-2.7,2.7]) shape(this.root,"cylinder","Canopy upright",[x+dx,y+1.4,zz-1.8],[.13,2.8,.13],steel);
-    }
+    this.finishCompound = new FinishArena(this.app, this.root, c, this.quality, this.startCoachAsset);
+    this.materials.push(...this.finishCompound.materials);
+    this.resources.push(...this.finishCompound.textures);
   }
 
   lift() {
@@ -1542,34 +1324,16 @@ export class World {
       previous = top;
     }
   }
-  updateTiming(time: number, missed: number, rank=0) {
-    if (!this.timingSign) return;
-    const text = formatTime(time) + (missed ? "  DSQ" : "");
-    const title=rank>0 ? `ALPINE SKI PRO / CLASSEMENT LOCAL · P${rank}` : "ALPINE SKI PRO  /  LIVE TIMING";
-    const key=text+"|"+title;
-    if (key === this.timingLabel) return;
-    this.timingLabel = key;
-    const { canvas, texture } = this.timingSign,
-      ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#102634";
-    ctx.fillRect(0, 0, 1024, 192);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#f37955";
-    ctx.font = "24px sans-serif";
-    ctx.fillText(title, 512, 38);
-    ctx.font = "bold 108px monospace";
-    ctx.fillStyle = missed ? "#ff9e89" : "#e5fff5";
-    ctx.fillText(text, 512, 151);
-    texture.upload();
+  /** Giant screen of the finish. `picture`: the frame just drawn, for the live view. */
+  updateTiming(time: number, missed: number, rank=0, speedKmh=0, picture?: HTMLCanvasElement) {
+    const live=picture&&this.finishCompound?.wantsPicture() ? picture : undefined;
+    this.finishCompound?.showRace({time:Math.round(time*20)/20,missed,rank,speed:Math.round(speedKmh),clock:formatTime(time)},live);
   }
 
   /** Animate only nearby V2 flags, while gate scoring remains in Race. */
   updateGates(status: string[], poles: PoleState[], dt = 1 / 60, focusZ?: number) {
     this.gateVisualTime += Math.min(0.05, Math.max(0, dt));
-    if(focusZ!==undefined && Math.abs(focusZ-this.course.length)<150){
-      const cheering=focusZ>=this.course.length;
-      for(const {arm,phase} of this.finishCrowd) arm.setLocalEulerAngles((cheering?-75:-18)+Math.sin(this.gateVisualTime*(cheering?5:1.6)+phase)*(cheering?35:7),0,12*Math.sin(phase));
-    }
+    this.finishCompound?.update(Math.min(0.05, Math.max(0, dt)), focusZ);
     // Poles by gate and side: a Single Pole Slalom gate (ICR 804) has only
     // its turning pole, so the list is not two poles per gate.
     if (this.gatePoleSource !== poles) {

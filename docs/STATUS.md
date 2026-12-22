@@ -1,3 +1,10 @@
+## Jalon 7 · ambiance de course · 22 décembre 2026
+
+Nouvelle cabane de départ, nouvelle aire d'arrivée avec tribunes, un millier de spectateurs et un écran géant
+en direct, sur les quatre sites. Le coureur réagit à son résultat une fois arrêté. Le départ demande moins
+d'appels de dessin qu'avant (834 au lieu de 962). À vérifier sur une vraie carte graphique : images par
+seconde et rendu WebGPU. [Mesures et limites](JALON7_AMBIANCE.md)
+
 ## Jalon 6 · graphismes · 21 décembre 2026
 
 Parois de dolomie litée, montagnes et forêts détaillées au pixel, arbres repeints avec de vraies branches

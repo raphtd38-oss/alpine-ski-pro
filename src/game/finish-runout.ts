@@ -1,6 +1,7 @@
 import { gradient } from "./course";
 import { stepPhysics } from "./physics";
 import { finishRunoutControls } from "./finish-timing";
+import { finishCompound } from "./finish-compound";
 import { angleDiff, clamp, type Course, type Equipment, type Result, type SkierState } from "./types";
 export type FinishMood = "leader" | "satisfied" | "disappointed" | "training";
 /** Existing local records only; no simulated World Cup rivals. */
@@ -61,7 +62,8 @@ export function finishReactionAmount(stoppedFor:number){
   const u=clamp(stoppedFor/.65,0,1);
   return u*u*(3-2*u);
 }
-/** Aim toward the existing timing board in the athlete's heading frame. */
+/** Aim toward the giant screen of the finish area, in the athlete's heading frame. */
 export function finishBoardLook(s:Pick<SkierState,"x"|"z"|"heading">,c:Course){
-  return clamp(angleDiff(Math.atan2(c.width/2+7-s.x,c.length+18-s.z),s.heading)*180/Math.PI,-55,55);
+  const {line,screen}=finishCompound(c);
+  return clamp(angleDiff(Math.atan2(line.x+screen.u-s.x,line.z+screen.v-s.z),s.heading)*180/Math.PI,-55,55);
 }

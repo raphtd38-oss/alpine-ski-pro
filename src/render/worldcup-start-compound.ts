@@ -14,6 +14,8 @@ import {addRealSkiWinterUniform} from "./winter-rig-outfit";
 import {Athlete, archivedStance} from "./athlete";
 import type {Frame} from "../game/types";
 import {createPhysioPass} from "./start-physio";
+import {MeshBatch} from "./mesh-batch";
+import {buildStartHouse,type StartHouse} from "./start-house";
 
 
 const CAMERA_OCCLUDER=/sidewall|facade panel|doorway vertical jamb|entrance lintel|interior lip of competition doorway|flat navy roof|roof fascia|roof green perimeter|outer corner pipe|event plaque|start lane header|Queue accreditation panel|protective case|compact LED|Roof-mounted television camera|Roof camera|remote television camera|Waiting athlete/i;
@@ -37,7 +39,9 @@ export class WorldCupStartCompound {
   readonly textures:pc.Texture[]=[];
   readonly wand:pc.Entity;
   readonly extras:Staff[]=[];
-  readonly boards:Board[]=[];
+  readonly boards:Board[];
+  /** Building, equipment and people outside (start-house.ts). */
+  private readonly house:StartHouse;
   readonly realStaff:RiggedTVStaff[]=[];
   readonly staticSkierModels:pc.Entity[]=[];
   private updatePhysio?: (startPhase:number|undefined)=>void;
@@ -60,9 +64,12 @@ export class WorldCupStartCompound {
     parent.addChild(this.root);
     // Authored in the start frame: the house faces down the start axis.
     this.root.setLocalEulerAngles(0,startHeading(course.id)*pc.math.RAD_TO_DEG,0);
-    this.structure();
-    this.furniture();
-    this.production();
+    this.house=buildStartHouse(app,this.root,course,quality,START_HOUSE_DIMENSIONS,
+      (x,z)=>this.h(x,z),coachHumanAsset);
+    this.materials.push(...this.house.materials);
+    this.textures.push(...this.house.textures);
+    this.boards=this.house.boards;
+    this.stats.liveClocks=this.boards.length;
     this.people();
     this.wand=this.makeWand();
     this.cameraOccluders=this.root.children.filter(c=>CAMERA_OCCLUDER.test(c.name)) as pc.Entity[];
@@ -93,262 +100,6 @@ export class WorldCupStartCompound {
   }
   private rod(name:string,a:pc.Vec3,b:pc.Vec3,r:number,mat:pc.Material){
     return beam(this.root,a,b,r,mat,name);
-  }
-  private panel(name:string,text:string,bg:string){
-    const canvas=document.createElement("canvas");
-    canvas.width=1024;canvas.height=256;
-    const ctx=canvas.getContext("2d")!;
-    ctx.fillStyle=bg;ctx.fillRect(0,0,1024,256);
-    ctx.textAlign="center";ctx.textBaseline="middle";
-    const lightBackground=bg==="#ecf3f6";
-    ctx.fillStyle=lightBackground?"#226180":"#86cbe4";
-    ctx.font="bold 33px Arial";
-    ctx.fillText("ALPINE SKI PRO  •  CORTINA SUPER-G",512,55);
-    ctx.fillStyle="#ef674c";ctx.fillRect(80,91,864,7);
-    ctx.fillStyle=lightBackground?"#11334d":"#f8fbfd";
-    ctx.font="bold 80px Arial";
-    ctx.fillText(text,512,171);
-    const texture=new pc.Texture(this.app.graphicsDevice,{name,mipmaps:true});
-    texture.setSource(canvas);this.textures.push(texture);
-    const m=this.mat(name,"#ffffff",0,.34);
-    m.diffuseMap=texture;m.emissiveMap=texture;
-    m.emissive.set(.08,.10,.13);m.cull=pc.CULLFACE_NONE;m.update();
-    return {m,canvas,texture};
-  }
-
-  private structure(){
-    // The owner's reference at ~42 seconds is a SHORT, wide-faced flat-
-    // roofed broadcast start box with a dark blue/green vinyl facade and a
-    // black central doorway; NOT a 22m-deep alpine wooden chalet.
-    const w=START_HOUSE_DIMENSIONS.halfWidth;
-    const a=START_HOUSE_DIMENSIONS.backZ;
-    const b=START_HOUSE_DIMENSIONS.frontZ;
-    const navy=this.mat("Opaque blue competition windproof vinyl","#151b44",0,.12);
-    const interior=this.mat("Matte navy start-tent inner wall","#27305b",0,.12);
-    interior.emissive.set(.075,.082,.14);
-    const olive=this.mat("Taut accent green vinyl","#7da845",0,.18);
-    const edge=this.mat("Rubber framed competition entrance","#0c1526",.18,.22);
-    const seams=this.mat("Start tent aluminium structural piping","#465061",.52,.28);
-    navy.cull=pc.CULLFACE_NONE;navy.update();
-    interior.cull=pc.CULLFACE_NONE;interior.update();
-    const h=(x:number,z:number)=>this.h(x,z);
-    const wall=(name:string,x0:number,x1:number,z0:number,z1:number,
-      baseM:pc.Material)=>{
-      const p=[
-        x0,h(x0,z0)+.02,z0, x1,h(x1,z1)+.02,z1,
-        x0,h(x0,z0)+3.16,z0, x1,h(x1,z1)+3.16,z1,
-      ];
-      const e=meshEntity(this.app.graphicsDevice,this.root,name,p,
-        [0,2,1,1,2,3],baseM,undefined,[0,0,1,0,0,1,1,1]);
-      e.render!.castShadows=this.quality!=="low";
-      return e;
-    };
-    // Two fabric sidewalls: no windows, benches or open metal rafters.
-    for(const side of [-1,1]){
-      wall("Opaque navy enclosed competition-sidewall "+side,
-        side*w,side*w,a,b,interior);
-      for(const z of [a,b]){
-        this.rod("Narrow start tent outer corner pipe",
-          new pc.Vec3(side*w,h(side*w,z)+.03,z),
-          new pc.Vec3(side*w,h(side*w,z)+3.19,z),.036,seams);
-      }
-      this.rod("Flat roof green perimeter side rim",
-        new pc.Vec3(side*w,h(0,a)+3.20,a),
-        new pc.Vec3(side*w,h(0,b)+3.20,b),.056,olive);
-    }
-    wall("Solid compact start cabin rear wind curtain",-w,w,a,a,interior);
-    // A television start hut needs actual fabric event graphics behind the
-    // athletes, not a featureless empty navy-blue wall. These are original
-    // game marks, without reproducing protected Olympic rings/sponsors.
-    const rearArt=document.createElement("canvas");
-    rearArt.width=1024;rearArt.height=512;
-    const bg=rearArt.getContext("2d")!;
-    const dark=bg.createLinearGradient(0,0,1024,512);
-    dark.addColorStop(0,"#11223d");dark.addColorStop(1,"#223d5a");
-    bg.fillStyle=dark;bg.fillRect(0,0,1024,512);
-    bg.strokeStyle="rgba(220,239,245,.6)";bg.lineWidth=8;
-    bg.beginPath();
-    bg.moveTo(90,250);bg.lineTo(255,104);bg.lineTo(355,190);
-    bg.lineTo(465,65);bg.lineTo(618,247);bg.lineTo(762,123);
-    bg.lineTo(934,254);bg.stroke();
-    bg.fillStyle="#e6f0ef";bg.textAlign="center";
-    bg.font="bold 82px Arial";
-    bg.fillText("ALPINE SKI PRO",512,351);
-    bg.fillStyle="#a2c86e";bg.fillRect(136,377,752,10);
-    bg.font="bold 35px Arial";bg.fillStyle="#d7e5ed";
-    bg.fillText("CORTINA  /  SUPER-G  /  2026",512,438);
-    const rearTex=new pc.Texture(this.app.graphicsDevice,{
-      name:"Original 2026 Cortina competition fabric interior backdrop",
-      mipmaps:true,
-    });
-    rearTex.setSource(rearArt);this.textures.push(rearTex);
-    const rearMat=this.mat("Matte signed World Cup athlete start-tent backdrop",
-      "#ffffff",0,.09);
-    rearMat.diffuseMap=rearTex;rearMat.emissiveMap=rearTex;
-    rearMat.emissive.set(.035,.035,.035);rearMat.cull=pc.CULLFACE_NONE;
-    rearMat.update();
-    this.box("Original woven race-start athlete media wall",
-      0,h(0,a)+1.87,a+.075,5.50,2.32,.03,rearMat);
-    // Front facade is a large original navy+lime graphic with just one
-    // narrow opening at x +/- 1.13m. Athlete starts at z=3, contact z=4.05.
-    const openingHalf=1.13;
-    for(const side of [-1,1]){
-      const left=side<0?-w:openingHalf;
-      const right=side<0?-openingHalf:w;
-      const xc=(left+right)*.5,wd=right-left;
-      const art=document.createElement("canvas");
-      art.width=512;art.height=512;
-      const ctx=art.getContext("2d")!;
-      const grad=ctx.createLinearGradient(0,0,512,500);
-      grad.addColorStop(0,"#11163a");grad.addColorStop(.7,"#273463");
-      grad.addColorStop(1,"#101637");
-      ctx.fillStyle=grad;ctx.fillRect(0,0,512,512);
-      // Non-Olympic abstract curved wind-ribbon art, original to the game.
-      ctx.strokeStyle="#7ba646";ctx.lineWidth=80;
-      ctx.beginPath();
-      ctx.moveTo(side<0?470:-100,-70);
-      ctx.bezierCurveTo(170,160,365,285,side<0?40:545,590);
-      ctx.stroke();
-      ctx.strokeStyle="#4c709a";ctx.lineWidth=18;ctx.beginPath();
-      ctx.moveTo(side<0?490:-80,-25);
-      ctx.bezierCurveTo(100,100,340,340,side<0?40:545,560);
-      ctx.stroke();
-      ctx.strokeStyle="rgba(228,240,245,.55)";
-      ctx.lineWidth=6;ctx.beginPath();
-      ctx.moveTo(side<0?430:80,0);
-      ctx.bezierCurveTo(160,125,410,155,side<0?10:500,515);
-      ctx.stroke();
-      const tex=new pc.Texture(this.app.graphicsDevice,{
-        name:"Original dark navy start facade fabric "+side,mipmaps:true});
-      tex.setSource(art);this.textures.push(tex);
-      const decal=this.mat("Original vinyl entrance curved motif "+side,
-        "#ffffff",0,.15);
-      decal.diffuseMap=tex;
-      decal.cull=pc.CULLFACE_NONE;decal.update();
-      this.box("Single front vinyl competition facade panel "+side,
-        xc,h(xc,b)+1.59,b,wd,3.18,.13,decal);
-    }
-    // Deep-black open doorway, not a huge overhead gantry. Crossbar stays
-    // high enough for the 25-bone athlete and the camera.
-    for(const side of [-1,1]){
-      this.box("Black vinyl doorway vertical jamb",
-        side*openingHalf,h(side*openingHalf,b)+1.55,b+.08,
-        .12,3.10,.24,edge);
-    }
-    this.box("Black entrance lintel, narrow and flush",
-      0,h(0,b)+3.01,b+.08,2.26,.28,.24,edge);
-    this.box("Matte dark interior lip of competition doorway",
-      0,h(0,b)+3.17,b+.02,2.32,.065,.17,interior);
-    // Roof is a shallow virtually FLAT technical cap; no snow-laden gable,
-    // steep roof pitch, skylights or entire mountain lodge.
-    const verts=[
-      -w,h(0,a)+3.22,a, w,h(0,a)+3.22,a,
-      -w,h(0,b)+3.22,b, w,h(0,b)+3.22,b,
-    ];
-    const roof=meshEntity(this.app.graphicsDevice,this.root,
-      "Single low flat navy roof of start booth",verts,
-      [0,1,2,2,1,3],navy,undefined,[0,0,1,0,0,1,1,1]);
-    roof.render!.castShadows=this.quality!=="low";
-    this.box("Visible lime-green flat roof fascia",
-      0,h(0,b)+3.25,b+.05,w*2+.12,.14,.16,olive);
-    // Lightweight compact stage sign; no oversized cross-course START beam.
-    const plaque=this.panel("Small original Alpine Ski Pro logo",
-      "ALPINE SKI PRO","#14254e");
-    this.box("Small understated start tent event plaque",
-      2.37,h(2.37,b)+2.71,b+.091,1.92,.35,.022,plaque.m);
-    const startSign=this.panel("Cortina start doorway sign","START / SG","#ecf3f6");
-    this.box("Clearly marked start lane header",0,h(0,b)+3.045,b+.22,
-      2.12,.25,.025,startSign.m);
-    const queueSign=this.panel("Queue accreditation sign","ATHLETES","#14254e");
-    this.box("Queue accreditation panel",-2.5,h(-2.5,b)+2.72,b+.091,
-      1.75,.34,.023,queueSign.m);
-    // The indoor tent needs a gentle cool fill: the previous capture had
-    // athletes against entirely black walls despite the open doorway.
-    const fill=new pc.Entity("Subtle cool interior athlete fill");
-    fill.addComponent("light",{
-      type:"omni",color:new pc.Color(.78,.85,1),intensity:.58,
-      range:5.2,castShadows:false,
-    });
-    fill.setPosition(0,h(0,1.1)+2.58,1.1);
-    this.root.addChild(fill);
-    // The snow remains the real existing track geometry: NO duplicate floor.
-  }
-
-  private furniture(){
-    const graphite=this.mat("Competition-start service graphite","#232c39",.22,.31);
-    const rubber=this.mat("Weather-resistant grip mat","#222838");
-    const blue=this.mat("Compact digital timing laptop","#285f88",.18,.52);
-    // One *small* timing station off the left side of the athlete's passage.
-    const x=-2.85,z=1.32,y=this.h(x,z);
-    this.box("Small timing official standing console",
-      x,y+1.00,z,1.04,.075,.61,graphite);
-    for(const dx of [-.42,.42]){
-      this.box("Slim timing worktop support",x+dx,y+.48,z,.042,.93,.045,graphite);
-    }
-    this.box("Official live splits monitor",x,y+1.28,z-.14,
-      .53,.37,.048,blue);
-    const matX=1.85,matZ=.38;
-    this.box("One folded weatherproof athlete waiting mat",
-      matX,this.h(matX,matZ)+.026,matZ,1.10,.043,.8,rubber);
-    // Small accessory rack against the back wall, not rows of ten benches.
-    const shelf=this.mat("Competition spare pole storage","#495469",.35,.28);
-    const rx=-3.30,rz=-.52,ry=this.h(rx,rz);
-    for(const z0 of [rz-.30,rz+.30])
-      this.rod("Wall-mounted spare pole rack",
-        new pc.Vec3(rx-.28,ry+.79,z0),
-        new pc.Vec3(rx+.28,ry+.79,z0),.025,shelf);
-  }
-
-  private production(){
-    const b=START_HOUSE_DIMENSIONS.frontZ;
-    const black=this.mat("Official dark timing box frame","#131b29",.24,.36);
-    const silver=this.mat("ENG camera technical aluminium","#606e73",.63,.43);
-    const glass=this.mat("Professional dark camera lens","#121f29",.38,.79);
-    // Screens are SIDE-MOUNTED and genuinely live; not over the door.
-    for(const [name,x,z,width] of [
-      ["Live display left side of the start", -3.12,3.45,1.00],
-      ["Back-up official countdown panel", 2.62,3.45,.96],
-    ] as const){
-      const y=this.h(x,z)+1.85;
-      this.box(name+" protective case",x,y,z,width+.08,.57,.075,black);
-      const board=this.panel(name+" texture","T - 3","#071e2c");
-      this.box(name+" compact LED",x,y,z+.05,width,.50,.012,board.m);
-      this.boards.push({canvas:board.canvas,texture:board.texture});
-    }
-    this.stats.liveClocks=this.boards.length;
-    // Original broadcast reference has one prominent camera perched above
-    // the roof, a few people and barriers -- not several metal towers.
-    const x=.52,z=0.25,top=this.h(0,z)+3.23;
-    this.box("Roof-mounted television camera support",
-      x,top+.13,z,.28,.26,.26,silver);
-    for(const side of [-1,1])
-      this.rod("Roof camera tripod brace",
-        new pc.Vec3(x,top+.29,z),
-        new pc.Vec3(x+side*.40,top+.035,z+.24),.026,silver);
-    this.box("Compact remote television camera housing",
-      x,top+.48,z,.43,.28,.48,black);
-    this.box("Roof camera front glass optics",
-      x,top+.48,z+.34,.20,.17,.23,glass);
-    // Short red protective panels flank but do not cross the skier's lane.
-    const red=this.mat("Safety barrier red technical webbing","#ae3340",0,.19);
-    const white=this.mat("White event textile","#eef3ef",0,.14);
-    const green=this.mat("Italian flag green","#19834b",0,.16);
-    for(const side of [-1,1]){
-      const x=side*4.38,z=b-.55,y=this.h(x,z);
-      this.rod("Event flag mast",new pc.Vec3(x,y,z),new pc.Vec3(x,y+3.45,z),.023,silver);
-      for(const [i,m] of [green,white,red].entries())
-        this.box("Italian tricolour fabric "+i,x+side*(.14+i*.20),y+3.04,z,
-          .20,.50,.016,m);
-    }
-    for(const side of [-1,1]){
-      const bx=side*4.55;
-      this.box("Compact red start barrier screen",
-        bx,this.h(bx,b+1.1)+.50,b+1.1,.038,.95,2.2,red);
-      for(const dz of [0,2.2]){
-        this.box("Low outside barrier pole",
-          bx,this.h(bx,b+dz)+.62,b+dz,.07,1.24,.07,silver);
-      }
-    }
   }
 
   private people(){
@@ -458,13 +209,17 @@ export class WorldCupStartCompound {
             role+" "+phase;
           winterMaterial.diffuseMap=null;
           winterMaterial.emissiveMap=null;
+          // The business suit's gloss and specular maps made the ski
+          // trousers shine like chrome.
+          winterMaterial.glossMap=null;winterMaterial.specularMap=null;
+          winterMaterial.metalnessMap=null;winterMaterial.specular.set(.04,.04,.04);
           if(role==="physio") winterMaterial.diffuse.set(.19,.38,.34);
           else winterMaterial.diffuse.set(
             role==="referee"?.45:phase===1?.23:.29,
             role==="referee"?.23:phase===1?.34:.39,
             role==="referee"?.27:phase===1?.40:.45);
           if(garment==="Trousers" || garment==="Shoes")
-            winterMaterial.diffuse.set(.075,.095,.115);
+            winterMaterial.diffuse.set(.13,.15,.18);
           winterMaterial.gloss=.09;
           winterMaterial.useMetalness=false;
           winterMaterial.update();
@@ -733,8 +488,10 @@ export class WorldCupStartCompound {
       .setLocalEulerAngles(0,0,90);
     shape(hinge,"sphere","End rubber ski wand contact stopper",
       [-g.wandLength,0,0],[.065,.045,.045],rubber);
-    this.box("Protected electrical contact housing",
-      x+.14,y+.08,z,.24,.17,.24,rubber);
+    const housing=new MeshBatch();
+    housing.pad([x+.13,y+.07,z],[.22,.18,.24],[0,0,1,1],0,.28);
+    housing.tube([x+.13,y+.15,z],[x+.13,y+.19,z],.035,10);
+    housing.build(this.app,this.root,"Protected electrical contact housing",rubber);
     this.rod("Timing cable beneath start gate",
       new pc.Vec3(x+.15,y+.04,z-.1),
       new pc.Vec3(x+.27,this.h(x,z)+.06,z-.5),.015,rubber);
@@ -766,6 +523,7 @@ export class WorldCupStartCompound {
       }
     }
     this.anim+=Math.max(0,Math.min(.07,dt));
+    this.house.update(Math.max(0,Math.min(.07,dt)));
     this.stats.coachCue="observe";
     let animatedRacers=0,animatedCoaches=0;
     if(this.waiting) {

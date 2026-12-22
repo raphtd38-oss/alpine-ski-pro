@@ -3,9 +3,8 @@ import * as pc from "playcanvas";
 /**
  * One draw call per material and stretch of piste for the fixed props.
  *
- * Every net post, seat and spectator used to be its own object: about 2,000
- * draw calls per frame, 900 of them for the finish crowd, even when it was
- * 1.6 km away. The engine's batch manager merges them; the entities stay in
+ * Every net post and floodlight part used to be its own object: hundreds of
+ * draw calls per frame, even 1.6 km away. The engine's batch manager merges them; the entities stay in
  * the scene graph, so names and positions can still be looked up.
  */
 interface PropGroup {
@@ -23,14 +22,8 @@ export const PROP_GROUPS: readonly PropGroup[] = [
   { label: "Floodlight towers", sizeM: 420, rangeM: 1600, names: [
     "Cortina floodlight pylon", "Floodlight lattice diagonal", "Floodlight lattice upper brace",
     "Floodlight LED lamp housing", "Floodlight orange safety protection"] },
-  { label: "Finish compound", sizeM: 260, rangeM: 1100, names: [
-    "Finish fence support", "Grandstand terrace", "Grandstand seat", "Grounded grandstand footing",
-    "Canopy upright", "Flag mast", "Vertical race banner", "Screen support", "Finish timing hut",
+  { label: "Finish timing posts", sizeM: 260, rangeM: 420, names: [
     "Padded timing post", "Timing cell a", "Timing cell b", "Photocell lens"] },
-  { label: "Finish crowd", sizeM: 120, rangeM: 700, names: [
-    "Padded ski jacket", "Face", "Wool hat", "Winter trousers"] },
-  // The arms wave: the batch follows its shoulder entities on the GPU.
-  { label: "Finish crowd arms", sizeM: 120, rangeM: 450, dynamic: true, names: ["Sleeve", "Mitten"] },
 ];
 
 export class PropBatches {
@@ -51,7 +44,7 @@ export class PropBatches {
     };
     for (const child of root.children) if (child instanceof pc.Entity) {
       // The start house has its own cast and lighting; it is hidden as a whole.
-      if (groupOf.has(child.name) || child.name === "Winter spectator") visit(child);
+      if (groupOf.has(child.name)) visit(child);
     }
   }
 

@@ -1,3 +1,14 @@
+## Jalon 7 : ambiance de course — 22 décembre 2026
+
+- `finish-compound.ts` et `finish-arena.ts` : aire d'arrivée calculée sur le terrain mesuré (portique, tribunes, écran géant en direct, tentes, barrière au-delà des distances d'arrêt). Remplace l'ancienne arène en cubes et le public en capsules.
+- `people-atlas.ts` : environ 1 000 spectateurs tirés du modèle du personnel, un seul atlas calculé au chargement.
+- `start-house.ts` : cabane de départ imprimée, meublée et éclairée, barrières, drapeaux du pays hôte et public dehors. Dossard 41 en bleu, vêtements du personnel mats.
+- `athlete/finish-gesture.ts` : le coureur arrêté réagit à son résultat (quatre humeurs) en regardant l'écran géant.
+- `engine.ts` : plans TV d'arrivée devant la tribune, puis de face ; le bandeau du départ nomme le bon site et la bonne discipline.
+- Résultats affichés 2,8 s après l'arrêt au lieu de 1,8 s.
+- Nouveaux `tests/finish-compound.test.ts`, `tests/finish-gesture.test.ts` et `tests/browser/finish-moods.spec.ts`.
+- [Documentation](JALON7_AMBIANCE.md).
+
 ## Jalon 6 : graphismes — 21 décembre 2026
 
 - `terrain-shading.ts` : shader de terrain au pixel (dolomie litée, neige sur les vires, forêt lointaine, neige soufflée), en GLSL et en WGSL. Remplace la couleur de roche par sommet.

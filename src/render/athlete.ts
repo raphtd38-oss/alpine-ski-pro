@@ -5,6 +5,7 @@ import type { PhysicsDiscipline } from "../game/discipline-physics";
 import { RAD, STANCE_HALF, type AthleteSample, type LimbSample } from "../game/athlete/anatomy";
 import { ANKLE_ABOVE_BASE, type RaceEquipment } from "../game/athlete/ski";
 import { pelvisSwing, type Boot } from "../game/athlete/posture";
+import { finishGesture, type ArmGesture } from "../game/athlete/finish-gesture";
 import { RaceSki } from "./race-ski";
 import { ANATOMICAL_RANGES, SEGMENT_RADIUS, hipAngles, segmentDistance, type AthleteAudit } from "./athlete-audit";
 /** Wrist to the middle of the grip (m). */
@@ -17,6 +18,7 @@ const V=pc.Vec3,Q=pc.Quat;
 type Track = Course<PhysicsDiscipline>;
 const radians = (x:number,y:number,z:number) => new Q().setFromEulerAngles(x/RAD,y/RAD,z/RAD);
 const diff=(a:pc.Vec3,b:pc.Vec3)=>new V().sub2(a,b);
+const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 function align(joint:pc.GraphNode,end:pc.GraphNode,wanted:pc.Vec3) {
   const pos=joint.getPosition();
   const rotate=new Q().setFromDirections(diff(end.getPosition(),pos).normalize(),diff(wanted,pos).normalize());
@@ -106,6 +108,7 @@ export class Athlete {
   private gripCenters:pc.Vec3[]=[];
   private poleGripError=[0,0];
   private visualTuck=0;
+  private gestureTime=0;
   private suit:pc.StandardMaterial;
   private skiMaterial:pc.StandardMaterial;
   private numberedFabric?:pc.Texture;
@@ -185,6 +188,11 @@ export class Athlete {
         canvas.width=original.width;canvas.height=original.height;
         const ctx=canvas.getContext("2d")!;
         ctx.drawImage(source as CanvasImageSource,0,0);
+        // Another racer, another team: turn the red cloth blue. The white
+        // and black parts have no hue and keep their colour.
+        ctx.globalCompositeOperation="hue";ctx.fillStyle="#1f5fd0";
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.globalCompositeOperation="source-over";
         ctx.fillStyle="#dedacc";ctx.font="bold 103px sans-serif";
         ctx.textAlign="center";ctx.textBaseline="middle";
         for(const x of [0,512,1024]) {
@@ -194,6 +202,12 @@ export class Athlete {
         const texture=new pc.Texture(app.graphicsDevice,{name:"Race bib "+bib,
           width:canvas.width,height:canvas.height,format:pc.PIXELFORMAT_SRGBA8,flipY:original.flipY});
         texture.setSource(canvas);this.numberedFabric=texture;this.suit.diffuseMap=texture;this.suit.update();
+        const helmet=(this.rig.findByName("Race helmet") as pc.Entity|null)?.render?.meshInstances[0];
+        if(helmet){
+          const shell=(helmet.material as pc.StandardMaterial).clone();
+          shell.diffuseVertexColor=false;shell.diffuse.set(.86,.89,.92);shell.update();
+          helmet.material=shell;this.ghostMaterials.push(shell);
+        }
       }
     }
     if(ghost) {
@@ -279,13 +293,19 @@ export class Athlete {
       root.setLocalPosition(origin[0],origin[1],origin[2]);
       root.setLocalRotation(new Q().setFromAxisAngle(axis,swing/RAD).mul(radians(0,0,-roll)));
     }
-    for(let i=1;i<=5;i++) this.bones["spine0"+i].setLocalRotation(radians((flex-(swing??0))/5,
-      (sample.axial??0)/5,-bend/5));
+    // Stopped in the finish area: the mood of the result (finish-gesture.ts)
+    // blends over the posture; the head and upper trunk turn to the screen.
+    const reacting=sample.fallShift===undefined&&f.finishMood&&(f.finishReaction??0)>0;
+    this.gestureTime=reacting?this.gestureTime+_dt:0;
+    const gesture=reacting?finishGesture(f.finishMood!,f.finishReaction!,f.finishLookYaw??0,this.gestureTime):undefined;
+    const by=gesture?.share??0,look=by*(gesture?.look??0),nod=by*(gesture?.nod??0);
+    for(let i=1;i<=5;i++) this.bones["spine0"+i].setLocalRotation(radians((flex+by*(gesture?.flex??0)-(swing??0))/5,
+      ((sample.axial??0)+look*.22)/5,-bend/5));
     // The neck brings the head back toward the horizon: about a third of the
     // inclination, well inside the 45° of cervical lateral flexion (AAOS 1965).
     const neck=pose?pose.incline*.10:sample.bank*.09/3, head=pose?pose.incline*.12:sample.bank*.1;
-    for(let i=1;i<=3;i++) this.bones["neck0"+i].setLocalRotation(radians(-flex*.65/3,0,neck));
-    this.bones.head.setLocalRotation(radians(-.08,0,head));
+    for(let i=1;i<=3;i++) this.bones["neck0"+i].setLocalRotation(radians((nod*.5-flex*.65)/3,look*.13,neck));
+    this.bones.head.setLocalRotation(radians(-.08+nod*.5,look*.39,head));
     // A fallen body lies on the snow, never in it: the pelvis rises until the
     // trunk, the shoulders and the head rest on the surface.
     const resting=sample.fallShift!==undefined;
@@ -470,10 +490,11 @@ export class Athlete {
     }
     // Arms after both legs: a hand must not pass through either thigh.
     const thighs=["R","L"].map(s=>[this.bones["upperleg01."+s].getPosition().clone(),this.bones["lowerleg01."+s].getPosition().clone()] as const);
-    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,resting?c:undefined,pose?.guard??0);
+    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,resting?c:undefined,pose?.guard??0,gesture&&{...gesture.arms[i],share:by});
   }
-  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],snow?:Track,guard=0) {
-    const side=i===0?-1:1;
+  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],snow?:Track,guard=0,gesture?:ArmGesture&{share:number}) {
+    const side=i===0?-1:1,by=gesture?.share??0;
+    if(gesture)limb={...limb,shoulder:lerp(limb.shoulder,gesture.shoulder,by),elbow:lerp(limb.elbow,gesture.elbow,by),pole:lerp(limb.pole,gesture.pole,by)};
     const n=(name:string)=>this.bones[name+"."+suffix];
     n("clavicle").setLocalRotation(radians(.03,side*limb.shoulder*.14,side*limb.shoulder*.11));
     n("shoulder01").setLocalRotation(radians(.04,side*limb.shoulder*.16,side*.08));
@@ -490,12 +511,12 @@ export class Athlete {
     for(let lift=0;lift<=60*RAD;lift+=5*RAD) {
       const shoulder=limb.shoulder+guard*GUARD.flexion+lift;
       arm.setLocalRotation(Q.IDENTITY);elbow.setLocalRotation(Q.IDENTITY);
-      const down=new V(side*(.37-.05*tuck+guard*GUARD.width),-Math.cos(shoulder),Math.sin(shoulder)).normalize();
+      const down=new V(side*lerp(.37-.05*tuck+guard*GUARD.width,gesture?.out??0,by),-Math.cos(shoulder),Math.sin(shoulder)).normalize();
       align(arm,elbow,world.transformVector(down).mulScalar(a).add(arm.getPosition()));
       // Hands held ahead of the body come in toward the midline; a forearm
       // swung down along the body (end of a pole push) passes outside the hip.
       const ahead=clamp(Math.sin(shoulder+limb.elbow)/Math.sin(60*RAD),0,1);
-      const fore=new V(side*((1-guard)*(.12-(.55+.23*tuck)*ahead)+guard*GUARD.forearm),-Math.cos(shoulder+limb.elbow),Math.sin(shoulder+limb.elbow)).normalize();
+      const fore=new V(side*lerp((1-guard)*(.12-(.55+.23*tuck)*ahead)+guard*GUARD.forearm,gesture?.fore??0,by),-Math.cos(shoulder+limb.elbow),Math.sin(shoulder+limb.elbow)).normalize();
       const foreWorld=world.transformVector(fore).normalize();
       align(elbow,wrist,foreWorld.clone().mulScalar(b).add(elbow.getPosition()));
       const e=elbow.getPosition(),w=wrist.getPosition(),tip=w.clone().add(foreWorld.clone().mulScalar(HAND_LENGTH));
