@@ -1,3 +1,30 @@
+## Comparer deux manches et revoir le record · 22–23 décembre 2026
+
+Dans **Records**, choisissez deux manches du même tracé pour repérer les secteurs où vous gagnez ou perdez du temps.
+L’écart se calcule entre deux passages successifs, jusqu’à la ligne d’arrivée. La somme des écarts correspond à
+l’écart final affiché au centième. Le temps idéal regroupe les meilleurs secteurs compatibles de vos dix meilleurs
+chronos sur ce navigateur. Il reste hors classement.
+
+Exemple sur le nouveau géant d’Adelboden, avec cinq manches simulées au clavier sans assistance. Les cinq passent
+les 49 portes. La deuxième meilleure termine en 2 min 20 s 26, à 12 centièmes du record de 2 min 20 s 14.
+Elle gagne 98 centièmes entre les portes 10 et 15 et en perd 96 entre les portes 25 et 30.
+[Écran sur ordinateur](captures/records/chronos-geant.png) · [Détail sur mobile](captures/records/chronos-mobile.png)
+
+Les nouveaux chronos conservent le ski utilisé au départ, la météo et le rythme. **Ouvrir dans l’atelier** prépare une
+copie modifiable. L’enregistrement reste explicite. Les anciennes manches sans réglages gardent leur chrono.
+Quand les portes changent, l’XP et le nombre de manches suivent le joueur. Les anciens chronos et fantômes
+restent dans leur archive. Les quatre classements correspondent aux tracés du 23 décembre.
+
+À l’arrivée, **Revoir un secteur** ouvre la manche au passage choisi. Après rechargement, seul le record personnel
+peut être rejoué si son fantôme est disponible sur l’appareil. Le replay utilise les options d’affichage actuelles.
+La fermeture d’une fenêtre au clavier rend le focus au bouton qui l’a ouverte.
+
+Sur les téléphones en paysage, le menu de l’épreuve plaçait les deux boutons sous la barre de navigation.
+En 512 × 320, le bouton de départ était entièrement hors écran. Le menu réserve maintenant la place des deux
+barres, regroupe les caractéristiques sur une ligne en paysage et permet de défiler si le texte prend plus de place.
+Le test tactile reproduit la panne initiale, vérifie les deux boutons après rotation et lance l’entraînement.
+[Menu avant correction](captures/records/depart-avant.png) · [Menu après correction](captures/records/depart-apres.png)
+
 ## Bâtons du skieur · 23 décembre 2026
 
 Les bâtons traversaient le corps pendant 68 à 93 % des descentes. Ils passent maintenant sous les bras et le long des
