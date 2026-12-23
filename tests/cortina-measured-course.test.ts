@@ -1,5 +1,5 @@
 // Milestone 2: the measured Cortina course (LiDAR Veneto 5 m, ESA WorldCover
-// 10 m, regional relief) and its 43-gate Super-G. See docs/JALON2_CORTINA.md.
+// 10 m, regional relief) and its 41-gate Super-G (43 at the 2026 race). See docs/JALON2_CORTINA.md.
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
 import { COURSES, EQUIPMENT, configureVenetoCourse, courseEdgeDistance, courseHalfWidth } from "../src/game/course";
@@ -87,10 +87,12 @@ describe("Measured Cortina Super-G (milestone 2)", () => {
     expect(bounded / checked).toBeGreaterThan(.6);
   });
 
-  it("sets the 2026 count: 43 gates, 39 direction changes, FIS spacing, inside the nets", () => {
+  // 43 gates and 39 direction changes at the 2026 race. The owner asked for a
+  // course set again, with fewer gates and larger turns (docs/VIRAGES_SANS_FREIN.md).
+  it("sets 41 gates, 38 direction changes, FIS spacing, inside the nets", () => {
     const c = COURSES.SG, gates = c.gates;
-    expect(gates).toHaveLength(43);
-    expect(gates.filter(g => g.turning)).toHaveLength(39);
+    expect(gates).toHaveLength(41);
+    expect(gates.filter(g => g.turning)).toHaveLength(38);
     expect(gates.every(g => g.width >= 6 && g.width <= 8)).toBe(true);
     expect(gateSpacing(gates).slice(1).every(g => g.turningPoleDistanceM! >= CORTINA_SG_SET.minTurningPoleGapM)).toBe(true);
     // Stricter than FIS: no pair of poles of successive gates closer than
@@ -174,7 +176,7 @@ describe("Measured Cortina Super-G (milestone 2)", () => {
     const runs = (["reference", "cautious", "fast"] as const).map(descent);
     for (const r of runs) {
       expect(r.valid).toBe(true);
-      expect(r.passed).toBe(43);
+      expect(r.passed).toBe(COURSES.SG.gates.length);
     }
     const reference = runs[0];
     // The test driver caps lateral acceleration at 0.6 g (race-line-driver.ts),

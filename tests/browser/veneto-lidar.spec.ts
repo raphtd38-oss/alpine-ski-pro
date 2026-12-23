@@ -17,7 +17,7 @@ async function loadGame(page: import("@playwright/test").Page) {
   expect(ready, "window.__ski missing after boot; console errors: " + (consoleErrors.join(" | ") || "none")).toBe(true);
 }
 
-test("measured course: 43-gate FIS Super-G set and independent evidence",async ({page})=>{
+test("measured course: 41-gate FIS Super-G set and independent evidence",async ({page})=>{
   await loadGame(page);
   const data=await page.evaluate(async()=>{
     const api=(window as any).__ski,course=api.getCourse();
@@ -91,10 +91,10 @@ test("measured course: 43-gate FIS Super-G set and independent evidence",async (
   for(const r of results as any[]) console.log("SG descent",JSON.stringify({style:r.style,phase:r.state.phase,gate:r.state.gate,missed:r.state.missed,
     time:r.state.time,crash:r.state.crashCause??null,missedGates:r.turns.filter((t:any)=>t.missed).map((t:any)=>({gate:t.gate,kmh:Math.round(t.speedKmh),x:+t.x.toFixed(2),z:+t.z.toFixed(1)}))}));
   await test.info().attach("Cortina descent results",{body:JSON.stringify(results,null,2),contentType:"application/json"});
-  // Women's Olympic Super-G, Cortina 2026: 43 gates, 39 direction changes
-  // (src/game/cortina-superg-set.ts); stations in order down the course.
-  expect(data.rows.length).toBe(43);
-  expect(data.rows.filter((r:any)=>r.turning).length).toBe(39);
+  // 41 gates and 38 direction changes (src/game/race-sets/sg.json; 43 and 39
+  // at the 2026 race); stations in order down the course.
+  expect(data.rows.length).toBe(41);
+  expect(data.rows.filter((r:any)=>r.turning).length).toBe(38);
   expect(data.rows.slice(1).every((r:any,i:number)=>r.z>data.rows[i].z+8)).toBe(true);
   expect(data.rows.every((r:any)=>r.width>=6&&r.width<=8&&(r.minPoleGap===null||r.minPoleGap>=25))).toBe(true);
   expect(results.every((r:any)=>r.state.phase==="finished"&&r.state.gate===data.rows.length)).toBe(true);
@@ -106,7 +106,7 @@ test("measured course: descent, natural flight, landing and timed runout", async
   page.on("pageerror",e=>errors.push(e.message));
   await loadGame(page);
   const course=await page.evaluate(()=> (window as any).__ski.getCourse());
-  expect(course.gates.length).toBe(43);
+  expect(course.gates.length).toBe(41);
   // Nets measured on the forest edges and rock walls, at most 36 m each side.
   expect(course.width).toBe(72);
   expect(course.gates.every((g:any)=>g.width>=6&&g.width<=8&&Number.isFinite(g.heading))).toBe(true);
@@ -124,7 +124,7 @@ test("measured course: descent, natural flight, landing and timed runout", async
   const state=await page.evaluate(()=> (window as any).__ski.getState());
   expect(state.blueBorderDye).toBe(true);
   expect(state.sprayedBlueDye).toBe(true);
-  expect(course.gates.filter((g:any)=>g.turning)).toHaveLength(course.gates.length-4);
+  expect(course.gates.filter((g:any)=>g.turning)).toHaveLength(course.gates.length-3);
   await page.screenshot({path:"test-results/veneto-start.png"});
   // Remove the menu before capturing actual race scenery (then restart for the full descent).
   await page.evaluate(()=> (window as any).__ski.start());

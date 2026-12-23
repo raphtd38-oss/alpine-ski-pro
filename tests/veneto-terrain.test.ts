@@ -100,7 +100,7 @@ describe("Native Veneto geometry",()=>{
   });
   // Replaces the V4 builder tests (26-34 game gates, removed with buildV4Gates):
   // the measured course now follows the 2026 Olympic set (FIS codex 5183).
-  it("sets 43 FIS gates with 39 direction changes on a schematic 2105m test corridor",()=>{
+  it("sets the spec's FIS gates and direction changes on a schematic 2105m test corridor",()=>{
     const terrain={finishZ:2105,center:(z:number)=>40*Math.sin(z/2105*2*Math.PI),height:(x:number,z:number)=>-z*.30+x*.04};
     const gates=buildCortinaSuperG(terrain);
     expect(gates).toHaveLength(CORTINA_SG_SET.gates);
@@ -134,14 +134,14 @@ describe("Native Veneto geometry",()=>{
     const terrain={finishZ:1754,center:(z:number)=>35*Math.sin(z/1754*2*Math.PI),height:(x:number,z:number)=>-z*.36+x*.04};
     const corridor={start:-90,step:5,left:Array(420).fill(18),right:Array(420).fill(30)};
     const gates=buildCortinaSuperG(terrain,corridor);
-    expect(gates).toHaveLength(43);
+    expect(gates).toHaveLength(CORTINA_SG_SET.gates);
     for(const g of gates)for(const side of [-1,1]){
       const pole=g.x+side*g.width/2*Math.cos(g.heading!)-terrain.center(g.z);
       expect(pole).toBeGreaterThan(-18+CORTINA_SG_SET.netClearanceM-1);
       expect(pole).toBeLessThan(30-CORTINA_SG_SET.netClearanceM+1);
     }
   });
-  it("rejects a course too short for a 43-gate Super-G",()=>{
+  it("rejects a course too short for the Super-G",()=>{
     const terrain=new VenetoTerrain(meta,values);
     expect(()=>buildCortinaSuperG(terrain)).toThrow(/too short/);
   });

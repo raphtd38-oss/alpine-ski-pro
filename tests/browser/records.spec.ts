@@ -7,7 +7,7 @@ async function openRecords(page: Page) {
       setup: { length: 1.98, radius: 34.5, flex: 95, edgeAngle: 87.5 },
       weather: "overcast", pace: "race",
     };
-    localStorage.setItem("alpine-ski-pro:gs-measured:v1:finish-v4", JSON.stringify({
+    localStorage.setItem("alpine-ski-pro:gs-measured:v2:finish-v4", JSON.stringify({
       version: 1, name: "Raph", xp: 250, completed: 2,
       records: { GS: [
         { ...run, time: 66.752, splits: [20, 45.501], configuration },
@@ -15,10 +15,10 @@ async function openRecords(page: Page) {
         { ...run, time: 10, splits: [], valid: false },
       ] },
     }));
-    localStorage.setItem("alpine-ski-pro:dh-measured:v1:finish-v4", JSON.stringify({
+    localStorage.setItem("alpine-ski-pro:dh-measured:v2:finish-v4", JSON.stringify({
       version: 1, records: { DH: [{ ...run, course: "DH", equipment: "DH", time: 80, splits: [] }] },
     }));
-    localStorage.setItem("alpine-ski-pro:sl-measured:v1:finish-v4", "{");
+    localStorage.setItem("alpine-ski-pro:sl-measured:v2:finish-v4", "{");
   });
   await page.goto("./");
   await expect(page.locator("[data-course=GS] .asp-card-best")).toContainText("01:05.50");
@@ -114,7 +114,7 @@ test("lobby saves pace and steering without entering a race", async ({ page }) =
 test("only the top run with a matching ghost offers to watch the measured course", async ({ page }) => {
   await page.addInitScript(() => {
     const first = { valid: true, missed: 0, date: "2026-12-22", course: "SG", equipment: "SG", time: 87, splits: [40] };
-    localStorage.setItem("alpine-ski-pro:cortina-2026:veneto-lidar-v4", JSON.stringify({
+    localStorage.setItem("alpine-ski-pro:cortina-2026:veneto-lidar-v5", JSON.stringify({
       version: 1, records: { SG: [first, { ...first, time: 90 }] },
       ghosts: { SG: { time: 87, external: true } },
     }));

@@ -71,11 +71,44 @@ it("reads valid recorded settings and frames after a storage round trip", () => 
 });
 
 it("identifies local and overflow recordings only on the current layout", () => {
-  expect(currentRecordKey("DH")).toBe("alpine-ski-pro:dh-measured:v2:finish-v4");
-  expect(currentRecordKey("SG")).toBe("alpine-ski-pro:cortina-2026:veneto-lidar-v4");
+  expect(currentRecordKey("DH")).toBe("alpine-ski-pro:dh-measured:v3:finish-v4");
+  expect(currentRecordKey("SG")).toBe("alpine-ski-pro:cortina-2026:veneto-lidar-v5");
   expect(hasRecording({external:true, time:70}, result)).toBe(true);
   expect(hasRecording({external:true, time:60}, result)).toBe(false);
   expect(hasRecording({time:70, frames}, result)).toBe(true);
   expect(hasRecording({time:70, frames:[]}, result)).toBe(false);
   expect(hasRecording({time:70, frames})).toBe(false);
+});
+
+it.each([
+  ["SL", "sl-measured:v1:finish-v4"],
+  ["GS", "gs-measured:v1:finish-v4"],
+  ["SG", "cortina-2026:veneto-lidar-v4"],
+  ["DH", "dh-measured:v2:finish-v4"],
+] as const)("keeps %s career progress but never replays the previous gate set", async (course, oldKey) => {
+  vi.resetModules();
+  const storage = await import("../src/game/storage");
+  const run = { ...result, course, equipment: course };
+  const previous = JSON.stringify({
+    version: 1, name: "Alex", xp: 150, completed: 1,
+    records: { [course]: [run] }, ghosts: { [course]: { time: run.time, frames } },
+  });
+  const archive = "alpine-ski-pro:" + oldKey;
+  const saves = new Map([[archive, previous]]);
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => saves.get(key) ?? null,
+    setItem: (key: string, value: string) => saves.set(key, value),
+  });
+  if (course === "SG") storage.useVenetoProgressNamespace("v5");
+  else storage.useMeasuredProgressNamespace(course);
+  storage.useFinishTimingNamespace();
+  const progress = new storage.Progress();
+  expect(progress.data).toMatchObject({ name: "Alex", xp: 150, completed: 1 });
+  expect(progress.previousLayoutBest(course)).toBe(run.time);
+  expect(progress.data.records[course]).toEqual([]);
+  expect(progress.personalReplay(course)).toBeUndefined();
+  progress.record(run, frames);
+  expect(saves.get(archive)).toBe(previous);
+  expect(saves.has(currentRecordKey(course))).toBe(true);
+  expect(new storage.Progress().personalReplay(course)?.frames).toEqual(frames);
 });

@@ -5,7 +5,7 @@ test("reviewing sectors and the saved record never submits the race twice", asyn
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.setViewportSize({width: 1024, height: 720});
-  const saveKey = "alpine-ski-pro:gs-measured:v1:finish-v4";
+  const saveKey = "alpine-ski-pro:gs-measured:v2:finish-v4";
   await page.goto("/?discipline=GS&quality=low&renderer=webgl2");
   await expect(page.locator("#loading")).toHaveCount(0, {timeout: 120_000});
 

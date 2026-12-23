@@ -1,10 +1,9 @@
 import type { Course, Discipline, Equipment } from "./types";
 import { activeVenetoTerrain, loadVenetoTerrain, MEASURED_SITES, type MeasuredSite, type VenetoTerrain } from "./veneto-terrain";
 import { CORRIDOR_LIMITS, loadCortinaSurroundings, measuredCorridor } from "./cortina-surroundings";
-import { setCourse } from "./course-setter";
 import { halfWidthAt } from "./setter-line";
 import { corridorEdge, corridorNetX, pisteAxis, type PisteAxis } from "./corridor-geometry";
-import { GATE_SETS } from "./measured-gate-sets";
+import { raceSet } from "./race-sets";
 import { registerStartHouse, setStartHeading } from "./start-gate";
 import {
   CORTINA_2026, SUPER_G_GATE_COUNT, superGRelief, superGCenterX,
@@ -144,7 +143,7 @@ const SOURCE: Readonly<Record<MeasuredSite, string>> = Object.freeze({
 });
 
 /** Loads a discipline's measured site and sets its course on it: centre
- * line, nets on the measured forest edges and rock walls, FIS gate set and
+ * line, nets on the measured forest edges and rock walls, FIS gates and
  * start house facing the piste. Only one site is loaded at a time. */
 export async function configureMeasuredCourse(base: URL, discipline: Discipline) {
   const site = DISCIPLINE_SITE[discipline];
@@ -156,7 +155,7 @@ export async function configureMeasuredCourse(base: URL, discipline: Discipline)
   // Nets follow the measured forest edges (ESA WorldCover); width is the maximum.
   c.width=2*CORRIDOR_LIMITS.max;
   c.corridor=measuredCorridor(terrain,surroundings);
-  c.gates=setCourse(terrain,c.corridor,GATE_SETS[discipline]);
+  c.gates=raceSet(discipline);
   // The start house faces the measured piste, not the start-finish chord.
   registerStartHouse(c.id);
   setStartHeading(c.id,terrain.startHeading);

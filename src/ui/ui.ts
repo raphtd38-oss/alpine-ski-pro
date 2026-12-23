@@ -239,11 +239,11 @@ export class UI {
   updateCourse() {
     const c = COURSES[this.settings.course];
     const eq = equipmentWithSetup(EQUIPMENT[this.settings.equipment], this.settings.setups?.[this.settings.equipment]);
-    const measured = (c.id !== "SG" && Boolean(c.site)) || c.gates.length === 43;
+    const measured = Boolean(c.site);
     this.text("course-name", c.name);
     this.text("discipline-label", DISCIPLINE_LABEL[c.id]);
     this.text("event-round", c.slalomRun ? `MANCHE ${c.slalomRun}` : "MANCHE UNIQUE");
-    this.text("course-subtitle", c.id === "SG" && c.gates.length === 43 ? "LiDAR 5 m · axe estimé · FIS 2 105 m" : c.subtitle);
+    this.text("course-subtitle", c.id === "SG" && measured ? "LiDAR 5 m · axe estimé · FIS 2 105 m" : c.subtitle);
     this.text("course-gates", String(c.gates.length));
     this.text("course-length", Math.round(c.length) + " m");
     this.text("course-length-label", measured ? "PROJECTION HORIZ." : "DISTANCE");

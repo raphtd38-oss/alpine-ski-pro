@@ -1,9 +1,15 @@
-## Records et analyse des manches · 22 décembre 2026
+## Records et analyse des manches · 22–23 décembre 2026
 
 - [x] Comparer deux manches du même tracé par secteur et calculer un temps idéal hors classement.
 - [x] Revoir le record personnel après rechargement et rejoindre un secteur depuis le replay.
 - [x] Rétablir la navigation au clavier entre le menu et ses fenêtres.
 - [ ] Vérifier les sélecteurs de secteurs et les commandes de replay sur un téléphone physique.
+
+## Skier sans freiner — suites possibles (23 décembre 2026)
+
+- [ ] Essai par le propriétaire des quatre nouveaux tracés, sans freiner.
+- Descente et géant : réduire les chutes des joueurs au clavier qui ne freinent jamais (22 et 26 propres sur 32).
+- Un slalom avec épingles et verticales, en option, pour les joueurs qui freinent.
 
 ## Jalon 7 · Ambiance course — suites possibles (22 décembre 2026)
 
@@ -42,7 +48,9 @@
 ## Posture de slalomeur — suites possibles (19 décembre 2026)
 
 - Fait le 22 décembre 2026 : audit anatomique complet des descentes SL, GS et DH, zéro défaut ([détails](JALON4_BIOMECANIQUE.md)).
-- Orienter les bâtons vers l'arrière dans les virages très inclinés.
+- Fait le 23 décembre 2026 : bâtons vers l'arrière dans les virages, sans traverser le corps ni la neige ([détails](BATONS.md)).
+- Corriger les jambes et les hanches du skieur tombé en slalom, en géant et en descente, puis tester ces chutes.
+- Vérifier l'angle du poignet et supprimer les derniers à-coups des bâtons en slalom.
 - Essai par un joueur du SL avec la nouvelle posture.
 
 ## Géant : changements de carre — suites possibles (19 décembre 2026)

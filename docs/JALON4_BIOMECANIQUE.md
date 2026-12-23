@@ -71,7 +71,8 @@ inverse sort des amplitudes ou traverse l'autre jambe.
 aucune distance négative.
 
 **Limites** : le déplacement du bassin est une correction de dessin, sans effet sur les forces. Les poses
-restent à juger par un œil de skieur. Les bâtons ne sont pas dans l'audit.
+restent à juger par un œil de skieur. Les bâtons sont
+dans l'audit depuis le 23 décembre 2026 ([BATONS.md](BATONS.md)).
 
 ## Principe : une couche de posture, sans rétroaction sur la mécanique
 

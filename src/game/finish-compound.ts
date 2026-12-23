@@ -15,7 +15,7 @@ export const RUNOUT_LENGTH_M: Record<Discipline, number> = { SG: 88, GS: 64, SL:
 /** Where the padded fence starts, uphill of the line. */
 export const FUNNEL_M = 40;
 /** Half-width of the runout past the line. */
-export const RUNOUT_HALF_M = 27;
+export const RUNOUT_HALF_M = 30;
 /** Radius of the closed end, along the hill. */
 const END_CURVE_M = 13;
 
@@ -106,7 +106,7 @@ function layout(course: Course) {
   const sideStand = standSide < 0 ? left : right;
   const endStand = [-1, 0, 1].map(k => block(standSide * (6 - k * 14.4), end + 4.2, Math.PI));
   /** Giant screen beside the end stand, turned to the line. */
-  const screen = { u: -standSide * 29.5, v: end + 3, width: 10.4, height: 5.85 };
+  const screen = { u: -standSide * (RUNOUT_HALF_M + 2.5), v: end + 3, width: 10.4, height: 5.85 };
   return { line, end, ground, lane, barrier, standSide, sideStand, endStand, screen,
     screenFacing: Math.atan2(-screen.u, end * .4 - screen.v) };
 }

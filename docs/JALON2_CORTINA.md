@@ -1,5 +1,8 @@
 # Jalon 2 — Piste de Cortina (Super-G sur le relief mesuré)
 
+> **23 décembre 2026 :** les portes et la perte de vitesse en virage ont été refaites. Les nombres de portes et les
+> temps ci-dessous décrivent l'ancien tracé. Voir [VIRAGES_SANS_FREIN.md](VIRAGES_SANS_FREIN.md).
+
 Branche `claude/jalon2-cortina`, empilée sur le jalon 1 (PR 95). Ce document
 permet à une autre session de reprendre sans contexte.
 

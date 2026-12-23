@@ -77,7 +77,7 @@ test("fallen athlete stays within anatomical ranges and on the snow for every fa
       expect(audit.min[measure].value,`${cause}: ${measure} at z ${audit.min[measure].z.toFixed(0)} m`).toBeGreaterThanOrEqual(low);
       expect(audit.max[measure].value,`${cause}: ${measure} at z ${audit.max[measure].z.toFixed(0)} m`).toBeLessThanOrEqual(high);
     }
-    for(const clearance of ["snowClearance","skiClearance","bodyClearance"])
+    for(const clearance of ["snowClearance","skiClearance","bodyClearance","poleClearance","poleHeight"])
       expect(audit.min[clearance].value,`${cause}: ${clearance} at z ${audit.min[clearance].z.toFixed(0)} m`).toBeGreaterThanOrEqual(0);
     expect(audit.violations,cause).toEqual([]);
   }
