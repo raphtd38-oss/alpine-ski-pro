@@ -1,3 +1,13 @@
+## 26 adversaires et trois circuits — 23 décembre 2026
+
+- Chaque course chronométrée se court contre 26 adversaires inventés : un temps à battre, un rang à chaque porte, un
+  classement à l'arrivée. [Avant et après](captures/adversaires/avant-apres.jpg)
+- Trois circuits par discipline : Régional, National, International. Un podium ouvre le suivant.
+- Leurs temps sont calculés sur la physique du jeu. Un joueur prudent au clavier finit au milieu du premier circuit.
+- Écran géant de l'arrivée : l'image en direct était noire. Il montre maintenant le skieur et le classement.
+- Accueil et fiche de l'épreuve : circuit, temps à battre et rang des records.
+- Nouveaux tests `adversaires`, unitaires et dans le navigateur. [Détails](ADVERSAIRES.md)
+
 ## L'accueil fonctionne après une première course — 23 décembre 2026
 
 - Dès qu'un temps était enregistré, la page d'accueil n'affichait plus aucune épreuve : plus moyen de choisir une piste.

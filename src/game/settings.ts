@@ -1,5 +1,6 @@
 import type { Settings } from "../ui/ui";
 import { normalizeAssistLevel } from "./assist-level";
+import { isCircuit } from "./circuits";
 import { normalizeGamePace } from "./game-pace";
 import { isStockSetup, normalizeSetup } from "./ski-setup";
 const KEY = "alpine-ski-pro:settings:v1";
@@ -43,6 +44,8 @@ export function readSettings(): Settings {
       const setup = normalizeSetup(d, v.setups[d]);
       if (!isStockSetup(d, setup)) (result.setups ??= {})[d] = setup;
     }
+    for (const d of ["SL", "GS", "SG", "DH"] as const)
+      if (isCircuit(v.circuits?.[d])) (result.circuits ??= {})[d] = v.circuits[d];
   } catch {
     /* Storage can be unavailable or contain an older malformed preference. */
   }

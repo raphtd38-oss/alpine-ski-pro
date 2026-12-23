@@ -16,6 +16,8 @@ import { finishPoseReach, detectFinishBeam, finishPassageValid } from "./finish-
  * Keep the last 3 seconds as the actual starter countdown. The physics,
  * race timer and contact wand still begin at the normal GO boundary. */
 export const SUPER_G_START_FILM_SECONDS = 10;
+/** An intermediate time is taken every five gates. */
+export const SPLIT_GATES = 5;
 export class Race {
   phase: RacePhase = "ready";
   time = 0;
@@ -29,6 +31,8 @@ export class Race {
   nextGate = 0;
   missed = 0;
   splits: number[] = [];
+  /** Race time at which each gate was crossed; none for a gate the racer fell in. */
+  gateTimes: (number | undefined)[] = [];
   gateStatus: ("pending" | "passed" | "missed")[];
   frames: Frame[] = [];
   result: Result | null = null;
@@ -143,7 +147,8 @@ export class Race {
         Math.abs(crossingX - g.x) <= halfCorridor;
       this.gateStatus[this.nextGate] = valid ? "passed" : "missed";
       if (!valid) this.missed++;
-      if ((this.nextGate + 1) % 5 === 0) this.splits.push(startTime + dt * f);
+      this.gateTimes[this.nextGate] = startTime + dt * f;
+      if ((this.nextGate + 1) % SPLIT_GATES === 0) this.splits.push(startTime + dt * f);
       this.nextGate++;
     }
     }

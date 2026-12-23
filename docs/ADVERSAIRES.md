@@ -1,0 +1,105 @@
+# Adversaires : 26 coureurs à battre sur trois circuits
+
+23 décembre 2026. Le propriétaire : « c'est chiant à jouer ». Une course ne se comparait qu'à ses propres temps. Elle se
+court maintenant contre 26 adversaires : un nom à rattraper, un rang à chaque porte, un podium qui ouvre un circuit plus
+rapide.
+
+![La course, l'écran géant et le résultat, avant et après](captures/adversaires/avant-apres.jpg)
+
+## En jeu
+
+**Avant le départ.** L'accueil et la fiche de l'épreuve donnent le circuit et le temps du premier. Le chronomètre
+l'affiche aussi pendant le compte à rebours : « À BATTRE YUKIMORI 01:26.30 ».
+
+**Pendant la descente.** Une ligne sous le chrono donne le rang à chaque porte et l'écart avec le coureur juste devant.
+Elle passe au vert quand on gagne une place, au rouge quand on en perd une. À chaque temps intermédiaire, le rang et
+l'écart avec le premier s'affichent en grand pendant 2,8 secondes.
+
+**À l'arrivée.** Le rang remplace les instruments. L'écran géant montre le skieur en direct et le classement. Le skieur
+lève les bras s'il est sur le podium ou s'il bat son record.
+
+**Le résultat.** Le podium, les coureurs autour du joueur, le rang à chaque intermédiaire et ce qui manque pour le podium.
+
+**Trois circuits par discipline** : Régional, National, International. Un podium ouvre le suivant. Les disciplines
+avancent séparément, et on peut revenir à un circuit déjà ouvert.
+
+![Circuit et temps à battre à l'accueil, rang des records](captures/adversaires/accueil.jpg)
+
+| Course | Adversaires | Rang | Ouvre un circuit |
+|---|---|---|---|
+| Chronométrée, sans aide | oui | oui | oui |
+| Chronométrée, avec une aide au pilotage | oui | à titre indicatif | non |
+| Entraînement | non | non | non |
+
+## D'où viennent leurs temps
+
+Les 52 coureurs sont inventés, noms compris. Leurs temps ne sont ni tirés au hasard ni repris de vraies courses : chacun a
+couru les quatre pistes sur la physique du jeu, piloté par le joueur simulé des tests. Chacun a son temps de réaction, sa
+précision et sa prise de risque. Les techniciens sont meilleurs en slalom et en géant, les descendeurs en vitesse.
+
+La moitié des coureurs d'un circuit se retrouve dans le suivant : le milieu de tableau du Régional forme la fin du National.
+
+| Temps en s | Régional : 1er / 3e / dernier | National | International |
+|---|---|---|---|
+| Slalom | 74,7 / 80,9 / 96,5 | 61,1 / 66,3 / 90,7 | 57,1 / 57,2 / 80,3 |
+| Géant | 86,3 / 90,2 / 153,3 | 82,9 / 83,4 / 120,8 | 82,4 / 82,5 / 88,1 |
+| Super-G | 107,5 / 109,8 / 159,7 | 103,9 / 104,4 / 125,3 | 103,5 / 103,6 / 107,3 |
+| Descente | 89,3 / 90,9 / 106,8 | 88,6 / 89,3 / 97,5 | 87,5 / 88,1 / 91,2 |
+
+Les temps à chaque porte sont gardés dans `src/game/rival-times/`, deux caractères par porte. Quand il neige, la glisse
+est plus lente pour tout le monde : leurs temps sont allongés de 2,6 à 6,1 % selon la discipline, mesurés de la même façon.
+
+## Est-ce jouable ?
+
+Rang d'un joueur simulé au clavier, 0,18 s de réaction, sans aide, sur le circuit Régional. L'allure est la part de la
+vitesse possible qu'il ose garder.
+
+| | Allure 100 % | 80 % | 60 % | 40 % |
+|---|---|---|---|---|
+| Slalom | 2e | 11e | 18e | 24e |
+| Géant | 1er | 11e | 22e | 27e |
+| Super-G | 1er | 14e | 25e | manche non finie |
+| Descente | 4e | 10e | 20e | 27e |
+
+À pleine allure, ce même joueur est entre la 16e et la 26e place à l'International. Le pilote automatique du jeu y gagne le
+géant en 79,7 s : le dernier circuit reste gagnable.
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `src/game/circuits.ts` | Les trois circuits et celui qui se court |
+| `src/game/rivals.ts` | Les coureurs, l'ordre de départ, le rang à une porte et le classement |
+| `src/game/rival-times.ts` et `rival-times/` | Temps calculés, à ne pas modifier à la main |
+| `src/game/storage.ts` | Circuit le plus haut ouvert, enregistré avec la carrière |
+| `src/ui/ui.ts`, `src/entry.ts` | Course, résultat, fiche de l'épreuve, accueil |
+| `src/render/finish-arena.ts` | Classement et image en direct sur l'écran géant |
+
+**Après un changement de physique, de neige ou de tracé**, les temps ne correspondent plus et `tests/adversaires.test.ts`
+échoue. Les recalculer, quatre minutes environ avec une commande par discipline en parallèle :
+
+```bash
+GENERATE=all npx vitest run tests/adversaires.test.ts
+```
+
+## Corrigé au passage
+
+**Écran géant noir.** L'image en direct était prise avant le dessin de la scène, quand le navigateur a déjà vidé l'image
+précédente. L'écran alternait entre le noir et un fond bleu. Elle est maintenant prise juste après le dessin, et cadrée sur
+le skieur.
+
+## Vérifications
+
+- `tests/adversaires.test.ts` : les temps enregistrés sont ceux de la physique, les circuits se suivent du plus lent au
+  plus rapide, un joueur prudent au clavier finit au milieu du premier circuit, un joueur à pleine allure y vise le
+  podium, égalités et écarts au centième, circuits ouverts un par un et enregistrés.
+- `tests/browser/adversaires.spec.ts` : une vraie course dans le navigateur, du temps à battre au circuit ouvert.
+- Écrans regardés en 1920×1080, 1280×720, 1024×768, 844×390 et 390×844.
+
+## Limites
+
+- Les adversaires ont le même temps à chaque course. Seuls la discipline, le circuit et la neige le changent.
+- On ne les voit pas skier : le fantôme reste celui du meilleur temps du joueur.
+- Pas de saison ni de points au général.
+- Le tracé schématique du super-G, réservé aux tests, n'a pas d'adversaires.
+- Une dizaine de recherches n'a trouvé aucun coureur connu portant ces noms, sans pouvoir le garantir pour tous.

@@ -1,3 +1,11 @@
+## Des adversaires à battre · 23 décembre 2026
+
+Une course ne se comparait qu'à ses propres temps. Elle se court maintenant contre 26 coureurs inventés, avec un rang à
+chaque porte, un classement et trois circuits à ouvrir par des podiums. Leurs temps viennent de la physique du jeu : après
+un changement de physique ou de tracé, il faut les recalculer (une commande, quatre minutes). L'écran géant de l'arrivée,
+noir depuis sa création, montre enfin le skieur. Il manque une saison avec des points. À essayer par le propriétaire.
+[Mesures et limites](ADVERSAIRES.md)
+
 ## Un vrai départ · 23 décembre 2026
 
 Le skieur restait droit dans le portillon, puis rampait à 4 km/h sur un palier trop long. Il attend maintenant appuyé sur
