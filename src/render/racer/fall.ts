@@ -3,7 +3,7 @@ import { skiWidth, type RaceEquipment } from "../../game/athlete/ski";
 import { SUIT_SNOW_FRICTION } from "../../game/crash-slide";
 import type { Stage } from "./body";
 import { BOOT_TOP, RADII, SHAFT_RADIUS } from "./clear";
-import { ANKLE, BENT, ELBOW, ELBOW_MAX, HIPS, JOINTS, KNEE, KNEE_MAX, NECK_SHARE, REST, STRAIGHT, TRUNK, backOf, clavicleOf, figureOf, gripOf, handOn, neckOf, shoulderOf, type Figure, type Two, type Wrist } from "./figure";
+import { ANKLE, BENT, ELBOW, ELBOW_MAX, HIPS, JOINTS, KNEE, KNEE_MAX, NECK_SHARE, REST, STRAIGHT, TRUNK, backOf, clavicleOf, gripOf, handOn, neckOf, shoulderOf, type Figure, type Turns, type Two, type Wrist } from "./figure";
 import { Solid, brake, part, pin, twist } from "./solid";
 import { X, Y, Z, ZERO, about, add, after, along, between, byVector, cross, dot, gapBetween, inverse, mix, mul, shortest, size, square, sub, turned, unit, unturned, vector, yaw, type Turn, type V3 } from "./space";
 
@@ -19,6 +19,8 @@ const arc = (v: number) => Math.asin(clip(v, -1, 1));
 
 /** Time between two looks at what is near (s), and steps in between. */
 const TICK = 1 / 120, STEPS = 8, STEP = TICK / STEPS;
+/** Time (s) after which who hardly moves is at rest. */
+const SETTLED = .6;
 /** What is further than this (m) does not touch before the next look. */
 const NEAR = .10;
 /** Passes that put a drawing right, at most. */
@@ -57,6 +59,8 @@ const ELBOW_IN_FORE = both(i => from(JOINTS.fore[i], CENTRE.fore[i])), WRIST_IN_
 const bendOf = (a: V3, b: V3, axis: V3) => Math.atan2(dot(cross(a, b), axis), dot(a, b));
 const KNEE_REST = both(i => bendOf(REST.thigh[i], REST.shin[i], KNEE[i])), ELBOW_REST = both(i => bendOf(REST.arm[i], REST.fore[i], ELBOW[i]));
 
+/** Middle of the cone an arm moves in, and the hinge of its elbow there. */
+const REACH = both(i => unit([i === 0 ? -.5 : .5, -.35, .75])), REACH_HINGE = both(i => turned(shortest(REST.arm[i], REACH[i]), ELBOW[i]));
 /** Where a falling racer brings his limbs: to a loose crouch, arms ahead. */
 const LOOSE = { back: 24 * RAD, hip: 50 * RAD, apart: 12 * RAD, knee: 62 * RAD, elbow: 62 * RAD, lean: 17 * RAD };
 /** Stiffness of his muscles then (N m/rad) and how fast a joint stops turning
@@ -64,6 +68,9 @@ const LOOSE = { back: 24 * RAD, hip: 50 * RAD, apart: 12 * RAD, knee: 62 * RAD, 
 const TONE = { back: [170, 9], neck: [34, 9], hip: [75, 6], knee: [48, 6], boot: [320, 20], shoulder: [20, 5], elbow: [11, 5] } as const;
 /** He holds his last posture for about this long (s), this much stiffer. */
 const HELD = .16, STIFF = 7;
+/** No limb goes faster than this in the tumble, over the run (rad/s, m/s). */
+const FASTEST = { turn: 40, move: 13 } as const;
+const atMost = (v: V3, most: number) => { const n = size(v); return n > most ? mul(v, most / n) : v; };
 /** Fastest turn of a hand on its forearm (rad/s), and share by which a wrist at
  * the end of its range gives way to a pole that is caught. */
 const HAND_TURN = 12, YIELD = .35;
@@ -83,7 +90,7 @@ export interface Snow { height(x: number, z: number): number; slope(x: number, z
 /** What the physics says of the fall: place, speed, and time since it began;
  * side (+1 toward his left) and how hard it is (.5 to 1). */
 export interface Slide { x: number; z: number; vx: number; vz: number; time: number; side: number; severity: number }
-/** The racer as last drawn. */
+/** The racer as drawn. */
 export interface Drawn { figure: Figure; stage: Stage }
 
 export class Fall {
@@ -202,21 +209,24 @@ export class Fall {
     this.tidy(MOST);
   }
 
-  /** The fall `slide.time` seconds after it began. */
+  /** Goes on to where the physics has him, `slide.time` seconds after the fall
+   * began. */
   advance(slide: Slide) {
-    const from = this.slide, ticks = Math.min(1200, Math.round((slide.time - from.time) / TICK));
+    const from = this.slide, ticks = Math.round((slide.time - from.time) / TICK), span = ticks * TICK;
     if (ticks < 1) return;
-    for (let n = 1; n <= ticks; n++) {
-      const t = n / ticks, x = from.x + (slide.x - from.x) * t, z = from.z + (slide.z - from.z) * t, span = ticks * TICK;
-      const pace: V3 = [(slide.x - from.x) / span, 0, (slide.z - from.z) / span];
+    const pace: V3 = [(slide.x - from.x) / span, 0, (slide.z - from.z) / span];
+    for (let n = 1; n <= ticks && this.calm < SETTLED; n++) {
       this.age += TICK; this.look(APART * TICK); this.brace();
-      for (let k = 0; k < STEPS; k++) this.step(STEP, x - pace[0] * TICK * (1 - (k + 1) / STEPS), z - pace[2] * TICK * (1 - (k + 1) / STEPS), pace);
+      for (let k = 1; k <= STEPS; k++) { const t = (n - 1) * TICK + k * STEP; this.step(STEP, from.x + pace[0] * t, from.z + pace[2] * t, pace); }
+      this.calm = this.solids.every(s => size(s.v) < .06 && size(s.w) < .35) ? this.calm + TICK : 0;
     }
     this.slide = { ...slide };
-    this.look(0); this.tidy(MOST);
+    if (this.calm < SETTLED) { this.look(0); this.tidy(MOST); }
   }
-  /** Is he at rest? */
-  get still() { return this.solids.every(s => size(s.v) < .03 && size(s.w) < .08); }
+  /** Time (s) he has hardly moved for: he then stays as he lies. */
+  private calm = 0;
+  /** Time the simulation has come to (s). */
+  get time() { return this.slide.time; }
 
   private step(h: number, x: number, z: number, pace: V3) {
     for (const s of this.solids) s.drift(h);
@@ -224,7 +234,7 @@ export class Fall {
     this.grasp(h);
     for (const f of this.near.feet) f.load = 0;
     this.hold(h);
-    for (const s of this.solids) s.settle(h);
+    for (const s of this.solids) { s.settle(h); s.w = atMost(s.w, FASTEST.turn); s.v = add(pace, atMost(sub(s.v, pace), FASTEST.move)); }
     for (const p of this.poles) p.w = square(p.w, p.t[1]);
     for (const f of this.near.feet) if (f.load > 0) this.rub(f, h);
     for (const l of this.links) brake(l.a, l.b, 1 - Math.exp(-h * l.tone[1] * (1 + 3 * Math.exp(-this.age / HELD))));
@@ -329,7 +339,7 @@ export class Fall {
       // Hip: raised, apart, turned.
       const way = turned(thigh.t, REST.thigh[i]), t = unturned(p.t, way), a = arc(s * t[0]), f = Math.atan2(t[2], -t[1]), da = this.stop(a, -17 * RAD, 37 * RAD, h), df = this.stop(f, -17 * RAD, 124 * RAD, h);
       if (da || df) twist(thigh, p, turned(p.t, cross(t, [s * Math.sin(a + da), -Math.cos(a + da) * Math.cos(f + df), Math.cos(a + da) * Math.sin(f + df)])));
-      const hinge = turned(thigh.t, KNEE[i]), level = unit(square(p.t[0], way)), dr = this.stop(s * Math.atan2(dot(cross(level, hinge), way), dot(level, hinge)), -39 * RAD, 39 * RAD, h);
+      const hinge = turned(thigh.t, KNEE[i]), level = unit(square(p.t[0], way)), dr = this.stop(s * Math.atan2(dot(cross(level, hinge), way), dot(level, hinge)), -36 * RAD, 36 * RAD, h);
       if (dr) twist(thigh, p, mul(way, s * dr));
       this.bendOnly(shin, thigh, KNEE[i], REST.shin[i], REST.thigh[i], KNEE_MAX - 2 * RAD, h);
       // The shin in its boot.
@@ -338,9 +348,9 @@ export class Fall {
       const axis = turned(shin.t, KNEE[i]), across = unit(square(boot.t[0], up)), dt = this.stop(Math.atan2(dot(cross(across, axis), up), dot(across, axis)), -12 * RAD, 12 * RAD, h);
       if (dt) twist(shin, boot, mul(up, dt));
       // Shoulder: a wide cone ahead and outward, and the turn of the arm.
-      const m = unit([s * .5, -.35, .75]), w = unturned(c.t, turned(arm.t, REST.arm[i])), open = Math.acos(clip(dot(m, w), -1, 1)), dc = this.stop(open, 0, 106 * RAD, h);
+      const m = REACH[i], w = unturned(c.t, turned(arm.t, REST.arm[i])), dc = this.stop(Math.acos(clip(dot(m, w), -1, 1)), 0, 106 * RAD, h);
       if (dc) twist(arm, c, turned(c.t, mul(unit(cross(m, w)), dc)));
-      const plain = turned(shortest(REST.arm[i], w), ELBOW[i]), own = unturned(c.t, turned(arm.t, ELBOW[i])), db = this.stop(s * Math.atan2(dot(cross(plain, own), w), dot(plain, own)), -95 * RAD, 75 * RAD, h);
+      const plain = turned(shortest(m, w), REACH_HINGE[i]), own = unturned(c.t, turned(arm.t, ELBOW[i])), db = this.stop(s * Math.atan2(dot(cross(plain, own), w), dot(plain, own)), -92 * RAD, 72 * RAD, h);
       if (db) twist(arm, c, turned(c.t, mul(w, s * db)));
       this.bendOnly(fore, arm, ELBOW[i], REST.fore[i], REST.arm[i], ELBOW_MAX - 2 * RAD, h);
       this.wrist(i, h);
@@ -428,8 +438,12 @@ export class Fall {
     this.near = {
       offShaft, pairs: keep(this.pairs, ROOM, p => this.between(p).gap), offSki: keep(this.offSki, ROOM, o => this.overSki(o.ski, o.rod).gap),
       feet: keep(this.feet, SNOW_ROOM, f => {
-        const w = f.on.at(f.p), [gx, gz] = slopes.get(f.on)!;
-        f.x = w[0]; f.z = w[2]; f.gx = gx; f.gz = gz; f.h = this.snow.height(f.x, f.z); f.n = unit([-gx, 1, -gz]); f.load = 0;
+        const w = f.on.at(f.p), [gx, gz] = slopes.get(f.on)!, v = f.on.speed(sub(w, f.on.c)), dx = v[0] * TICK, dz = v[2] * TICK, far = dx * dx + dz * dz;
+        // The plane goes through the snow here and where the part goes: over a
+        // crease it meets the other slope at its own speed, not in one step.
+        f.x = w[0]; f.z = w[2]; f.h = this.snow.height(f.x, f.z); f.load = 0;
+        const turn = far > 1e-5 ? (this.snow.height(f.x + dx, f.z + dz) - f.h - gx * dx - gz * dz) / far : 0;
+        f.gx = gx + turn * dx; f.gz = gz + turn * dz; f.n = unit([-f.gx, 1, -f.gz]);
         return this.over(f);
       }),
     };
@@ -453,10 +467,10 @@ export class Fall {
     f.on.kick(f.lever, mul(way, Math.min(grip * f.load / h, -dot(v, way) / f.on.give(f.lever, way))));
   }
 
-  /** The racer as he lies, seen from the stage of a frame. */
-  figure(stage: Stage): Figure {
-    const back = yaw(-stage.heading), t = (s: Solid) => after(back, s.t), two = (s: Two<Solid>) => both(i => t(s[i]));
-    return figureOf({ hips: stage.toBody(this.pelvis.at(HIPS_IN_PELVIS)), pelvis: t(this.pelvis), chest: t(this.chest), head: t(this.head), thighs: two(this.thighs), shins: two(this.shins), mounts: two(this.boots),
-      arms: two(this.arms), fores: two(this.fores), hands: both(i => after(t(this.fores[i]), this.palms[i])), poles: two(this.poles), ways: both(i => turned(t(this.chest), this.ways[i])), wrists: [...this.wrists] });
+  /** The racer as he lies, in the world. */
+  posture(): Turns {
+    const two = (all: Two<Solid>): Two<Turn> => [all[0].t, all[1].t];
+    return { hips: this.pelvis.at(HIPS_IN_PELVIS), pelvis: this.pelvis.t, chest: this.chest.t, head: this.head.t, thighs: two(this.thighs), shins: two(this.shins), mounts: two(this.boots), arms: two(this.arms), fores: two(this.fores),
+      hands: both(i => after(this.fores[i].t, this.palms[i])), poles: two(this.poles), ways: both(i => turned(this.chest.t, this.ways[i])), wrists: [...this.wrists] };
   }
 }

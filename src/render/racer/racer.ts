@@ -6,7 +6,7 @@ import { RAD } from "../../game/athlete/anatomy";
 import type { RaceEquipment } from "../../game/athlete/ski";
 import { RaceSki } from "../race-ski";
 import type { RacerAudit } from "./audit";
-import { Body, archivedStance, stageOf, type Stage } from "./body";
+import { Body, archivedStance, hasFallen, stageOf, type Stage } from "./body";
 import { shaftOf } from "./clear";
 import { BONES, SHIN_LENGTH, THIGH_LENGTH, ankleOf, bonesOf, type Figure } from "./figure";
 import { distance, dot, quaternion, sub, unturned, type Place, type V3 } from "./space";
@@ -45,6 +45,7 @@ export class Racer {
   private readonly owned: { destroy(): void }[] = [];
   private readonly accents: pc.StandardMaterial[] = [];
   private cuffs = [0, 0];
+  private readonly bent: [number, number][] = [[0, 0], [0, 0]];
 
   constructor(readonly app: pc.AppBase, asset: pc.Asset, readonly equipment: RaceEquipment, { bib = 27, place = "", other = false, ghost = false }: Outfit = {}) {
     const container = asset.resource as pc.ContainerResource & { materials: pc.Asset[] };
@@ -100,7 +101,12 @@ export class Racer {
     this.frame = f; this.cuffs = sample.legs.map(l => l.cuff);
     this.root.setPosition(stage.x, stage.y, stage.z); this.root.setEulerAngles(0, f.heading / RAD, 0);
     for (const [name, place] of Object.entries(bonesOf(figure))) this.put(this.bones[name], place);
-    sample.legs.forEach((leg, i) => this.skis[i].deform(leg.bend, leg.twist));
+    // Nothing bends the skis of a racer who is down.
+    const ease = Math.exp(-dt / .08);
+    sample.legs.forEach((leg, i) => {
+      this.bent[i] = hasFallen(f) ? [this.bent[i][0] * ease, this.bent[i][1] * ease] : [leg.bend, leg.twist];
+      this.skis[i].deform(...this.bent[i]);
+    });
   }
   private put(node: pc.Entity, { at, turn }: Place) {
     node.setLocalPosition(at[0], at[1], at[2]);

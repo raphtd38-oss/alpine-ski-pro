@@ -8,14 +8,16 @@ import { HIP_FORWARD, HIP_RISE, pelvisSwing, type Boot } from "../../game/athlet
 import type { RaceEquipment } from "../../game/athlete/ski";
 import { armsState, buildArms } from "./arms";
 import { headOf, legCapsules, shoulderRoom, trunkOf, type Ground } from "./clear";
+import type { Drawn } from "./fall";
 import { buildTrunk, thighFlex, type Figure } from "./figure";
 import { HIP_FLEX, legState, settleLegs } from "./legs";
 import { about, add, after, mix, pitch, roll, sub, turned, unit, yaw, type Place, type V3 } from "./space";
+import { Tape } from "./tape";
 
 /* The racer of a frame (docs/SKIEUR.md): pelvis, legs and trunk from the
  * posture the forces give (game/athlete/posture.ts), then what a racer does
  * with his head, his arms and his poles. No virtual animation clip: a turn is
- * drawn from its forces, whichever they are. */
+ * drawn from its forces, whichever they are, and a fall is simulated (fall.ts). */
 
 type Track = Course<PhysicsDiscipline>;
 /** Most of the turn of the shoulders over the pelvis (rad), a little inside
@@ -41,6 +43,8 @@ export function archivedStance(f: Frame, c: Track): AthleteSample {
   return { hip: .83 + f.height - .10 * f.tuck, bank: clamp(f.edge, -.65, .65), trunk: .44 + .62 * f.tuck,
     counter: -f.edge * .18, legs: [limb(-1), limb(1)] };
 }
+/** Is he down, or on his way there (game/crash.ts)? */
+export const hasFallen = (f: Frame) => !!f.crashCause && (f.gateCrashElapsed ?? -1) >= 0;
 /** A frame seen from the racer: the snow under him and back to the world. */
 export interface Stage { x: number; y: number; z: number; heading: number; ground: Ground; toWorld: (p: V3) => V3; toBody: (p: V3) => V3 }
 export function stageOf(f: Pick<Frame, "x" | "z" | "heading">, c: Track): Stage {
@@ -61,13 +65,40 @@ export class Body {
   private look = 0;
   private slope?: number;
   private clock = 0;
+  /** The last two postures drawn, the last one first, and the time between. */
+  private drawn: Drawn[] = [];
+  private since = 0;
+  private tape?: Tape;
   /** Share of the tuck drawn (0 to 1), and how much the back rose (rad). */
   tuck = 0; rise = 0;
   constructor(readonly equipment: RaceEquipment) {}
-  reset() { this.legs = legState(); this.arms = armsState(); this.look = 0; this.slope = undefined; this.clock = 0; }
+  reset() { this.legs = legState(); this.arms = armsState(); this.look = 0; this.slope = undefined; this.clock = 0; this.drawn = []; }
 
   /** The racer of frame `f`, `dt` seconds after the previous one. */
   pose(f: Frame, c: Track, dt: number, stage = stageOf(f, c)): Figure {
+    if (hasFallen(f)) return this.fallen(f, c, dt, stage);
+    // Back on his skis: a replay was sought back, or a new run begins.
+    if (this.fell) { this.fell = false; this.reset(); }
+    const figure = this.upright(f, c, dt, stage);
+    this.drawn = [{ figure, stage }, ...this.drawn.slice(0, 1)]; this.since = dt;
+    return figure;
+  }
+  private fell = false;
+  /** The racer of a fall: simulated on from the posture drawn last, or as it
+   * was simulated when the frame has been seen before. */
+  private fallen(f: Frame, c: Track, dt: number, stage: Stage): Figure {
+    if (!this.tape?.holds(f)) {
+      let [last, before] = this.drawn;
+      // No drawing just before: a fall opened in its middle starts there.
+      if (!last || Math.hypot(last.stage.x - f.x, last.stage.z - f.z) > 2 + 45 * dt) {
+        this.reset(); dt = 0; last = { stage, figure: this.upright({ ...f, athlete: archivedStance(f, c) }, c, dt, stage) }; before = undefined!;
+      }
+      this.tape = new Tape(f, dt, last, this.equipment, { height: (x, z) => terrainHeight(x, z, c), slope: (x, z) => gradient(x, z, c) }, before, this.since);
+    }
+    this.fell = true; this.tuck = this.rise = 0;
+    return this.tape.figure(f, stage);
+  }
+  private upright(f: Frame, c: Track, dt: number, stage: Stage): Figure {
     const sample = f.athlete ?? archivedStance(f, c), pose = sample.pose, id = this.equipment.id, first = this.slope === undefined;
     const boots = bootsOf(f, sample), mounts = boots.map(mountOf) as [Place, Place];
     // In slalom the drawn tuck comes from the posture (on nearly flat skis
