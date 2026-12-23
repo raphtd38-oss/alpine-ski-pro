@@ -78,8 +78,11 @@ export function interpolateAthlete(a: AthleteSample | undefined, b: AthleteSampl
       twist:mix(x.twist,y.twist), cuff:mix(x.cuff,y.cuff), shoulder:mix(x.shoulder,y.shoulder),
       elbow:mix(x.elbow,y.elbow), pronation:mix(x.pronation,y.pronation), pole:mix(x.pole,y.pole)};
   }
-  const pose = a.pose && b.pose ? {incline:mix(a.pose.incline,b.pose.incline), roll:mix(a.pose.roll,b.pose.roll),
-    bend:mix(a.pose.bend,b.pose.bend), shift:mix(a.pose.shift,b.pose.shift), hip:mix(a.pose.hip,b.pose.hip)} : t < .5 ? a.pose : b.pose;
+  // Every channel of the solved posture, whichever ones it has: a channel left
+  // out here would only be missing on screen, never in the tests of a step.
+  const [p,q] = [a.pose,b.pose];
+  const pose = p && q ? Object.fromEntries((Object.keys(q) as (keyof Pose)[])
+    .filter(key=>q[key]!==undefined).map(key=>[key,mix(p[key]??q[key]!,q[key]!)])) as unknown as Pose : t < .5 ? p : q;
   return {pose,axial:mix(a.axial??0,b.axial??0),fallShift:a.fallShift===undefined&&b.fallShift===undefined?undefined:mix(a.fallShift??.50*Math.sin(a.bank),b.fallShift??.50*Math.sin(b.bank)), hip:mix(a.hip,b.hip), bank:mix(a.bank,b.bank), trunk:mix(a.trunk,b.trunk),
     counter:mix(a.counter,b.counter), legs:[limb(a.legs[0],b.legs[0]),limb(a.legs[1],b.legs[1])] } satisfies AthleteSample;
 }

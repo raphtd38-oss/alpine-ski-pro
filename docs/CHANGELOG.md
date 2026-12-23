@@ -1,3 +1,11 @@
+## La posture calculée enfin à l'écran — 23 décembre 2026
+
+- Entre deux pas de physique, l'image perdait une partie de la posture calculée : flexion du tronc, avancée du bassin,
+  garde des bras en slalom. Le skieur du jeu et du ralenti est maintenant celui que les tests contrôlent. Le tronc était
+  dessiné en moyenne à 10° de sa vraie flexion en slalom, 18 à 27° dans les autres disciplines.
+  [Avant et après](captures/posture-affichee/avant-apres.jpg)
+- Nouveau test `posture-interpolee.test.ts` : aucun élément de la posture ne peut plus se perdre. [Détails](JALON4_BIOMECANIQUE.md)
+
 ## Vraie roche et glace sans bords — 23 décembre 2026
 
 - Falaises : fissures, écailles et creux d'une roche photographiée, à la place d'un aspect brossé. Visible dès le départ

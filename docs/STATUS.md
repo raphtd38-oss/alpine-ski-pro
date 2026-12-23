@@ -1,3 +1,9 @@
+## Posture affichée · 23 décembre 2026
+
+Depuis l'affichage fluide (PR 109), le jeu dessinait entre deux pas une posture incomplète : le tronc et le bassin
+n'avançaient pas comme calculé, et les mains du slalomeur restaient trop près du visage. Les tests ne le voyaient pas, car
+ils dessinent le pas lui-même. C'est corrigé, au jeu comme au ralenti. [Mesures](JALON4_BIOMECANIQUE.md)
+
 ## Vraie roche et glace sans bords · 23 décembre 2026
 
 Les falaises du départ de Cortina avaient l'air brossées. Elles portent maintenant les fissures et les écailles d'une
