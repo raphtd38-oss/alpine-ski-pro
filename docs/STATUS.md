@@ -1,3 +1,11 @@
+## Appui continu et touche dosable · 23 décembre 2026
+
+En géant et en super-G, le skieur cessait de tourner une dizaine de fois par descente, touche appuyée : ses jambes le
+faisaient décoller. C'est corrigé. En super-G et en descente, une touche se dose : bref appui pour corriger, appui tenu
+pour tourner à fond. Quelques portes ont bougé en géant et en super-G. Au clavier sans freiner, 248 joueurs simulés sur
+256 passent toutes les portes, contre 233. Les joueurs lents qui ne freinent jamais réussissent un peu moins souvent le
+géant et le super-G. À essayer par le propriétaire. [Mesures et limites](APPUI_CONTINU.md)
+
 ## Réceptions en descente · 23 décembre 2026
 
 À Wengen, un joueur au clavier qui ne freinait jamais tombait une fois sur trois, souvent au même endroit : il s'envolait

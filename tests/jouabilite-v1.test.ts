@@ -31,7 +31,7 @@ function reversal() {
   const trace: { t: number; heading: number; outside: number }[] = [];
   for (let tick = 0, t = 0; tick < 120 * 8.2; tick++) {
     const k = key(t);
-    const c = shaper.apply({ steer: k, tuck: k === 0, brake: false, jump: false }, false, Math.hypot(s.vx, s.vz), FIXED_DT);
+    const c = shaper.apply({ steer: k, tuck: k === 0, brake: false, jump: false }, false, Math.hypot(s.vx, s.vz), FIXED_DT, "SG");
     const snow = sampleSnowSurface(s.x, s.z, course, "clear"), prev = { ...s };
     stepPhysics(s, { ...c, push: race.launchTime < 2.6 }, EQUIPMENT.SG, course, FIXED_DT, snow.grip, snow.ice, snow.depth);
     race.launchTime += FIXED_DT;

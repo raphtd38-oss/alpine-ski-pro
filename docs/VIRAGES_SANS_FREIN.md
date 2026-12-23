@@ -22,6 +22,9 @@ Clavier et souris : 0,2 s de retard et 5 % d'erreur de direction. « Lent » : 0
 
 \* Depuis la correction des réceptions ([RECEPTIONS.md](RECEPTIONS.md)) ; 22 et 9 avant elle.
 
+Depuis, la physique du virage, la touche du super-G et de la descente et quelques portes ont changé : au clavier, 62
+joueurs sur 64 sont propres en géant, 61 en super-G et 64 en descente ([APPUI_CONTINU.md](APPUI_CONTINU.md)).
+
 Le même joueur parfait, sans freiner, avant et après :
 
 | | Slalom | Géant | Super-G | Descente |
@@ -120,7 +123,6 @@ La descente garde ses 22 portes, dont quelques-unes déplacées.
   braque à fond et coûte de la vitesse.
 - Des joueurs simulés comparent deux versions. Ils ne prédisent pas ce que fera une personne.
 - Un joueur lent qui ne freine jamais tombe ou manque encore des portes, une fois sur deux ou plus.
-- En descente, 4 joueurs au clavier sur 96 tombent ou manquent une porte s'ils ne freinent jamais.
 - Le super-G sans freiner est 21 % plus lent que la vraie course : il tourne plus, et le joueur est moins rapide qu'une
   championne olympique.
 - Les positions exactes des portes de 2026 ne sont pas publiées : ces tracés sont ceux du jeu.

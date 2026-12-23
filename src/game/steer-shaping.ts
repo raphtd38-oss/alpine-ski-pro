@@ -18,6 +18,11 @@ export const SHAPING_SLOW_MS = 8, SHAPING_FAST_MS = 20;
 export const TAP_START = [.72, .48] as const;
 /** Seconds from the start fraction to full lock while a key is held. */
 export const BUILD_SECONDS = .1;
+/** The same in super-G and downhill. A key at full lock turns the skier by 40 to
+ * 50° a second there; within 0.1 s it was all or nothing, and by the time the
+ * player saw the turn he had overshot. Built up over this time, a tap corrects
+ * and a held key still gives the full edge (docs/APPUI_CONTINU.md). */
+export const SPEED_BUILD_SECONDS = .6;
 /** Slalom and giant slalom, brake and arrow key together. A key is worth full lock, and
  * braking at full lock pivots the skis across the travel at about 100°/s: a
  * short press already overshot the gate, which no player could take back in
@@ -34,10 +39,10 @@ const PIVOT_BUILD_SECONDS = .15, BRAKED_TURN = PIVOT_STEER[0] - .02;
 const highSpeed = (speed: number) =>
   clamp(((Number.isFinite(speed) ? speed : 0) - SHAPING_SLOW_MS) / (SHAPING_FAST_MS - SHAPING_SLOW_MS), 0, 1);
 
-export function digitalSteer(sign: number, held: number, speed: number): number {
+export function digitalSteer(sign: number, held: number, speed: number, build = BUILD_SECONDS): number {
   if (!sign) return 0;
   const start = TAP_START[0] + (TAP_START[1] - TAP_START[0]) * highSpeed(speed);
-  return Math.sign(sign) * (start + (1 - start) * clamp(held / BUILD_SECONDS, 0, 1));
+  return Math.sign(sign) * (start + (1 - start) * clamp(held / build, 0, 1));
 }
 
 export function analogSteer(axis: number, speed: number): number {
@@ -65,7 +70,9 @@ export class SteerShaper {
     this.brakeWas = c.brake;
     if (sign !== this.sign) { this.sign = sign; this.held = 0; }
     else if (sign) this.held += step;
-    const steer = digitalSteer(sign, this.held, speed) * Math.abs(raw);
+    // With the brake, the arrow asks for the pivot and keeps its immediate answer.
+    const build = (discipline === "SG" || discipline === "DH") && !c.brake ? SPEED_BUILD_SECONDS : BUILD_SECONDS;
+    const steer = digitalSteer(sign, this.held, speed, build) * Math.abs(raw);
     if ((discipline !== "GS" && discipline !== "SL") || !c.brake || (discipline === "SL" && this.stab)) return { ...c, steer };
     const most = BRAKED_TURN + (1 - BRAKED_TURN) * clamp((this.braked - PIVOT_HOLD_SECONDS) / PIVOT_BUILD_SECONDS, 0, 1);
     return { ...c, steer: clamp(steer, -most, most) };

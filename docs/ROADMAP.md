@@ -2,7 +2,8 @@
 
 - [ ] Essai par le propriétaire des quatre nouveaux tracés, sans freiner.
 - Fait le 23 décembre 2026 : chutes de la descente à la réception du tunnel de Wengen ([détails](RECEPTIONS.md)).
-- Géant : réduire les portes manquées des joueurs au clavier qui ne freinent jamais (26 propres sur 32).
+- Fait le 23 décembre 2026 : géant au clavier sans freiner, 62 joueurs propres sur 64 ([détails](APPUI_CONTINU.md)).
+- Joueurs lents (0,28 s de retard) qui ne freinent jamais : 19 propres sur 64 en géant et en super-G, 6 sur 32 en slalom.
 - Un slalom avec épingles et verticales, en option, pour les joueurs qui freinent.
 
 ## Jalon 7 · Ambiance course — suites possibles (22 décembre 2026)
@@ -24,7 +25,8 @@
 
 - Essai du propriétaire à la souris sur Cortina ; régler la zone morte et la largeur de braquage.
 - Capturer le pointeur pendant la course (Pointer Lock) avec une jauge de direction à l'écran.
-- Clavier : chercher une commande qui permette de doser la direction (les rampes essayées n'ont rien donné).
+- Fait le 23 décembre 2026 : touche dosable en super-G et en descente ([détails](APPUI_CONTINU.md)). En géant et en
+  slalom, une montée plus lente n'a rien changé.
 
 ## Jouabilité du super-G — suites possibles (19 décembre 2026)
 
