@@ -21,6 +21,7 @@ import {
   initialState,
   stepPhysics,
 } from "./game/physics";
+import { holdStart } from "./game/athlete/dynamics";
 import { skiTelemetry, interpolateSkiTelemetry } from "./game/ski-telemetry";
 import { Race, replayAt, formatTime } from "./game/race";
 import { PoleSimulation } from "./game/poles";
@@ -54,7 +55,7 @@ async function boot(discipline: Discipline = "SG") {
   }
   else if(terrainMode==="veneto" || (import.meta.env.PROD && terrainMode!=="profile")) {
     await configureVenetoCourse(terrainBase);
-    useVenetoProgressNamespace("v6");
+    useVenetoProgressNamespace("v7");
   }
   useFinishTimingNamespace();
   let inspecting = false;
@@ -207,6 +208,7 @@ async function boot(discipline: Discipline = "SG") {
     renderer.menu = false;
     renderer.cameraReady = false;
     renderer.effects.reset();
+    renderer.athlete.resetCompetitionPose();
     if (renderer.world.trainingGuide)
       renderer.world.trainingGuide.enabled = training || settings.raceLine;
     ui.setReplayUI(false);
@@ -344,10 +346,13 @@ async function boot(discipline: Discipline = "SG") {
   });
   function fixed(dt: number, control: Controls) {
     if (race.phase === "countdown") {
-      const before = race.countdown;
       race.tickCountdown(dt);
-      if (hasStartHouse(race.course.id) && [7.4, 1.1].some(cue => before > cue && race.countdown <= cue))
-        audio.polePlant();
+      previous = { ...state };
+      if (hasStartHouse(race.course.id)) {
+        holdStart(state, race.course, race.countdown, dt);
+        // His poles are in the snow already: only the next pushes strike it.
+        wasPlanting = true;
+      }
       const count = Math.ceil(race.countdown);
       if (count !== lastCountdown) {
         // The first seven seconds are TV prestart ambience, not a sequence
@@ -1006,6 +1011,24 @@ async function boot(discipline: Discipline = "SG") {
             }
           } finally { autoDriver = false; }
           return { ...audit.report(), phase: race.phase, result: race.result, course: race.course.id };
+        },
+        /** DEV ONLY: the wait in the gate and the pushes, up to `after`
+         * seconds past the signal, drawn 60 times a second. `tips`: how far
+         * (m) each planted tip is drawn from its hole. */
+        auditStart: (after = 3) => {
+          const audit = new AthleteAudit(), tips: { t: number; pole: number; gap: number }[] = [];
+          autoDriver = true;
+          try {
+            for (let tick = 0; race.phase === "countdown" || race.phase === "racing" && race.launchTime < after; tick++) {
+              fixed(FIXED_DT, { steer: 0, tuck: false, brake: false, jump: false, push: false });
+              if (tick % 2) continue;
+              renderer.athlete.update(snapshot(race.time), race.course, 2 * FIXED_DT);
+              renderer.athlete.audit(audit, race.course, state.z);
+              const drawn = renderer.athlete.poleTips(), t = race.phase === "countdown" ? -race.countdown : race.launchTime;
+              state.mechanics?.skis.forEach(({ anchor, tip }, pole) => { if (anchor && tip) tips.push({ t, pole, gap: Math.hypot(...tip.map((v, i) => v - drawn[pole][i])) }); });
+            }
+          } finally { autoDriver = false; }
+          return { ...audit.report(), tips, phase: race.phase, course: race.course.id };
         },
         /** DEV ONLY: run a crash fixture with the real solver and audit the
          * drawn rig every `stride` ticks, through the fall and the slide.

@@ -1,3 +1,4 @@
+import { START_STANCE_Z } from "../game/start-gate";
 /**
  * Original six-camera World Cup-inspired start director (seven TV stages
  * including the existing race camera). No proprietary graphics or footage.
@@ -15,6 +16,10 @@ export interface StartBroadcastShot {
 const clamp = (v: number, a: number, b: number) =>
   Math.max(a, Math.min(b, Number.isFinite(v) ? v : a));
 
+/** Racer 27 waits with his boots at START_STANCE_Z, his head .3 m ahead of
+ * them and 1.3 to 1.6 m up, his hands .4 to .7 m ahead and 1.05 m up. */
+const RACER=START_STANCE_Z;
+
 const shots: ReadonlyArray<StartBroadcastShot> = [
   // 1. Inside the actual World-Cup start tent: frame the real athlete
   // and staff rather than a distant toy-sized cabin in a landscape.
@@ -30,20 +35,21 @@ const shots: ReadonlyArray<StartBroadcastShot> = [
   {id:2,name:"coaches",caption:"Les entraîneurs",cameraX:-1.04,cameraZ:1.35,
     heightAboveSnowM:1.89,focusX:-2.22,focusZ:.54,
     focusAboveSnowM:1.54,fovDeg:39},
-  // 4. Official control table, live A+B display and true start wand.
-  // Official live display is outdoors on the face of the box:
-  // photograph the actual LED screen instead of a blank indoor tablet.
-  {id:3,name:"technical-timing",caption:"Chronométrage",cameraX:-1.14,cameraZ:5.85,
-    heightAboveSnowM:2.02,focusX:-3.12,focusZ:3.45,
-    focusAboveSnowM:1.85,fovDeg:36},
-  // 5. Real player concentration behind the contact wand.
-  {id:4,name:"starter-closeup",caption:"Dossard 27 · Au portillon",cameraX:.46,cameraZ:4.64,
-    heightAboveSnowM:1.97,focusX:0,focusZ:3.0,
-    focusAboveSnowM:1.53,fovDeg:43},
-  // 6. Crossing the real wand and the first two push cycles.
-  {id:5,name:"launch",caption:"Dossard 27 · En piste",cameraX:-5.3,cameraZ:8.75,
-    heightAboveSnowM:3.20,focusX:0,focusZ:4.32,
-    focusAboveSnowM:1.10,fovDeg:42},
+  // 4. The live display on the face of the box, with the racer it counts
+  // down for getting set in the gate beside it.
+  {id:3,name:"technical-timing",caption:"Chronométrage",cameraX:-1.6,cameraZ:RACER+4.77,
+    heightAboveSnowM:1.70,focusX:-1.35,focusZ:RACER-.23,
+    focusAboveSnowM:1.55,fovDeg:32},
+  // 5. The racer behind the wand, from his helmet to his boots: he rocks back
+  // on his poles, then drives over them.
+  {id:4,name:"starter-closeup",caption:"Dossard 27 · Au portillon",cameraX:1.5,cameraZ:RACER+2.77,
+    heightAboveSnowM:1.25,focusX:.05,focusZ:RACER+.27,
+    focusAboveSnowM:1.05,fovDeg:34},
+  // 6. Beside the ramp: he opens the wand and grows towards the camera, which
+  // pans with him through his first pushes.
+  {id:5,name:"launch",caption:"Dossard 27 · En piste",cameraX:-3.6,cameraZ:RACER+5.4,
+    heightAboveSnowM:1.50,focusX:0,focusZ:RACER+.4,
+    focusAboveSnowM:.95,fovDeg:37},
 ] as const;
 
 /** Ten real seconds of continuous prestart coverage, with five unhurried
@@ -66,22 +72,21 @@ export function planStartBroadcast(
   // front elevation is inspired by the real Cortina World Cup start facade.
   const shot=phase< -9.25 ? {...shots[0], cameraX:0, cameraZ:9.0,
       heightAboveSnowM:3.1, focusZ:3.25, focusAboveSnowM:1.55, fovDeg:60} :
-    phase< -8.60 ? {...shots[0], id:6, caption:"Cabine de départ · Casque",
-      cameraX:.28,cameraZ:4.54,heightAboveSnowM:1.68,
-      focusX:0,focusZ:3,focusAboveSnowM:1.57,fovDeg:29} :
-    phase< -8.0 ? {...shots[0], id:7, caption:"Cabine de départ · Préparation",
-      cameraX:.72,cameraZ:4.56,heightAboveSnowM:1.48,
-      focusX:0,focusZ:3,focusAboveSnowM:1.11,fovDeg:43} :
+    phase< -8.60 ? {...shots[0], id:6, caption:"Dossard 27 · Concentration",
+      cameraX:.62,cameraZ:RACER+1.47,heightAboveSnowM:1.58,
+      focusX:.02,focusZ:RACER+.27,focusAboveSnowM:1.60,fovDeg:26} :
+    phase< -8.0 ? {...shots[0], id:7, caption:"Dossard 27 · Préparation",
+      cameraX:-1.15,cameraZ:RACER+1.67,heightAboveSnowM:.60,
+      focusX:.05,focusZ:RACER+.32,focusAboveSnowM:.66,fovDeg:40} :
     phase< -5.4 ? shots[1] :
     phase< -3.0 ? shots[2] :
     phase< -1.8 ? shots[3] :
     phase<0 ? shots[4] : shots[5];
   if(shot.name==="launch"){
-    const follow=clamp(z,0,12);
-    const q=clamp((phase-1.45)/.65,0,1);
-    const blend=q*q*(3-2*q);
-    return {...shot,focusZ:shot.focusZ+follow*.76,
-      cameraZ:shot.cameraZ+follow*.48, fovDeg:shot.fovDeg+9*blend};
+    // The camera pans with him and opens its lens as he comes closer.
+    const gone=clamp(z,0,16)-RACER, q=clamp(gone/6,0,1);
+    return {...shot,focusZ:shot.focusZ+gone,
+      cameraZ:shot.cameraZ+gone*.08, fovDeg:shot.fovDeg+9*q*q*(3-2*q)};
   }
   return {...shot};
 }

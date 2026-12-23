@@ -127,7 +127,6 @@ kbd {
 
 /* ---------- Race HUD ---------- */
 #hud { position: absolute; inset: 0; }
-#hud::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 190px; pointer-events: none; background: linear-gradient(transparent, rgba(4, 11, 18, 0.5)); z-index: -1; }
 .race-top { position: absolute; top: 22px; left: 24px; right: 24px; display: flex; align-items: flex-start; justify-content: flex-end; gap: 14px; }
 .timing { margin-right: auto; width: 252px; color: var(--ice); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); font-variant-numeric: tabular-nums; }
 .tv-head { display: flex; align-items: stretch; height: 30px; background: var(--ink); font: 700 14px/30px var(--display); letter-spacing: 0.06em; }
@@ -160,7 +159,7 @@ kbd {
 .rail-ticks i { position: absolute; left: -4px; width: 12px; height: 1px; background: rgba(238, 245, 249, 0.6); }
 .rail-track #progress { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--progress, 0) * 100%); background: var(--accent); }
 .rail-skier { position: absolute; left: 50%; top: calc(var(--progress, 0) * 100%); width: 14px; height: 14px; transform: translate(-50%, -50%) rotate(45deg); background: var(--ice); border: 3px solid var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
-#countdown { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: italic 700 132px/1 var(--display); color: var(--ice); text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45); pointer-events: none; }
+#countdown { position: absolute; left: 50%; top: 21%; transform: translate(-50%, -50%); font: italic 700 132px/1 var(--display); color: var(--ice); text-shadow: 0 6px 30px rgba(0, 0, 0, 0.45); pointer-events: none; }
 #countdown:empty { display: none; }
 #race-message { position: absolute; left: 50%; top: 28%; transform: translateX(-50%); font: 700 28px/1 var(--display); letter-spacing: 0.1em; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5); }
 #race-message:empty { display: none; }
@@ -186,11 +185,12 @@ kbd {
 .gate-label { display: grid; place-items: center; padding: 0 12px; background: var(--accent); color: var(--accent-ink); font: 700 12px/1 var(--display); letter-spacing: 0.16em; }
 .gate-info strong { display: grid; place-items: center; padding: 0 16px; font: 700 30px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gate-next { display: grid; place-items: center; padding: 0 16px; border-left: 1px solid var(--line); font: 600 15px/1 var(--display); letter-spacing: 0.06em; color: #cbd9e3; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.race-keys { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; max-width: 640px; font-size: 12px; color: #dce8ef; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); transition: opacity 0.8s; }
+.race-keys { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; max-width: 660px; padding: 7px 14px; background: var(--ink-a); font-size: 12px; color: #dce8ef; transition: opacity 0.8s; }
 .race-keys kbd { margin-left: 8px; }
 #hud.hint-done .race-keys { opacity: 0; }
 .altitude { justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.edge-info { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font: 600 12px/1.2 var(--display); letter-spacing: 0.1em; color: #dce8ef; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+.edge-info { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font: 600 12px/1.2 var(--display); letter-spacing: 0.1em; color: #dce8ef; }
+.edge-info span { padding: 3px 8px; background: var(--ink-a); }
 .edge-info span:empty { display: none; }
 #hud:not(.telemetry) #fps-meter { display: none; }
 #pilot-assist-label { color: var(--gold); }
@@ -198,7 +198,7 @@ kbd {
 .remaining small { font: 700 10px/1 var(--display); letter-spacing: 0.18em; color: var(--muted); }
 .remaining strong { font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; }
 .remaining span { font: 700 13px/1 var(--display); color: var(--muted); }
-.course-progress { width: 100%; min-width: 140px; height: 3px; background: rgba(238, 245, 249, 0.22); }
+.course-progress { width: 100%; min-width: 140px; height: 3px; background: var(--ink-a); }
 .course-progress i { display: block; height: 100%; width: calc(var(--progress, 0) * 100%); background: var(--accent); }
 #hud.in-replay .race-keys, #hud.in-replay .course-rail { display: none; }
 #hud.in-replay .bug-live i { background: var(--ice); animation: none; }

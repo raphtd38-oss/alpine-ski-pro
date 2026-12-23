@@ -153,7 +153,9 @@ export function finishDye(finish: { x: number; z: number; half: number }): DyeSt
 export type DyeMesh = { positions: number[]; indices: number[]; uvs: number[]; colors: number[] };
 /** Affine scalar fields whose whole-number level sets are the creases of the
  * ground (edges of its triangles); none for a smooth analytic ground. */
-export type Creases = ((x: number, z: number) => number)[];
+type Field = (x: number, z: number) => number;
+/** `finer`: fields of a finer part of the ground, around a point inside it. */
+export type Creases = Field[] & { finer?: (x: number, z: number) => Field[] | undefined };
 
 /** Vertex in the plane: x, z, texture u, v, opacity. */
 type V = [number, number, number, number, number];
@@ -200,6 +202,11 @@ export function dyeMesh(strokes: { points: DyePoint[] }[], ground: Ground, creas
   const polygon = (poly: V[]) => {
     let pieces = [poly];
     for (const field of creases) pieces = pieces.flatMap(p => clip(p, field));
+    const { finer } = creases;
+    if (finer) pieces = pieces.flatMap(p => {
+      const centre = [0, 1].map(k => p.reduce((sum, v) => sum + v[k], 0) / p.length);
+      return (finer(centre[0], centre[1]) ?? []).reduce((parts, field) => parts.flatMap(q => clip(q, field)), [p]);
+    });
     for (const piece of pieces) {
       const base = positions.length / 3;
       for (const [x, z, u, v, a] of piece) {

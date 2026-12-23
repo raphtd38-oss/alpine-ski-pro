@@ -1,3 +1,10 @@
+## Un vrai départ · 23 décembre 2026
+
+Le skieur restait droit dans le portillon, puis rampait à 4 km/h sur un palier trop long. Il attend maintenant appuyé sur
+ses bâtons, pousse deux ou trois fois et plonge dans la pente : 33 km/h après trois secondes en super-G. Les plans du film
+montrent enfin le bon coureur. Les records des quatre disciplines repartent de zéro. Il manque les pas de patineur, surtout
+en géant. À essayer par le propriétaire. [Mesures et limites](DEPART.md)
+
 ## Posture affichée · 23 décembre 2026
 
 Depuis l'affichage fluide (PR 109), le jeu dessinait entre deux pas une posture incomplète : le tronc et le bassin

@@ -20,11 +20,15 @@ describe("Downhill of Wengen from 1814 m", () => {
     const path = (from: number, to: number) => { let s = 0; for (let z = from; z < to; z++) s += Math.hypot(1, courseCenterX(z + 1, c) - courseCenterX(z, c)); return s; };
     expect((height(0) - height(60)) / path(0, 60)).toBeGreaterThan(.25);
   });
-  it("is up to speed ten seconds after the start and never crawls again", () => {
+  it("is up to speed within ten seconds of the start and never crawls again", () => {
     const { speeds, finished, passed } = play("DH", { device: "mouse", reaction: 0, error: 0, seed: 1 });
     console.log(`DH reference racer: ${[5, 10, 15, 20, 30].map(t => speeds[t * 10].toFixed(0)).join(", ")} km/h at 5, 10, 15, 20, 30 s; least after 10 s ${Math.min(...speeds.slice(100)).toFixed(0)} km/h`);
     expect(finished && passed === COURSES.DH.gates.length).toBe(true);
-    expect(speeds[100]).toBeGreaterThan(65);
+    // Since the start ramp (docs/DEPART.md) he is at 72 km/h after 7 s and
+    // already slowing for the third gate at 10 s.
+    const upToSpeed = speeds.findIndex(kmh => kmh > 65) / 10;
+    expect(upToSpeed).toBeGreaterThan(0);
+    expect(upToSpeed).toBeLessThan(8);
     expect(Math.min(...speeds.slice(100))).toBeGreaterThan(50);
   }, 60000);
   it.each([.18, .25])("a careful keyboard player answering in %s s mostly runs clean without assistance", reaction => {

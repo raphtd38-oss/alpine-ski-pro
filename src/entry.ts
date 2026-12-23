@@ -9,6 +9,7 @@ import "@fontsource/barlow-condensed/latin-700-italic.css";
 import "./ui/style.css";
 import "./ui/lobby.css";
 import { readSettings, writeSettings } from "./game/settings";
+import { RECORD_KEYS } from "./game/storage";
 import { ASSIST_LEVELS, normalizeAssistLevel, assistLabel } from "./game/assist-level";
 import type { Discipline, Quality, Weather } from "./game/types";
 import { SETUP_RANGES, FIS_MINIMUM, defaultSetup, normalizeSetup, isStockSetup, equipmentWithSetup, type SkiSetup } from "./game/ski-setup";
@@ -24,7 +25,6 @@ const courses = [
 ] as const;
 type CourseCard = (typeof courses)[number];
 const validDiscipline = (id: string | null): id is Discipline => courses.some(c=>c.id===id);
-const RECORD_KEYS: Record<Discipline,string> = {SL:"alpine-ski-pro:sl-measured:v2:finish-v4",GS:"alpine-ski-pro:gs-measured:v3:finish-v4",SG:"alpine-ski-pro:cortina-2026:veneto-lidar-v6",DH:"alpine-ski-pro:dh-measured:v3:finish-v4"};
 const TIPS = [
   "Regardez deux portes à l’avance : la ligne se prépare avant la porte, pas dedans.",
   "En Super-G, un virage carvé conserve la vitesse ; un dérapage la détruit.",

@@ -346,8 +346,9 @@ export class World {
           const grad=(px:number,pz:number)=>Math.hypot(
             (measured.height(px+h,pz)-measured.height(px-h,pz))/(2*h),
             (measured.height(px,pz+h)-measured.height(px,pz-h))/(2*h));
-          const dx=(measured.height(x+h,z)-measured.height(x-h,z))/(2*h);
-          const dz=(measured.height(x,z+h)-measured.height(x,z-h))/(2*h);
+          const r=chunk.reach?.[i/3]??h;
+          const dx=(measured.height(x+r,z)-measured.height(x-r,z))/(2*r);
+          const dz=(measured.height(x,z+r)-measured.height(x,z-r))/(2*r);
           // Decimated strips: slope low-passed over two cells, so a wall top
           // fades over ~50 m instead of drawing one-cell saw teeth.
           const slope=chunk.native?Math.hypot(dx,dz):(2*Math.hypot(dx,dz)+grad(x+h,z)+grad(x-h,z)+
