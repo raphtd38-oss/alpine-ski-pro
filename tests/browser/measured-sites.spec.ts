@@ -24,6 +24,10 @@ for (const { d, site, gates, shots } of SITES) test(`${d} runs on the measured $
   });
   expect(course).toMatchObject({ id: d, site, gates });
   expect(course.slalom).toBe(d === "SL" ? gates : 0);
+  // The toy trees, stones, signs and houses of the imported village stay out.
+  const toys = await page.evaluate(() => (window as any).__ski.getApp().root
+    .find((n: { name: string }) => n.name.startsWith("CC0 Alpine detail")).length);
+  expect(toys, "toy models in the scenery").toBe(0);
   await page.evaluate(() => (window as any).__ski.start());
   for (const [name, fraction] of shots) {
     await page.evaluate(f => {

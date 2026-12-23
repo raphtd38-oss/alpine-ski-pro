@@ -1,3 +1,11 @@
+## Décor sans jouets — 23 décembre 2026
+
+- Les sapins en cônes rayés, les boules grises, la cabane et les panneaux roses posés au bord des quatre pistes ont
+  disparu : 73 à 84 objets par piste en qualité haute, visibles seulement dans le jeu publié. Restent la vraie forêt et le relief mesuré.
+  [Avant et après](captures/decor-sans-jouets/avant-apres.jpg)
+- 1,3 Mo de moins à télécharger.
+- Les tests navigateur des quatre pistes vérifient qu'aucun de ces modèles ne revient.
+
 ## Panneaux de porte à l'endroit — 23 décembre 2026
 
 - Géant, super-G, descente : le nom du jeu se lisait à l'envers sur un panneau sur deux, celui de gauche. Il se lit
