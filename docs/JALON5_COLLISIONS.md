@@ -157,15 +157,43 @@ articulés). Les corrections ne s'appliquent que pendant une chute (`fallShift` 
 - **Genou** : on fait tourner le plan de flexion autour de l'axe hanche-cheville par pas de 7,5°,
   puis on affine la recherche en divisant le pas par deux, et on garde la position la plus proche
   de la flexion naturelle qui laisse cuisse et jambe au-dessus de la neige et la hanche dans ses
-  amplitudes (flexion, abduction, rotation, marge de 2°). Si aucune position ne convient, le
-  bassin se rapproche du ski de cette jambe par pas de 1 cm (6 au plus) et les deux jambes sont
-  recalculées.
-- **Bras** : le bras est posé sur la neige et écarté du tronc, puis l'avant-bras et la main sont
-  écartés du tronc, de la tête et des cuisses.
+  amplitudes (flexion, abduction, rotation, marge de 2°), sans toucher l'autre jambe ni un ski.
+  Si aucune position ne convient, le bassin se déplace ou une chaussure se soulève, par pas de
+  1 cm, du côté qui aide le plus, et les deux jambes sont recalculées.
+- **Bras** : ils pendent par rapport au buste, pas par rapport à la verticale. Chaque segment
+  tourne le moins possible pour se poser sur la neige sans toucher le tronc, la tête ni les
+  cuisses. La main garde 7 cm autour du poignet pour tenir son bâton.
 - **Genou plafonné à 134,5°** (amplitude de l'audit 0 à 135°). `solveLeg` vise maintenant le
   point atteignable : il visait la cible réelle, et le plafond ne tenait pas.
 
 Ces règles ne changent pas la posture en ski (tests navigateur du jalon 4 inchangés et réussis).
+
+### Chutes dans les quatre disciplines (23 décembre 2026)
+
+Seules les chutes en super-G étaient testées. En slalom, en géant et en descente, l'audit trouvait
+des membres dans le corps, dans les skis ou dans la neige.
+
+- **Erreur de mesure corrigée** (`athlete-audit.ts`) : quand le bassin passait à l'envers, l'audit
+  retournait son repère. Il annonçait alors 145° de flexion de hanche et 157° de flexion du tronc
+  qui n'existaient pas. Les autres défauts étaient réels.
+- **La chute part de la dernière posture dessinée.** Avant, le skieur passait d'une image à l'autre
+  de sa posture de course à celle de la chute : la tête sautait de 36 à 47 cm. Le tronc quitte
+  maintenant sa posture en 0,5 s (`FALL_EASE`). Genoux et bras repartent de leur place précédente,
+  et le bassin revient peu à peu (`FALL_BACK`).
+- Ces deux durées sont réglées à l'œil et à la mesure, sans source publiée.
+
+| 24 chutes, 60 images/s | Avant | Après |
+|---|---|---|
+| Chutes avec au moins un défaut (audit corrigé) | 11 | 0 |
+| Plus grand bond d'une articulation, vu du bassin (chute après 2 s de ski) : SL / GS / SG / DH | 28 / 47 / 36 / 47 cm | 8 / 10 / 9 / 9 cm |
+| Calcul du skieur par image pendant une chute, médiane | 0,2 à 0,8 ms | 0,4 à 1,0 ms |
+
+Les six chutes de chaque discipline : panneau, piquet, faute de carre, réception, filet, et faute de
+carre après 2 s de ski. Le montage d'essai du filet plaçait le skieur plusieurs mètres hors piste en
+géant et en descente. Il le place maintenant contre le filet.
+
+![Chute en géant, avant et après](jalon5/chute-geant-suite.jpg)
+![Chute en slalom, avant et après](jalon5/chute-slalom-suite.jpg)
 
 ![Chute à la réception, avant et après](jalon5/landing-03-fall.jpg)
 
@@ -244,6 +272,9 @@ pilote, pas de la règle.
   rigides. Les rebonds, les rotations du corps et les chocs d'un membre ne sont pas simulés.
 - μ vient d'extraits de l'article de Nachbauer et al. ; la modulation glace/neige profonde et
   la surface de traînée du corps allongé sont des estimations.
+- Une fois au sol, le corps glisse presque sans bouger : il ne roule pas et ne se débat pas.
+- Dans quatre des cinq montages d'essai, la chute commence à la première image. L'enchaînement
+  avec la posture de course n'est donc testé que par la chute après 2 s de ski.
 - Les filets ne se déforment pas. Ils retiennent le corps par une perte fixe de vitesse
   tangentielle à chaque contact.
 - La masse du panneau (0,3 kg) est estimée.

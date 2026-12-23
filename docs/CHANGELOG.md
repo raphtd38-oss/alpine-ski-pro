@@ -1,3 +1,9 @@
+## Chutes dans toutes les disciplines — 23 décembre 2026
+
+- Skieur tombé : plus aucun membre dans le corps, les skis ou la neige en slalom, en géant et en descente.
+- La chute part de la dernière posture dessinée : plus de saut d'une image à l'autre au moment du choc.
+- L'audit ne se trompe plus quand le skieur est à l'envers. [Documentation](JALON5_COLLISIONS.md).
+
 ## Bâtons du skieur — 23 décembre 2026
 
 - Les bâtons ne traversent plus le corps, les skis ni la neige, dans les quatre disciplines.

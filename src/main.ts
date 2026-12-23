@@ -7,7 +7,7 @@ import "@fontsource/barlow-condensed/latin-500.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
-import { COURSES, EQUIPMENT, terrainHeight, configureMeasuredCourse, configureVenetoCourse, courseCenterX, gradient } from "./game/course";
+import { COURSES, EQUIPMENT, terrainHeight, configureMeasuredCourse, configureVenetoCourse, courseCenterX, courseNetX, gradient } from "./game/course";
 import { equipmentWithSetup } from "./game/ski-setup";
 
 import { hasStartHouse, startPose, startGateImpulseFraction, startGateAngle } from "./game/start-gate";
@@ -970,7 +970,8 @@ async function boot(discipline: Discipline = "SG") {
             const [gx,gz]=gradient(x,z,c);
             Object.assign(state,{height:.30,verticalSpeed:gx*state.vx+gz*state.vz-12.5,balance:.15,skid:.95});
           }else if(cause==="boundary"){
-            Object.assign(state,{x:x+c.width/2-.72,vx:30,vz:25});
+            // At the safety net, wherever it stands on this course.
+            Object.assign(state,{x:x+courseNetX(z,1,c)-.72,vx:30,vz:25});
           }
           previous={...state}; poles=new PoleSimulation(c);
           race.phase="racing"; race.startGateOpened=true; race.launchTime=2;
@@ -1000,22 +1001,42 @@ async function boot(discipline: Discipline = "SG") {
           return { ...audit.report(), phase: race.phase, result: race.result, course: race.course.id };
         },
         /** DEV ONLY: run a crash fixture with the real solver and audit the
-         * drawn rig every `stride` ticks, through the fall and the slide. */
-        auditCrash: (cause: Exclude<CrashCause,"banner">|"banner", ticks = 120 * 10, stride = 3) => {
+         * drawn rig every `stride` ticks, through the fall and the slide.
+         * With `glide` (s), the athlete skis that long before the edge slips.
+         * `jump` is the longest way (m) a joint goes from one drawing to the
+         * next, seen from the pelvis, once the fall has begun. */
+        auditCrash: (cause: Exclude<CrashCause,"banner">|"banner", ticks = 120 * 10, stride = 3, glide = 0) => {
           const hooks = (window as unknown as { __ski: Record<string, (...a: unknown[]) => unknown> }).__ski;
           if (cause === "banner") hooks.prepareCollisionScenario(.60); else hooks.prepareCrashScenario(cause);
           const audit = new AthleteAudit(), track: { t: number; x: number; z: number; v: number; height: number }[] = [];
-          let crashAt = -1;
+          const joints = ["head", ...["lowerleg01", "foot", "lowerarm01", "wrist"].flatMap(j => [j + ".L", j + ".R"])];
+          const jump = { m: 0, joint: "", t: 0 };
+          // As in a run, the athlete is on his skis in the drawing before.
+          renderer.athlete.update(snapshot(race.time), race.course, 0);
+          let before = renderer.athlete.dump(race.course), crashAt = -1;
+          if (glide > 0) state = { ...initialState(), x: courseCenterX(20, race.course), z: 20, vz: 15 };
           for (let tick = 0; tick < ticks && race.phase === "racing"; tick++) {
+            const slipped = tick - Math.round(glide / FIXED_DT);
+            if (glide > 0 && slipped >= 0 && slipped < 60 && !state.crashCause) {
+              // Thrown sideways off his skis, then never back in balance.
+              const push = slipped ? 0 : 18;
+              Object.assign(state, { vx: state.vx + push * Math.cos(state.heading), vz: state.vz - push * Math.sin(state.heading), balance: 0, skid: 1 });
+            }
             fixed(FIXED_DT, { steer: 0, tuck: false, brake: false, jump: false });
             if (state.crashCause && crashAt < 0) crashAt = tick;
             if (tick % stride === 0) {
-              renderer.athlete.update(snapshot(race.time), race.course, FIXED_DT);
+              renderer.athlete.update(snapshot(race.time), race.course, FIXED_DT * stride);
               renderer.athlete.audit(audit, race.course, state.z);
+              const rig = renderer.athlete.dump(race.course);
+              if (state.crashCause) for (const j of joints) {
+                const m = Math.hypot(...[0, 1, 2].map(k => rig[j][k] - rig.root[k] - before[j][k] + before.root[k]));
+                if (m > jump.m) Object.assign(jump, { m, joint: j, t: tick * FIXED_DT });
+              }
+              before = rig;
               track.push({ t: tick * FIXED_DT, x: state.x, z: state.z, v: Math.hypot(state.vx, state.vz), height: state.height });
             }
           }
-          return { ...audit.report(), cause: state.crashCause, crashAt: crashAt * FIXED_DT, phase: race.phase, track };
+          return { ...audit.report(), cause: state.crashCause, crashAt: crashAt * FIXED_DT, phase: race.phase, course: race.course.id, track, jump };
         },
         /** DEV ONLY: once stopped after the line, play the gesture of a mood
          * for `seconds` and audit the drawn rig ten times a second. */
