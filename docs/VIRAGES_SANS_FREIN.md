@@ -106,11 +106,16 @@ La descente garde ses 22 portes, dont quelques-unes déplacées.
 - Modifiés parce que la demande change le tracé : nombre de portes (`cortina-measured-course`, `joueurs-simules`,
   `veneto-terrain`, `environment-v4`, `measured-sites`, `veneto-lidar`) ; épingles et verticales du slalom (`trace-fis`,
   `single-pole-slalom`).
+- `boot-fit-motion` (tibia dans la chaussure) : ses virages enchaînés durent 0,6 s, 0,7 s et 0,9 s au lieu de trois fois
+  0,9 s. Un virage de slalom braqué à fond pendant 0,9 s ralentit maintenant le skieur à 24 km/h, et il ne peut plus
+  s'incliner à plus de 57° dans le suivant. Les seuils du test ne changent pas.
 - La barrière de l'aire d'arrivée est à 30 m de l'axe au lieu de 27 : le skieur y glisse jusqu'à 27,1 m.
 - Les records de l'ancien tracé ne sont plus affichés ; la progression est conservée.
 
 ## Limites
 
+- Au clavier, une manche de slalom sans freiner dure environ 81 s, contre 59 s pour le joueur parfait : chaque appui long
+  braque à fond et coûte de la vitesse.
 - Des joueurs simulés comparent deux versions. Ils ne prédisent pas ce que fera une personne.
 - Un joueur lent qui ne freine jamais tombe ou manque encore des portes, une fois sur deux ou plus.
 - En descente, un joueur au clavier sur trois tombe s'il ne freine jamais ; 15 sur 16 passent en freinant.
