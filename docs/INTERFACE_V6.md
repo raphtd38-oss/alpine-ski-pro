@@ -85,8 +85,8 @@ test n’a été modifié.
 
 ## Limites
 
-- Pas de concurrents simulés ni de classement mondial : rang et écarts sont calculés
-  sur les temps locaux du navigateur (comme `finishStanding`).
+- Pas de classement en ligne. Depuis le 23 décembre 2026, le rang et les écarts se calculent contre 26
+  adversaires inventés ([ADVERSAIRES.md](ADVERSAIRES.md)).
 - Le fond du lobby reste une illustration vectorielle ; un visuel tiré du moteur
   nécessiterait un rendu GPU réel de qualité.
 - Mise en page vérifiée en 1280×720 (captures) et par les tests mobiles existants

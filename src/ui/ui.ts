@@ -1,7 +1,9 @@
 import { keyLabels, type KeyboardLayout, type MoveKeyLabels } from "../game/input";
 import type { SkiSetup } from "../game/ski-setup";
 import { COURSES, EQUIPMENT, remainingOnSnow } from "../game/course";
-import { formatTime } from "../game/race";
+import { formatTime, SPLIT_GATES } from "../game/race";
+import { CIRCUITS, racedCircuit, type Circuit } from "../game/circuits";
+import { excerpt, officialGap, ordinal, PODIUM, startList, type Chase, type Field } from "../game/rivals";
 import type { Progress } from "../game/storage";
 import type { Discipline, Quality, Weather, Result } from "../game/types";
 import { ASSIST_LEVELS, normalizeAssistLevel, assistLabel, type AssistLevel } from "../game/assist-level";
@@ -34,6 +36,9 @@ const move = (role: keyof MoveKeyLabels) => `<kbd data-move="${role}">${keyLabel
 let currentLayout: KeyboardLayout = "qwerty";
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+/** Options of the circuits open to the skier. */
+const circuitOptions = (open: Circuit, raced: Circuit) =>
+  CIRCUITS.slice(0, open + 1).map((c, i) => `<option value="${i}" ${i === raced ? "selected" : ""}>${c.name}</option>`).join("");
 const signed = (seconds: number) => `${seconds >= 0 ? "+" : "−"}${Math.abs(seconds).toFixed(2)}`;
 
 export interface Settings {
@@ -56,6 +61,8 @@ export interface Settings {
   steering?: "keys" | "mouse";
   /** Workshop setups per discipline (src/game/ski-setup.ts); stock ski when absent. */
   setups?: Partial<Record<Discipline, SkiSetup>>;
+  /** Circuit raced per discipline, when the skier wants one below the highest open. */
+  circuits?: Partial<Record<Discipline, Circuit>>;
 }
 const steerHint = (steering: Settings["steering"]) => steering === "mouse" ? `<kbd>souris ←→</kbd>` : move("left") + move("right");
 export class UI {
@@ -77,6 +84,8 @@ export class UI {
   hintTimer = 0;
   splitTimer = 0;
   shownSplit = -1;
+  callTimer = 0;
+  shownRank = 0;
   lastStatus = "";
   /** Shows the movement letters printed on the player's keyboard. */
   /** Shows how to steer (keys or mouse) in the race hints. */
@@ -111,6 +120,8 @@ export class UI {
       <div class="preview-top"><span>FICHE DE L’ÉPREUVE</span><span class="live-dot" aria-hidden="true"></span></div>
       <dl class="event-facts">
         <div><dt>Votre record</dt><dd id="event-best">—</dd></div>
+        <div><dt>Circuit</dt><dd id="event-circuit">—</dd></div>
+        <div><dt>À battre</dt><dd id="event-target">—</dd></div>
         <div><dt>Équipement</dt><dd id="event-equipment">—</dd></div>
         <div><dt>Conditions</dt><dd id="event-weather">—</dd></div>
         <div><dt>Assistance</dt><dd id="event-assist">—</dd></div>
@@ -125,12 +136,14 @@ export class UI {
         <div class="tv-head"><span class="tv-bib" id="hud-bib">${PLAYER_BIB}</span><span class="tv-name" id="hud-name">ATHLÈTE</span><span class="tv-disc" id="hud-disc">SG</span></div>
         <strong id="time">00:00.00</strong>
         <div class="tv-split"><span id="split">À vous de tracer la ligne</span><b id="split-delta"></b></div>
+        <div class="tv-chase" id="chase-row" hidden><b id="chase-rank"></b><span id="chase-name"></span><em id="chase-gap"></em></div>
         <div class="tv-live" id="live-gap-row" hidden><span>RECORD PERSO</span><b id="live-gap"></b></div>
       </div>
       <div class="race-brand"><span class="bug-live"><i></i>EN COURSE</span><span class="bug-logo">ALPINE <b>SKI PRO</b></span><small id="hud-course">CORTINA · OLYMPIA DELLE TOFANE · SG</small></div>
       <div class="race-actions"><button id="change-camera" class="icon-button" aria-label="Changer de caméra" title="Changer de caméra (C)">${cameraIcon}</button><button id="pause" class="icon-button" aria-label="Pause" title="Pause (Échap)"><span class="pause-bars"></span></button></div>
     </div>
     <div class="course-rail" aria-hidden="true"><span class="rail-cap">DÉPART</span><div class="rail-track"><div class="rail-ticks" id="rail-ticks"></div><i id="progress"></i><span class="rail-skier"></span></div><span class="rail-cap">ARRIVÉE</span></div>
+    <div id="split-call" aria-hidden="true"><span id="split-call-name"></span><b id="split-call-rank"></b><em id="split-call-gap"></em></div>
     <div id="countdown" aria-live="polite"></div>
     <div id="race-message"></div>
     <div class="race-bottom">
@@ -222,6 +235,15 @@ export class UI {
     this.text("course-radius", String(eq.radius));
     const best = this.bestTime(c.id);
     this.text("event-best", best === undefined ? "Aucun chrono" : formatTime(best));
+    const open = this.progress.data.circuits[c.id] ?? 0, circuit = racedCircuit(open, this.settings.circuits?.[c.id]);
+    const leader = startList(c, circuit, this.settings.weather)?.leader;
+    const place = this.el.querySelector<HTMLElement>("#event-circuit")!;
+    place.innerHTML = open ? `<select aria-label="Circuit">${circuitOptions(open, circuit)}</select>` : CIRCUITS[circuit].name;
+    place.querySelector("select")?.addEventListener("change", (e) => {
+      (this.settings.circuits ??= {})[c.id] = Number((e.target as HTMLSelectElement).value) as Circuit;
+      this.settingsChanged();
+    });
+    this.text("event-target", leader ? `${leader.name} ${formatTime(leader.time)}` : "—");
     this.text("event-equipment", eq.name);
     this.text("event-weather", WEATHER_LABEL[this.settings.weather] ?? "—");
     this.text("event-assist", assistLabel(normalizeAssistLevel(this.settings.assist)));
@@ -258,15 +280,53 @@ export class UI {
     pill.dataset.state =
       status === "EN PISTE" ? "ok" : /DISQUALIFIÉ|ABANDON/.test(status) ? "out" : status === "REPLAY" ? "replay" : "warn";
   }
-  /** Intermediate time, with its gap to the personal best split when known. */
-  setSplit(index: number, time: number, reference?: number) {
+  /** Rank at the last gate, and the gap to the closest racer ahead. */
+  setChase(chase: Chase | undefined) {
+    const row = this.el.querySelector<HTMLElement>("#chase-row")!, last = this.shownRank;
+    row.hidden = !chase;
+    this.shownRank = chase?.rank ?? 0;
+    if (!chase) return;
+    this.text("chase-rank", ordinal(chase.rank));
+    this.text("chase-name", chase.name);
+    this.gap("chase-gap", chase.gap);
+    // The rank lights up when a place is won or lost.
+    row.classList.remove("up", "down");
+    if (last && last !== chase.rank) {
+      void row.offsetWidth;
+      row.classList.add(chase.rank < last ? "up" : "down");
+    }
+  }
+  /** Rank and gap to the best time, large for a moment. */
+  callOut(name: string, chase: Chase) {
+    const call = this.el.querySelector<HTMLElement>("#split-call")!;
+    this.text("split-call-name", name);
+    this.text("split-call-rank", ordinal(chase.rank));
+    this.gap("split-call-gap", chase.lead);
+    call.classList.toggle("first", chase.rank === 1);
+    call.classList.add("show");
+    clearTimeout(this.callTimer);
+    this.callTimer = window.setTimeout(() => call.classList.remove("show"), 2800);
+  }
+  /** Past the finish line, the result takes the place of the instruments. */
+  finished(chase: Chase) {
+    this.setChase(chase);
+    this.callOut("ARRIVÉE", chase);
+    this.hud.classList.add("finished");
+  }
+  private gap(id: string, seconds: number) {
+    this.text(id, signed(seconds));
+    this.el.querySelector("#" + id)!.className = seconds <= 0 ? "ahead" : "behind";
+  }
+  /** Intermediate time, with its gap to the best one: of the racers to beat, or
+   * of the skier on a course they did not race. */
+  setSplit(index: number, time: number, gap?: number, chase?: Chase) {
     this.text("split", `INTER ${index + 1}  ${formatTime(time)}`);
     const delta = this.el.querySelector<HTMLElement>("#split-delta")!;
-    const gap = reference === undefined ? undefined : time - reference;
     delta.textContent = gap === undefined ? "" : signed(gap);
     delta.className = gap === undefined ? "" : gap <= 0 ? "ahead" : "behind";
     if (index !== this.shownSplit) {
       this.shownSplit = index;
+      if (chase) this.callOut(`INTER ${index + 1}`, chase);
       const timing = this.el.querySelector<HTMLElement>(".timing")!;
       timing.classList.remove("split-flash");
       void timing.offsetWidth;
@@ -298,6 +358,9 @@ export class UI {
     this.el.querySelector(".timing")?.classList.remove("split-flash");
   }
   setRace(on: boolean) {
+    this.setChase(undefined);
+    this.el.querySelector("#split-call")!.classList.remove("show");
+    this.hud.classList.remove("finished");
     this.menu.hidden = on;
     this.el.querySelector<HTMLElement>(".vignette")!.hidden = on;
     this.hud.hidden = !on;
@@ -420,7 +483,12 @@ export class UI {
       const xp = this.progress.data.xp;
       this.panel(
         "Carrière",
-        `<div class="career-head"><div class="level">${this.progress.level}<small>NIVEAU</small></div><div><h3 id="athlete-name"></h3><p>${this.progress.data.completed} course(s) validée(s) · ${xp} XP</p><progress max="500" value="${xp % 500}"></progress><small class="xp-next">${500 - (xp % 500)} XP avant le niveau ${this.progress.level + 1}</small></div></div><label class="name-label">Nom du skieur<input id="skier-name" maxlength="32" placeholder="Votre nom"></label><button class="secondary" id="save-name">Enregistrer le profil</button><div class="milestones"><div class="${this.progress.data.completed > 0 ? "done" : ""}"><span>${this.progress.data.completed > 0 ? checkIcon : "01"}</span><h3>La première trace</h3><p>Terminer une course sans porte manquée.</p></div><div class="${this.progress.data.completed >= 5 ? "done" : ""}"><span>${this.progress.data.completed >= 5 ? checkIcon : "02"}</span><h3>Trouver son rythme</h3><p>Terminer 5 courses. +100 XP par course, +50 pour un record.</p></div><div class="${this.progress.level >= 3 ? "done" : ""}"><span>${this.progress.level >= 3 ? checkIcon : "03"}</span><h3>Prendre de l’altitude</h3><p>Atteindre le niveau 3.</p></div></div><p class="footnote">Profil et progression enregistrés sur ce navigateur. Championnats et équipement à débloquer restent à développer.</p>`,
+        `<div class="career-head"><div class="level">${this.progress.level}<small>NIVEAU</small></div><div><h3 id="athlete-name"></h3><p>${this.progress.data.completed} course(s) validée(s) · ${xp} XP</p><progress max="500" value="${xp % 500}"></progress><small class="xp-next">${500 - (xp % 500)} XP avant le niveau ${this.progress.level + 1}</small></div></div><label class="name-label">Nom du skieur<input id="skier-name" maxlength="32" placeholder="Votre nom"></label><button class="secondary" id="save-name">Enregistrer le profil</button><div class="milestones"><div class="${this.progress.data.completed > 0 ? "done" : ""}"><span>${this.progress.data.completed > 0 ? checkIcon : "01"}</span><h3>La première trace</h3><p>Terminer une course sans porte manquée.</p></div><div class="${this.progress.data.completed >= 5 ? "done" : ""}"><span>${this.progress.data.completed >= 5 ? checkIcon : "02"}</span><h3>Trouver son rythme</h3><p>Terminer 5 courses. +100 XP par course, +50 pour un record.</p></div><div class="${this.progress.level >= 3 ? "done" : ""}"><span>${this.progress.level >= 3 ? checkIcon : "03"}</span><h3>Prendre de l’altitude</h3><p>Atteindre le niveau 3.</p></div>${CIRCUITS.slice(1)
+          .map((next, i) => {
+            const done = (this.progress.data.circuits[this.settings.course] ?? 0) > i;
+            return `<div class="${done ? "done" : ""}"><span>${done ? checkIcon : `0${i + 4}`}</span><h3>Circuit ${next.name}</h3><p>${DISCIPLINE_NAME[this.settings.course]} : un podium sur le circuit ${CIRCUITS[i].name}.</p></div>`;
+          })
+          .join("")}</div><p class="footnote">Profil et progression enregistrés sur ce navigateur. Championnats et équipement à débloquer restent à développer.</p>`,
       );
       this.modal.querySelector("#athlete-name")!.textContent = this.progress.data.name;
       (this.modal.querySelector("#skier-name") as HTMLInputElement).value = this.progress.data.name;
@@ -450,7 +518,8 @@ export class UI {
     this.modal.querySelector("#restart-film")!.addEventListener("click", () => this.restart());
     this.modal.querySelector("#home")!.addEventListener("click", () => this.home());
   }
-  results(r: Result, best: boolean, training: boolean, assist: AssistLevel = "simulation") {
+  /** `field` holds the racers to beat, `opened` the circuit this run opens. */
+  results(r: Result, best: boolean, training: boolean, assist: AssistLevel = "simulation", field?: Field, opened?: Circuit) {
     const course = COURSES[r.course];
     const ranked = r.valid && !training && assist === "simulation";
     // A run lost without assistance: offer the level that gets it finished.
@@ -460,38 +529,57 @@ export class UI {
     const others = records.filter((_, i) => i !== mine);
     const reference = others.length ? others.reduce((a, b) => (b.time < a.time ? b : a)) : undefined;
     const gap = r.valid && reference ? r.time - reference.time : undefined;
-    const rank = ranked && mine >= 0 ? mine + 1 : undefined;
+    const place = r.valid ? field?.finish(r.time) : undefined;
+    const podium = place !== undefined && place.rank <= PODIUM;
     const badge = r.retirement
       ? "ABANDON · CHUTE (DNF)"
       : training
         ? "ENTRAÎNEMENT"
-        : r.valid && assist !== "simulation"
-          ? "COURSE ASSISTÉE"
-          : r.valid
-            ? best
-              ? "NOUVEAU RECORD PERSONNEL"
-              : "COURSE TERMINÉE"
-            : r.missed
-              ? "DISQUALIFIÉ · PORTE(S) MANQUÉE(S)"
-              : "DISQUALIFIÉ · ARRIVÉE NON VALIDÉE";
-    const status = r.retirement ? "DNF" : !r.valid ? "DSQ" : rank ? String(rank) : "—";
+        : !r.valid
+          ? r.missed
+            ? "DISQUALIFIÉ · PORTE(S) MANQUÉE(S)"
+            : "DISQUALIFIÉ · ARRIVÉE NON VALIDÉE"
+          : assist !== "simulation"
+            ? "COURSE ASSISTÉE"
+            : [podium && (place.rank === 1 ? "VICTOIRE" : "PODIUM"), best && "NOUVEAU RECORD PERSONNEL"].filter(Boolean).join(" · ") || "COURSE TERMINÉE";
+    const out = r.retirement ? "DNF" : r.valid ? "" : "DSQ";
+    const rank = place?.rank ?? (ranked && mine >= 0 ? mine + 1 : undefined);
+    const rankLabel = out ? "STATUT" : place ? (ranked ? "RANG" : "RANG INDICATIF") : ranked ? "RANG PERSO" : "STATUT";
+    const gapCell = (d: number | undefined) => `<em class="${d === undefined ? "" : d <= 0 ? "ahead" : "behind"}">${d === undefined ? "" : signed(d)}</em>`;
+    const gapLine = (d: number, note: string) => `<div class="result-gap ${d <= 0 ? "ahead" : "behind"}">${signed(d)} <small>${note}</small></div>`;
     const splitRows = r.splits
       .map((t, i) => {
-        const ref = reference?.splits[i];
-        const d = ref === undefined ? "" : signed(t - ref);
-        return `<div><span>INTER ${i + 1}</span><b>${formatTime(t)}</b><em class="${ref === undefined ? "" : t - ref <= 0 ? "ahead" : "behind"}">${d}</em></div>`;
+        const at = r.missed ? undefined : field?.chase(SPLIT_GATES * (i + 1) - 1, t), ref = reference?.splits[i];
+        return `<div><span>INTER ${i + 1}${at ? `<i>${ordinal(at.rank)}</i>` : ""}</span><b>${formatTime(t)}</b>${gapCell(at?.lead ?? (ref === undefined ? undefined : t - ref))}</div>`;
       })
       .join("");
-    const board = records
-      .slice(0, 5)
-      .map(
-        (x, i) =>
-          `<div class="${i === mine ? "me" : ""}"><span class="rank">${i + 1}</span><span>${esc(this.progress.data.name || "Athlète")}<small>${new Date(x.date).toLocaleDateString("fr-FR")}</small></span><strong>${formatTime(x.time)}</strong></div>`,
-      )
-      .join("");
+    const splits = `<h3 class="section-title">Temps intermédiaires</h3><div class="splits">${splitRows || '<div class="empty-state">Aucun intermédiaire franchi.</div>'}<div class="split-finish"><span>${r.retirement ? "ABANDON" : "ARRIVÉE"}${place ? `<i>${ordinal(place.rank)}</i>` : ""}</span><b>${formatTime(r.time)}</b>${gapCell(place?.lead ?? gap)}</div></div>`;
+    const stats = `<div class="result-stats"><div><strong>${r.passed ?? course.gates.length - r.missed} / ${course.gates.length}</strong><small>PORTES VALIDÉES</small></div><div><strong>${esc(EQUIPMENT[r.equipment].name)}</strong><small>ÉQUIPEMENT</small></div></div>`;
+    const grid = field
+      ? `<div>${this.ranking(r, field, out)}</div><div>${splits}${stats}</div>`
+      : `<div>${splits}</div><div><h3 class="section-title">Vos meilleurs temps · ${r.course}</h3><div class="leaderboard compact">${
+          records
+            .slice(0, 5)
+            .map(
+              (x, i) =>
+                `<div class="${i === mine ? "me" : ""}"><span class="rank">${i + 1}</span><span>${esc(this.progress.data.name || "Athlète")}<small>${new Date(x.date).toLocaleDateString("fr-FR")}</small></span><strong>${formatTime(x.time)}</strong></div>`,
+            )
+            .join("") || '<div class="empty-state">Aucun temps validé pour l’instant.</div>'
+        }</div>${stats}</div>`;
+    const footnote = training
+      ? "Les entraînements ne modifient pas les records."
+      : assist !== "simulation"
+        ? `Assistance ${assistLabel(assist)} · chrono et rang indicatifs, hors records simulation.`
+        : !r.valid
+          ? "Le temps est affiché à titre indicatif et ne compte pas au classement."
+          : this.progress.available
+            ? "Résultat et progression enregistrés sur ce navigateur."
+            : "Stockage indisponible : résultat conservé uniquement pour cette session.";
     this.panel(
       r.valid ? "Arrivée" : "Course terminée",
-      `<div class="result-hero ${r.valid ? "" : "invalid"} ${best && ranked ? "record" : ""}"><div class="result-rank"><small>${ranked ? "RANG PERSO" : "STATUT"}</small><strong>${status}</strong></div><div class="result-main"><div class="result-badge">${badge}</div><div class="result-time">${formatTime(r.time)}</div>${gap === undefined ? "" : `<div class="result-gap ${gap <= 0 ? "ahead" : "behind"}">${signed(gap)} <small>vs meilleur temps précédent</small></div>`}</div></div><div class="result-grid"><div><h3 class="section-title">Temps intermédiaires</h3><div class="splits">${splitRows || '<div class="empty-state">Aucun intermédiaire franchi.</div>'}<div class="split-finish"><span>ARRIVÉE</span><b>${formatTime(r.time)}</b><em class="${gap === undefined ? "" : gap <= 0 ? "ahead" : "behind"}">${gap === undefined ? "" : signed(gap)}</em></div></div></div><div><h3 class="section-title">Vos meilleurs temps · ${r.course}</h3><div class="leaderboard compact">${board || '<div class="empty-state">Aucun temps validé pour l’instant.</div>'}</div><div class="result-stats"><div><strong>${r.passed ?? course.gates.length - r.missed} / ${course.gates.length}</strong><small>PORTES VALIDÉES</small></div><div><strong>${esc(EQUIPMENT[r.equipment].name)}</strong><small>ÉQUIPEMENT</small></div></div></div></div><p class="footnote">${training ? "Les entraînements ne modifient pas les records." : assist !== "simulation" ? `Assistance ${assistLabel(assist)} · chrono indicatif, hors records simulation.` : r.valid ? (this.progress.available ? "Résultat et progression enregistrés sur ce navigateur." : "Stockage indisponible : résultat conservé uniquement pour cette session.") : "Le temps est affiché à titre indicatif et ne compte pas au classement."}</p>${offerHelp ? '<div class="result-help"><p><b>Envie d’aller au bout ?</b> Avec l’aide « Intermédiaire », le jeu corrige la trajectoire et freine avant les virages serrés. Vous gardez la main ; le temps ne compte pas pour les records.</p><button id="restart-help" class="secondary">Relancer avec l’aide</button></div>' : ""}<div class="result-actions"><button id="again" class="primary">UNE AUTRE DESCENTE ${arrowIcon}</button><button id="restart-quick" class="secondary">Sans cinématique</button><button id="replay" class="secondary">Voir le replay</button><button id="home" class="text-button">Menu</button></div>`,
+      `<div class="result-hero ${r.valid ? "" : "invalid"} ${ranked && (best || podium) ? "record" : ""}"><div class="result-rank"><small>${rankLabel}</small><strong>${out || (rank ?? "—")}</strong></div><div class="result-main"><div class="result-badge">${badge}</div><div class="result-time">${formatTime(r.time)}</div>${
+        place && field ? gapLine(place.lead, place.rank === 1 ? `sur ${field.leader.name}` : `sur ${field.leader.name}, 1er`) : ""
+      }${gap === undefined ? "" : gapLine(gap, "vs meilleur temps précédent")}</div>${field && ranked ? this.nextCircuit(r, field, opened) : ""}</div>${offerHelp ? '<div class="result-help"><p><b>Envie d’aller au bout ?</b> Avec l’aide « Intermédiaire », le jeu corrige la trajectoire et freine avant les virages serrés. Vous gardez la main ; le temps ne compte pas pour les records.</p><button id="restart-help" class="secondary">Relancer avec l’aide</button></div>' : ""}<div class="result-grid">${grid}</div><p class="footnote">${footnote}${field ? " Adversaires inventés, temps calculés par la physique du jeu." : ""}</p><div class="result-actions"><button id="again" class="primary">UNE AUTRE DESCENTE ${arrowIcon}</button><button id="restart-quick" class="secondary">Sans cinématique</button><button id="replay" class="secondary">Voir le replay</button><button id="home" class="text-button">Menu</button></div>`,
       "results",
     );
     this.modal.querySelector("#again")!.addEventListener("click", () => this.restart());
@@ -506,6 +594,27 @@ export class UI {
       this.replay();
     });
     this.modal.querySelector("#home")!.addEventListener("click", () => this.home());
+  }
+  /** The podium and the lines around the skier. `out` replaces the rank and
+   * the time of a run that does not count. */
+  private ranking(r: Result, field: Field, out: string) {
+    const lines = excerpt(field.standing(out ? Infinity : r.time, this.progress.data.name || "Athlète"), 8);
+    const stopped = field.racers.filter((x) => x.time === undefined).map((x) => `${x.name} (porte ${x.gates.length + 1})`);
+    return `<h3 class="section-title">Classement · circuit ${field.name}</h3><div class="leaderboard compact ranking">${lines
+      .map((p, i) => {
+        const none = p.player && out, skip = i === PODIUM && p.rank > PODIUM + 1;
+        return `<div class="${i === 0 ? "first" : ""} ${p.player ? "me" : ""} ${skip ? "skip" : ""}"><span class="rank">${none ? out : p.rank}</span><span>${esc(p.name)} <small>${p.nation}</small></span><strong>${none ? "—" : formatTime(p.time)}</strong><em>${none || i === 0 ? "" : signed(officialGap(p.time, lines[0].time))}</em></div>`;
+      })
+      .join("")}</div>${stopped.length ? `<p class="ranking-out">Non classés : ${stopped.join(", ")}</p>` : ""}`;
+  }
+  /** The circuit this run opened, or what is missing for the podium that opens
+   * the next one. */
+  private nextCircuit(r: Result, field: Field, opened: Circuit | undefined) {
+    const next = field.circuit + 1, short = officialGap(r.time, field.ranked[PODIUM - 1].time);
+    if (opened !== undefined)
+      return `<div class="result-next open"><b>Circuit ${CIRCUITS[opened].name} ouvert</b><p>Vos prochaines courses s’y disputent, contre des skieurs plus rapides.</p></div>`;
+    if (next >= CIRCUITS.length || (this.progress.data.circuits[r.course] ?? 0) >= next || short <= 0) return "";
+    return `<div class="result-next"><b>Podium à ${short.toFixed(2)} s</b><p>Il ouvre le circuit ${CIRCUITS[next].name}.</p></div>`;
   }
   toast(message: string) {
     this.text("toast", message);

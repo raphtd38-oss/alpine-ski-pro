@@ -13,7 +13,7 @@ import { SteerEase } from "../src/game/game-pace";
 import { PilotAssist } from "../src/game/pilot-assist";
 import { turningPole } from "../src/game/gate-geometry";
 import type { AssistLevel } from "../src/game/assist-level";
-import type { Discipline } from "../src/game/types";
+import type { Discipline, Weather } from "../src/game/types";
 
 export interface Player {
   /** "racer": the test racer itself, who answers at once and never errs. */
@@ -34,6 +34,8 @@ export interface Player {
   noBrake?: boolean;
   /** The test racer brakes above this speed (m/s). */
   limitMS?: number;
+  /** "clear" by default. */
+  weather?: Weather;
 }
 
 /** Steering rate of the default « Calme » pace for keys (1/s, game-pace.ts). */
@@ -150,7 +152,7 @@ export class SimulatedRun {
       c = v > (this.player.limitMS ?? Infinity) ? { ...line, tuck: false, brake: true } : line;
     }
     this.applied = c.steer;
-    const snow = sampleSnowSurface(s.x, s.z, course, "clear");
+    const snow = sampleSnowSurface(s.x, s.z, course, this.player.weather ?? "clear");
     c = this.assist.apply(c, s, course, race.nextGate, FIXED_DT, level, snow.grip);
     const prev = { ...s };
     stepPhysics(s, { ...c, push: !!c.push || race.launchTime < 2.6 }, EQUIPMENT[discipline], course, FIXED_DT, snow.grip, snow.ice, snow.depth, discipline);

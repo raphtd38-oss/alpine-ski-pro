@@ -86,7 +86,9 @@
 - Essai joueur réel du nouveau HUD et des menus ; ajuster tailles et contrastes sur GPU réel et écran 1080p/1440p.
 - Vérifier la manette sur un contrôleur physique (Start/Y/Back, croix) et ajouter la navigation des menus à la manette.
 - Visuel de fond du lobby tiré d’un rendu réel du moteur lorsque la qualité graphique le permet.
-- Carrière : calendrier de saison et points, sans concurrents fictifs présentés comme réels.
+- Fait le 23 décembre 2026 : adversaires inventés, présentés comme tels, et trois circuits par discipline ([ADVERSAIRES.md](ADVERSAIRES.md)).
+- Carrière : calendrier de saison et points au général contre ces adversaires.
+- Fantôme d'un adversaire à la place de celui du meilleur temps.
 
 ## Jalon 1 · Stabiliser (CLAUDE.md)
 

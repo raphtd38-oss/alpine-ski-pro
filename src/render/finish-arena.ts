@@ -1,6 +1,8 @@
 import * as pc from "playcanvas";
 import { courseCenterX, courseNetX, courseSite, terrainHeight } from "../game/course";
 import { finishCompound, STAND, type FinishCompound, type StandBlock } from "../game/finish-compound";
+import { formatTime } from "../game/race";
+import type { Place } from "../game/rivals";
 import type { Course, Quality } from "../game/types";
 import { material, rng } from "./geometry";
 import { WavingFlags, type Flag } from "./waving-flags";
@@ -210,7 +212,7 @@ export class FinishArena {
     face.quad(place(l, 0, lo), place(r, 0, lo), place(r, 0, hi), place(l, 0, hi));
     face.build(this.app, this.root, "Finish giant screen", led, false);
     this.screen = { canvas, texture };
-    this.showRace({ time: 0, missed: 0, rank: 0 });
+    this.showRace({ missed: 0, rank: 0 });
   }
 
   /** Pagoda tents for the teams and the media, opposite the side stand. */
@@ -382,26 +384,45 @@ export class FinishArena {
   }
 
   /** Text of the giant screen. `picture` is the current game image, if shown. */
-  showRace(race: { time: number; missed: number; rank: number; speed?: number; title?: string; clock?: string }, picture?: CanvasImageSource) {
+  /** `live`: the frame just drawn. High and ultra film the race, seven pictures
+   * a second, and the clock waits for the next picture instead of blanking it.
+   * Otherwise only the texts change, twenty times a second at most. */
+  showRace(race: { missed: number; rank: number; speed?: number; name?: string; clock?: string; places?: readonly Place[] }, live?: HTMLCanvasElement) {
     if (!this.screen) return;
     const { canvas, texture } = this.screen, key = JSON.stringify(race);
-    if (!picture && key === this.screenKey) return;
-    this.screenKey = key;
+    const picture = this.quality === "low" || this.quality === "medium" ? undefined : live;
+    if (picture ? this.screenAge < .14 : this.screenAge < .05 || key === this.screenKey) return;
+    this.screenKey = key; this.screenAge = 0;
     const g = canvas.getContext("2d")!, w = canvas.width, h = canvas.height;
     const site = SITE_TITLES[courseSite(this.course) ?? ""] ?? "ALPINE SKI PRO", event = EVENT_TITLES[this.course.id];
     const back = g.createLinearGradient(0, 0, w, h);
     back.addColorStop(0, "#0d2148"); back.addColorStop(1, "#071127");
     g.fillStyle = back; g.fillRect(0, 0, w, h);
-    if (picture) try { g.drawImage(picture, 0, 0, w, h); } catch { /* keep the plain background */ }
+    if (picture) try {
+      // Framed on the skier, a little below the middle of the game's picture, and
+      // closer when the result list takes the right of the screen.
+      const fw = race.places ? w - 582 : w, fh = h - 264;
+      const scale = Math.max(fw / picture.width, fh / picture.height) * (race.places ? 1.35 : 1), cw = fw / scale, ch = fh / scale;
+      const top = Math.max(0, Math.min(picture.height - ch, picture.height * .6 - ch / 2));
+      g.drawImage(picture, (picture.width - cw) / 2, top, cw, ch, 0, 80, fw, fh);
+    } catch { /* keep the plain background */ }
     else { g.fillStyle = LIME; g.beginPath(); g.moveTo(w * .80, 0); g.lineTo(w * .85, 0); g.lineTo(w * .62, h); g.lineTo(w * .57, h); g.fill(); }
     const bar = (x: number, y: number, bw: number, bh: number, fill: string) => { g.fillStyle = fill; g.fillRect(x, y, bw, bh); };
     g.textBaseline = "middle"; g.textAlign = "left";
     bar(0, 0, w, 74, "rgba(9,22,52,.93)"); bar(0, 74, w, 6, LIME);
     g.fillStyle = "#fff"; g.font = "bold 40px Arial, sans-serif"; g.fillText(`${site}  ·  ${event}`, 30, 39);
     g.textAlign = "right"; g.fillStyle = "#ff5a4c"; g.font = "bold 34px Arial, sans-serif"; g.fillText("● LIVE", w - 30, 39);
+    // The result list, beside the skier who has just finished.
+    race.places?.forEach((p, i) => {
+      const x = w - 566, y = 96 + i * 57;
+      bar(x, y, 536, 52, p.player ? LIME : "rgba(9,22,52,.9)");
+      g.font = "bold 32px Arial, sans-serif"; g.fillStyle = p.player ? "#091634" : "#fff";
+      g.textAlign = "right"; g.fillText(String(p.rank), x + 54, y + 28); g.fillText(formatTime(p.time), x + 520, y + 28);
+      g.textAlign = "left"; g.fillText(p.name.toUpperCase(), x + 72, y + 28, 270);
+    });
     bar(0, h - 178, w, 178, "rgba(9,22,52,.93)"); bar(0, h - 184, w, 6, ICE);
     g.textAlign = "left"; g.fillStyle = "#fff"; g.font = "bold 46px Arial, sans-serif";
-    g.fillText("27  ALPINE SKI PRO", 30, h - 134);
+    g.fillText(`27  ${(race.name ?? "ALPINE SKI PRO").toUpperCase()}`, 30, h - 134, 470);
     g.font = "32px Arial, sans-serif"; g.fillStyle = "#b9d3ea";
     g.fillText(race.missed ? "DISQUALIFIED" : race.rank > 0 ? `RANK ${race.rank}` : race.speed ? `${race.speed} km/h` : "ON COURSE", 30, h - 56);
     g.textAlign = "right"; g.font = "bold 118px Arial, sans-serif"; g.fillStyle = race.missed ? "#ff8f82" : race.rank === 1 ? "#c9ec63" : "#fff";
@@ -420,13 +441,6 @@ export class FinishArena {
     this.people.forEach((m, k) => showPeopleColumn(m, peopleColumn(this.time, excited && (k < 2 || distance > 0), k * 1.37)));
     if (!eye || Math.abs(eye.z - this.compound.line.z) < 420) this.flags?.update(dt);
   }
-  /** The live picture is refreshed a few times per second, not every frame. */
-  wantsPicture() {
-    if (this.quality === "low" || this.quality === "medium" || this.screenAge < .14) return false;
-    this.screenAge = 0;
-    return true;
-  }
-
   private texture(name: string, canvas: HTMLCanvasElement) {
     const t = new pc.Texture(this.app.graphicsDevice, { name, mipmaps: true, anisotropy: 8, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR });
     t.setSource(canvas);

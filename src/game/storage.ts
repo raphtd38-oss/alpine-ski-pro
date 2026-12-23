@@ -1,3 +1,4 @@
+import { isCircuit, type Circuit } from "./circuits";
 import type { Discipline, Frame, Result } from "./types";
 // Every layout has its own times and ghost. Career totals follow the skier.
 const PROFILE_KEY = "alpine-ski-pro:cortina-2026:profil-v1";
@@ -60,6 +61,8 @@ export interface Save {
   name: string;
   xp: number;
   completed: number;
+  /** Highest circuit open in each discipline (docs/ADVERSAIRES.md). */
+  circuits: Partial<Record<Discipline, Circuit>>;
   records: Partial<Record<Discipline, Result[]>>;
   ghosts: Partial<Record<Discipline, Ghost>>;
 }
@@ -68,6 +71,7 @@ const defaults = (): Save => ({
   name: "Athlète",
   xp: 0,
   completed: 0,
+  circuits: {},
   records: {},
   ghosts: {},
 });
@@ -139,6 +143,7 @@ export class Progress {
             : 0;
           // Migrate career progress, never the old piste-specific records or ghost.
           for (const id of disciplines) {
+            if (isCircuit(d.circuits?.[id])) this.data.circuits[id] = d.circuits[id];
             this.data.records[id] = !fromOldCourse && Array.isArray(d.records?.[id])
               ? d.records[id].filter(validResult).slice(0, 10)
               : [];
@@ -202,6 +207,14 @@ export class Progress {
       };
     this.save();
     return best;
+  }
+  /** Opens the circuit above the one raced, unless it is open already. */
+  promote(course: Discipline, raced: Circuit): Circuit | undefined {
+    const next = raced + 1;
+    if (!isCircuit(next) || (this.data.circuits[course] ?? 0) >= next) return undefined;
+    this.data.circuits[course] = next;
+    this.save();
+    return next;
   }
   previousLayoutBest(course: Discipline): number | undefined {
     try {

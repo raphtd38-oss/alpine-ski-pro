@@ -4,6 +4,7 @@ import { appendAlpineTree, appendSnowSpruce, appendNaturalConifer } from "./alpi
 import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
+import type { Place } from "../game/rivals";
 import { AlpineAssets } from "./alpine-assets";
 import { terrainHeight, courseCenterX, courseSite, courseEdgeDistance, courseHalfWidth, courseNetX } from "../game/course";
 import { activeCortinaSurroundings } from "../game/cortina-surroundings";
@@ -1326,9 +1327,10 @@ export class World {
     }
   }
   /** Giant screen of the finish. `picture`: the frame just drawn, for the live view. */
-  updateTiming(time: number, missed: number, rank=0, speedKmh=0, picture?: HTMLCanvasElement) {
-    const live=picture&&this.finishCompound?.wantsPicture() ? picture : undefined;
-    this.finishCompound?.showRace({time:Math.round(time*20)/20,missed,rank,speed:Math.round(speedKmh),clock:formatTime(time)},live);
+  updateTiming(race: { time: number; missed: number; rank: number; speedKmh: number; name: string; places?: readonly Place[] },
+    picture: HTMLCanvasElement) {
+    const { time, speedKmh, ...rest } = race;
+    this.finishCompound?.showRace({ ...rest, speed: Math.round(speedKmh), clock: formatTime(time) }, picture);
   }
 
   /** Animate only nearby V2 flags, while gate scoring remains in Race. */

@@ -1,15 +1,18 @@
 import { gradient } from "./course";
+import { PODIUM, type Field } from "./rivals";
 import { stepPhysics } from "./physics";
 import { finishRunoutControls } from "./finish-timing";
 import { finishCompound } from "./finish-compound";
 import { angleDiff, clamp, type Course, type Equipment, type Result, type SkierState } from "./types";
 export type FinishMood = "leader" | "satisfied" | "disappointed" | "training";
-/** Existing local records only; no simulated World Cup rivals. */
-export function finishStanding(result:Result, records:readonly Result[], training:boolean){
+/** Rank of a run and how the skier takes it: among the racers to beat, where a
+ * personal best also satisfies, or among the records kept here on a course
+ * they did not race. */
+export function finishStanding(result:Result, records:readonly Result[], training:boolean, field?:Field){
   if(training) return {rank:0,mood:"training" as FinishMood};
   if(!result.valid) return {rank:0,mood:"disappointed" as FinishMood};
-  const rank=1+records.filter(r=>r.valid&&r.time<result.time).length;
-  return {rank,mood:(rank===1?"leader":rank<=3?"satisfied":"disappointed") as FinishMood};
+  const own=1+records.filter(r=>r.valid&&r.time<result.time).length, rank=field?.finish(result.time).rank??own;
+  return {rank,mood:(rank===1?"leader":rank<=PODIUM||field&&own===1?"satisfied":"disappointed") as FinishMood};
 }
 /** Same race surface solver, followed by static snow friction only at walking
  * pace and on a sufficiently gentle slope. Never zero race-speed momentum. */
