@@ -1,3 +1,9 @@
+## Décor sans jouets · 23 décembre 2026
+
+Le jeu publié posait au bord des quatre pistes 73 à 84 modèles de jouet que les essais locaux ne montraient pas : sapins
+en cônes rayés, boules grises, cabane. Ils sont retirés. Pour voir le jeu comme les joueurs, lancer d'abord
+`npm run assets:alpine`. [Provenance des modèles](ASSETS.md)
+
 ## Appui continu et touche dosable · 23 décembre 2026
 
 En géant et en super-G, le skieur cessait de tourner une dizaine de fois par descente, touche appuyée : ses jambes le

@@ -159,7 +159,7 @@ export class Renderer {
       this.app.assets.load(this.asset);
     });
     this.alpineAssets = new AlpineAssets(this.app);
-    await this.alpineAssets.load();
+    await this.alpineAssets.load(!activeVenetoTerrain());
     // Stage performers are deliberately optional: a corrupt GLB or network
     // error must not prevent the racing simulator from loading.
     const loadStartActor = async (name: string, url: string): Promise<pc.Asset | null> => {

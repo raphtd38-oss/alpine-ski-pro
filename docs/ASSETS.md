@@ -127,6 +127,7 @@ Les mentions ci-dessous décrivant un décor entièrement procédural sont histo
 
 - Fichiers supprimés de l'arbre courant : cinq anciennes captures `docs/screenshots/*.png` (2 437 344 octets) et ancien prototype `scripts/build_skier.py` (6 141 octets). Ces fichiers restent récupérables dans l'historique Git ; ils n'étaient pas embarqués dans le site publié.
 - Les modèles CC0 Alpine Snow Village et les textures photo-PBR Poly Haven **utilisés en jeu** sont conservés. Conserver la chaîne `scripts/build_skier_pro.mjs` et le GLB actuel ; suppression d'un modèle réellement chargé interdite sans remplaçant testé.
+- Depuis le 23 décembre 2026, ces neuf modèles ne sont plus posés ni téléchargés sur les quatre pistes mesurées : ce sont des jouets (sapins en cônes rayés, boules grises, cabane de rondins), contraires à la règle « pas d'aspect cartoon ». La forêt mesurée et le relief du terrain les remplacent. Ils ne servent plus qu'au tracé schématique de développement. Les textures Poly Haven restent en jeu.
 - Disparition des autres disciplines des sources actives : cela réduit le code et les choix d'interface, pas massivement le poids des textures/GLB chargés.
 
 # Ressources, provenance et droits
@@ -207,7 +208,7 @@ Le joueur a fourni une vidéo de 55 s d'une course *Giant Slalom Switchback B* a
 ## Pack 3D CC0 — intégration alpine du 16 novembre 2026
 
 - **Modèles et manifeste** : [Alpine Snow Village — 3DAssets.dev](https://3dassets.dev/packs/alpine-snow-village) ; [manifeste complet](https://3dassets.dev/api/v1/packs/alpine-snow-village). Licence [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). Géométries originales réalisées avec assistance IA selon le fournisseur, pas des scans photoréalistes.
-- **Neuf GLB branchés sur le rendu** : chalet (19780), maison d'hôtes (19785), grand sapin (19789), pin (19786), jeune sapin (19788), rocher enneigé (19791), affleurement rocheux (19793), roche glaciaire (19792), panneau de montagne (19808). Provenance et tailles dans scripts/alpine-pack.json ; les originaux sont sur cdn.3dassets.dev/assets/{id}/v1/model.glb.
+- **Neuf GLB, réservés au tracé schématique de développement depuis le 23 décembre 2026** : chalet (19780), maison d'hôtes (19785), grand sapin (19789), pin (19786), jeune sapin (19788), rocher enneigé (19791), affleurement rocheux (19793), roche glaciaire (19792), panneau de montagne (19808). Provenance et tailles dans scripts/alpine-pack.json ; les originaux sont sur cdn.3dassets.dev/assets/{id}/v1/model.glb.
 - **Neige photo-PBR** : [Snow 02](https://polyhaven.com/a/snow_02), Rob Tuytel, sous CC0. Trois cartes JPG 1K (couleur, normale OpenGL, rugosité) sont utilisées avec répétition et anisotropie ; repli automatique sur les cartes Canvas générées si une carte manque.
 - **Intégration** : le workflow GitHub Actions exécute npm run assets:alpine avant compilation et livre les GLB/JPG dans son artefact déployé. Le script vérifie la taille et le conteneur glTF, avertit si un téléchargement échoue ; le jeu conserve ses modèles procéduraux en repli. Les fichiers téléchargés ne sont pas versionnés dans Git lui-même.
 - **LOD spatial** : les GLB détaillés bordent la piste ; arbres lointains et montagnes restent dans des maillages groupés, avec budgets par qualité. Ombres des modèles importés limitées aux bâtiments pour ne pas alourdir les courses.

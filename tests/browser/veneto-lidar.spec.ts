@@ -118,6 +118,10 @@ test("measured course: descent, natural flight, landing and timed runout", async
   expect(new Set(course.gates.map((g:any)=>Math.round(g.heading*100))).size).toBeGreaterThan(10);
   const visual=await page.evaluate(()=> (window as any).__ski.getSceneryMaterials());
   expect(visual).toMatchObject({venetoSnow:true,venetoDistant:true,venetoRock:true,forest:true,sunset:true});
+  // The toy trees, stones, signs and houses of the imported village stay out.
+  const toys=await page.evaluate(()=>(window as any).__ski.getApp().root
+    .find((n:{name:string})=>n.name.startsWith("CC0 Alpine detail")).length);
+  expect(toys,"toy models in the scenery").toBe(0);
   expect(visual.snow.diffuse).toBeTruthy();
   expect(visual.snow.normal).toBeTruthy();
   expect(visual.rock.some((m:any)=>m.diffuse&&m.normal)).toBe(true);

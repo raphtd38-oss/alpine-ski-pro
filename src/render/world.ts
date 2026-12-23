@@ -144,7 +144,6 @@ export class World {
       this.superGBlueDye();
       this.fences();
       this.finishArena();
-      this.alpineAssets?.populate(this.root,this.course,this.quality);
       this.propBatches = new PropBatches(this.app, this.root);
       return;
     }
