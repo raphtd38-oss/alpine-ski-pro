@@ -1,8 +1,8 @@
 import type { RaceEquipment } from "../../game/athlete/ski";
 import { armCapsules, aroundPole, foreArmOf, handOf, legCapsules, headOf, overSnow, poleHeight, poleRoom, room, shaftOf, skiRoom, trunkOf, type Capsule, type Ground } from "./clear";
-import { BACK_BEND, thighFlex, type Figure } from "./figure";
+import { BACK_BEND, type Figure } from "./figure";
 import { LEG_RANGES, betweenLegs, hipAngles } from "./legs";
-import { after, cross, dot, inverse, square, unit, Y, type V3 } from "./space";
+import { after, inverse, square, sub, unit, unturned, type V3 } from "./space";
 
 /* Anatomical audit of the drawn racer (docs/SKIEUR.md): the joint angles that
  * clinical goniometry defines, and the clearance of every limb to the body,
@@ -29,10 +29,10 @@ export interface Violation { measure: string; value: number; z: number; detail?:
  * what each clearance is to. */
 export function measure(f: Figure, e: RaceEquipment, ground: Ground, planted: readonly boolean[] = [false, false]) {
   const out: { name: string; value: number; detail?: string }[] = [], note = (name: string, value: number, detail?: string) => { if (Number.isFinite(value)) out.push({ name, value, detail }); };
-  const hips = f.legs.map(l => l.hip) as [V3, V3], tilt = tiltOf(f);
+  const hips = f.legs.map(l => l.hip) as [V3, V3];
   f.legs.forEach((l, i) => {
-    const h = hipAngles(hips, i, l.knee, l.ankle);
-    note("kneeFlexion", h.knee, "RL"[i]); note("hipFlexion", thighFlex(l) * DEG + tilt, "RL"[i]); note("hipAbduction", h.abduction, "RL"[i]); note("hipRotation", h.rotation, "RL"[i]);
+    const h = hipAngles(hips, i, l.knee, l.ankle), thigh = unturned(f.pelvis.turn, sub(l.knee, l.hip));
+    note("kneeFlexion", h.knee, "RL"[i]); note("hipFlexion", Math.atan2(thigh[2], -thigh[1]) * DEG, "RL"[i]); note("hipAbduction", h.abduction, "RL"[i]); note("hipRotation", h.rotation, "RL"[i]);
   });
   // Back: the chest seen from the pelvis; neck: the head seen from the chest.
   const back = bends(after(inverse(f.pelvis.turn), f.chest.turn)), neck = bends(after(inverse(f.chest.turn), f.head.turn));
@@ -57,8 +57,6 @@ export function measure(f: Figure, e: RaceEquipment, ground: Ground, planted: re
   });
   return out;
 }
-/** Forward tilt of the pelvis (degrees) in its own sagittal plane. */
-const tiltOf = (f: Figure) => { const [x, , z] = f.pelvis.turn, level = unit(square(Y, x)); return Math.atan2(-dot(z, level), dot(z, cross(x, level))) * DEG; };
 /** Flexion, lean toward +x and turn toward +x of a part over another. */
 function bends(t: readonly [V3, V3, V3]) {
   const [x, y] = t;

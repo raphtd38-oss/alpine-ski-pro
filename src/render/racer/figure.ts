@@ -20,7 +20,7 @@ export const JOINTS = Object.fromEntries(Object.entries(data.left).map(([k, v]) 
 /** Axis of a hinge that bends it when turned right-handed: a turn axis is a
  * pseudo-vector, so its mirror image keeps x and changes the other two. */
 const hinge = (v: V3): readonly [V3, V3] => [[v[0], -v[1], -v[2]], v];
-const KNEE = hinge(point(data.knee)), ELBOW = hinge(point(data.elbow));
+export const KNEE = hinge(point(data.knee)), ELBOW = hinge(point(data.elbow));
 /** Mirror image of the axes of a part whose own x axis is mirrored too. */
 const mirrorTurn = ([a, b, c]: Turn): Turn => [[a[0], -a[1], -a[2]], mirror(b), mirror(c)];
 const POLE_TURN = (() => { const t = data.pole.turn as unknown as Turn; return [mirrorTurn(t), t] as const; })();
@@ -29,10 +29,10 @@ const POLE_AT = pair(point(data.pole.at));
 const seg = (a: SideBone, b: SideBone) => distance(JOINTS[a][1], JOINTS[b][1]);
 const way = (a: SideBone, b: SideBone) => [0, 1].map(i => unit(sub(JOINTS[b][i], JOINTS[a][i]))) as [V3, V3];
 export const THIGH_LENGTH = seg("thigh", "shin"), SHIN_LENGTH = seg("shin", "foot"), ARM_LENGTH = seg("arm", "fore"), FOREARM_LENGTH = seg("fore", "hand");
-const REST = { thigh: way("thigh", "shin"), shin: way("shin", "foot"), arm: way("arm", "fore"), fore: way("fore", "hand") };
+export const REST = { thigh: way("thigh", "shin"), shin: way("shin", "foot"), arm: way("arm", "fore"), fore: way("fore", "hand") };
 /** Half distance between the hip joints (m); posture.ts uses the same. */
 export const HIP_WIDTH = JOINTS.thigh[1][0];
-const HIPS: V3 = [0, JOINTS.thigh[1][1], JOINTS.thigh[1][2]];
+export const HIPS: V3 = [0, JOINTS.thigh[1][1], JOINTS.thigh[1][2]];
 /** Ankle in the frame of the ski (middle of the base under the boot). */
 export const ANKLE: V3 = [0, ANKLE_ABOVE_BASE, -.048];
 /** The cuff of the boot leans this much on its shell at rest. */
@@ -95,7 +95,7 @@ export function buildTrunk(g: TrunkGoal): Trunk {
   const lean = g.roll + g.bend, side = lean + clip(g.level - lean, -NECK.aside, NECK.aside);
   const down = tilts[4] + clip(g.gaze - tilts[4], -NECK.back, NECK.forward), around = g.axial + clip(g.look - g.axial, -NECK.around, NECK.around);
   const headTurn = after(roll(-side), after(yaw(around), pitch(down)));
-  const neck: Place = { at: spots[4], turn: between(chest.turn, headTurn, .45) };
+  const neck: Place = { at: spots[4], turn: between(chest.turn, headTurn, NECK_SHARE) };
   const head: Place = { at: add(neck.at, turned(neck.turn, sub(TRUNK.head, TRUNK.neck))), turn: headTurn };
   return { hips: g.hips, pelvis, spine, chest, neck, head };
 }
@@ -144,7 +144,7 @@ export function buildLeg(i: number, hip: V3, k: { knee: V3; ankle: V3; out: V3; 
   return { hip, knee: k.knee, ankle: k.ankle, flex: k.flex, thigh: onto(REST.thigh[i], KNEE[i], sub(k.knee, hip), axis), shin: onto(REST.shin[i], KNEE[i], sub(k.ankle, k.knee), axis) };
 }
 /** Forward tilt of a thigh from the vertical (rad). */
-export const thighFlex = (leg: { hip: V3; knee: V3 }) => { const d = sub(leg.knee, leg.hip); return Math.atan2(d[2], -d[1]); };
+export const thighFlex = (leg: { hip: V3; knee: V3 }, lean: number) => { const [, y, z] = unturned(roll(-lean), sub(leg.knee, leg.hip)); return Math.atan2(z, -y); };
 
 /* ----------------------------------------------------------------- arms */
 
@@ -167,11 +167,32 @@ const clip = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v)
 /** What a degree of forearm turned away from the way wanted is worth, in
  * degrees of shaft off its direction. */
 const TURN_COST = .10;
+/** Middle of the grip from the wrist of a hand. */
+export const gripOf = (i: number, hand: Turn) => turned(hand, GRIP[i]);
+/** Thumb and palm of a forearm along `f` with the thumb up. */
+function thumbUp(i: number, f: V3, arm: V3) { const thumb = unit(square(add(mul(arm, -1), [0, .12, .02]), f)); return [thumb, mul(cross(f, thumb), i === 0 ? -1 : 1)] as const; }
+/** Hand and pole for a turn of the forearm, a bend of the wrist and an angle
+ * between forearm and shaft (rad). */
+function handAt(i: number, f: V3, [thumb0, palm0]: readonly [V3, V3], turn: number, bend: number, angle: number) {
+  const s = i === 0 ? -1 : 1, h = HOLD[i], c = Math.cos(turn), n = Math.sin(turn), t = add(mul(thumb0, c), mul(palm0, n)), p = add(mul(palm0, c), mul(thumb0, -n));
+  const palm = add(mul(p, Math.cos(bend)), mul(f, -Math.sin(bend))), ask = angle - h.angle, tilt = clip(ask, -WRIST.little, WRIST.thumb);
+  const hand = after(about(palm, s * tilt), after(about(t, -s * bend), onto(h.f, h.palm, f, p)));
+  return { hand, pole: after(about(palm, s * (ask - tilt)), after(hand, POLE_TURN[i])), turn, tilt, bend };
+}
+/** Way the thumb points at rest with the forearm turned neither way: away from
+ * the hinge of the elbow. */
+const THUMB = [0, 1].map(i => unit(cross(ELBOW[i], REST.fore[i])));
+/** Hand of a forearm whose pole points up along `up`: the forearm turns, the
+ * wrist only tilts (fall.ts). With the forearm's direction, thumb and palm. */
+export function handOn(i: number, fore: Turn, up: V3) {
+  const way = turned(fore, REST.fore[i]), thumb = turned(fore, THUMB[i]), palm = mul(cross(way, thumb), i === 0 ? -1 : 1);
+  return { ...handAt(i, way, [thumb, palm], clip(Math.atan2(dot(up, palm), dot(up, thumb)), -WRIST.supination, WRIST.pronation), 0, Math.acos(clip(dot(up, way), -1, 1))), thumb, palm, way };
+}
 /** Hand and pole for a forearm along f, an upper arm along `arm` and a pole
  * wanted upright along `up`, the forearm turned by about `palmDown` (rad) from
  * thumb up; `loose` more degrees (rad) in the fist. */
 export function holdPole(i: number, f: V3, arm: V3, up: V3, palmDown = 0, loose = 0, last?: readonly [number, number]) {
-  const s = i === 0 ? -1 : 1, thumb0 = unit(square(add(mul(arm, -1), [0, .12, .02]), f)), palm0 = mul(cross(f, thumb0), s), h = HOLD[i];
+  const [thumb0, palm0] = thumbUp(i, f, arm), h = HOLD[i];
   const least = h.angle - WRIST.little - WRIST.fistLittle - loose, most = h.angle + WRIST.thumb + WRIST.fistThumb + loose, af = dot(up, f), a0 = dot(up, thumb0), b0 = dot(up, palm0);
   // Bend of the wrist and angle of the shaft for a turn of the forearm, and
   // how far from its direction the shaft then stays.
@@ -192,18 +213,16 @@ export function holdPole(i: number, f: V3, arm: V3, up: V3, palmDown = 0, loose 
   }
   // A forearm turns no faster than it can: its last turn, and how far on.
   if (last && Math.abs(best.turn - last[0]) > last[1]) best = at(clip(best.turn, last[0] - last[1], last[0] + last[1]));
-  const c = Math.cos(best.turn), n = Math.sin(best.turn), t = add(mul(thumb0, c), mul(palm0, n)), p = add(mul(palm0, c), mul(thumb0, -n));
-  const palm = add(mul(p, Math.cos(best.w)), mul(f, -Math.sin(best.w))), ask = best.o - h.angle, tilt = clip(ask, -WRIST.little, WRIST.thumb);
-  const hand = after(about(palm, s * tilt), after(about(t, -s * best.w), onto(h.f, h.palm, f, p))), pole = after(about(palm, s * (ask - tilt)), after(hand, POLE_TURN[i]));
-  return { hand, pole, grip: turned(hand, GRIP[i]), strain: best.strain, turn: best.turn, tilt, bend: best.w };
+  const held = handAt(i, f, [thumb0, palm0], best.turn, best.w, best.o);
+  return { ...held, grip: gripOf(i, held.hand), strain: best.strain };
 }
 /** The collarbone brings the shoulder ahead and up with the arm. */
-function clavicleOf(chest: Place, i: number, toHand: V3): Place {
+export function clavicleOf(chest: Place, i: number, toHand: V3): Place {
   const side = i === 0 ? -1 : 1, d = unit(unturned(chest.turn, toHand));
   const front = 20 * RAD * Math.max(-.5, d[2]), lift = 22 * RAD * Math.max(0, d[1] + .35);
   return { at: add(chest.at, turned(chest.turn, sub(JOINTS.clavicle[i], TRUNK.chest))), turn: after(chest.turn, after(yaw(-side * front), roll(side * lift))) };
 }
-const shoulderOf = (c: Place, i: number) => add(c.at, turned(c.turn, sub(JOINTS.arm[i], JOINTS.clavicle[i])));
+export const shoulderOf = (c: Place, i: number) => add(c.at, turned(c.turn, sub(JOINTS.arm[i], JOINTS.clavicle[i])));
 /** Shortest shoulder-wrist distance: an elbow bent by 145 degrees. */
 export const ELBOW_MAX = 145 * RAD;
 const CLOSED = Math.sqrt(ARM_LENGTH ** 2 + FOREARM_LENGTH ** 2 + 2 * ARM_LENGTH * FOREARM_LENGTH * Math.cos(ELBOW_MAX));
@@ -224,6 +243,45 @@ export function buildArm(chest: Place, i: number, g: Reach, loose = 0, last?: re
   const axis = cross(l.out, l.u);
   return { clavicle, shoulder, elbow: l.joint, wrist: l.end, grip: add(l.end, held.grip), arm: onto(REST.arm[i], ELBOW[i], sub(l.joint, shoulder), axis), fore: onto(REST.fore[i], ELBOW[i], sub(l.end, l.joint), axis),
     hand: held.hand, pole: held.pole, flex: l.flex, strain: held.strain, turn: held.turn, tilt: held.tilt, bend: held.bend };
+}
+
+/* --------------------------------------------------------- any posture */
+
+/** Turns of the parts of a racer who is no longer over his skis (fall.ts). */
+export interface Turns {
+  hips: V3; pelvis: Turn; chest: Turn; head: Turn;
+  thighs: Two<Turn>; shins: Two<Turn>; mounts: Two<Turn>; arms: Two<Turn>; fores: Two<Turn>; hands: Two<Turn>; poles: Two<Turn>;
+  /** Way to each hand from its shoulder at rest, and what its wrist does. */
+  ways: Two<V3>; wrists: Two<Wrist>;
+}
+export type Two<T> = [T, T];
+const both = <T>(f: (i: number) => T): Two<T> => [f(0), f(1)];
+/** Segments of the back, hips first, for a pelvis and a chest turned so: the
+ * vertebrae share the turn between them. The last one leads to the neck. */
+export const backOf = (pelvis: Turn, chest: Turn): V3[] => CHAIN.map((v, k) => turned(SHARES[k] === 0 ? pelvis : SHARES[k] === 1 ? chest : between(pelvis, chest, SHARES[k]), v));
+/** Share of the turn of the head that the neck takes. */
+export const NECK_SHARE = .45;
+/** From the foot of the neck to the head. */
+export const neckOf = (chest: Turn, head: Turn): V3 => turned(between(chest, head, NECK_SHARE), sub(TRUNK.head, TRUNK.neck));
+/** Turn of the forearm, tilt and bend of the wrist (rad), see Arm. */
+export type Wrist = Pick<Arm, "strain" | "turn" | "tilt" | "bend">;
+export function figureOf(t: Turns): Figure {
+  const spots: V3[] = [];
+  backOf(t.pelvis, t.chest).reduce((at, v) => { const next = add(at, v); spots.push(next); return next; }, t.hips);
+  const chest: Place = { at: spots[3], turn: t.chest }, joint = (from: V3, turn: Turn, a: SideBone, b: SideBone, i: number) => add(from, turned(turn, sub(JOINTS[b][i], JOINTS[a][i])));
+  const bend = (a: V3, b: V3) => Math.acos(clip(dot(unit(a), unit(b)), -1, 1));
+  const legs = both((i): Leg => {
+    const hip = add(t.hips, turned(t.pelvis, sub(JOINTS.thigh[i], HIPS))), knee = joint(hip, t.thighs[i], "thigh", "shin", i), ankle = joint(knee, t.shins[i], "shin", "foot", i);
+    return { hip, knee, ankle, thigh: t.thighs[i], shin: t.shins[i], flex: bend(sub(knee, hip), sub(ankle, knee)) };
+  });
+  const arms = both((i): Arm => {
+    const clavicle = clavicleOf(chest, i, t.ways[i]), shoulder = shoulderOf(clavicle, i), elbow = joint(shoulder, t.arms[i], "arm", "fore", i), wrist = joint(elbow, t.fores[i], "fore", "hand", i);
+    return { ...t.wrists[i], clavicle, shoulder, elbow, wrist, grip: add(wrist, gripOf(i, t.hands[i])), arm: t.arms[i], fore: t.fores[i], hand: t.hands[i], pole: t.poles[i], flex: bend(sub(elbow, shoulder), sub(wrist, elbow)) };
+  });
+  return { hips: t.hips, pelvis: { at: sub(t.hips, turned(t.pelvis, sub(HIPS, TRUNK.pelvis))), turn: t.pelvis },
+    spine: [0, 1, 2].map(k => ({ at: spots[k], turn: between(t.pelvis, t.chest, SHARES[k + 1]) })) as [Place, Place, Place], chest,
+    neck: { at: spots[4], turn: between(t.chest, t.head, NECK_SHARE) }, head: { at: add(spots[4], neckOf(t.chest, t.head)), turn: t.head },
+    mounts: both(i => ({ at: sub(legs[i].ankle, turned(t.mounts[i], ANKLE)), turn: t.mounts[i] })), legs, arms };
 }
 
 /* ----------------------------------------------------------------- pole */

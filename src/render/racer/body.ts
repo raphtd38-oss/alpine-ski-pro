@@ -93,7 +93,7 @@ export class Body {
     this.look += (sight.look - this.look) * (first ? 1 : 1 - Math.exp(-dt * LOOK_RATE));
     const axial = clamp((sample.axial ?? 0) + by * .22 * (gesture?.look ?? 0), -TRUNK_TURN, TRUNK_TURN);
     const trunkAt = (flex: number) => buildTrunk({
-      hips: settled.hips, roll: settled.roll, bend: lean + bend - settled.roll, axial, flex, tilt: HIP_FLEX - Math.max(...settled.legs.map(thighFlex)),
+      hips: settled.hips, roll: settled.roll, bend: lean + bend - settled.roll, axial, flex, tilt: HIP_FLEX - Math.max(...settled.legs.map(l => thighFlex(l, settled.roll))),
       gaze: sight.down * (1 - by) + by * (gesture?.nod ?? 0), look: this.look * (1 - by) + by * (gesture?.look ?? 0),
       // The eyes stay closer to level than the shoulders.
       level: .35 * (lean + bend),
