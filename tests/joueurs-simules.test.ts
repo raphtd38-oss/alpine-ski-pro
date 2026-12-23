@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from "vitest";
 import { readFileSync } from "fs";
-import { configureVenetoCourse } from "../src/game/course";
+import { configureVenetoCourse, COURSES } from "../src/game/course";
 import { playSuperG } from "./simulated-player";
 
 beforeAll(async () => {
@@ -16,6 +16,6 @@ beforeAll(async () => {
 it.each(["keys", "mouse"] as const)("lets an imperfect player finish the Cortina Super-G with %s, without assistance", device => {
   const runs = Array.from({ length: 8 }, (_, i) => playSuperG({ device, reaction: .18, error: .05, seed: i + 1 }));
   console.log(`Simulated players ${device}: ${runs.map(r => r.finished ? r.time.toFixed(1) : `${r.passed}p`).join(" ")}`);
-  const clean = runs.filter(r => r.finished && r.passed === 43);
+  const clean = runs.filter(r => r.finished && r.passed === COURSES.SG.gates.length);
   expect(clean.length).toBeGreaterThanOrEqual(6);
 }, 180000);

@@ -42,7 +42,8 @@ Les skis glissaient à plat, jusqu'à 28° en travers, pendant 0,6 à 1,4 s : la
   qu'il dure, les jambes tournent les skis à plat, le tronc relâche sa rotation et les hanches gardent les deux
   skis parallèles.
 
-`leftover` ne sert qu'en slalom et en géant. Appliqué au super-G et à la descente, il faisait échouer trois
+**Depuis le 23 décembre 2026, `leftover` sert dans les quatre disciplines** ([VIRAGES_SANS_FREIN.md](VIRAGES_SANS_FREIN.md)).
+À cette date-ci, il ne servait qu'en slalom et en géant. Appliqué au super-G et à la descente, il faisait échouer trois
 tests existants (arrivée d'un saut à Wengen, manches de Cortina sans aide) : leur physique ne change donc pas.
 La réponse en virage établi ne change pas non plus.
 

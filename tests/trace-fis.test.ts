@@ -159,17 +159,17 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("%s course audit", { timeout: 1
 });
 
 describe("slalom combinations (ICR 803.2)", () => {
-  it("has hairpins, vertical combinations and delayed gates in FIS numbers", async () => {
+  // This test asked for the three hairpins and one to three vertical
+  // combinations of ICR 803.2. The owner then asked for a slalom that can be
+  // skied without ever braking, gates taken away if need be: on about fifty
+  // slaloms set with those combinations, players who never brake missed them
+  // on nearly every run. The course departs from the FIS rule on this point
+  // only (docs/VIRAGES_SANS_FREIN.md).
+  it("has one to three delayed gates, and neither hairpin nor vertical combination", async () => {
     const { a } = await load("SL");
-    const groups = new Map<string, number>();
-    for (const g of a) if (g.combinationKind) groups.set(`${g.combinationKind}:${g.combinationIndex}`, (groups.get(`${g.combinationKind}:${g.combinationIndex}`) ?? 0) + 1);
-    const sizes = (k: string) => [...groups].filter(([key]) => key.startsWith(k + ":")).map(([, n]) => n);
-    expect(sizes("hairpin").length).toBeGreaterThanOrEqual(3);
-    expect(sizes("hairpin").every(n => n === 2)).toBe(true);
-    expect(between(sizes("vertical").length, 1, 3)).toBe(true);
-    expect(sizes("vertical").every(n => n === 3 || n === 4)).toBe(true);
-    expect(between(sizes("delay").length, 1, 3)).toBe(true);
-    // Vertical gates stand in a straight line (ICR 801.2.3).
-    for (const g of a.filter(g => g.type === "vertical")) expect(g.poles).toHaveLength(2);
+    const kinds = a.flatMap(g => g.combinationKind ? [g.combinationKind] : []);
+    expect(between(kinds.length, 1, 3)).toBe(true);
+    expect(kinds.every(k => k === "delay")).toBe(true);
+    expect(a.every(g => g.type !== "vertical")).toBe(true);
   });
 });

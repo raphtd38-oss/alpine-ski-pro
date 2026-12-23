@@ -1,5 +1,6 @@
 import { gradient, measuredTerrain, terrainHeight } from "../course";
 import { DISCIPLINE_PHYSICS, type PhysicsDiscipline } from "../discipline-physics";
+import { turnLoss } from "../turn-loss";
 import { angleDiff, clamp, type Controls, type Course, type SkierState } from "../types";
 import { ATHLETE_MASS, GRAVITY, JOINT, RAD, STANCE_HALF, THIGH, SHANK, drive,
   kneeFromLength, kneeMomentArm, motor, type Motor, type AthleteSample } from "./anatomy";
@@ -29,7 +30,7 @@ export interface Mechanics {
   skis:[Runner,Runner]; extension:number; speedChange:number;
   fall?: { angle:number; rate:number; legReach:number };
   /** Seconds without snow contact, and the edge intention admitted (0 flat .. 1). */
-  airTime?:number; edgeReady?:number;
+  airTime?:number; edgeReady?:number; compression?:number;
   /** Pivoted-turn intensity (0 carving .. 1 skidded turn), see PIVOT_SLIP. */
   pivot?:number;
   /** Skid angle (heading to travel) of the last sub-step and its filtered rate. */
@@ -87,10 +88,16 @@ const PIVOT_LAG=.1;
  * rotate the flat skis, the trunk lets its twist go instead of holding them
  * across, and the hips keep the two skis parallel (PARALLEL_HOLD times their
  * usual coupling). Without it the skis stayed flat and across the travel for
- * up to 1.4 s after a braked turn: the command did nothing. Slalom and giant
- * slalom only: the speed events keep the edge change their tests were set
- * with (docs/CHANGEMENT_DE_CARRE.md). */
+ * up to 1.4 s after a braked turn, and in the speed events up to half a second
+ * after a plain one: the command did nothing (docs/CHANGEMENT_DE_CARRE.md,
+ * docs/VIRAGES_SANS_FREIN.md). */
 const LEFTOVER_ANGLE=.03, PARALLEL_HOLD=6;
+/** Least and most compression the athlete corrects the edges for, and its lag (s). */
+const COMPRESSION=[.6,3] as const, COMPRESSION_LAG=.04;
+/** Skid angle (rad) of the old turn from which the athlete leans on the poles
+ * to turn back, and the further angle to the full effort: a force of about
+ * 130 N at 0.6 m from the body's axis (N·m), and its damping (N·m·s). */
+const STRANDED_ANGLE=[.10,.12] as const, POLE_YAW_MOMENT=80, POLE_YAW_DAMPING=12;
 /** Steer from which that reaction is complete. */
 const LEFTOVER_STEER=.3;
 /** Speed (m/s) above which a pivot cannot turn tighter than the carve: the
@@ -120,6 +127,8 @@ const PIVOT_MEMORY=.6;
 const PIVOT_FORE=.30;
 /** Anticipation (s) of the skid-angle rate in that fore/aft steering. */
 const PIVOT_DAMPING=.18;
+/** Share of its edge that the inside ski keeps while it is held flat. */
+const INSIDE_LEAN=.1;
 /** Slide angle (rad) toward the new edge where the athlete
  * starts to hold it back, and the further angle over which it stays flat. */
 export const CATCH_SLIDE_ANGLE=[.06,.26] as const;
@@ -273,6 +282,15 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     });
   });
   const [approachX,approachZ]=gradient(s.x+s.vx*.12,s.z+s.vz*.12,c);
+  // Compression: how much harder (above 1) or softer the snow is about to
+  // press the skis than on an even slope, from the change of slope over the
+  // next moment. The same edge then turns that much tighter, two to three
+  // times at the foot of a wall: the skis dived into the turn. The athlete
+  // sees it coming and eases the edges, or sets them more over a crest, so
+  // that a command keeps giving the turn it gives elsewhere.
+  const rising=((approachX-gx)*s.vx+(approachZ-gz)*s.vz)/(.12*GRAVITY);
+  const pressed=oldAir ? 1 : clamp(1+rising,COMPRESSION[0],COMPRESSION[1]);
+  m.compression=(m.compression??1)+(pressed-(m.compression??1))*(1-Math.exp(-dt/COMPRESSION_LAG));
   const approachSpeed=Math.max(0,(approachX*s.vx+approachZ*s.vz-m.vy)/Math.hypot(approachX,1,approachZ));
   const closing=m.skis.map((ski,i)=>{
     const plane=terrainAt[i][2];
@@ -327,7 +345,9 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const slipAngle=angleDiff(m.skis[1].yaw+loadShare*angleDiff(m.skis[0].yaw,m.skis[1].yaw),travel);
     // A skid still pointing into the old turn while the athlete steers the
     // other way: 0 (none) .. 1.
-    const leftover=grounded && (discipline==="SL" || discipline==="GS") ? clamp(-Math.sign(steer)*slipAngle/LEFTOVER_ANGLE,0,1)*Math.min(1,Math.abs(steer)/LEFTOVER_STEER) : 0;
+    const leftover=grounded ? clamp(-Math.sign(steer)*slipAngle/LEFTOVER_ANGLE,0,1)*Math.min(1,Math.abs(steer)/LEFTOVER_STEER) : 0;
+    // Soft snow is cut deeper for the same side force.
+    const groove=turnLoss(e.length,e.radius)*(1+depth);
     // Braking with the steer short of full lock stays the snowplough of
     // before; only braking at full lock pivots the skis.
     const pivotLimit=pivotSpeedLimit(e.radius,profile.maxEdgeRad);
@@ -384,6 +404,11 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const yawDemand=clamp(!grounded?flightAlign:200*(1-leftover)*(goal-skew)-29*rate+steeringMoment,-95,95);
     m.axial.torque+=(yawDemand-m.axial.torque)*(1-Math.exp(-h/.035));
     m.axial.speed-=h*m.axial.torque/5.5;
+    // Skis left across the travel, flat, with the hips already at their stop:
+    // the hip muscles only turn the pelvis and the skis against each other, so
+    // nothing lines them up again. The athlete leans on the poles for that.
+    const stranded=leftover*clamp((Math.abs(slipAngle)-STRANDED_ANGLE[0])/STRANDED_ANGLE[1],0,1);
+    m.axial.speed-=h*stranded*(Math.sign(slipAngle)*POLE_YAW_MOMENT+POLE_YAW_DAMPING*m.axial.speed)/5.5;
 
     for(const [i,ski] of m.skis.entries()) {
       const side=stanceSign(i);
@@ -397,6 +422,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       const edgeGoal=edgeReady*Math.sign(steer)*Math.max(Math.abs(steer)*(speedAuthority+(1-speedAuthority)*pivot)*profile.maxEdgeRad,
         pivot*Math.min(profile.maxEdgeRad,pivotEdge))
         *(1-straightBrake*(discipline==='SL' || discipline==='GS' ? .05 : .18))*(side*steer>0?.90:1);
+      const easedEdge=Math.atan(Math.tan(edgeGoal)/m.compression!);
       // A trained athlete does not tip onto the edge the skis are still
       // sliding toward (the old turn's skid): that edge would catch. The new
       // edge is set as the sideslip toward it dies out.
@@ -414,8 +440,9 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       const angleCatch=side*steer<=0;
       const slide=angleCatch ? towardEdge/Math.max(3,oldSpeed) : towardEdge;
       const [catchStart,catchSpan]=angleCatch ? CATCH_SLIDE_ANGLE : [.3,1.2];
-      const catchGuard=1-(1-clamp(1-(slide-catchStart)/catchSpan,0,1))*(1-straightBrake);
-      drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*edgeGoal, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h,profile.edgeBrake);
+      // Even held flat, the inside ski follows the lean of its leg a little.
+      const catchGuard=1-(1-clamp(1-(slide-catchStart)/catchSpan,angleCatch?0:INSIDE_LEAN,1))*(1-straightBrake);
+      drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*easedEdge, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h,profile.edgeBrake);
       drive(ski.cuff,JOINT.cuff,.013+.000048*ski.axialForce+.035*tuck,0,h);
       const plant=(input.push||input.tuck) && oldSpeed<5.5 && !input.brake;
       const armDrive=plant?(ski.anchor?-.25:.56):.57+.30*tuck-side*.24*m.bank.angle;
@@ -545,6 +572,12 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         const brakeShare=Math.min(.92,.265*(m.skis[0].load+m.skis[1].load)/Math.max(1,ski.load));
         const friction=(.018+.025*depth+brakeShare*meteredBrake)*normal;
         const longitudinal=-Math.tanh(vLong/.4)*friction;
+        // The groove cut by a carving edge pushes back along the ski: a turn
+        // costs speed, the more so as it is loaded and as the ski is curved
+        // (turn-loss.ts). The athlete balances it over both feet, so it slows
+        // the whole system without turning the skis out of the arc.
+        const cut=-Math.tanh(vLong/.4)*groove*Math.abs(shear)*invT;
+        fx+=tx*cut; fz+=tz*cut;
         const contactFx=nx*normal+lx*shear+tx*invT*longitudinal;
         const contactFy=ny*normal+ly*shear+ty*invT*longitudinal;
         const contactFz=nz*normal+lz*shear+tz*invT*longitudinal;

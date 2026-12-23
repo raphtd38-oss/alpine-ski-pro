@@ -1,3 +1,13 @@
+## Skier sans freiner, tracés refaits — 23 décembre 2026
+
+- Neige : un virage coupé coûte de la vitesse, beaucoup en slalom, peu en descente (`turn-loss.ts`).
+- Portes refaites et gardées comme données (`src/game/race-sets/`) : slalom 61, géant 49, super-G 41, descente 22.
+- Slalom : épingles et verticales retirées, contre la règle ICR 803.2, car impossibles sans freiner au clavier.
+- Super-G et descente : les skis ne restent plus bloqués dans l'ancien virage quand on braque de l'autre côté.
+- La même commande donne le même virage sur une bosse et dans un creux.
+- Les records repartent de zéro, car le tracé a changé ; la progression est conservée.
+- Nouveau test `sans-freiner.test.ts` et outil `reglage-des-portes.test.ts`. [Documentation](VIRAGES_SANS_FREIN.md).
+
 ## Slalom au clavier — 22 décembre 2026
 
 - Frein déjà tenu puis flèche : virage freiné, sans pivot. Flèche puis frein : pivot immédiat, comme avant.

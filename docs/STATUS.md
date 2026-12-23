@@ -1,3 +1,11 @@
+## Skier sans freiner, tracés refaits · 23 décembre 2026
+
+Un slalom sans freiner montait à 96 km/h et manquait 25 portes sur 64, même avec un joueur simulé parfait. Un virage coupé
+freine maintenant le skieur, et les quatre tracés sont refaits (61, 49, 41 et 22 portes). Le super-G tourne 26 % de plus
+par porte et le géant 10 %. Sans jamais freiner, 109 joueurs simulés au clavier sur 128 et 64 sur 64 à la souris passent
+toutes les portes. Un virage ne reste plus bloqué en super-G et en descente. Le slalom n'a plus d'épingles ni de
+verticales. À essayer par le propriétaire. [Mesures et limites](VIRAGES_SANS_FREIN.md)
+
 ## Slalom : ralentir en tournant au clavier · 22 décembre 2026
 
 Au clavier, freiner dans un virage de slalom mettait toujours les skis en travers. Un frein déjà tenu ralentit maintenant
