@@ -5,7 +5,7 @@ import { addCortinaBackcountry } from "./cortina-backcountry";
 import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
 import { AlpineAssets } from "./alpine-assets";
-import { terrainHeight, courseCenterX, courseEdgeDistance, courseHalfWidth, courseNetX } from "../game/course";
+import { terrainHeight, courseCenterX, courseSite, courseEdgeDistance, courseHalfWidth, courseNetX } from "../game/course";
 import { activeCortinaSurroundings } from "../game/cortina-surroundings";
 import { buildCortinaRelief, reliefBareness } from "./cortina-relief";
 import { activeFarRelief } from "./far-relief";
@@ -40,6 +40,9 @@ import { applyTerrainShading, encodeCover, encodeEdge, terrainTextures, type Ter
 import { material, meshEntity, shape, beam, rng, color } from "./geometry";
 import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
 import { measuredSun, mountainSunVisibility, terrainLightTint } from "./measured-light";
+/** Snow stays on steeper ground at the 5 m grid than at the 50 m one (tangent):
+ * bare rock from about 52 deg instead of 43. */
+const SNOW_HOLDS = .35;
 export class World {
   root = new pc.Entity("Alpine world");
   gateEntities: pc.Entity[] = [];
@@ -291,9 +294,9 @@ export class World {
     if(measured) {
       // Same native triangles, distinct snow and exposed limestone materials.
       // Vertex colours MUST be present when diffuseVertexColor is enabled.
-      const rock=this.mat("Veneto exposed limestone PBR","#b9aa97",0,.18);
+      // The shader paints the stone, so the base is the powder's: its snow patches match.
+      const rock=this.mat("Veneto exposed limestone PBR","#f1f5f7",0,.14);
       rock.diffuseVertexColor=true;
-      if(!this.alpineAssets?.applyRockMaterial(rock)) this.studioRockPbr(rock);
       rock.update();
       const powder=this.mat("Veneto windblown powder PBR","#f1f5f7",0,.14);
       powder.diffuseVertexColor=true;
@@ -304,15 +307,10 @@ export class World {
       // One per-pixel surface for all terrain materials: the border between
       // piste, powder, forest and rock no longer follows the 5 m triangles.
       const maps=this.terrainMaps=terrainTextures(this.app.graphicsDevice,this.quality==="low"?256:512,
-        TERRAIN_MAP_ANISOTROPY[this.quality]);
-      this.resources.push(maps.noise,maps.gradient);
-      const ice=this.mat("Veneto polished race ice PBR","#dcebf5",0,.76);
-      ice.diffuseVertexColor=true;
-      ice.normalMap=this.snow.normalMap;
-      ice.bumpiness=.085;
-      ice.useSkybox=this.quality!=="low";
-      ice.update();
-      for(const m of [this.snow,powder,ice,rock]) applyTerrainShading(m,maps);
+        TERRAIN_MAP_ANISOTROPY[this.quality],this.alpineAssets?.rockPhoto(this.quality==="low"?512:1024),
+        courseSite(this.course)==="cortina"?1:.2);
+      this.resources.push(maps.noise,maps.gradient,maps.rock);
+      for(const m of [this.snow,powder,rock]) applyTerrainShading(m,maps);
       // Preserve native 5 m geometry and refine distant mountains on high quality.
       const farStep={low:9,medium:6,high:5,ultra:4}[this.quality];
       const sun=measuredSun(cortinaLightingMode(window.location.search,true));
@@ -337,7 +335,7 @@ export class World {
       for(const chunk of measured.chunks(64,farStep,extent)) {
         const colors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
         const exposure:number[]=[], surfaceNormals:number[]=[], edges:number[]=[], iceField:number[]=[];
-        const powderIndices:number[]=[],iceIndices:number[]=[];
+        const powderIndices:number[]=[];
         for(let i=0;i<chunk.positions.length;i+=3) {
           const [x,y,z]=chunk.positions.slice(i,i+3);
           // Perpendicular distance outside the measured nets (negative inside).
@@ -379,27 +377,30 @@ export class World {
           // (steeper than 45 deg, where the measured nets now stop) shows
           // its own colour right past the net.
           const wall=Math.max(0,Math.min(1,(slope-.8)/.4));
-          const bare=reliefBareness(slope,rock)*Math.max(0,Math.min(1,(edge-6*(1-wall))/(10-8*wall)));
+          const pastNet=Math.max(0,Math.min(1,(edge-6*(1-wall))/(10-8*wall)));
+          // On the 5 m grid a 45 deg slope is still a snow slope: only the 50 m
+          // relief, which flattens its walls, has to call it rock.
+          const bare=reliefBareness(chunk.native?slope-SNOW_HOLDS:slope,rock)*pastNet;
           const crowns=forest*(treesHere?.18:1)*Math.max(0,Math.min(1,(edge-4)/10));
           colors.push(sunlight,encodeEdge(edge),encodeCover(crowns,bare),icy);
           // Textured limestone only on true walls (> ~51 deg): its edge then
           // follows the cliff tops and feet, as on the real Tofane faces.
-          exposure.push(bare>.9&&slope>1.25?1:0);
+          exposure.push(reliefBareness(slope,rock)*pastNet>.9&&slope>1.25?1:0);
         }
         for(let i=0;i<chunk.indices.length;i+=3) {
           const a=chunk.indices[i],b=chunk.indices[i+1],c=chunk.indices[i+2];
           // The shader draws the border of the rock inside the triangles; the split
-          // only keeps separate materials for polished ice, powder and rock.
+          // only keeps separate materials for powder and rock. Ice is drawn
+          // per pixel: its own material had edges along the 5 m triangles.
           const votes=exposure[a]+exposure[b]+exposure[c];
           const kind=winterSurface((edges[a]+edges[b]+edges[c])/3,(iceField[a]+iceField[b]+iceField[c])/3,votes===3?votes:0,2);
-          const target=kind==="rock"?rockIndices:kind==="ice"&&chunk.native&&(this.quality==="high"||this.quality==="ultra")?iceIndices:kind==="powder"?powderIndices:snowIndices;
+          const target=kind==="rock"?rockIndices:kind==="powder"?powderIndices:snowIndices;
           target.push(a,b,c);
         }
         for(const [name,indices,mat,col] of [
           [chunk.native?"Veneto native LiDAR terrain":"Veneto distant snow mountains",snowIndices,this.snow,colors],
           [chunk.native?"Veneto measured limestone":"Veneto distant limestone",rockIndices,rock,colors],
           [chunk.native?"Veneto native powder":"Veneto distant snow mountains",powderIndices,powder,colors],
-          ["Veneto race ice",iceIndices,ice,colors],
         ] as const) {
           if(!indices.length) continue;
           // Compact material submeshes to avoid degenerate normals/tangents

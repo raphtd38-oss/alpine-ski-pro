@@ -774,10 +774,15 @@ async function boot(discipline: Discipline = "SG") {
           skyboxVisible: renderer.app.scene.layers.getLayerById(LAYERID_SKYBOX)?.enabled ?? false,
           rock: renderer.world.materials.filter(m =>
             ["Cortina pale stratified dolomite", "Tofane continuous fractured limestone ridges",
-             "Cortina 2026 limestone fracture faces", "Veneto exposed limestone PBR"].includes(m.name)).map(m => ({
-              name: m.name, diffuse: m.diffuseMap?.name, normal: m.normalMap?.name,
-              ao: m.aoMap?.name, roughness: m.glossMap?.name, roughnessInverted: m.glossInvert,
-            })),
+             "Cortina 2026 limestone fracture faces", "Veneto exposed limestone PBR"].includes(m.name)).map(m => {
+              // Measured walls read tone and relief from one packed photograph (packRock).
+              const wall = (m.getParameter("terrainRockMap") as { data?: { name?: string } } | undefined)?.data?.name;
+              const photo = wall?.includes("photograph") ? wall : undefined;
+              return {
+                name: m.name, diffuse: m.diffuseMap?.name ?? photo, normal: m.normalMap?.name ?? photo,
+                ao: m.aoMap?.name, roughness: m.glossMap?.name, roughnessInverted: m.glossInvert,
+              };
+            }),
           snow: {diffuse: renderer.world.snow.diffuseMap?.name,
             detail: renderer.world.snow.diffuseDetailMap?.name,
             normal: renderer.world.snow.normalMap?.name,

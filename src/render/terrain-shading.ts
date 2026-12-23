@@ -76,11 +76,40 @@ export function packGradient(field: Float32Array, size: number, out: Uint8Array,
   }
 }
 
-export interface TerrainTextures { noise: pc.Texture; gradient: pc.Texture }
+/** Pixels of the three photographed maps of one rock face (RGBA, same size). */
+export interface RockPhoto { size: number; colour: Uint8ClampedArray; normal: Uint8ClampedArray; occlusion: Uint8ClampedArray }
+/** Range of the packed photograph: slope (height over width), tone over its mean. */
+export const ROCK_SLOPE = 2, ROCK_TONE = 2.5;
+/** One map for the walls. RG: slope of the relief, right and up. B: brightness
+ * over the mean, so that the stone keeps the colour of its massif. A: open sky,
+ * dark in the cracks. Unlike a normal map, every channel averages correctly. */
+export function packRock({ size, colour, normal, occlusion }: RockPhoto) {
+  const linear = Float32Array.from({ length: 256 }, (_, v) => (v / 255) ** 2.2);
+  const tone = new Float32Array(size * size), out = new Uint8Array(size * size * 4);
+  let mean = 0;
+  for (let k = 0; k < tone.length; k++) {
+    tone[k] = .2126 * linear[colour[k * 4]] + .7152 * linear[colour[k * 4 + 1]] + .0722 * linear[colour[k * 4 + 2]];
+    mean += tone[k] / tone.length;
+  }
+  const byte = (v: number) => Math.round(255 * Math.max(0, Math.min(1, v)));
+  for (let k = 0; k < tone.length; k++) {
+    const z = Math.max(.2, normal[k * 4 + 2] / 127.5 - 1);
+    for (const c of [0, 1]) out[k * 4 + c] = byte(.5 - (normal[k * 4 + c] / 127.5 - 1) / z / ROCK_SLOPE / 2);
+    out[k * 4 + 2] = byte(tone[k] / (mean || 1) / ROCK_TONE);
+    out[k * 4 + 3] = occlusion[k * 4];
+  }
+  return out;
+}
+
+export interface TerrainTextures {
+  noise: pc.Texture; gradient: pc.Texture; rock: pc.Texture;
+  /** Share of ochre walls, 0..1: the Dolomites have them, the other massifs hardly. */
+  ochre: number;
+}
 /** Noise: R broad relief, G ridged fractures, B fine grain, A clumps.
  * Gradient: RG slope of the broad relief, BA slope of the fractures. The
  * bump comes from this map, so it is filtered with distance like any texture. */
-export function terrainTextures(device: pc.GraphicsDevice, size: number, anisotropy: number): TerrainTextures {
+export function terrainTextures(device: pc.GraphicsDevice, size: number, anisotropy: number, photo?: RockPhoto | null, ochre = 1): TerrainTextures {
   const layers = [
     tileableNoise(size, 11, 4, 6),
     tileableNoise(size, 23, 6, 5, true, .55),
@@ -91,12 +120,15 @@ export function terrainTextures(device: pc.GraphicsDevice, size: number, anisotr
   layers.forEach((layer, c) => { for (let k = 0; k < layer.length; k++) pixels[k * 4 + c] = Math.round(layer[k] * 255); });
   packGradient(layers[0], size, slopes, 0);
   packGradient(layers[1], size, slopes, 2);
-  const texture = (name: string, level: Uint8Array) => new pc.Texture(device, {
+  const texture = (name: string, level: Uint8Array, size: number) => new pc.Texture(device, {
     name, width: size, height: size, format: pc.PIXELFORMAT_RGBA8,
     mipmaps: true, anisotropy, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR,
     addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, levels: [level],
   });
-  return { noise: texture("Terrain noise (procedural)", pixels), gradient: texture("Terrain slopes (procedural)", slopes) };
+  return { ochre, noise: texture("Terrain noise (procedural)", pixels, size), gradient: texture("Terrain slopes (procedural)", slopes, size),
+    // Without the photograph: flat, of average brightness, no crack.
+    rock: photo ? texture("Terrain rock (photograph)", packRock(photo), photo.size)
+      : texture("Terrain rock (plain)", new Uint8Array([128, 128, 255 / ROCK_TONE, 255]), 1) };
 }
 
 /* ---------- shader ---------- */
@@ -104,7 +136,9 @@ const albedoGLSL = /* glsl */`
 uniform vec3 material_diffuse;
 uniform sampler2D terrainNoiseMap;
 uniform sampler2D terrainGradientMap;
+uniform sampler2D terrainRockMap;
 uniform float terrainScale;   // 1 on the LiDAR, smaller on the 50 m relief
+uniform float terrainOchre;
 #ifdef STD_DIFFUSEDETAIL_TEXTURE
   #include "detailModesPS"
 #endif
@@ -113,6 +147,8 @@ float tRock = 0.0;            // bare rock share of the pixel
 float tWild = 0.0;            // 0 groomed piste, 1 natural snow
 float tIce = 0.0;
 vec3 tSlope = vec3(0.0);      // world gradient of the fine relief (m per m)
+float tBedLod;                // finest level read in the stretched noises
+vec2 tPhoto;                  // tone and open sky of the last wallPhoto
 
 vec4 terrainNoise(vec2 p) { return texture2D(terrainNoiseMap, p); }
 vec4 terrainSlope(vec2 p) { return (texture2D(terrainGradientMap, p) * 2.0 - 1.0) * 48.0; }
@@ -130,6 +166,24 @@ vec3 wallSlope(vec3 p, vec2 w, vec2 scale, vec2 amount) {
   vec2 sb = (b.xy * amount.x + b.zw * amount.y) * scale;
   return vec3(sb.x, -sa.y - sb.y, sa.x);
 }
+/* The same two for beds and streaks, stretched 8 to 12 times: their finest
+ * octaves would draw brushed hair, the photograph gives that detail. */
+float bedNoise(vec3 p, vec2 w, vec2 scale) {
+  return texture2DLod(terrainNoiseMap, wallX(p, scale), tBedLod).r * w.x + texture2DLod(terrainNoiseMap, wallZ(p, scale), tBedLod).r * w.y;
+}
+vec3 bedSlope(vec3 p, vec2 w, vec2 scale) {
+  vec2 a = (texture2DLod(terrainGradientMap, wallX(p, scale), tBedLod).xy * 2.0 - 1.0) * 48.0 * w.x * scale;
+  vec2 b = (texture2DLod(terrainGradientMap, wallZ(p, scale), tBedLod).xy * 2.0 - 1.0) * 48.0 * w.y * scale;
+  return vec3(b.x, -a.y - b.y, a.x);
+}
+/* Photographed rock, upright: slope of its relief, tone and open sky in tPhoto. */
+vec3 wallPhoto(vec3 p, vec2 w, float size) {
+  vec2 scale = vec2(size);
+  vec4 a = texture2D(terrainRockMap, wallX(p, scale)) * w.x, b = texture2D(terrainRockMap, wallZ(p, scale)) * w.y;
+  tPhoto = (a.zw + b.zw) * vec2(2.5, 1.0);
+  vec2 sa = (a.xy * 2.0 - w.x) * 2.0, sb = (b.xy * 2.0 - w.y) * 2.0;
+  return vec3(sb.x, sa.y + sb.y, sa.x);
+}
 
 void getAlbedo() {
   vec4 node = vVertexColor;
@@ -137,11 +191,11 @@ void getAlbedo() {
   float edge = node.g * 25.0 - 10.0;
   float bare = saturate(node.b * 2.0 - 1.0);
   float forest = saturate(1.0 - node.b * 2.0);
-  tIce = node.a;
 
   vec4 broad = terrainNoise(p.xz * 0.0113);
   vec4 mid = terrainNoise(p.xz * 0.071 + 0.31);
   tWild = smoothstep(-0.5, 5.5, edge + (mid.r - 0.5) * 5.0);
+  tIce = smoothstep(0.36, 0.84, node.a + (mid.a - 0.5) * 0.4); // ragged patches
 
   /* Snow: machine-groomed inside the nets, wind-packed outside. */
   dAlbedo = material_diffuse.rgb;
@@ -158,7 +212,7 @@ void getAlbedo() {
   /* Broad scraped and wind-blown patches; polished ice is darker and bluer. */
   float wear = broad.r * 0.6 + mid.a * 0.4;
   dAlbedo *= mix(vec3(0.955, 0.965, 0.985), vec3(1.01), smoothstep(0.25, 0.75, wear));
-  dAlbedo *= mix(vec3(1.0), vec3(0.86, 0.93, 0.99), tIce);
+  dAlbedo *= mix(vec3(1.0), vec3(0.75, 0.87, 0.95), tIce);
   if (tWild > 0.0) {
     vec2 drift = terrainSlope(p.xz * 0.0113).xy * 0.0113 * 0.55 + terrainSlope(p.xz * 0.071 + 0.31).xy * 0.071 * 0.10;
     tSlope = vec3(drift.x, 0.0, drift.y) * tWild;
@@ -180,30 +234,40 @@ void getAlbedo() {
   if (bare > 0.004) {
     vec2 w = dVertexNormalW.xz * dVertexNormalW.xz;
     w /= w.x + w.y + 1e-5;
-    /* Real beds buckle and faults shift them: no ruler-straight grid. */
+    /* Real beds buckle and faults shift them: no ruler-straight grid. The
+     * grain keeps the true position: where the fold cancels the position's own
+     * slope, it drew the grain out into long straw-like streaks. */
+    vec3 q = p;
     vec4 fold = texture2DLod(terrainNoiseMap, p.xz * 0.0052 + 0.6, 5.0);
     p += (fold.rag - 0.5) * vec3(24.0, 10.0, 24.0);
     const vec2 BEDS = vec2(0.0062, 0.052);
     const vec2 FACES = vec2(0.021, 0.0125);
-    float strata = wallNoise(p, w, BEDS).r;
+    tBedLod = max(3.0, log2(max(length(dFdx(q)), length(dFdy(q))) * 26.6 + 0.001));
+    float strata = bedNoise(p, w, BEDS);
     vec4 rough = wallNoise(p, w, FACES);
-    float grain = wallNoise(p, w, vec2(0.12, 0.17)).b;
-    float close = wallNoise(p, w, vec2(0.61, 0.83)).a;
+    float grain = wallNoise(q, w, vec2(0.12, 0.17)).b;
     /* Snow stays on the ledges and in the gullies. */
     float mask = bare + (strata - 0.5) * 0.62 + (rough.a - 0.5) * 0.45 + (grain - 0.5) * 0.16;
     tRock = smoothstep(0.43, 0.57, mask);
     if (tRock > 0.0) {
       /* Dolomia Principale: level grey beds, ochre stains, dark water streaks. */
       float stain = wallNoise(p, w, vec2(0.0045, 0.0032)).a;
-      float streak = wallNoise(p, w, vec2(0.034, 0.0028)).r;
-      vec3 stone = mix(vec3(0.40, 0.385, 0.365), vec3(0.52, 0.40, 0.27), smoothstep(0.52, 0.80, stain) * 0.75);
+      float streak = bedNoise(p, w, vec2(0.034, 0.0028));
+      vec3 stone = mix(vec3(0.25, 0.242, 0.23), vec3(0.37, 0.27, 0.17), smoothstep(0.52, 0.80, stain) * 0.75 * terrainOchre);
       stone *= 0.66 + 0.62 * strata;
       stone *= mix(1.0, 0.50, smoothstep(0.58, 0.82, streak));
       stone *= 1.0 - 0.55 * smoothstep(0.74, 0.97, rough.g);
-      stone *= (0.80 + 0.40 * grain) * (0.82 + 0.36 * close);
+      /* Cracks and flakes: the same photograph at two sizes, 12 and 53 m wide.
+       * A sharp border between the two projections avoids a double image. */
+      vec2 s = w * w * w;
+      s /= s.x + s.y;
+      vec3 relief = bedSlope(p, w, BEDS) * 1.05 + wallSlope(p, w, FACES, vec2(0.8, -1.3));
+      relief += wallPhoto(q, s, 0.085) * 0.9;
+      vec2 near = tPhoto;
+      relief += wallPhoto(q, s, 0.019) * 0.7;
+      vec2 far = tPhoto;
+      stone *= (0.80 + 0.40 * grain) * mix(1.0, near.x, 0.85) * mix(1.0, far.x, 0.65) * near.y * far.y;
       dAlbedo = mix(dAlbedo, stone, tRock);
-      vec3 relief = wallSlope(p, w, BEDS, vec2(1.05, 0.0)) + wallSlope(p, w, FACES, vec2(0.8, -1.3))
-        + wallSlope(p, w, vec2(0.19, 0.27), vec2(0.10, -0.06));
       tSlope = mix(tSlope, relief, tRock);
       tWild = max(tWild, tRock);
     }
@@ -249,10 +313,13 @@ void getNormal() {
 const albedoWGSL = /* wgsl */`
 uniform material_diffuse: vec3f;
 uniform terrainScale: f32;
+uniform terrainOchre: f32;
 var terrainNoiseMap: texture_2d<f32>;
 var terrainNoiseMapSampler: sampler;
 var terrainGradientMap: texture_2d<f32>;
 var terrainGradientMapSampler: sampler;
+var terrainRockMap: texture_2d<f32>;
+var terrainRockMapSampler: sampler;
 #ifdef STD_DIFFUSEDETAIL_TEXTURE
   #include "detailModesPS"
 #endif
@@ -261,6 +328,8 @@ var<private> tRock: f32 = 0.0;
 var<private> tWild: f32 = 0.0;
 var<private> tIce: f32 = 0.0;
 var<private> tSlope: vec3f = vec3f(0.0);
+var<private> tBedLod: f32;
+var<private> tPhoto: vec2f;
 var<private> tDx: vec3f;
 var<private> tDy: vec3f;
 
@@ -283,6 +352,24 @@ fn wallSlope(p: vec3f, w: vec2f, scale: vec2f, amount: vec2f) -> vec3f {
   let sb = (b.xy * amount.x + b.zw * amount.y) * scale;
   return vec3f(sb.x, -sa.y - sb.y, sa.x);
 }
+fn bedNoise(p: vec3f, w: vec2f, scale: vec2f) -> f32 {
+  return textureSampleLevel(terrainNoiseMap, terrainNoiseMapSampler, wallX(p, scale), tBedLod).r * w.x
+    + textureSampleLevel(terrainNoiseMap, terrainNoiseMapSampler, wallZ(p, scale) + vec2f(0.37, 0.0), tBedLod).r * w.y;
+}
+fn bedSlope(p: vec3f, w: vec2f, scale: vec2f) -> vec3f {
+  let a = (textureSampleLevel(terrainGradientMap, terrainGradientMapSampler, wallX(p, scale), tBedLod).xy * 2.0 - 1.0) * 48.0 * w.x * scale;
+  let b = (textureSampleLevel(terrainGradientMap, terrainGradientMapSampler, wallZ(p, scale) + vec2f(0.37, 0.0), tBedLod).xy * 2.0 - 1.0) * 48.0 * w.y * scale;
+  return vec3f(b.x, -a.y - b.y, a.x);
+}
+fn wallPhoto(p: vec3f, w: vec2f, size: f32) -> vec3f {
+  let scale = vec2f(size);
+  let a = textureSampleGrad(terrainRockMap, terrainRockMapSampler, wallX(p, scale), wallX(tDx, scale), wallX(tDy, scale)) * w.x;
+  let b = textureSampleGrad(terrainRockMap, terrainRockMapSampler, wallZ(p, scale) + vec2f(0.37, 0.0), wallZ(tDx, scale), wallZ(tDy, scale)) * w.y;
+  tPhoto = (a.zw + b.zw) * vec2f(2.5, 1.0);
+  let sa = (a.xy * 2.0 - w.x) * 2.0;
+  let sb = (b.xy * 2.0 - w.y) * 2.0;
+  return vec3f(sb.x, sa.y + sb.y, sa.x);
+}
 
 fn getAlbedo() {
   let node: vec4f = vVertexColor;
@@ -292,11 +379,11 @@ fn getAlbedo() {
   let edge = node.g * 25.0 - 10.0;
   let bare = saturate(node.b * 2.0 - 1.0);
   let forest = saturate(1.0 - node.b * 2.0);
-  tIce = node.a;
 
   let broad = groundNoise(p.xz, 0.0113, 0.0);
   let mid = groundNoise(p.xz, 0.071, 0.31);
   tWild = smoothstep(-0.5, 5.5, edge + (mid.r - 0.5) * 5.0);
+  tIce = smoothstep(0.36, 0.84, node.a + (mid.a - 0.5) * 0.4);
 
   dAlbedo = uniform.material_diffuse.rgb;
   #ifdef STD_DIFFUSE_TEXTURE
@@ -311,7 +398,7 @@ fn getAlbedo() {
   #endif
   let wear = broad.r * 0.6 + mid.a * 0.4;
   dAlbedo = dAlbedo * mix(vec3f(0.955, 0.965, 0.985), vec3f(1.01), smoothstep(0.25, 0.75, wear));
-  dAlbedo = dAlbedo * mix(vec3f(1.0), vec3f(0.86, 0.93, 0.99), tIce);
+  dAlbedo = dAlbedo * mix(vec3f(1.0), vec3f(0.75, 0.87, 0.95), tIce);
   if (tWild > 0.0) {
     let drift = groundSlope(p.xz, 0.0113, 0.0).xy * 0.0113 * 0.55 + groundSlope(p.xz, 0.071, 0.31).xy * 0.071 * 0.10;
     tSlope = vec3f(drift.x, 0.0, drift.y) * tWild;
@@ -331,27 +418,33 @@ fn getAlbedo() {
   if (bare > 0.004) {
     var w: vec2f = dVertexNormalW.xz * dVertexNormalW.xz;
     w = w / (w.x + w.y + 1e-5);
+    let q = p;
     let fold = textureSampleLevel(terrainNoiseMap, terrainNoiseMapSampler, p.xz * 0.0052 + 0.6, 5.0);
     p = p + (fold.rag - 0.5) * vec3f(24.0, 10.0, 24.0);
     let BEDS = vec2f(0.0062, 0.052);
     let FACES = vec2f(0.021, 0.0125);
-    let strata = wallNoise(p, w, BEDS).r;
+    tBedLod = max(3.0, log2(max(length(tDx), length(tDy)) * 26.6 + 0.001));
+    let strata = bedNoise(p, w, BEDS);
     let rough = wallNoise(p, w, FACES);
-    let grain = wallNoise(p, w, vec2f(0.12, 0.17)).b;
-    let close = wallNoise(p, w, vec2f(0.61, 0.83)).a;
+    let grain = wallNoise(q, w, vec2f(0.12, 0.17)).b;
     let mask = bare + (strata - 0.5) * 0.62 + (rough.a - 0.5) * 0.45 + (grain - 0.5) * 0.16;
     tRock = smoothstep(0.43, 0.57, mask);
     if (tRock > 0.0) {
       let stain = wallNoise(p, w, vec2f(0.0045, 0.0032)).a;
-      let streak = wallNoise(p, w, vec2f(0.034, 0.0028)).r;
-      var stone: vec3f = mix(vec3f(0.40, 0.385, 0.365), vec3f(0.52, 0.40, 0.27), smoothstep(0.52, 0.80, stain) * 0.75);
+      let streak = bedNoise(p, w, vec2f(0.034, 0.0028));
+      var stone: vec3f = mix(vec3f(0.25, 0.242, 0.23), vec3f(0.37, 0.27, 0.17), smoothstep(0.52, 0.80, stain) * 0.75 * uniform.terrainOchre);
       stone = stone * (0.66 + 0.62 * strata);
       stone = stone * mix(1.0, 0.50, smoothstep(0.58, 0.82, streak));
       stone = stone * (1.0 - 0.55 * smoothstep(0.74, 0.97, rough.g));
-      stone = stone * (0.80 + 0.40 * grain) * (0.82 + 0.36 * close);
+      var s: vec2f = w * w * w;
+      s = s / (s.x + s.y);
+      var relief = bedSlope(p, w, BEDS) * 1.05 + wallSlope(p, w, FACES, vec2f(0.8, -1.3));
+      relief = relief + wallPhoto(q, s, 0.085) * 0.9;
+      let near = tPhoto;
+      relief = relief + wallPhoto(q, s, 0.019) * 0.7;
+      let far = tPhoto;
+      stone = stone * (0.80 + 0.40 * grain) * mix(1.0, near.x, 0.85) * mix(1.0, far.x, 0.65) * near.y * far.y;
       dAlbedo = mix(dAlbedo, stone, tRock);
-      let relief = wallSlope(p, w, BEDS, vec2f(1.05, 0.0)) + wallSlope(p, w, FACES, vec2f(0.8, -1.3))
-        + wallSlope(p, w, vec2f(0.19, 0.27), vec2f(0.10, -0.06));
       tSlope = mix(tSlope, relief, tRock);
       tWild = max(tWild, tRock);
     }
@@ -416,7 +509,7 @@ export const TERRAIN_CHUNKS = {
 };
 
 /** Shades `material` as measured terrain, on WebGL2 (GLSL) and WebGPU (WGSL). */
-export function applyTerrainShading(material: pc.StandardMaterial, { noise, gradient }: TerrainTextures, scale = 1) {
+export function applyTerrainShading(material: pc.StandardMaterial, { noise, gradient, rock, ochre }: TerrainTextures, scale = 1) {
   const languages = [
     [pc.SHADERLANGUAGE_GLSL, albedoGLSL, normalGLSL, glossGLSL],
     [pc.SHADERLANGUAGE_WGSL, albedoWGSL, normalWGSL, glossWGSL],
@@ -432,6 +525,8 @@ export function applyTerrainShading(material: pc.StandardMaterial, { noise, grad
   material.diffuseVertexColor = true;
   material.setParameter("terrainNoiseMap", noise);
   material.setParameter("terrainGradientMap", gradient);
+  material.setParameter("terrainRockMap", rock);
   material.setParameter("terrainScale", scale);
+  material.setParameter("terrainOchre", ochre);
   material.update();
 }
