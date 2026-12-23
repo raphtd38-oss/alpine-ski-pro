@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { initialState, FIXED_DT } from "../src/game/physics";
-import { COURSES } from "../src/game/course";
+import { initialState, stepPhysics, FIXED_DT } from "../src/game/physics";
+import { COURSES, EQUIPMENT, courseCenterX } from "../src/game/course";
+import { beginMajorCrash, RETIREMENT_SECONDS } from "../src/game/crash";
 import { PoleSimulation, straddledPole } from "../src/game/poles";
 import { Race } from "../src/game/race";
 import { turnSide } from "../src/game/gate-geometry";
@@ -135,5 +136,30 @@ describe("physical slide of a fallen body", () => {
       expect(v.vx).toBeGreaterThanOrEqual(0);
     }
     expect(v.vx).toBe(0);
+  });
+});
+
+describe("end of a run after a fall", () => {
+  it("gives the retirement 4 s after the fall while the body slides on", () => {
+    const course = COURSES.SL, race = new Race(course, "SL");
+    race.phase = "racing"; race.startGateOpened = true; race.launchTime = 2;
+    // The steepest straight of the slalom, where a body keeps sliding.
+    const z = 200;
+    const s = { ...initialState(), z, x: courseCenterX(z, course), vx: 0, vz: 12 };
+    beginMajorCrash(s, "edge", 1, .7);
+    let shown = NaN, time = NaN;
+    for (let i = 1; i <= 120 * 8; i++) {
+      const before = { ...s };
+      stepPhysics(s, { steer: 0, tuck: false, brake: false, jump: false }, EQUIPMENT.SL, course, FIXED_DT, 1, .6, 0);
+      race.update(before, s, FIXED_DT, false);
+      if (race.result && Number.isNaN(shown)) { shown = i * FIXED_DT; time = race.result.time; }
+    }
+    expect(shown).toBeCloseTo(RETIREMENT_SECONDS, 1);
+    expect(race.result).toMatchObject({ valid: false, retirement: "edge" });
+    // Four seconds later the body still slides, and the result has not moved.
+    expect(race.phase).toBe("racing");
+    expect(Math.hypot(s.vx, s.vz)).toBeGreaterThan(.6);
+    expect(race.result!.time).toBe(time);
+    expect(race.frames.at(-1)!.t).toBeGreaterThan(shown + 3);
   });
 });

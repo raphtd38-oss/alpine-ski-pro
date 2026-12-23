@@ -1,3 +1,8 @@
+## Abandon affiché 4 s après la chute — 23 décembre 2026
+
+- Après une chute, le résultat s'affiche au bout de 4 s. Avant, il fallait attendre l'arrêt du corps, parfois plus de 25 s.
+- Changer d'onglet sur l'écran de résultat ne le remplace plus par le menu pause. [Documentation](JALON5_COLLISIONS.md).
+
 ## Chutes dans toutes les disciplines — 23 décembre 2026
 
 - Skieur tombé : plus aucun membre dans le corps, les skis ou la neige en slalom, en géant et en descente.

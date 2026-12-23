@@ -322,7 +322,7 @@ async function boot(discipline: Discipline = "SG") {
       if (paused) {
         ui.close();
         ui.resume();
-      } else if (race.phase !== "finished" || replaying) ui.pause();
+      } else if (!race.result || replaying) ui.pause();
     }
     if (key === "Enter" && !playing && ui.modal.hidden) start();
   };
@@ -335,12 +335,12 @@ async function boot(discipline: Discipline = "SG") {
   );
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      if (playing) ui.pause();
+      if (playing && (!race.result || replaying)) ui.pause();
       void audio.ctx?.suspend();
     } else if (audio.ctx) void audio.ctx.resume();
   });
   window.addEventListener("blur", () => {
-    if (playing && race.phase !== "finished") ui.pause();
+    if (playing && !race.result) ui.pause();
   });
   function fixed(dt: number, control: Controls) {
     if (race.phase === "countdown") {
@@ -585,9 +585,11 @@ async function boot(discipline: Discipline = "SG") {
         }
       }
     }
-    if (race.phase === "finished" && !resultShown && !replaying) {
+    // After a fall the result shows while the body still slides behind it; the
+    // replay keeps the frames recorded until it opens.
+    if (race.result && !resultShown && !replaying) {
       resultShown = true;
-      lastFrames = [...race.frames];
+      lastFrames = race.frames;
       lastResult = race.result;
       const standing=finishStanding(race.result!,progress.data.records[settings.course]??[],race.training||Boolean(anatomy)||runAssist!=="simulation");
       finishRank=standing.rank;

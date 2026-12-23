@@ -108,3 +108,32 @@ for(const discipline of ["SG","SL","GS","DH"] as const)
     }
     expect(errors).toEqual([]);
   });
+
+// On the steep slalom slope a body can slide for more than 25 s. The player
+// does not wait for it: the result opens 4 s after the fall, over the slide.
+test("the result opens four seconds after a fall, over the slide",async({page})=>{
+  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("/?quality=low&renderer=webgl2&discipline=SL");
+  await expect(page.locator("#loading")).toHaveCount(0,{timeout:120000});
+  await page.locator("#play").click();
+  await page.evaluate(()=>{const a=(window as any).__ski;a.start();a.freezeSimulation(true);a.prepareCrashScenario("edge");});
+  const read=()=>page.evaluate(()=>(window as any).__ski.getState());
+  const step=(n:number)=>page.evaluate(n=>(window as any).__ski.step(n,{steer:0,tuck:false,brake:false,jump:false}),n);
+  await step(3*120);await waitForGameFrame(page);
+  expect((await read()).crashCause).toBe("edge");
+  await expect(page.locator("#again")).toHaveCount(0);
+  await step(120+12);await waitForGameFrame(page);
+  await expect(page.locator("#again")).toBeVisible();
+  await expect(page.getByText("ABANDON · CHUTE (DNF)")).toBeVisible();
+  const before=await read();
+  expect(before.phase).toBe("racing");expect(Math.hypot(before.vx,before.vz)).toBeGreaterThan(.6);
+  // In the running game, the body slides on and the pause menu does not cover
+  // the result.
+  await page.evaluate(()=>(window as any).__ski.freezeSimulation(false));
+  await page.keyboard.press("Escape");
+  await expect.poll(async()=>(await read()).z).toBeGreaterThan(before.z);
+  await expect(page.locator("#again")).toBeVisible();
+  await page.locator("#replay").click();
+  await expect(page.locator("#replay-controls")).toBeVisible();
+  expect(errors).toEqual([]);
+});

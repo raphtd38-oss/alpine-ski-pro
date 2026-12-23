@@ -134,10 +134,12 @@ l'instant où la course s'arrête (abandon : vitesse inférieure à 0,6 m/s apr�
 | 1 243 m, 10° | 18,0 m/s | 3,7 s, 20 m | 16,3 s, 136 m |
 | 1 551 m, 16° | 23,1 m/s | 3,8 s, 28 m | 11,2 s, 142 m |
 
-**Effet sur le jeu.** L'écran d'abandon arrive maintenant 10 à 22 s après la chute au lieu de
-4 à 6 s. Le joueur peut toujours recommencer à tout moment (touche R). Si l'attente est jugée
-trop longue pour le jeu, il faudra raccourcir l'écran d'abandon (par exemple dès que la vitesse
-passe sous un seuil ou après quelques secondes) sans toucher à la physique de la glissade.
+**Effet sur le jeu.** Avec ce modèle, l'écran d'abandon arrivait 10 à 22 s après la chute au lieu
+de 4 à 6 s, et après plus de 25 s sur le mur du slalom. Depuis le 23 décembre 2026, il s'affiche
+4 s après la chute (`RETIREMENT_SECONDS`, `crash.ts`), ou dès l'arrêt du corps s'il vient avant.
+Cette durée est un choix de jeu. La physique ne change pas : le corps continue de glisser derrière
+le résultat. Le replay s'arrête à l'instant où le joueur le lance. La touche R permet toujours de
+recommencer à tout moment.
 
 ## 4. Le corps au sol (`src/render/athlete.ts`)
 

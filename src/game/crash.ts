@@ -44,6 +44,13 @@ export function beginMajorCrash(s: SkierState, cause: CrashCause, side: number, 
   s.skid = 1;
   s.yawRate = s.gateCrashSide * (1.2 + 2 * s.gateCrashSeverity);
 }
+/** The retirement is known this long (s) after a fall, even if the body still
+ * slides: on a steep slope it can take more than 25 s to stop. */
+export const RETIREMENT_SECONDS = 4;
+/** Whether the run of a fallen skier is over for the results. */
+export function retirementKnown(s: SkierState): boolean {
+  return !!s.crashCause && (s.gateCrashElapsed >= RETIREMENT_SECONDS || crashSettled(s));
+}
 export function crashSettled(s: SkierState): boolean {
   return !!s.crashCause && s.gateCrashElapsed >= CRASH_SETTLE_SECONDS &&
     s.height <= .001 && Math.hypot(s.vx,s.vz) < .6;
