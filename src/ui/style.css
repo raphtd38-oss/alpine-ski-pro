@@ -413,11 +413,14 @@ em.behind { color: var(--bad); }
   .race-brand .bug-logo, .race-brand small { display: none; }
 }
 @media (max-width: 860px) {
+  .vignette { background: linear-gradient(100deg, rgba(5, 13, 21, .94), rgba(5, 13, 21, .72) min(420px, 85%), rgba(5, 13, 21, .25)); }
   #header { height: 64px; }
   #header nav button { height: 64px; padding: 0 10px; font-size: 13px; }
   .brand small { display: none; }
-  .hero { top: 84px; bottom: auto; width: auto; right: 28px; }
-  .course-preview { display: none; }
+  /* The fixed page can't scroll. Keep the event menu between the two bars. */
+  #menu { top: 64px; overflow-y: auto; pointer-events: auto; }
+  .hero { position: static; width: auto; padding: 20px 28px; }
+  .course-preview, #menu footer { display: none; }
   .course-stats { grid-template-columns: repeat(2, auto); gap: 12px 0; }
   .settings-grid, .gear-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .result-grid, .milestones, .toggles { grid-template-columns: 1fr; }
@@ -425,10 +428,11 @@ em.behind { color: var(--bad); }
   .race-brand { display: none; }
 }
 @media (max-width: 760px) {
+  #header .icon-button { margin-left: auto; }
   #header nav { position: fixed; left: 0; right: 0; bottom: 0; height: 54px; margin: 0; justify-content: space-around; gap: 0; background: var(--ink); border-top: 1px solid var(--line); z-index: 3; }
   #header nav button { height: 54px; }
   #header nav button.active::after { bottom: auto; top: -1px; }
-  #menu footer { display: none; }
+  #menu { bottom: 54px; }
   .hero h1 { font-size: 48px; }
   .hero-actions { flex-wrap: wrap; }
   .race-bottom { grid-template-columns: auto 1fr; }
@@ -439,6 +443,18 @@ em.behind { color: var(--bad); }
   #toast { max-width: calc(100vw - 32px); top: auto; bottom: 206px; }
   .panel { padding: 20px; }
 }
+@media (max-width: 480px) {
+  #header { left: 18px; right: 18px; }
+  #header nav button { padding: 0 6px; }
+  .hero { padding: 16px 18px; }
+  .hero h1 { font-size: clamp(32px, 10vw, 46px); }
+  .hero h2 { font-size: 20px; }
+  .course-stats { margin: 16px 0; gap: 8px 0; }
+  .course-stats > div { margin-right: 16px; padding-right: 16px; }
+  .course-stats > div:nth-child(even) { border: 0; }
+  .hero-actions { gap: 8px; }
+  .hero-actions .primary, .hero-actions .secondary { width: 100%; min-height: 48px; }
+}
 @media (max-height: 650px) and (min-width: 861px) {
   #header { height: 70px; }
   #header nav button { height: 70px; }
@@ -448,6 +464,24 @@ em.behind { color: var(--bad); }
   .course-preview { bottom: 84px; }
   #menu footer { height: 48px; }
   .course-rail { top: 96px; bottom: 170px; }
+}
+@media (max-height: 540px) and (min-width: 481px) {
+  #header, #header nav button { height: 54px; }
+  #menu { top: 54px; overflow-y: auto; pointer-events: auto; }
+  #menu footer, .hero .hint { display: none; }
+  .hero { position: static; padding: 14px 22px; }
+  .hero h1 { font-size: 40px; margin: 8px 0 0; }
+  .hero h2 { margin-top: 8px; }
+  .course-stats { grid-template-columns: repeat(4, auto); margin: 14px 0; }
+  .course-stats > div { margin-right: 14px; padding-right: 14px; }
+  .course-stats strong { font-size: 24px; }
+  .hero-actions .primary, .hero-actions .secondary { min-height: 46px; }
+  .course-preview { top: 14px; bottom: auto; }
+}
+@media (min-width: 481px) and (max-width: 760px) and (max-height: 400px),
+       (min-width: 761px) and (max-height: 340px) {
+  .hero h1, .course-link { display: none; }
+  .hero h2 { font-size: 24px; }
 }
 /* Phones held in landscape: compact broadcast graphics, clear of the racer. */
 @media (orientation: landscape) and (max-height: 540px) {

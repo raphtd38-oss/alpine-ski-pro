@@ -1,5 +1,28 @@
 import { test, expect } from "@playwright/test";
 
+test.describe("touch event menu", () => {
+  test.use({ hasTouch: true, viewport: { width: 512, height: 320 } });
+
+  test("both start buttons stay clear of navigation when rotating a phone", async ({ page }) => {
+    await page.goto("/?discipline=SG&quality=low&renderer=webgl2");
+    await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120_000 });
+    await page.evaluate(async () => {
+      (window as any).__ski.getApp().autoRender = false;
+      await document.fonts.ready;
+    });
+    for (const [width, height] of [[512, 320], [320, 568], [844, 390], [568, 320]]) {
+      await page.setViewportSize({ width, height });
+      for (const id of ["#play", "#train"]) {
+        const button = page.locator(id);
+        await expect(button).toBeInViewport({ ratio: 1 });
+        await button.tap({ trial: true, timeout: 5000 });
+      }
+    }
+    await page.locator("#train").tap();
+    await expect(page.locator("#split")).toContainText("Entraînement");
+  });
+});
+
 test("keyboard controls stay in the dialog and return to the event menu", async ({ page }) => {
   await page.setViewportSize({ width: 920, height: 640 });
   await page.addInitScript(() => {
