@@ -61,7 +61,7 @@ describe("landings on the measured courses", () => {
         run.step();
         const s = run.state;
         if (s.height > .01) { air++; continue; }
-        if (air * FIXED_DT > .2) {
+        if (air * FIXED_DT > .08) {
           const travel = Math.atan2(s.vx, s.vz), off = Math.abs(Math.atan2(Math.sin(s.heading - travel), Math.cos(s.heading - travel)));
           worst = Math.max(worst, off * 180 / Math.PI); flights++; longest = Math.max(longest, air * FIXED_DT);
         }
@@ -69,7 +69,9 @@ describe("landings on the measured courses", () => {
       }
     }
     console.log(`${d}: ${flights} flights, ${longest.toFixed(2)} s at most, skis within ${worst.toFixed(1)} deg of the travel on landing`);
-    expect(flights).toBeGreaterThan(0);
+    // Most flights of the giant slalom and the Super-G came from the legs,
+    // which threw the skier off the snow in mid-turn (docs/APPUI_CONTINU.md).
+    if (d === "DH") expect(flights).toBeGreaterThan(0);
     // Before: up to 93 deg across in the downhill, hence the falls.
     expect(worst).toBeLessThan(8);
   }, 120000);

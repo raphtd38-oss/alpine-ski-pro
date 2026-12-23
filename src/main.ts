@@ -54,7 +54,7 @@ async function boot(discipline: Discipline = "SG") {
   }
   else if(terrainMode==="veneto" || (import.meta.env.PROD && terrainMode!=="profile")) {
     await configureVenetoCourse(terrainBase);
-    useVenetoProgressNamespace("v5");
+    useVenetoProgressNamespace("v6");
   }
   useFinishTimingNamespace();
   let inspecting = false;

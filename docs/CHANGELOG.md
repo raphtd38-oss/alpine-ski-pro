@@ -1,3 +1,12 @@
+## Appui continu et touche dosable — 23 décembre 2026
+
+- Géant, super-G, descente : le skieur ne décolle plus en plein virage. Une touche tenue tourne sans coupure.
+- Super-G et descente au clavier : un appui bref corrige, un appui tenu tourne à fond. La touche monte en 0,6 s au lieu de 0,1.
+- Fin de virage : les skis ne sont plus entraînés vers l'ancien virage une fois la touche relâchée.
+- Géant : 13 portes déplacées, super-G : 26. Leurs records repartent de zéro, la progression est gardée.
+- Clavier sans freiner : 248 joueurs simulés sur 256 passent toutes les portes, contre 233.
+- Nouveau test `appui-continu.test.ts`. [Documentation](APPUI_CONTINU.md).
+
 ## Réceptions en descente — 23 décembre 2026
 
 - Une réception dure tasse la neige : elle ne renvoie plus le skieur en l'air.

@@ -109,6 +109,11 @@ const COMPRESSION=[.6,3] as const, COMPRESSION_LAG=.04;
 const STRANDED_ANGLE=[.10,.12] as const, POLE_YAW_MOMENT=80, POLE_YAW_DAMPING=12;
 /** Steer from which that reaction is complete. */
 const LEFTOVER_STEER=.3;
+/** Turning inertia of the pelvis and upper body (kg·m²), and the hip rotators
+ * that bring it back over the skis (N·m/rad, N·m·s/rad). */
+const PELVIS_INERTIA=5.5, HIP_STIFFNESS=200, HIP_DAMPING=29;
+/** Steer below which the athlete ends his turn. */
+const RELEASED_STEER=.3;
 /** Speed (m/s) above which a pivot cannot turn tighter than the carve: the
  * edge's arc R_sc·cos(edge) then needs more grip than the snow platform
  * g·tan(edge + friction) gives, so the turn is grip-bound, not sidecut-bound,
@@ -178,11 +183,11 @@ function init(s:SkierState,c:Track):Mechanics {
 // HM08 hip centres relative to its root, and the ankle relative to the boot sole.
 // The same offsets and Euler order are used for the rendered closed leg chain.
 function legOffsets(m:Mechanics, ski:Runner, side:number, heading:number,
-  b=.71*m.bank.angle, shift=.50*Math.sin(m.bank.angle)) {
+  b=.71*m.bank.angle, shift=.50*Math.sin(m.bank.angle), roll=ski.roll.angle) {
   const rel=ski.yaw-heading;
   const compact=clamp((m.trunk.angle-.39)/.70,0,1);
-  const ax=ANKLE_ABOVE_BASE*Math.sin(ski.roll.angle);
-  const ay=ANKLE_ABOVE_BASE*Math.cos(ski.roll.angle);
+  const ax=ANKLE_ABOVE_BASE*Math.sin(roll);
+  const ay=ANKLE_ABOVE_BASE*Math.cos(roll);
   const az=-.048*Math.cos(ski.pitch)-ay*Math.sin(ski.pitch);
   const dx=shift+side*.1143*Math.cos(b)+.0095*Math.sin(b)
     -(side*STANCE_HALF+ax*Math.cos(rel)+az*Math.sin(rel));
@@ -207,6 +212,9 @@ function constrainLegs(m:Mechanics,heading:number,h:number,bank?:number,shift?:n
   }
 }
 
+/** Share of his weight the athlete takes off the push to end an extension. */
+const EXTENSION_BRAKE=.3;
+
 function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:number, dt:number,braking:number,closing:number,kneeFloor=0,retraction=0) {
   // Coupled knee coordinate. Virtual work: F_axial * dL = -tau_knee * dtheta.
   const {dx:lateral,dz:foreAft,dyOffset}=legOffsets(m,ski,side,heading);
@@ -230,7 +238,19 @@ function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:num
   // This feed-forward term raises extensor activation before a hard landing.
   const travel=Math.max(.08,length-minimumLegLength);
   const absorption=closing>1.6 ? .5*ATHLETE_MASS*share*closing**2/travel*lever : 0;
-  const requested=clamp(closing>1.6?Math.max(command,absorption):command,-64,JOINT.knee.maxTorque);
+  // An extension ends at the leg's aim, not at its stop. A body still rising
+  // there pulled the skis off the snow in mid-turn: no edge and no turn for
+  // 0.1 to 0.3 s. The athlete pushes less as soon as the height left, which
+  // shrinks as he leans, takes a good part of his weight to stop in.
+  const full=THIGH**2+SHANK**2+2*THIGH*SHANK*Math.cos(desired);
+  const top=(o:ReturnType<typeof legOffsets>)=>Math.sqrt(Math.max(0,full-o.dx*o.dx-o.dz*o.dz))-o.dyOffset;
+  const limit=top({dx:lateral,dz:foreAft,dyOffset}), lean=m.bank.angle+dt*m.bank.speed;
+  const limitRate=(top(legOffsets(m,ski,side,heading,.71*lean,.50*Math.sin(lean),ski.roll.angle+dt*ski.roll.speed))-limit)/dt;
+  const rising=m.extension>0 ? 0 : Math.max(0,m.vy-ski.vy-limitRate);
+  const stopping=rising*rising/(2*Math.max(.01,limit-m.pelvisY+ski.y));
+  const easing=clamp(2*stopping/(EXTENSION_BRAKE*GRAVITY)-1,0,1);
+  const push=command-easing*Math.max(0,command-(1-EXTENSION_BRAKE)*ATHLETE_MASS*GRAVITY*share*lever);
+  const requested=clamp(closing>1.6?Math.max(push,absorption):push,-64,JOINT.knee.maxTorque);
   const tonic=Math.min(14,ski.load*.018);
   const activation=1-Math.exp(-dt/.038);
   ski.quadricepsMoment+=(Math.max(0,requested)+tonic-ski.quadricepsMoment)*activation;
@@ -410,14 +430,19 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // travel; the pelvis takes the reaction, so total angular momentum holds.
     const skiRate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5;
     const flightAlign=-(160*angleDiff(s.heading,travel)+25*skiRate);
-    const yawDemand=clamp(!grounded?flightAlign:200*(1-leftover)*(goal-skew)-29*rate+steeringMoment,-95,95);
+    // The pelvis lags behind the skis in the turn and catches up at its end.
+    // Loosely damped, it swung past them: once the command was let go it
+    // dragged the light skis 10 to 20° further into the old turn. The athlete
+    // who lets go of the turn stops that swing (critical damping).
+    const settling=HIP_DAMPING+(2*Math.sqrt(HIP_STIFFNESS*PELVIS_INERTIA)-HIP_DAMPING)*(1-Math.min(1,Math.abs(steer)/RELEASED_STEER));
+    const yawDemand=clamp(!grounded?flightAlign:HIP_STIFFNESS*(1-leftover)*(goal-skew)-settling*rate+steeringMoment,-95,95);
     m.axial.torque+=(yawDemand-m.axial.torque)*(1-Math.exp(-h/.035));
-    m.axial.speed-=h*m.axial.torque/5.5;
+    m.axial.speed-=h*m.axial.torque/PELVIS_INERTIA;
     // Skis left across the travel, flat, with the hips already at their stop:
     // the hip muscles only turn the pelvis and the skis against each other, so
     // nothing lines them up again. The athlete leans on the poles for that.
     const stranded=leftover*clamp((Math.abs(slipAngle)-STRANDED_ANGLE[0])/STRANDED_ANGLE[1],0,1);
-    m.axial.speed-=h*stranded*(Math.sign(slipAngle)*POLE_YAW_MOMENT+POLE_YAW_DAMPING*m.axial.speed)/5.5;
+    m.axial.speed-=h*stranded*(Math.sign(slipAngle)*POLE_YAW_MOMENT+POLE_YAW_DAMPING*m.axial.speed)/PELVIS_INERTIA;
 
     for(const [i,ski] of m.skis.entries()) {
       const side=stanceSign(i);
@@ -578,10 +603,14 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         const limit=freeSide+(capacity-freeSide)*Math.max(platform,caught);
         const slipScale=CARVING_SLIP+.35*depth;
         const shear=-normal*limit*Math.tanh(vSide/slipScale);
-        // Linearised shear damping on the yaw and bending coordinates. The
-        // bending velocity moves the edge sideways (sin roll); integrated
+        // Implicit damping of the shear on the yaw and bending coordinates.
+        // The bending velocity moves the edge sideways (sin roll); integrated
         // explicitly at 360 Hz this coupling oscillated at the solver step.
-        const sech=1/Math.cosh(vSide/slipScale), shearRate=normal*limit*sech*sech/slipScale;
+        // The slope taken is force over slip: the tangent fades on a sliding
+        // edge, and the tip of the ski then flipped at each step between full
+        // grip and none (4 % of the turning time of a giant slalom, the side
+        // force swinging by 0.6 g).
+        const shearRate=Math.abs(vSide)>1e-4 ? -shear/vSide : normal*limit/slipScale;
         yawDamping+=shearRate*along*along;
         bendDamping+=shearRate*u**4*sr*sr;
         // Both legs meter a braking demand; the lightly loaded runner can
@@ -647,7 +676,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     }
     // Virtual work of the stance constraint: the linkage transmits the eccentric
     // contact moment to the pelvis, which reacts through both hip rotators.
-    m.axial.speed+=h*stanceYawMoment/5.5;
+    m.axial.speed+=h*stanceYawMoment/PELVIS_INERTIA;
     const footI=SKI_SYSTEM_MASS*e.length**2/12+1.25;
     // The boots cannot spin through one another when the inner ski unloads.
     // Two equal/opposite angular impulses enforce passive bilateral hip travel.
@@ -659,8 +688,8 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const relRate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5-m.axial.speed;
     const stop=36*RAD;
     const permitted=clamp(relRate,(-stop-skew)/h,(stop-skew)/h);
-    const angularImpulse=(permitted-relRate)/(1/(2*footI)+1/5.5);
-    m.axial.speed-=angularImpulse/5.5;
+    const angularImpulse=(permitted-relRate)/(1/(2*footI)+1/PELVIS_INERTIA);
+    m.axial.speed-=angularImpulse/PELVIS_INERTIA;
     m.axial.angle+=h*m.axial.speed;
     for(const ski of m.skis){
       ski.yawRate+=angularImpulse/(2*footI);

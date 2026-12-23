@@ -9,7 +9,9 @@
 // that stretch again, and the move stays when they miss less. The FIS rules of
 // the setter hold at each move, and the course may not turn less than 95 % of
 // what it did at the start (VIRAGES=1: no less at all): a straight course is no
-// answer. HASARD=<n> tries other moves.
+// answer. HASARD=<n> tries other moves. PORTES=17-21 moves only these gates,
+// often all of them at once, and judges only the stretch around them; with
+// JOUEURS=<n>, n times more players.
 import { it } from "vitest";
 import { readFileSync, writeFileSync } from "fs";
 import { configureMeasuredCourse, courseEdgeDistance, measuredTerrain } from "../src/game/course";
@@ -59,7 +61,10 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
   const from = process.env.DEPART;
   const set = from === "traceur" ? setCourse(terrain, c.corridor, { ...spec, freeRun: UNBRAKED[race] })
     : raceSet(race, from ? JSON.parse(readFileSync(from, "utf8")) : undefined);
+  /** Gates that may move, and the stretch that judges them. */
+  const [low, high] = process.env.PORTES?.split("-").map(Number) ?? [1, set.length - 1], crowd = +(process.env.JOUEURS ?? 1);
   const file = process.env.SORTIE ?? new URL(`../src/game/race-sets/${race.toLowerCase()}.json`, import.meta.url), last = set.length - 1;
+  const first = process.env.PORTES ? Math.max(0, low - 4) : 0, until = process.env.PORTES ? Math.min(last, high + 7) : last;
   c.gates = set;
   /** The FIS rules (the pole gap on the map too, not only along the snow), and
    * the racer's line 2.5 m inside the nets. */
@@ -94,38 +99,43 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
     const saved = from ? e.at.get(from) : undefined;
     if (from && !saved) return e as Entry; // ended before
     const run = saved?.copy() ?? new SimulatedRun(race, e.player), at = new Map([...e.at].filter(([k]) => k <= from));
-    for (let gate = run.race.nextGate; run.running;) {
+    for (let gate = run.race.nextGate; run.running && run.race.nextGate <= until;) {
       run.step();
       if (run.race.nextGate > gate && run.running) at.set(gate = run.race.nextGate, run.copy());
     }
     return { player: e.player, weight: e.weight, end: run, at };
   };
   const invite = (seed: number) => PANEL.flatMap(([player, n, weight]) =>
-    Array.from({ length: n }, (_, i) => ski({ player: { ...player, seed: seed + i }, weight, at: new Map() }, 0)));
-  const total = (list: Entry[]) => list.reduce((sum, e) => sum + lost(e, e.end, 0, last), 0);
+    Array.from({ length: n * (player.error ? crowd : 1) }, (_, i) => ski({ player: { ...player, seed: seed + i }, weight: player.error ? weight / crowd : weight, at: new Map() }, 0)));
+  const total = (list: Entry[]) => list.reduce((sum, e) => sum + lost(e, e.end, first, until), 0);
   const report = (what: string, list: Entry[]) => console.log(`${race} ${what}: lost ${total(list).toFixed(1)}, turn ${(turning(c.gates) * 57.3).toFixed(1)} deg, clean ${
     PANEL.map(([p]) => { const runs = list.filter(e => e.player.device === p.device && e.player.reaction === p.reaction && e.player.noBrake === p.noBrake && e.player.limitMS === p.limitMS);
-      return `${runs.filter(e => e.end.race.gateStatus.every(g => g === "passed")).length}/${runs.length}`; }).join(" ")}`);
+      return `${runs.filter(e => e.end.race.gateStatus.every((g, i) => g === "passed" || i < first || i > until)).length}/${runs.length}`; }).join(" ")}`);
 
   let seed = 100, players = invite(seed), best = total(players), kept = 0;
   const least = turning(c.gates) * +(process.env.VIRAGES ?? .95), end = Date.now() + +(process.env.MINUTES ?? 45) * 60000;
   report(`start${allowed(c.gates) ? "" : ", against the rules"}`, players);
   while (Date.now() < end) {
     // A gate at or just before one that costs, the costly ones more often.
-    const cost = set.map((_, i) => players.reduce((sum, e) => sum + lost(e, e.end, i, i), 0));
+    const cost = set.map((_, i) => i < first || i > until ? 0 : players.reduce((sum, e) => sum + lost(e, e.end, i, i), 0));
     let pick = uniform() * cost.reduce((a, b) => a + b, 0), worst = 0;
     while (worst < last && (pick -= cost[worst]) > 0) worst++;
-    const j = Math.max(1, Math.min(last, worst + 1 - Math.floor(uniform() * 4)));
+    const j = Math.max(low, Math.min(high, worst + 1 - Math.floor(uniform() * 4)));
     const shift = SHIFTS[race][Math.floor(uniform() * 3)] * (uniform() < .5 ? -1 : 1), kind = uniform();
-    const along = kind > .85, pair = kind < .25, was = c.gates;
+    const along = kind > .85, pair = kind < .25, was = c.gates, whole = !!process.env.PORTES && uniform() < .6;
     c.gates = was.map((g, i) => {
-      if (i !== j && !(pair && i === j + 1)) return { ...g };
+      if (whole) {
+        if (i < low || i > high) return { ...g };
+        const side = (uniform() + uniform() - 1) * SHIFTS[race][1] * 1.5, down = (uniform() + uniform() - 1) * SHIFTS[race][1];
+        return { ...g, x: g.x + side * Math.cos(g.heading ?? 0) + down * Math.sin(g.heading ?? 0), z: g.z - side * Math.sin(g.heading ?? 0) + down * Math.cos(g.heading ?? 0) };
+      }
+      if (i !== j && !(pair && i === j + 1 && i <= high)) return { ...g };
       const sin = Math.sin(g.heading ?? 0), cos = Math.cos(g.heading ?? 0);
       return along ? { ...g, x: g.x + shift * sin, z: g.z + shift * cos } : { ...g, x: g.x + shift * cos, z: g.z - shift * sin };
     });
     if (!allowed(c.gates) || turning(c.gates) < least) { c.gates = was; continue; }
     // The stretch around it first, the players in trouble there first.
-    const a = Math.max(0, j - 4), b = Math.min(last, j + 7), before = players.reduce((sum, e) => sum + lost(e, e.end, a, b), 0);
+    const a = whole ? first : Math.max(0, j - 4), b = whole ? until : Math.min(until, j + 7), before = players.reduce((sum, e) => sum + lost(e, e.end, a, b), 0);
     let after = 0;
     for (const e of [...players].sort((p, q) => lost(q, q.end, a, b) - lost(p, p.end, a, b))) {
       const run = a ? e.at.get(a)?.copy() : new SimulatedRun(race, e.player);
