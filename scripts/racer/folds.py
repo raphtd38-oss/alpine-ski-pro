@@ -43,9 +43,9 @@ def simulate(X,W,F,p,levels=3,extra=1.015,slack=.0,tether=.012,kb=.12,outer=1.3,
         o_=rng.permutation(len(E)); E=E[o_]; L0=L0[o_]
         if x is None: x=b+n*rng.normal(0,.05,len(b))[:,None]
         else: hprev,tprev=h,tg; u,_=mids(Fprev,len(hprev)); h2=np.r_[hprev,(hprev[u[:,0]]+hprev[u[:,1]])/2]; tg2=np.vstack([tprev,(tprev[u[:,0]]+tprev[u[:,1]])/2]); x=b+n*(h2+rng.normal(0,.008,len(b)))[:,None]+tg2
-        fix=np.ones(len(b)); x=relax(x.copy(),b,n,E.astype(np.int64),L0,Eb.astype(np.int64),LB,iters[lv-1],.18,.95,kb,tether*(1. if lv<3 else .6),-.02,outer,fix)
+        fix=np.ones(len(b)); x=relax(x.copy(),b,n,E.astype(np.int64),L0,Eb.astype(np.int64),LB,iters[lv-1],.18,.95,kb if lv<3 else .42,tether*(1. if lv<3 else .6),-.02,outer,fix)
         h=((x-b)*n).sum(1); tg=x-b-h[:,None]*n; Fprev=Fd; print('level',lv,len(b),'h mm mean',round(h.mean()*10,2),'p99',round(np.percentile(h,99)*10,1),'std',round(h.std()*10,2),round(time.time()-t0,1),flush=True)
     return h,x,b,Fd
 if __name__=='__main__':
-    X,W,F,keep=k['X'],k['W'],k['F'],k['keep']; Fc,(Xc,Wc,vid)=clip(F,keep,[X,W,np.arange(len(X)).astype(float)])
-    h,x,b,Fd=simulate(Xc,Wc,Fc,1); np.savez('folds.npz',h=h,x=x.astype(np.float32),b=b.astype(np.float32),F=Fd,Xc=Xc,Wc=Wc,Fc=Fc)
+    q=np.load('suit_uv.npz'); X,W,F=q['X'][q['first']],q['W'][q['first']],q['weld'][q['F']]
+    h,x,b,Fd=simulate(X,W,F,1); np.savez('folds.npz',h=h,x=x.astype(np.float32),b=b.astype(np.float32),F=Fd,Xc=X,Wc=W,Fc=F,r0=dense(X,F,3)[0].astype(np.float32))

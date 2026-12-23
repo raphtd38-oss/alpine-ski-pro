@@ -1,0 +1,63 @@
+"""Every piece of the racer in the standing place, bound to the skeleton: used by the GLB writer and by the pictures."""
+import sys; sys.path.insert(0,'.'); import numpy as np
+from rigdef import *; from folds import vn; from meshcut import clip; from suitmap import frame
+fit=np.load('suit_fit.npz'); NAMES=[str(n) for n in fit['names']]; J0={n:v.astype(float) for n,v in zip(NAMES,fit['J0'])}; SKIN=[str(b) for b in fit['B']]; PIV=fit['PIV'].astype(float)
+unit=lambda q: q/np.maximum(np.linalg.norm(q,axis=-1,keepdims=True),1e-9)
+def bootframe(s):
+    a,k=J0['foot'+s],J0['shin'+s]; up=unit(k-a); side=np.array([1.,0,0]); side=unit(side-(side@up)*up); fw=np.cross(side,up); c,si=np.cos(np.radians(15)),np.sin(np.radians(15)); return np.stack([side,up*c-fw*si,up*si+fw*c],1),a
+pf=np.load('polefix.npz'); FLIP=np.diag([-1.,1,1])
+FR={}   # frames of the gear on the standing body: axes, origin (cm)
+for s in 'LR':
+    M,o=bootframe(s); FR['mount'+s]=(M,o-M@PIV); FR['cuff'+s]=(M,o); R=pf['R'] if s=='L' else FLIP@pf['R']@FLIP; c=pf['c'] if s=='L' else pf['c']*[-1,1,1]; FR['pole'+s]=(R,c)
+for b in SKIN: FR[b]=(np.eye(3),J0[b])
+BONES=SKIN+['mountL','mountR','cuffL','cuffR','poleL','poleR']; BI={b:i for i,b in enumerate(BONES)}
+def piece(V,F,uv,N,T,W,uv2=None): return dict(V=V,F=F,uv=uv,N=N,T=T,W=W,uv2=uv2)
+def one(n,b,k=1.): w=np.zeros((n,len(BONES))); w[:,BI[b]]=k; return w
+def join(ps):
+    o=0; F=[]
+    for p in ps: F.append(p['F']+o); o+=len(p['V'])
+    return piece(*[np.concatenate([p[k] for p in ps]) if k!='F' else np.vstack(F) for k in ('V','F','uv','N','T','W')])
+G=np.load('gear_low.npz'); gl=np.load('glove_hi.npz')
+def gear(n,s=None):
+    V,F,uv,N,T=[G[n+'_'+k].astype(float) if k!='F' else G[n+'_F'] for k in ('V','F','uv','N','T')]
+    if s=='R': V,N,T,F=V*[-1,1,1],N*[-1,1,1],T*[-1,1,1,-1],F[:,::-1]
+    return V,F,uv,N,T
+def place(q,fr): M,o=fr; V,F,uv,N,T=q; return V@M.T+o,F,uv,N@M.T,np.c_[T[:,:3]@M.T,T[:,3]]
+def ramp(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
+def parts():
+    out={}
+    q=np.load('suit_uv.npz'); weld,first=q['weld'],q['first']; X,W,F=q['X'],q['W'],q['F']; Nw=vn(X[first],weld[F])[weld]; T,B=frame(X,q['uv'],F); T=unit(T-(T*Nw).sum(1,keepdims=True)*Nw); w=np.sign((np.cross(Nw,T)*-B).sum(1)); w[w==0]=1; Wb=np.hstack([W,np.zeros((len(W),6))]); out['suit']=piece(X,F,q['uv'],Nw,np.c_[T,w],Wb)
+    # bib: over the suit, from the hips to the shoulders
+    x,y,z=X.T; ax=np.abs(x); ne=J0['neck']; tor=np.array([str(n)[0]=='t' for n in q['names']])[q['isl']]; hole=np.where(y>124,14.3+.035*np.maximum(141-y,0)**1.5*.6-ax,np.maximum(14.3+.6*np.maximum(141-y,0)**1.5*.035-ax,(126.5-y)*1.0)); collar=(ne[1]+7.4-.30*(z-ne[2]))-y-3.6-1.2*np.clip(z/8,0,1); keep=np.where(tor,np.minimum.reduce([y-(97.5+.012*x*x),hole,collar]),-9.)
+    zs=-1.2; UV2=np.zeros((len(X),2)); Fb,(Xb,Wx,ub,Nb,Tb)=clip(F,keep,[X,Wb,q['uv'],Nw,np.c_[T,w]]); o=np.argsort(-Wx,1)[:,4:]; np.put_along_axis(Wx,o,0,1); Wx/=Wx.sum(1,keepdims=True); L=[]
+    for front in (1,-1):
+        f,(xx,ww,uu,nn,tt)=clip(Fb,(Xb[:,2]-zs)*front,[Xb,Wx,ub,Nb,Tb]); a=np.arctan2(xx[:,0],np.abs(xx[:,2]-zs)*1.25+2.); u=(.25-front*0+a/np.pi*.5*1.0*(-1 if front>0 else 1)*-1) ; u=.25+a/np.pi*.5*(1 if front>0 else -1); u=u+(0 if front>0 else .5); v=(150.-xx[:,1])/53.; o=np.argsort(-ww,1)[:,4:]; np.put_along_axis(ww,o,0,1); ww/=ww.sum(1,keepdims=True); p=piece(xx+unit(nn)*.30,f,uu,unit(nn),np.c_[unit(tt[:,:3]),np.sign(tt[:,3])],ww); p['uv2']=np.c_[u,v]; L.append(p)
+    b=join(L); b['uv']=np.concatenate([p['uv2'] for p in L]); T,B=frame(b['V'],b['uv'],b['F']); T=unit(T-(T*b['N']).sum(1,keepdims=True)*b['N']); w=np.sign((np.cross(b['N'],T)*-B).sum(1)); w[w==0]=1; b['T']=np.c_[T,w]; out['bib']=b
+    p=out['suit']; f=p['F'][~(keep[p['F']]>.9).all(1)]; u,i=np.unique(f,return_inverse=True); out['suit']=piece(*[p[k][u] if k!='F' else i.reshape(-1,3) for k in ('V','F','uv','N','T','W')])
+    # rigid and half-rigid gear
+    ps=[]
+    he=gear('helmet'); ps.append(piece(*he,one(len(he[0]),'head')))
+    f=gear('face'); y,z=f[0][:,1],f[0][:,2]; t=ramp(y+.30*np.clip(8.5-z,0,17)*-1+0*z,144.5,151.); nk=ramp(y,140.,146.); w=one(len(y),'head'); w[:,BI['head']]=t; w[:,BI['neck']]=(1-t)*nk; w[:,BI['chest']]=(1-t)*(1-nk); ps.append(piece(*f,w))
+    for s in 'LR':
+        q_=gear('glove',s); sg=1 if s=='L' else -1; t=((q_[0]*[sg,1,1]-gl['W'])@gl['fore']); k=ramp(t,-1.2,3.2); w=one(len(t),'hand'+s); w[:,BI['hand'+s]]=1-k; w[:,BI['fore1'+s]]=k; ps.append(piece(*q_,w))
+        for n,b in (('bootlow','mount'),('binding','mount')): q_=place(gear(n,s),FR['mount'+s]); ps.append(piece(*q_,one(len(q_[0]),b+s)))
+        q_=gear('bootcuff',s); q_=place(q_,FR['mount'+s]); ps.append(piece(*q_,one(len(q_[0]),'cuff'+s))); q_=place(gear('grip',s),FR['pole'+s]); ps.append(piece(*q_,one(len(q_[0]),'pole'+s)))
+    out['gear']=join(ps)
+    for n,k in (('shaftbent','shaft-bent'),('shaft','shaft-straight')): out[k]=join([piece(*(lambda q_: (*q_,one(len(q_[0]),'pole'+s)))(place(gear(n,s),FR['pole'+s]))) for s in 'LR'])
+    gs=[]
+    for s in 'LR': q_=place(gear('guard',s),FR['pole'+s]); gs.append(piece(*q_,one(len(q_[0]),'pole'+s))); q_=gear('shin',s); gs.append(piece(*q_,one(len(q_[0]),'shin'+s)))
+    c=gear('chin'); gs.append(piece(*c,one(len(c[0]),'head'))); out['slalom']=join(gs)
+    l=np.load('lens.npz'); V,F=l['V'].astype(float),l['F']; nl=vn(V,F); nl*=np.sign((nl[:,2]).mean()); lo,hi=V.min(0),V.max(0); uv=np.c_[(V[:,0]-lo[0])/(hi-lo)[0],(hi[1]-V[:,1])/(hi-lo)[1]]; T=unit(np.c_[nl[:,2],0*nl[:,0],-nl[:,0]]); 
+    if (np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]])*nl[F[:,0]]).sum()<0: F=F[:,::-1]
+    out['lens']=piece(V,F,uv,nl,np.c_[T,np.ones(len(T))],one(len(V),'head')); return out
+def pose(S,p,cuff=None):
+    """turns and places of all bones in posture p of joint states S (first one at rest)"""
+    names,R,P=bones(S); RR={b:R[b].as_matrix()[p] for b in SKIN}; PP={b:P[b][p] for b in SKIN}
+    for s in 'LR':
+        a,k=P['foot'+s][p],P['shin'+s][p]; up=unit(k-a); side=R['shin'+s][p].apply([1.,0,0]); side=unit(side-(side@up)*up); fw=np.cross(side,up); c,si=np.cos(np.radians(15)),np.sin(np.radians(15)); M=np.stack([side,up*c-fw*si,up*si+fw*c],1)
+        RR['mount'+s]=M@FR['mount'+s][0].T; PP['mount'+s]=a-M@PIV; RR['cuff'+s]=RR['mount'+s]; PP['cuff'+s]=a; H=R['hand'+s][p].as_matrix(); RR['pole'+s]=H; PP['pole'+s]=P['hand'+s][p]+H@(FR['pole'+s][1]-J0['hand'+s])
+    return RR,PP
+def bend(p,RR,PP):
+    M=np.stack([RR[b] for b in BONES]); O=np.stack([PP[b]-RR[b]@FR[b][1] for b in BONES]); return np.einsum('vb,bij,vj->vi',p['W'],M,p['V'],optimize=True)+p['W']@O
+if __name__=='__main__':
+    o=parts(); print({k:(len(p['V']),len(p['F'])) for k,p in o.items()},'faces',sum(len(p['F']) for p in o.values()))

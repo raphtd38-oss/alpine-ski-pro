@@ -1,0 +1,115 @@
+import { RAD } from "../../game/athlete/anatomy";
+import type { RaceEquipment } from "../../game/athlete/ski";
+import { BOOT_TOP, RADII, room, shankOf, skiRoom, type Capsule } from "./clear";
+import { ankleOf, buildLeg, hipJoints, kneeAhead, kneeOf, type Leg } from "./figure";
+import { cross, dot, mix, square, sub, unit, Z, type Place, type V3 } from "./space";
+
+/* The legs between the pelvis and the boots (docs/SKIEUR.md). The pelvis comes
+ * from the forces (posture.ts); where that would take a joint out of its range
+ * or a leg through the other or a ski, it makes the smallest move that does
+ * not. */
+
+/** Active ranges of the healthy adult (degrees), docs/JALON4_BIOMECANIQUE.md:
+ * knee 0-135, hip extension 20, abduction 40, adduction 20 (AAOS), hip
+ * rotation 42 (Sports Health, 2020). Hip flexion is measured on the pelvis
+ * itself, which now tilts with the trunk: 122 +/- 6 in the adult (Boone and
+ * Azen, 1979), a little more with the trunk pressed on the thighs. */
+export const LEG_RANGES = { kneeFlexion: [0, 135], hipFlexion: [-20, 130], hipAbduction: [-20, 40], hipRotation: [-42, 42] } as const;
+/** Most the pelvis tilts over the thighs (rad), a little inside the range. */
+export const HIP_FLEX = 128 * RAD;
+const DEG = 180 / Math.PI;
+const clip = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+/** Hip angles of a leg (degrees), in a pelvis whose lateral axis joins both
+ * hips and which faces the heading: flexion of the thigh from the vertical. */
+export function hipAngles(hips: readonly [V3, V3], i: number, knee: V3, ankle: V3) {
+  const lateral = unit(sub(hips[1], hips[0])), forward = unit(square(Z, lateral)), up = cross(forward, lateral);
+  const thigh = sub(knee, hips[i]), calf = sub(ankle, knee), axis = unit(thigh), s = i === 0 ? -1 : 1;
+  const flexion = Math.acos(clip(dot(axis, unit(calf)), -1, 1)) * DEG;
+  let rotation = 0;
+  if (flexion > 20) {
+    const from = unit(square(lateral, axis)), plane = unit(cross(thigh, calf));
+    rotation = s * Math.atan2(dot(cross(from, plane), axis), dot(from, plane)) * DEG;
+  }
+  return { knee: flexion, flexion: Math.atan2(dot(thigh, forward), -dot(thigh, up)) * DEG, abduction: Math.asin(clip(s * dot(axis, lateral), -1, 1)) * DEG, rotation };
+}
+const within = (v: number, [lo, hi]: readonly [number, number]) => Math.min(v - lo, hi - v);
+/** The upper third of the thighs touches in anyone: it is left out. */
+const apart = (i: number, hip: V3, knee: V3): Capsule => ({ name: "thigh" + "RL"[i], a: mix(hip, knee, .33), b: knee, ra: RADII.thigh[0] + .33 * (RADII.thigh[1] - RADII.thigh[0]), rb: RADII.thigh[1] });
+/** Room (m) between the two legs. */
+export function betweenLegs(r: { hip: V3; knee: V3; ankle: V3 }, l: { hip: V3; knee: V3; ankle: V3 }) {
+  const tr = apart(0, r.hip, r.knee), tl = apart(1, l.hip, l.knee), sr = shankOf(0, r), sl = shankOf(1, l);
+  return Math.min(room(tr, tl), room(sr, sl), room(tr, sl), room(sr, tl));
+}
+/** Room (m) between a leg and the ski of the other. */
+export function legToSki(other: Place, l: { hip: V3; knee: V3; ankle: V3 }, e: RaceEquipment) {
+  return Math.min(skiRoom(other, l.knee, mix(l.knee, l.ankle, BOOT_TOP), RADII.shank[0], RADII.shank[1], e), skiRoom(other, l.hip, l.knee, RADII.thigh[0], RADII.thigh[1], e));
+}
+
+/** Largest move of the pelvis for that: cm across, up and ahead, degrees. */
+const MOST = [16, 30, 18, 12];
+/** Rate at which that move fades once it is no longer needed, 1/s. */
+const FADE = 7;
+export interface Settled { hips: V3; roll: number; legs: [Leg, Leg] }
+export interface LegState { move: number[] }
+export const legState = (): LegState => ({ move: [0, 0, 0, 0] });
+
+/** Hips at `hips` (middle of both joints) and leaning by `lean`, turned by
+ * `turn` over the skis: the legs that reach both boots. */
+export function settleLegs(st: LegState, hips: V3, lean: number, mounts: readonly [Place, Place], e: RaceEquipment, dt: number): Settled {
+  const feet = mounts.map(ankleOf), planes = mounts.map(m => m.turn[0]), aheads = mounts.map(kneeAhead);
+  const place = (q: readonly number[]): { hips: V3; lean: number; joints: [V3, V3] } => {
+    const h: V3 = [hips[0] + q[0] * .01, hips[1] + q[1] * .01, hips[2] + q[2] * .01], l = lean - q[3] * RAD;
+    return { hips: h, lean: l, joints: hipJoints(h, l) };
+  };
+  // Margins in degrees, and in cm with a gap of 3 mm worth 1.
+  const legAt = (joints: readonly [V3, V3], i: number, share: number) => {
+    const k = kneeOf(joints[i], feet[i], aheads[i], planes[i], share), h = hipAngles(joints, i, k.knee, k.ankle), l = { hip: joints[i], ...k };
+    return { ...l, own: Math.min(within(h.flexion, [-20, 120]), within(h.abduction, LEG_RANGES.hipAbduction), within(h.rotation, LEG_RANGES.hipRotation), 100 * legToSki(mounts[1 - i], l, e) + .7) };
+  };
+  type Try = ReturnType<typeof legAt>;
+  const both = (r: Try, l: Try) => Math.min(r.own, l.own, .7 + 100 * betweenLegs(r, l));
+  const corners = [[1, 1], [0, 0], [1, 0], [0, 1]] as const;
+  const search = (q: readonly number[]) => {
+    const { joints } = place(q), ends = [0, 1].map(i => [0, 1].map(share => legAt(joints, i, share)));
+    const values = corners.map(([r, l]) => both(ends[0][r], ends[1][l]));
+    return { values, best: Math.max(...values) };
+  };
+  // The move of the previous frame fades out unless it is still needed, so
+  // the pelvis neither jumps into a correction nor out of one.
+  const fade = Math.exp(-dt * FADE);
+  let q = st.move.map(x => (Math.abs(x * fade) < .02 ? 0 : x * fade)), found = search(q);
+  if (found.best < 1.2) {
+    let best = q;
+    for (const start of [q, [0, 0, 0, 0], [0, 10, 0, 0], [-6, 16, 0, -6], [6, 16, 0, 6], [-6, 16, 0, 0], [6, 16, 0, 0]]) {
+      let p = start, m = search(p).best;
+      for (let k = 0; k < 28; k++) {
+        if (m > found.best) { best = p; found = { ...found, best: m }; }
+        if (m >= 1.2) break;
+        const slope = p.map((_, i) => (search(p.map((x, j) => (i === j ? x + .25 : x))).best - m) / .25), steep = slope.reduce((s, x) => s + x * x, 0);
+        if (steep < 1e-6) break;
+        const step = Math.min((1.3 - m) / steep, 3 / Math.sqrt(steep));
+        p = p.map((x, i) => clip(x + slope[i] * step, -MOST[i], MOST[i])); m = search(p).best;
+      }
+      if (found.best >= .5) break;
+    }
+    q = best; found = search(q);
+  }
+  st.move = q;
+  // Knees as close to the plane of their boot as the margins allow: both
+  // together from the natural bend, then each one alone.
+  const at = place(q), floor = Math.min(1, found.best), shares: [number, number] = [1, 1];
+  if (found.values[0] < floor) {
+    const value = (s: readonly number[]) => both(legAt(at.joints, 0, s[0]), legAt(at.joints, 1, s[1]));
+    const from = found.values[1] >= floor ? [0, 0] : corners[found.values.indexOf(found.best)];
+    const reach = (to: readonly number[], start: readonly number[]) => {
+      let lo = 0, hi = 1;
+      const part = (t: number) => start.map((x, k) => x + (to[k] - x) * t);
+      for (let k = 0; k < 7; k++) { const mid = .5 * (lo + hi); if (value(part(mid)) >= floor) lo = mid; else hi = mid; }
+      return part(lo);
+    };
+    let s = reach([1, 1], from); s = reach([1, s[1]], s); s = reach([s[0], 1], s);
+    shares[0] = s[0]; shares[1] = s[1];
+  }
+  const legs = [0, 1].map(i => buildLeg(i, at.joints[i], kneeOf(at.joints[i], feet[i], aheads[i], planes[i], shares[i]))) as [Leg, Leg];
+  return { hips: at.hips, roll: at.lean, legs };
+}

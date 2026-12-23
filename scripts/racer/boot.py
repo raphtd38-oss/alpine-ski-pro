@@ -47,7 +47,7 @@ buckle(low,(0,6.8,7.4),(0,-.28,1),(0,4.2,7.4),(16,86),(-22,20),(-66,-20),1.15)
 buckle(low,(0,10.8,3.0),(0,-.62,1),(0,6.4,.6),(14,80),(-20,18),(-62,-18))
 buckle(cuf,(0,16.6,2.4),(0,.94,.30),(0,15.2,-3.2),(14,76),(-20,18),(-62,-18))
 buckle(cuf,(0,22.0,3.6),(0,.96,.26),(0,20.8,-1.7),(14,74),(-20,18),(-62,-18))
-lev=np.minimum.reduce(P); wir=np.minimum.reduce(W); lad=np.minimum.reduce(Ld)
+PL,WL,LL=[list(q) for q in (P,W,Ld)]; lev=np.minimum.reduce(P); wir=np.minimum.reduce(W); lad=np.minimum.reduce(Ld)
 # pivot bolts, spine screws, power strap
 bolt=g.full(9)
 for sx,yy in ((1,9.6),(-1,10.2)):
@@ -56,7 +56,11 @@ for yy in (12.6,15.4): bolt=np.minimum(bolt,np.maximum(np.maximum(np.hypot(y-yy,
 sv=(y-ytop+.6+.0*z); strap=smax(np.abs(np.minimum(tube,lin)-.30)-.24,np.abs(y-(ytop-.9))-2.1,.15)
 solid=np.minimum.reduce([body,lin,lev,wir,lad,bolt.astype(np.float32),strap.astype(np.float32)]); solid=smax(solid,-inner,.15).astype(np.float32); print('nan',{n:int(np.isnan(np.asarray(k)).sum()) for n,k in dict(low=low,cuf=cuf,lin=lin,lev=lev,wir=wir,lad=lad,bolt=bolt,strap=strap,inner=inner).items()}); solid=np.nan_to_num(solid,nan=1.)
 lab=np.argmin(np.stack(np.broadcast_arrays(low,cuf,lin,lev,wir,lad,bolt,strap)),0).astype(np.uint8); print('all',round(time.time()-t0,1),flush=True)
-v,f=surface(g,solid); v,f=pieces(v,f,1500); print('dense',len(v),len(f),round(time.time()-t0,1))
-q1=lambda h: g.at(np.asarray(h*np.ones(g.n),np.float32),v)
-np.savez('boot_hi.npz',V=v,F=f,lab=np.rint(nd.map_coordinates(lab.astype(np.float32),((v-g.lo)/g.h).T,order=0)).astype(np.uint8),side=q1(side))
+q1=lambda h: g.at(np.asarray(h*np.ones(g.n),np.float32),v); f32=lambda *a: [np.nan_to_num(np.asarray(q*np.ones(g.n),np.float32),nan=5.) for q in a]
+def out(name,parts,ids,carve=None):
+    parts=f32(*parts); sol=np.minimum.reduce(parts); lb=np.array(ids)[np.argmin(np.stack(parts),0)].astype(np.float32); sol=sol if carve is None else smax(sol,-carve,.15)
+    global v
+    v,f=surface(g,sol.astype(np.float32)); v,f=pieces(v,f,1500); np.savez(name,V=v,F=f,lab=np.rint(nd.map_coordinates(lb,((v-g.lo)/g.h).T,order=0)).astype(np.uint8),side=q1(side),low=q1(np.nan_to_num(low,nan=5.)),cuf=q1(cuf),q=q1(q),s=q1(s)); print(name,len(v),len(f))
+out('bootlow_hi.npz',[low,PL[0],PL[1],WL[0],WL[1],LL[0],LL[1],bolt],[0,3,3,4,4,5,5,6])
+out('bootcuff_hi.npz',[cuf,lin,strap,PL[2],PL[3],WL[2],WL[3],LL[2],LL[3]],[1,2,7,3,3,4,4,5,5],inner)
 np.savez('cuff_sdf.npz',d=np.nan_to_num(np.minimum(np.minimum(cuf,lin),np.minimum(np.minimum(lev,lad),strap)),nan=5.).astype(np.float32),lo=g.lo,h=g.h)

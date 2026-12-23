@@ -1,7 +1,8 @@
+import os
 import numpy as np, torch
 from mhr import MHR
 import mhr._torch_rig as R
-A="/tmp/claude-0/s/390654887040/scratchpad/bl/mhr/assets"
+A=os.environ.get("MHR_ASSETS","mhr/assets")
 rig=np.load(A+"/rig.npz"); PN=[str(x) for x in rig['parameter_names']]; J=[str(x) for x in rig['joint_names']]; PAR=rig['joint_parents']; PI={n:i for i,n in enumerate(PN)}; JI={n:i for i,n in enumerate(J)}
 _m={}
 def model(lod=1):

@@ -11,7 +11,7 @@ import {ALPINE_START_GATE,fromStartFrame,startHeading} from "../game/start-gate"
 import {waitingAthletePose,startStaffPose} from "./worldcup-start-motion";
 import {staffTVClip,type HumanTVClip,type StaffTVRole} from "./start-human-actors";
 import {addRealSkiWinterUniform} from "./winter-rig-outfit";
-import {Athlete, archivedStance} from "./athlete";
+import {Racer, archivedStance, bibPlace} from "./racer/racer";
 import type {Frame} from "../game/types";
 import {createPhysioPass} from "./start-physio";
 import {MeshBatch} from "./mesh-batch";
@@ -46,7 +46,7 @@ export class WorldCupStartCompound {
   readonly staticSkierModels:pc.Entity[]=[];
   private updatePhysio?: (startPhase:number|undefined)=>void;
   private anim=0;
-  private waiting?: {athlete:Athlete; frame:Frame};
+  private waiting?: {athlete:Racer; frame:Frame};
   waitingSkiClearances() { return this.waiting?.athlete.skiClearances(this.course)??[]; }
   private lastClock="";
   readonly stats={widthM:8.1,depthM:4.45,waitingRacers:0,
@@ -273,10 +273,10 @@ export class WorldCupStartCompound {
       this.crew(x,z,"coach",phase);
       this.stats.waitingRacers++;return;
     }
-    const athlete=new Athlete(this.app,this.racerAsset,EQUIPMENT.SG,false,num);
+    const athlete=new Racer(this.app,this.racerAsset,EQUIPMENT[this.course.id],{bib:num,place:bibPlace(this.course),other:true});
     athlete.root.reparent(this.root);
     athlete.root.name="Waiting athlete number "+num;
-    // Athlete.update places its root in world space.
+    // Racer.update places its root in world space.
     const [wx,wz]=fromStartFrame(this.course.id,x,z);
     const frame:Frame={x:wx,z:wz,t:0,heading:yaw*Math.PI/180+startHeading(this.course.id),
       height:0,edge:0,tuck:0,fallen:0};

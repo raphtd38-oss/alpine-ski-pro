@@ -39,7 +39,7 @@ import { SteerEase, gamePace } from "./game/game-pace";
 import { SpeedBlur } from "./render/speed-blur";
 import { normalizeAssistLevel, assistLabel } from "./game/assist-level";
 import { AthleteInspection, inspectionCamera } from "./render/athlete-inspection";
-import { AthleteAudit } from "./render/athlete-audit";
+import { RacerAudit } from "./render/racer/audit";
 import { createRenderer } from "./render/engine";
 import { LAYERID_SKYBOX, Vec3 } from "playcanvas";
 import { LiveGap } from "./game/live-gap";
@@ -1035,7 +1035,7 @@ async function boot(discipline: Discipline = "SG") {
          * `forcePosture: false` draws the mechanical pelvis instead (before
          * milestone 4), for comparison. */
         auditDescent: (stride = 6, limit = 40000, forcePosture = true) => {
-          const audit = new AthleteAudit();
+          const audit = new RacerAudit();
           autoDriver = true;
           try {
             for (let tick = 0; tick < limit && (race.phase === "countdown" || race.phase === "racing"); tick++) {
@@ -1055,7 +1055,7 @@ async function boot(discipline: Discipline = "SG") {
          * seconds past the signal, drawn 60 times a second. `tips`: how far
          * (m) each planted tip is drawn from its hole. */
         auditStart: (after = 3) => {
-          const audit = new AthleteAudit(), tips: { t: number; pole: number; gap: number }[] = [];
+          const audit = new RacerAudit(), tips: { t: number; pole: number; gap: number }[] = [];
           autoDriver = true;
           try {
             for (let tick = 0; race.phase === "countdown" || race.phase === "racing" && race.launchTime < after; tick++) {
@@ -1077,7 +1077,7 @@ async function boot(discipline: Discipline = "SG") {
         auditCrash: (cause: Exclude<CrashCause,"banner">|"banner", ticks = 120 * 10, stride = 3, glide = 0) => {
           const hooks = (window as unknown as { __ski: Record<string, (...a: unknown[]) => unknown> }).__ski;
           if (cause === "banner") hooks.prepareCollisionScenario(.60); else hooks.prepareCrashScenario(cause);
-          const audit = new AthleteAudit(), track: { t: number; x: number; z: number; v: number; height: number }[] = [];
+          const audit = new RacerAudit(), track: { t: number; x: number; z: number; v: number; height: number }[] = [];
           const joints = ["head", ...["lowerleg01", "foot", "lowerarm01", "wrist"].flatMap(j => [j + ".L", j + ".R"])];
           const jump = { m: 0, joint: "", t: 0 };
           // As in a run, the athlete is on his skis in the drawing before.
@@ -1111,7 +1111,7 @@ async function boot(discipline: Discipline = "SG") {
          * for `seconds` and audit the drawn rig ten times a second. */
         auditFinish: (mood: FinishMood, seconds = 8) => {
           finishMood = mood;
-          const audit = new AthleteAudit(), rest = snapshot(race.time);
+          const audit = new RacerAudit(), rest = snapshot(race.time);
           renderer.athlete.update({ ...rest, finishReaction: 0 }, race.course, 0);
           for (let k = 0; k < seconds * 10; k++) {
             renderer.athlete.update({ ...rest, finishReaction: finishReactionAmount(k / 10) }, race.course, .1);
@@ -1130,7 +1130,7 @@ async function boot(discipline: Discipline = "SG") {
           for (let i = 0; i < ticks; i++) {
             fixed(FIXED_DT, control);
             renderer.athlete.update(snapshot(race.time), race.course, FIXED_DT);
-            const d = renderer.athlete.getCompetitionDiagnostics();
+            const d = renderer.athlete.getCompetitionDiagnostics()!;
             out.push({ edge: state.edge, height: state.height, landingShock: state.landingShock, segmentErrorM: d.segmentErrorM,
               ankleM: [d.leftAnkleTargetErrorM, d.rightAnkleTargetErrorM], shinInCuff: d.shinInCuff });
           }

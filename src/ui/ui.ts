@@ -1,3 +1,4 @@
+import { PLAYER_BIB } from "../game/bib";
 import { keyLabels, type KeyboardLayout, type MoveKeyLabels } from "../game/input";
 import type { SkiSetup } from "../game/ski-setup";
 import { COURSES, EQUIPMENT, remainingOnSnow } from "../game/course";
@@ -16,8 +17,6 @@ import condensedNotice from "../../docs/licenses/BarlowCondensed-OFL.txt?url&no-
 const DISCIPLINE_LABEL = { SG: "SUPER-G / SG", SL: "SLALOM / SL", GS: "SLALOM GÉANT / GS", DH: "DESCENTE / DH" } as const;
 const DISCIPLINE_NAME = { SG: "Super-G", SL: "Slalom", GS: "Slalom géant", DH: "Descente" } as const;
 const WEATHER_LABEL: Record<Weather, string> = { clear: "Grand beau", overcast: "Ciel couvert", snow: "Brume neigeuse" };
-/** Bib worn by the player's competitor (see render/athlete.ts and the TV start). */
-export const PLAYER_BIB = 27;
 /** Speed that fills the gauge: above the fastest SG/DH sections of the game. */
 const GAUGE_MAX_KMH = 150;
 const HINT_SECONDS = 9;
