@@ -75,9 +75,9 @@ géométrie de filets unique.
 | | SL Planai | GS Adelboden | DH Wengen |
 |---|---|---|---|
 | Course de référence | 28 janv. 2026, codex 0012 : 64 portes, 62 changements | 10 janv. 2026 : 53 portes, 51 changements | 17 janv. 2026, départ réduit |
-| Portes | 64, dont 3 épingles, 2 verticales et 1 retard | 53, dont 1 retard | 22, dont 3 de glisse |
-| Largeur (FIS) | 4,2 à 5,2 m (4 à 6) | 5,8 à 6,7 m (4 à 8) | 9,4 à 10,6 m (≥ 8) |
-| Distance entre piquets de virage (FIS) | 6 à 15,5 m ; combinaisons 0,75 à 1 m ; retard 13 à 18 m | 16,6 à 33 m (≥ 10) | 47,1 à 138 m (≥ 30 m ici) |
+| Portes du jeu ([tracé du 23 décembre 2026](VIRAGES_SANS_FREIN.md)) | 61, dont 1 retard, sans épingle ni verticale | 49, dont 1 retard | 22, dont 3 de glisse |
+| Largeur (FIS) | 4,8 à 5,2 m (4 à 6) | 5,8 à 6,7 m (4 à 8) | 9,4 à 10,6 m (≥ 8) |
+| Distance entre piquets de virage (FIS) | 6,8 à 12 m ; retard 16,2 m | 19,5 à 35,3 m (≥ 10) | 47,1 à 138 m (≥ 30 m ici) |
 | Portes | piquets nus et souples, sans panneau | panneaux | panneaux, toutes rouges |
 
 Le pilote de test du slalom vise un point à 0,9 m à l'intérieur du piquet de virage

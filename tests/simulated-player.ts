@@ -11,11 +11,13 @@ import { startGateImpulseFraction, startPose } from "../src/game/start-gate";
 import { SteerShaper, analogSteer } from "../src/game/steer-shaping";
 import { SteerEase } from "../src/game/game-pace";
 import { PilotAssist } from "../src/game/pilot-assist";
+import { turningPole } from "../src/game/gate-geometry";
 import type { AssistLevel } from "../src/game/assist-level";
 import type { Discipline } from "../src/game/types";
 
 export interface Player {
-  device: "keys" | "mouse";
+  /** "racer": the test racer itself, who answers at once and never errs. */
+  device: "keys" | "mouse" | "racer";
   /** Time from what the player sees to the input (s). */
   reaction: number;
   /** Error on the steer judged right, standard deviation (share of full steer). */
@@ -28,6 +30,10 @@ export interface Player {
   /** The player brakes whenever it is too fast, turning or not. By default it
    * brakes when the reference racer does, which never does near full steer. */
   brakesInTurns?: boolean;
+  /** The player never touches the brake. */
+  noBrake?: boolean;
+  /** The test racer brakes above this speed (m/s). */
+  limitMS?: number;
 }
 
 /** Steering rate of the default « Calme » pace for keys (1/s, game-pace.ts). */
@@ -36,74 +42,142 @@ const KEY_RATE = 6;
  * reaction time, and lets go of a key within 10 % of the steer it wants. */
 const LOOK_TICKS = 6, ANTICIPATION = .85, TOLERANCE = .1;
 
-function random(seed: number) {
-  let a = seed * 7919 + 13;
-  const uniform = () => {
-    a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+/** Normal deviates whose state can be copied with the run. */
+class Noise {
+  private a: number;
+  constructor(seed: number) { this.a = seed * 7919 + 13; }
+  private uniform() {
+    this.a = (this.a + 0x6D2B79F5) | 0;
+    let t = Math.imul(this.a ^ (this.a >>> 15), 1 | this.a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return () => Math.sqrt(-2 * Math.log(1 - uniform())) * Math.cos(2 * Math.PI * uniform());
+  }
+  next() { return Math.sqrt(-2 * Math.log(1 - this.uniform())) * Math.cos(2 * Math.PI * this.uniform()); }
 }
 
-/** One Super-G run on the course loaded, on the game's pace and clear weather. */
-export const playSuperG = (player: Player) => play("SG", player);
-/** One run of any discipline on the course loaded, in the same conditions. */
-export function play(discipline: Discipline, { device, reaction, error, seed, assist: level = "simulation", pace = 1, brakesInTurns = false }: Player) {
-  const gauss = random(seed), course = COURSES[discipline], race = new Race(course, discipline), poles = new PoleSimulation(course);
-  const s = Object.assign(initialState(), startPose(discipline));
-  race.start(true); while (race.phase === "countdown") race.tickCountdown(FIXED_DT);
-  const shaper = new SteerShaper(), ease = new SteerEase(), assist = new PilotAssist();
-  const pending: { at: number; key: number; aim: number; brake: boolean; tuck: boolean }[] = [];
-  let input = { key: 0, aim: 0, brake: false, tuck: false }, key = 0, applied = 0, drift = 0, heading = s.heading, t = 0, top = 0;
+/** Deep copy that keeps classes; `shared` objects are not copied. */
+function copied<T>(value: T, shared: Map<unknown, unknown>): T {
+  if (value === null || typeof value !== "object") return value;
+  if (shared.has(value)) return shared.get(value) as T;
+  if (ArrayBuffer.isView(value)) return (value as unknown as Float32Array).slice() as unknown as T;
+  const out = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value));
+  shared.set(value, out);
+  for (const k of Object.keys(value)) (out as Record<string, unknown>)[k] = copied((value as Record<string, unknown>)[k], shared);
+  return out as T;
+}
+
+/** A run that goes on tick by tick on the course loaded, and can be copied on
+ * the way: two sets of gates are then compared from the same moment on. */
+export class SimulatedRun {
+  readonly course;
+  readonly race: Race;
+  readonly state;
+  top = 0;
   /** Speed every tenth of a second of the run (km/h). */
-  const speeds: number[] = [];
-  for (let tick = 0; tick < 120 * 170 && race.phase === "racing" && !s.crashCause; tick++, t += FIXED_DT) {
-    const v = Math.hypot(s.vx, s.vz); top = Math.max(top, v);
-    if (tick % 12 === 0) speeds.push(v * 3.6);
-    if (tick % LOOK_TICKS === 0) {
+  readonly speeds: number[] = [];
+  /** How far outside the turning pole the skier crossed each gate (m). */
+  readonly margins: number[] = [];
+  private poles: PoleSimulation;
+  private readonly noise: Noise;
+  private readonly shaper = new SteerShaper();
+  private readonly ease = new SteerEase();
+  private readonly assist = new PilotAssist();
+  private readonly pending: { at: number; key: number; aim: number; brake: boolean; tuck: boolean }[] = [];
+  private input = { key: 0, aim: 0, brake: false, tuck: false };
+  private key = 0; private applied = 0; private drift = 0; private heading: number; private t = 0; private tick = 0;
+
+  constructor(readonly discipline: Discipline, readonly player: Player) {
+    this.course = COURSES[discipline];
+    this.noise = new Noise(player.seed);
+    this.race = new Race(this.course, discipline);
+    this.poles = new PoleSimulation(this.course);
+    this.state = Object.assign(initialState(), startPose(discipline));
+    this.race.start(true);
+    while (this.race.phase === "countdown") this.race.tickCountdown(FIXED_DT);
+    this.heading = this.state.heading;
+  }
+
+  get running() { return this.tick < 120 * 170 && this.race.phase === "racing" && !this.state.crashCause; }
+
+  /** The same run, to be continued apart, on the gates the course has now. */
+  copy(): SimulatedRun {
+    this.race.frames = []; // the replay is of no use here, and long to copy
+    const run = copied(this as SimulatedRun, new Map<unknown, unknown>([[this.course, this.course], [this.player, this.player], [this.poles, null]]));
+    run.poles = new PoleSimulation(this.course);
+    return run;
+  }
+
+  step() {
+    const { state: s, race, course, discipline, pending } = this;
+    const { device, reaction, error, assist: level = "simulation", pace = 1, brakesInTurns = false, noBrake = false } = this.player;
+    const v = Math.hypot(s.vx, s.vz), t = this.t, keys = device === "keys";
+    this.top = Math.max(this.top, v);
+    if (this.tick % 12 === 0) this.speeds.push(v * 3.6);
+    if (this.tick % LOOK_TICKS === 0 && device !== "racer") {
       // Where the skier will be when this input takes effect, at the present turn rate.
-      const psi = v > 1.5 ? Math.atan2(s.vx, s.vz) : s.heading;
-      const rate = Math.atan2(Math.sin(psi - heading), Math.cos(psi - heading)) / (LOOK_TICKS * FIXED_DT), ahead = reaction * ANTICIPATION;
-      heading = psi;
+      const psi = v > 1.5 ? Math.atan2(s.vx, s.vz) : s.heading, was = this.heading;
+      const rate = Math.atan2(Math.sin(psi - was), Math.cos(psi - was)) / (LOOK_TICKS * FIXED_DT), ahead = reaction * ANTICIPATION;
+      this.heading = psi;
       const end = psi + rate * ahead, mean = psi + rate * ahead / 2;
       const seen = v > 3 ? { ...s, x: s.x + v * Math.sin(mean) * ahead, z: s.z + v * Math.cos(mean) * ahead,
         vx: v * Math.sin(end), vz: v * Math.cos(end) } : s;
       const line = raceLineControls(seen, course, race.nextGate, pace);
-      drift = drift * .9 + gauss() * error * .44;
-      const aim = Math.max(-1, Math.min(1, line.steer + drift)), wanted = analogSteer(aim, v);
+      this.drift = this.drift * .9 + this.noise.next() * error * .44;
+      const aim = Math.max(-1, Math.min(1, line.steer + this.drift)), wanted = analogSteer(aim, v);
       // The steer this input will meet: the keys already pressed still act.
-      let steer = applied;
-      if (device === "keys") {
-        const sh = Object.assign(new SteerShaper(), shaper), ea = Object.assign(new SteerEase(), ease);
-        let next = 0, held = input;
+      let steer = this.applied;
+      if (keys) {
+        const sh = Object.assign(new SteerShaper(), this.shaper), ea = Object.assign(new SteerEase(), this.ease);
+        let next = 0, held = this.input;
         for (let i = 0; i < Math.round(reaction / FIXED_DT); i++) {
           while (next < pending.length && pending[next].at <= t + i * FIXED_DT) held = pending[next++];
           steer = ea.apply(sh.apply({ steer: held.key, tuck: false, brake: held.brake, jump: false }, false, v, FIXED_DT, discipline).steer, KEY_RATE, FIXED_DT);
         }
       }
-      if (Math.abs(wanted) < TOLERANCE) key = 0;
-      else if (Math.sign(wanted) !== Math.sign(steer) || Math.abs(steer) < Math.abs(wanted) - TOLERANCE) key = Math.sign(wanted);
-      else if (Math.abs(steer) > Math.abs(wanted) + TOLERANCE) key = 0;
-      pending.push({ at: t + Math.max(.03, reaction + gauss() * .015), key, aim, brake: brakesInTurns ? v > plannedSpeed(course, seen, pace) + .3 : !!line.brake,
+      if (Math.abs(wanted) < TOLERANCE) this.key = 0;
+      else if (Math.sign(wanted) !== Math.sign(steer) || Math.abs(steer) < Math.abs(wanted) - TOLERANCE) this.key = Math.sign(wanted);
+      else if (Math.abs(steer) > Math.abs(wanted) + TOLERANCE) this.key = 0;
+      const brake = noBrake ? false : brakesInTurns ? v > plannedSpeed(course, seen, pace) + .3 : !!line.brake;
+      pending.push({ at: t + Math.max(.03, reaction + this.noise.next() * .015), key: this.key, aim, brake,
         tuck: !line.brake && Math.abs(wanted) < TOLERANCE && !!line.tuck });
     }
-    while (pending.length && pending[0].at <= t) input = pending.shift()!;
-    const keys = device === "keys";
-    let c = shaper.apply({ steer: keys ? input.key : input.aim, tuck: input.tuck, brake: input.brake, jump: false }, !keys, v, FIXED_DT, discipline);
-    if (keys) c = { ...c, steer: ease.apply(c.steer, KEY_RATE, FIXED_DT) };
-    applied = c.steer;
+    while (pending.length && pending[0].at <= t) this.input = pending.shift()!;
+    const { input } = this;
+    let c = this.shaper.apply({ steer: keys ? input.key : input.aim, tuck: input.tuck, brake: input.brake, jump: false }, !keys, v, FIXED_DT, discipline);
+    if (keys) c = { ...c, steer: this.ease.apply(c.steer, KEY_RATE, FIXED_DT) };
+    if (device === "racer") {
+      const line = raceLineControls(s, course, race.nextGate);
+      c = v > (this.player.limitMS ?? Infinity) ? { ...line, tuck: false, brake: true } : line;
+    }
+    this.applied = c.steer;
     const snow = sampleSnowSurface(s.x, s.z, course, "clear");
-    c = assist.apply(c, s, course, race.nextGate, FIXED_DT, level, snow.grip);
+    c = this.assist.apply(c, s, course, race.nextGate, FIXED_DT, level, snow.grip);
     const prev = { ...s };
     stepPhysics(s, { ...c, push: !!c.push || race.launchTime < 2.6 }, EQUIPMENT[discipline], course, FIXED_DT, snow.grip, snow.ice, snow.depth, discipline);
     race.launchTime += FIXED_DT;
     const f = startGateImpulseFraction(discipline, prev.z, s.z, prev.x, s.x);
     if (f !== null) race.openStartGate(f, FIXED_DT);
-    poles.update(prev, s, FIXED_DT);
-    if (poles.lastBannerCrash) race.registerBannerCrash(poles.lastBannerGate);
+    this.poles.update(prev, s, FIXED_DT);
+    if (this.poles.lastBannerCrash) race.registerBannerCrash(this.poles.lastBannerGate);
+    const gate = race.nextGate;
     race.update(prev, s, FIXED_DT, c.tuck);
+    if (race.nextGate > gate) {
+      const g = course.gates[gate], pole = turningPole(g), h = g.heading ?? 0;
+      this.margins[gate] = -(g.turnSide ?? 1) * ((s.x - pole.x) * Math.cos(h) - (s.z - pole.z) * Math.sin(h));
+    }
+    this.tick++; this.t += FIXED_DT;
   }
-  return { finished: race.phase === "finished", passed: race.gateStatus.filter(g => g === "passed").length, time: race.time, topKmh: top * 3.6, speeds };
+}
+
+/** One Super-G run on the course loaded, on the game's pace and clear weather. */
+export const playSuperG = (player: Player) => play("SG", player);
+/** One run of any discipline on the course loaded, in the same conditions. */
+export function play(discipline: Discipline, player: Player) {
+  const run = new SimulatedRun(discipline, player);
+  while (run.running) run.step();
+  const { race } = run;
+  /** Numbers of the gates missed, or of the gate where the run ended. */
+  const missed = race.gateStatus.flatMap((g, i) => g === "missed" ? [`${i + 1}`] : []);
+  if (race.phase !== "finished") missed.push(`end ${race.nextGate + 1}`);
+  return { missed, finished: race.phase === "finished", passed: race.gateStatus.filter(g => g === "passed").length, time: race.time, topKmh: run.top * 3.6, speeds: run.speeds };
 }

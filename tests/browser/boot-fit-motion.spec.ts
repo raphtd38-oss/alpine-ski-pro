@@ -16,7 +16,9 @@ test("the slalom shin stays in its boot cuff through turns and a landing", async
     const api=(window as any).__ski;
     api.start(true,true);api.freezeSimulation(true);
     const z=api.getCourse().gates[2].z-6,go=(n:number,steer:number)=>api.traceBootFit(n,{steer,tuck:false,brake:false,jump:false});
-    api.prepareAthleteTrial(z,12);go(60,0);const linked=[...go(110,-1),...go(110,1),...go(110,-1)];
+    // Turns of .6 to .9 s: held longer at full lock, the first one slows the
+    // racer to 6.6 m/s, too slow to lean past 1 rad in the next.
+    api.prepareAthleteTrial(z,12);go(60,0);const linked=[...go(70,-1),...go(80,1),...go(110,-1)];
     api.prepareAthleteTrial(z,12);go(60,0);const right=go(110,1);
     api.prepareAthleteTrial(z,12,.7);const landing=go(150,0);
     return {linked,right,landing};

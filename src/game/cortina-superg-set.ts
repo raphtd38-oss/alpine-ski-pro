@@ -7,12 +7,14 @@ export { glideLine, glideSpeed, halfWidthAt, SUPER_G_GLIDE, type GlideModel } fr
 /** Super-G course setting on the measured Olympia delle Tofane terrain.
  *
  * Reference race: women's Olympic Super-G, Cortina, 12 Feb 2026 (FIS codex
- * 5183): 43 gates, 39 direction changes, 2105 m, 2195 -> 1560 m. FIS rules:
+ * 5183): 43 gates, 39 direction changes, 2105 m, 2195 -> 1560 m. The game sets
+ * 41 and 38, with larger turns (docs/VIRAGES_SANS_FREIN.md). FIS rules:
  * ICR (17 Nov 2026) 1001.3.3 (open gates 6-8 m, vertical gates 8-12 m),
  * 1001.3.4 and 1003.1.1 (at least 25 m between the turning poles of two
  * successive gates, 15 m for a delayed gate). Gate coordinates are NOT the
  * surveyed 2026 set: they are placed by course-setter.ts on the real LiDAR
- * relief and forest corridor (spec in measured-gate-sets.ts). */
+ * relief and forest corridor (spec in measured-gate-sets.ts); the gates of
+ * the game are those of race-sets.ts. */
 export const CORTINA_SG_SET = Object.freeze({
   gates: CORTINA_SG_SPEC.gates,
   directionChanges: CORTINA_SG_SPEC.directionChanges,

@@ -52,10 +52,11 @@ describe("Single Pole Slalom (ICR 804)", { timeout: 120000 }, () => {
         expect(inner[0].side).toBe(turnSide(g));
       }
     }
-    // The course has the exceptions of a World Cup slalom (ICR 803.2) and
-    // is mostly single poles.
+    // Mostly single poles. No hairpin nor vertical combination any more (nine
+    // gates at least before): the owner asked for a slalom that can be skied
+    // without braking (docs/VIRAGES_SANS_FREIN.md).
     expect(delays).toBeGreaterThanOrEqual(1);
-    expect(combos).toBeGreaterThanOrEqual(3 * 2 + 3);
+    expect(combos).toBe(0);
     expect(single).toBeGreaterThan(c.gates.length / 2);
   });
 

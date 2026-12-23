@@ -1,3 +1,9 @@
+## Skier sans freiner — suites possibles (23 décembre 2026)
+
+- [ ] Essai par le propriétaire des quatre nouveaux tracés, sans freiner.
+- Descente et géant : réduire les chutes des joueurs au clavier qui ne freinent jamais (22 et 26 propres sur 32).
+- Un slalom avec épingles et verticales, en option, pour les joueurs qui freinent.
+
 ## Jalon 7 · Ambiance course — suites possibles (22 décembre 2026)
 
 - [x] Cabane et portillon de départ, arrivée, tribunes, écran géant, personnel, caméras, gestuelle du skieur.

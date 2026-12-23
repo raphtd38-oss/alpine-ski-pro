@@ -5,8 +5,8 @@ import { mkdirSync, writeFileSync } from "fs";
  * measured terrain. Replaces slalom-preview.spec.ts and gs-dh.spec.ts, which
  * covered the removed beta scenes. Captures go to test-results/measured-sites. */
 const SITES = [
-  { d: "SL", site: "planai", gates: 64, shots: [["start", 0], ["middle", .5], ["finish", 1]] },
-  { d: "GS", site: "adelboden", gates: 53, shots: [["start", 0], ["middle", .5], ["finish", 1]] },
+  { d: "SL", site: "planai", gates: 61, shots: [["start", 0], ["middle", .5], ["finish", 1]] },
+  { d: "GS", site: "adelboden", gates: 49, shots: [["start", 0], ["middle", .5], ["finish", 1]] },
   { d: "DH", site: "wengen", gates: 22, shots: [["start", 0], ["middle", .5], ["finish", 1]] },
 ] as const;
 

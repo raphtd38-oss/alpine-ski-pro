@@ -1,9 +1,10 @@
-import type { CourseCorridor, Discipline, Gate } from "./types";
+import { angleDiff, type CourseCorridor, type Discipline, type Gate } from "./types";
 import { glideLine, glideSpeed, halfWidthAt, type GlideModel, type Terrain } from "./setter-line";
 import { axisFrame, corridorEdge, pisteAxis } from "./corridor-geometry";
 import { gatePoles, turningPole } from "./gate-geometry";
 import { SLALOM_POLE_CLEARANCE_M, SPEED_POLE_CLEARANCE_M, measuredRacingPath, measuredRacingTargets } from "./race-spline";
 import { biarcLine, nearestSample, RACING_LINE_STEP_M } from "./racing-line";
+import { freeRun, type FreeRunModel } from "./turn-loss";
 
 /** Course setting on measured terrain, as a World Cup course setter works
  * (FIS ICR, November 2026 edition; article numbers below):
@@ -83,6 +84,13 @@ export interface SetterSpec {
    * 40 to 60 % (m, none by default): skis cannot traverse it, the gates
    * follow the line the slope gives. */
   wallShiftM?: number;
+  /** A skier who never brakes must be able to ski the set, and to find turns
+   * everywhere: at the speed this model gives along the racer's line, the
+   * open gates are moved until each asks for about `turnRad` of turn (more
+   * where the skier is faster than `turnSpeedMS`) and for no more than `loadG`
+   * (g, the pull of the slope included, and less over a crest, where the skis
+   * are light), nor for an arc tighter than `roundM`. */
+  freeRun?: FreeRunModel & { loadG: number; turnRad: number; roundM: number };
   /** Combinations and straight gates, at a fraction of the gate list. */
   combos: ComboPlan[];
   /** Largest swing of a gate where the racer flies or lands from a jump,
@@ -195,6 +203,10 @@ function survey(terrain: Terrain, corridor: CourseCorridor | undefined, S: Sette
   return { samples, at, total: samples[n - 1].s, line };
 }
 
+/** Side of the setter line of the first turning pole; every open gate then
+ * changes it. */
+const firstSide = (S: SetterSpec): -1 | 1 => random(S.seed + 3)() < .5 ? -1 : 1;
+
 interface Slot { kind: "open" | ComboKind; cls: TurnClass; combo?: Gate["combination"]; s: number }
 
 /** Gate types in course order: open gates, then each planned combination
@@ -209,6 +221,9 @@ function gateTypes(S: SetterSpec, sAt: (i: number) => number, at: (s: number) =>
     for (let k = Math.max(0, i - 2); k < Math.min(S.gates, i + size + 2); k++) if (kinds[k] !== "open") return false;
     return true;
   };
+  /** Way a delayed gate i turns (1: to +X), that of the gate before: away
+   * from the side of the setter line its pole stands on. */
+  const wayAt = (i: number) => -firstSide(S) * kinds.slice(1, i).reduce((side, k) => k === "delay" || k === "glide" ? side : -side, 1);
   S.combos.forEach((plan, index) => {
     const lo = Math.max(1, Math.round(plan.at[0] * (S.gates - 1))), hi = Math.min(S.gates - plan.size, Math.round(plan.at[1] * (S.gates - 1)));
     let best = -1, score = -Infinity;
@@ -220,9 +235,12 @@ function gateTypes(S: SetterSpec, sAt: (i: number) => number, at: (s: number) =>
       // on a sustained pitch, delayed gates where the piste bends or the
       // pitch changes, gliding gates on the straightest steep section.
       const bend = Math.abs(Math.atan2(q.tx, q.tz) - Math.atan2(p.tx, p.tz));
+      // A delayed gate goes on turning like the gate before it: it helps in a
+      // bend to that side, and makes the next turn twice as tight in the other.
+      const b = at(sAt(i - 1)), into = Math.atan2(q.tx, q.tz) - Math.atan2(b.tx, b.tz);
       const s = plan.kind === "vertical" ? p.grade + q.grade
         : plan.kind === "hairpin" ? p.grade - Math.abs(p.convex)
-        : plan.kind === "delay" ? bend + Math.abs(p.convex) + .3 * Math.abs(p.devers)
+        : plan.kind === "delay" ? into * wayAt(i) + Math.abs(p.convex) + .3 * Math.abs(p.devers)
         : p.grade - 4 * bend;
       if (s > score) { score = s; best = i; }
     }
@@ -293,6 +311,10 @@ function rhythm(S: SetterSpec, at: (s: number) => Sample, rng: () => number, lip
 
 /** Sets the gates of one discipline on measured terrain. Throws if any FIS
  * rule of the spec cannot be met. */
+/** Axis of the nets: the same geometry as the physics and the rendered nets
+ * (corridor-geometry.ts). */
+const netAxis = (terrain: Terrain) => pisteAxis(z => terrain.center(clamp(z, 0, terrain.finishZ)), -200, terrain.finishZ + 200, 1);
+
 export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined, S: SetterSpec): Gate[] {
   const { at, total, samples } = survey(terrain, corridor, S);
   const dz = minCentreDz(S);
@@ -356,9 +378,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
   // Setter line: the glide line, drifting across the piste (traverses) and
   // kept uphill on a side slope.
   const phase = random(S.seed + 7)() * 2 * Math.PI;
-  const centre = (z: number) => terrain.center(clamp(z, 0, terrain.finishZ));
-  // Same net geometry as the physics and the rendered nets (corridor-geometry.ts).
-  const axis = pisteAxis(centre, -200, terrain.finishZ + 200, 1);
+  const axis = netAxis(terrain);
   const edge = (x: number, z: number) => corridorEdge(axis, corridor, 36, x, z);
   const room = (p: Sample, side: number) => {
     const f = axisFrame(axis, p.x, p.z);
@@ -376,7 +396,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
   const unit = (x: number, z: number) => { const l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; };
   const rng = random(S.seed + 13);
   const gates: Gate[] = [], station: Sample[] = [];
-  let side: -1 | 1 = random(S.seed + 3)() < .5 ? -1 : 1;
+  let side = firstSide(S);
   let stack: { axis: { x: number; z: number }; bottom: { x: number; z: number } } | null = null;
   for (const [i, slot] of slots.entries()) {
     const p = at(slot.s), w = isStack(slot.kind) ? verticalWidth(i)
@@ -544,6 +564,82 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     const [lo, hi] = rule(gates[k], gates[k - 1], S);
     return shortGap(gates[k - 1], gates[k]) >= lo + .05 && tpGap(gates[k - 1], gates[k]) <= hi - .05;
   });
+  /** Moves the open gates across the piste, one at a time, as long as it
+   * brings the turns closer to the load wanted. The speed is that of the whole
+   * run and is worked out again at each pass; the effect of one move is read
+   * on the stretch of line around it. */
+  function balanceTurns(want: NonNullable<SetterSpec["freeRun"]>) {
+    const height = (x: number, z: number) => terrain.height(x, z);
+    const clear = (i: number) => gatePoles(gates[i]).every(pole => edge(pole.x, pole.z).edge <= -S.netClearanceM);
+    /** Metres by which gate i breaks the FIS distances to its neighbours. */
+    const breach = (i: number) => [i, i + 1].reduce((sum, k) => {
+      if (k <= 0 || k >= gates.length || gates[k].vertical) return sum;
+      const [lo, hi] = rule(gates[k], gates[k - 1], S);
+      return sum + Math.max(0, lo + .05 - shortGap(gates[k - 1], gates[k])) + Math.max(0, tpGap(gates[k - 1], gates[k]) - hi + .05);
+    }, 0);
+    const lineOf = (set: Gate[]) => {
+      const targets = measuredRacingTargets(set, terrain.finishZ);
+      return { targets, line: biarcLine(measuredRacingPath(set, terrain.finishZ)) };
+    };
+    let speed2: number[] = [], weight: number[] = [], ask: number[] = [], hurry: number[] = [];
+    /** Cost of gates from..to on the line through the gates around them. */
+    const cost = (from: number, to: number) => {
+      const a = Math.max(0, from - 3), b = Math.min(gates.length, to + 4);
+      const { targets, line } = lineOf(gates.slice(a, b).map(g => ({ ...g }))), at: number[] = [];
+      for (let i = a; i < b; i++) at.push(nearestSample(line, targets[i - a + 1].x, targets[i - a + 1].z));
+      let sum = 0;
+      for (let i = Math.max(1, from); i <= Math.min(gates.length - 1, to); i++) {
+        const k = at[i - a], lo = Math.round((k + at[i - a - 1]) / 2), hi = i + 1 < b ? Math.round((k + at[i - a + 1]) / 2) : Math.min(line.samples.length - 1, k + 20);
+        const p = station[i], way = gates[i].turnSide ?? 1;
+        let load = 0, turned = 0;
+        // Every other metre or so, with the pull of the snow's own side slope
+        // under the line: a skier across the fall line is drawn down it.
+        for (let j = lo; j <= hi; j += 3) {
+          const q = line.samples[j], c = Math.cos(q.heading), n = Math.sin(q.heading);
+          const side = (height(q.x + c, q.z - n) - height(q.x - c, q.z + n)) / 2;
+          load = Math.max(load, (speed2[i] * Math.abs(q.curvature) / G + Math.sign(q.curvature) * side / Math.hypot(1, side)) / weight[i], want.loadG * want.roundM * Math.abs(q.curvature));
+        }
+        turned = way * angleDiff(line.samples[hi].heading, line.samples[lo].heading);
+        const over = Math.max(0, load / want.loadG - 1);
+        const short = gates[i].turning && !gates[i].vertical ? Math.max(0, 1 - turned / ask[i]) : 0;
+        const long = Math.max(0, turned / ask[i] - 1.3);
+        sum += 20 * over * over + 4 * over + hurry[i] * short * short + long * long;
+      }
+      return sum;
+    };
+    for (let pass = 0; pass < BALANCE_PASSES; pass++) {
+      const { targets, line } = lineOf(gates.map(g => ({ ...g }))), run = freeRun(line.samples, height, want);
+      gates.forEach((_, i) => {
+        const k = nearestSample(line, targets[i + 1].x, targets[i + 1].z), n = 12;
+        let light = 1;
+        for (let j = Math.max(0, k - n); j <= Math.min(line.samples.length - 1, k + n); j++) light = Math.min(light, run.weight[j]);
+        // Turns hold the speed, and speed makes the turns hard: a straight set
+        // skied too fast is stable too. The first passes set the gates for the
+        // speed the turns are meant to hold, and ask for more turning where the
+        // skier is faster than that; the last ones take the real speed.
+        speed2[i] = Math.min(run.speed[k], pass < .75 * BALANCE_PASSES ? S.turnSpeedMS : Infinity) ** 2;
+        ask[i] = want.turnRad * clamp((run.speed[k] / S.turnSpeedMS) ** 2, .4, 1.4);
+        hurry[i] = clamp((run.speed[k] / S.turnSpeedMS) ** 4, .5, 6);
+        weight[i] = clamp(light, LEAST_WEIGHT, 1);
+      });
+      const step = pass < BALANCE_PASSES / 3 ? 1.5 : pass < 2 * BALANCE_PASSES / 3 ? .5 : .15;
+      let changed = false;
+      for (let i = 1; i < gates.length; i++) {
+        if (gates[i].vertical) continue;
+        const now = cost(i - 2, i + 2), was = gates[i], free = clear(i), broken = breach(i);
+        let best = now - 1e-4, kept = was;
+        for (const d of [-2 * step, -step, step, 2 * step]) {
+          if (shift(i, d) && breach(i) <= broken && (!free || clear(i))) {
+            const c = cost(i - 2, i + 2);
+            if (c < best) { best = c; kept = gates[i]; }
+          }
+          gates[i] = was;
+        }
+        if (kept !== was) { gates[i] = kept; changed = true; }
+      }
+      if (!changed && step < .2) break;
+    }
+  }
   const required = (i: number) => turnRadius(S, station[i]);
   for (let pass = 0; pass < 60; pass++) {
     const snapshot = gates.map(g => ({ ...g }));
@@ -570,6 +666,12 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     }
     if (!changed) break;
   }
+  // Unbraked skier: every open gate is set so that its turn loads the skis
+  // alike at the speed the skier really has there when it never brakes, which
+  // depends on every turn before it. Where a gate asks for too much it moves
+  // towards the chord of its neighbours, or they move towards it when a net
+  // holds it (bend of the piste); where it barely turns it moves away.
+  if (S.freeRun) balanceTurns(S.freeRun);
   // Racer's line against the nets: where it runs within LINE_NET_CLEARANCE_M
   // of a net between two gates (it cuts a bend of the piste), the setter
   // moves the gates on either side away from that net, as on the hill.
@@ -612,6 +714,11 @@ export function markSinglePole(gates: Gate[]): void {
 /** Closest the racer's line may come to a net (body half-width, the
  * physics' 0.7 m net compliance and a margin). */
 const LINE_NET_CLEARANCE_M = 2.5;
+/** Passes of balanceTurns, and the share of the load wanted under which a
+ * gate is made to turn more. */
+const BALANCE_PASSES = 45;
+/** Least weight on the snow counted on over a crest (share of the usual). */
+const LEAST_WEIGHT = .3;
 
 /** Smallest downhill (z) step between consecutive turning poles, and
  * between consecutive gate centres: the racing line, the judge and the
@@ -636,6 +743,13 @@ function ordered(a: Gate, b: Gate, dz = MIN_GATE_CENTRE_DZ_M) {
 function rule(g: Gate, prev: Gate, S: SetterSpec): [number, number] {
   if (g.combination?.kind === "delay" && S.delayGapM) return S.delayGapM;
   return S.poleGapM;
+}
+
+/** Throws unless a set of gates keeps the setter's FIS rules on this terrain
+ * (order, widths, distances between poles, nets). */
+export function checkGates(gates: Gate[], terrain: Terrain, corridor: CourseCorridor | undefined, S: SetterSpec) {
+  const axis = netAxis(terrain);
+  validate(gates, S, p => terrain.height(p.x, p.z), (x, z) => corridorEdge(axis, corridor, 36, x, z).edge);
 }
 
 /** The FIS checks the setter guarantees (the audit test re-checks them

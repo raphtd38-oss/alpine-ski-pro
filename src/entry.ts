@@ -17,14 +17,14 @@ const params = new URLSearchParams(location.search);
 /** Lobby facts only: the lobby never loads terrain or WebGL. Lengths and drops
  * are the horizontal projections and drops of COURSES in src/game/course.ts. */
 const courses = [
-  { id:"SL", title:"Slalom", place:"Schladming", country:"AUT", piste:"Planai", tag:"TECHNIQUE", desc:"Enchaînez les changements de carres, les portes serrées et les combinaisons.", ski:"165 cm", radius:"12,5 m", length:"466 m", drop:"214 m", color:"#f2a93b" },
+  { id:"SL", title:"Slalom", place:"Schladming", country:"AUT", piste:"Planai", tag:"TECHNIQUE", desc:"Enchaînez les changements de carres d’une porte à l’autre, sans temps mort.", ski:"165 cm", radius:"12,5 m", length:"466 m", drop:"214 m", color:"#f2a93b" },
   { id:"GS", title:"Géant", place:"Adelboden", country:"SUI", piste:"Chuenisbärgli", tag:"PRÉCISION", desc:"Maîtrisez la pression et les grandes courbes sur un relief exigeant.", ski:"193 cm", radius:"30 m", length:"1 225 m", drop:"420 m", color:"#5ec2f0" },
   { id:"SG", title:"Super-G", place:"Cortina d’Ampezzo", country:"ITA", piste:"Olympia delle Tofane", tag:"VITESSE", desc:"Anticipez les compressions, les sauts et les trajectoires à haute vitesse.", ski:"212 cm", radius:"46 m", length:"2 105 m", drop:"635 m", color:"#ff6a45" },
   { id:"DH", title:"Descente", place:"Wengen", country:"SUI", piste:"Lauberhorn", tag:"ENGAGEMENT", desc:"Cherchez la vitesse et la stabilité sur les longues sections de glisse.", ski:"218 cm", radius:"50 m", length:"1 777 m", drop:"527 m", color:"#9fd37a" },
 ] as const;
 type CourseCard = (typeof courses)[number];
 const validDiscipline = (id: string | null): id is Discipline => courses.some(c=>c.id===id);
-const RECORD_KEYS: Record<Discipline,string> = {SL:"alpine-ski-pro:sl-measured:v1:finish-v4",GS:"alpine-ski-pro:gs-measured:v1:finish-v4",SG:"alpine-ski-pro:cortina-2026:veneto-lidar-v4",DH:"alpine-ski-pro:dh-measured:v2:finish-v4"};
+const RECORD_KEYS: Record<Discipline,string> = {SL:"alpine-ski-pro:sl-measured:v2:finish-v4",GS:"alpine-ski-pro:gs-measured:v2:finish-v4",SG:"alpine-ski-pro:cortina-2026:veneto-lidar-v5",DH:"alpine-ski-pro:dh-measured:v3:finish-v4"};
 const TIPS = [
   "Regardez deux portes à l’avance : la ligne se prépare avant la porte, pas dedans.",
   "En Super-G, un virage carvé conserve la vitesse ; un dérapage la détruit.",

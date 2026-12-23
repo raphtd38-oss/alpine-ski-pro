@@ -1,5 +1,8 @@
 # Jalon 1 · portes franchissables à vitesse de course — 21 décembre 2026
 
+> **23 décembre 2026 :** les portes et la perte de vitesse en virage ont été refaites. Les nombres de portes et les
+> temps ci-dessous décrivent l'ancien tracé. Voir [VIRAGES_SANS_FREIN.md](VIRAGES_SANS_FREIN.md).
+
 Critère de CLAUDE.md : toutes les portes passent à vitesse de course sur une trajectoire réaliste, et un
 test automatique le vérifie. Avant ce travail, quatre tests échouaient (SL à 7 et 8 m/s, GS en course
 libre, Wengen) et le Super-G de Cortina piégeait les joueurs à la 25e porte. Aucun test existant n'a été
