@@ -25,6 +25,25 @@ barres, regroupe les caractéristiques sur une ligne en paysage et permet de dé
 Le test tactile reproduit la panne initiale, vérifie les deux boutons après rotation et lance l’entraînement.
 [Menu avant correction](captures/records/depart-avant.png) · [Menu après correction](captures/records/depart-apres.png)
 
+Après un abandon, le résultat reste à l’écran pendant la glissade. On peut revoir les images enregistrées
+jusqu’au lancement du replay, revenir au résultat puis repartir immédiatement.
+
+### Vérifications locales
+
+La commande `npm test -- --maxWorkers=2` a validé 490 tests. Dix tests ont été ignorés. Les contrôles
+de migration couvrent les quatre disciplines et vérifient que chaque ancienne sauvegarde reste intacte.
+
+Les 63 scénarios Playwright ont réussi par groupes au cours du développement, sous Chromium avec rendu logiciel.
+Après l’intégration des changements sur les chutes, les 11 scénarios de collision et les 8 scénarios de navigation,
+de classement et de replay ont été rejoués avec succès. Les tests de collision et de décor à Cortina ont utilisé une
+fenêtre de 512 × 320, avec des délais étendus pour les scénarios longs. Le test d’ordre de dessin conserve ses
+seuils et sa fenêtre de 640 × 360. Il vérifie ensemble la fin du chargement et la disponibilité du jeu.
+
+La compilation de production et l’audit des ressources avec le pack alpin complet ont réussi. Les 960 000 altitudes
+du relief de Cortina ont été vérifiées à l’octet près hors ligne. Le fichier JavaScript principal dépasse toujours
+le seuil d’avertissement de Vite. Reste à essayer les commandes sur un téléphone physique et à mesurer le rendu
+sur une carte graphique de joueur.
+
 ## Abandon affiché 4 s après la chute · 23 décembre 2026
 
 Le joueur n'attend plus que le skieur tombé ait fini de glisser : le résultat s'affiche 4 s après la chute et le corps
