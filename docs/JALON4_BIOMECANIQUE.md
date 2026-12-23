@@ -309,6 +309,27 @@ Lecture des deux colonnes « Corps » :
   SL plafonné à 7 et 8 m/s, GS en course et à 18 m/s, saut de Wengen sans plafond. Aucun nouvel
   échec.
 
+## Posture affichée entre deux pas (23 décembre 2026)
+
+L'écran affiche une position intermédiaire entre deux pas de 120 Hz (`interpolateSkiTelemetry`), et le ralenti entre
+deux images enregistrées. `interpolateAthlete` ne mélangeait que cinq éléments de la posture : inclinaison, roulis,
+flexion latérale, décalage et hauteur du bassin. Ceux ajoutés ensuite étaient perdus à chaque image : avancée du bassin
+(`swing`), flexion du tronc (`flex`), angle de la réaction (`lean`) et, en slalom, regroupement (`compact`) et garde des
+bras (`guard`). Le dessin reprenait alors la flexion mécanique du tronc.
+
+Les audits dessinent directement le pas de physique : ils contrôlaient la posture complète, que le joueur ne voyait pas.
+Une descente de chaque discipline avec le pilote de la ligne, une image sur 12 pas, donne l'écart entre les deux :
+
+| Discipline | Images | Tronc, écart moyen | Tronc, écart maximal | Bassin, avancée moyenne perdue | maximale |
+|---|---|---|---|---|---|
+| Slalom | 560 | 9,9° | 34° | 11,5° | 33° |
+| Géant | 819 | 27,3° | 65° | 7,8° | 31° |
+| Super-G | 1 002 | 23,9° | 64° | 10,9° | 34° |
+| Descente | 815 | 17,6° | 59° | 9,6° | 40° |
+
+Tous les éléments présents sont maintenant mélangés, sans liste à tenir à jour. `posture-interpolee.test.ts` échoue si
+l'un d'eux se perd. [Avant et après](captures/posture-affichee/avant-apres.jpg), aux mêmes instants de descente.
+
 ## Limites
 
 - **Angulation** : le partage entre bassin et tronc est fixe (0,75 et 0,5 de l'inclinaison).
