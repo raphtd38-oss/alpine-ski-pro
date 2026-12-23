@@ -1,3 +1,15 @@
+## Abandon affiché 4 s après la chute — 23 décembre 2026
+
+- Après une chute, le résultat s'affiche au bout de 4 s. Avant, il fallait attendre l'arrêt du corps, parfois plus de 25 s.
+- Changer d'onglet sur l'écran de résultat ne le remplace plus par le menu pause.
+- Tests unitaires : 30 s au lieu de 5 pour ceux qui ne fixent pas leur limite. Une course entière simulée la dépassait sur une machine de CI lente. [Documentation](JALON5_COLLISIONS.md).
+
+## Chutes dans toutes les disciplines — 23 décembre 2026
+
+- Skieur tombé : plus aucun membre dans le corps, les skis ou la neige en slalom, en géant et en descente.
+- La chute part de la dernière posture dessinée : plus de saut d'une image à l'autre au moment du choc.
+- L'audit ne se trompe plus quand le skieur est à l'envers. [Documentation](JALON5_COLLISIONS.md).
+
 ## Bâtons du skieur — 23 décembre 2026
 
 - Les bâtons ne traversent plus le corps, les skis ni la neige, dans les quatre disciplines.

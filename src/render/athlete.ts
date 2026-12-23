@@ -11,6 +11,8 @@ import { ANATOMICAL_RANGES, SEGMENT_RADIUS, hipAngles, segmentDistance, skiGap, 
 import { poleBend, poleClearance, poleHeight, poleObstacles, shaftPoints, straightenPole, underArm } from "./held-pole";
 /** Wrist to the middle of the grip (m). */
 const HAND_LENGTH=.09;
+/** Room (m) kept around the wrist of a fallen skier for the hand on its pole. */
+const HAND_ROOM=.07;
 /** Centre of the cuff mouth in the cuff frame: top of the shell above its
  * pivot, and ahead of it (scripts/athlete/race_hardware.py). */
 const CUFF_MOUTH=new pc.Vec3(0,.15,.025);
@@ -126,6 +128,42 @@ function onSnow(base:pc.Vec3,dir:pc.Vec3,length:number,r:number,c:Track):pc.Vec3
   }
   return d;
 }
+/** A fall: time (s) to leave the upright posture, rate (1/s) at which the limbs
+ * and the pelvis go back to the mechanics where there is room, and distance (m)
+ * between two frames past which it is another run. */
+const FALL_EASE=.5,FALL_BACK=5,FALL_JUMP=5;
+const FALL_BONES=["root","spine01","spine02","spine03","spine04","spine05","neck01","neck02","neck03","head"];
+/** Lowest height over the snow of a limb of radius r, from its joint a to b.
+ * The joint itself is placed by the limb before it. */
+const overSnow=(a:pc.Vec3,b:pc.Vec3,r:number,c:Track)=>Math.min(...[.25,.5,.75,1].map(t=>{
+  const p=new V().lerp(a,b,t);return p.y-terrainHeight(p.x,p.z,c)-r-.002;}));
+/** Directions at the given angles (degrees) from `dir`, `n` for each. */
+function* around(dir:pc.Vec3,tilts:readonly number[],n:number) {
+  const side=new V().cross(dir,Math.abs(dir.y)<.9?V.UP:V.RIGHT).normalize(),other=new V().cross(dir,side);
+  for(const tilt of tilts)for(let k=0;k<n;k++) {
+    const turn=2*Math.PI*k/n,to=side.clone().mulScalar(Math.cos(turn)).add(other.clone().mulScalar(Math.sin(turn)));
+    yield dir.clone().mulScalar(Math.cos(tilt*RAD)).add(to.mulScalar(Math.sin(tilt*RAD)));
+  }
+}
+const CLEAR_TILTS=[2,4,...Array.from({length:29},(_,k)=>6*(k+1))];
+/** The direction closest to `dir` where `room` is not negative, or the one with
+ * the most room, among the first `rings` of CLEAR_TILTS. */
+function clearDirection(dir:pc.Vec3,room:(d:pc.Vec3)=>number,rings=CLEAR_TILTS.length):pc.Vec3 {
+  let best=dir,left=room(dir);
+  if(left>=0)return dir;
+  for(const way of around(dir,CLEAR_TILTS.slice(0,rings),24)) {
+    const got=room(way);
+    if(got<=left)continue;
+    best=way;left=got;
+    if(got<0)continue;
+    // Back toward `dir` as far as there is room, so that it moves smoothly.
+    let lo=0,hi=1;
+    const at=(t:number)=>new V().lerp(dir,way,t).normalize();
+    for(let n=0;n<7;n++){const mid=.5*(lo+hi);if(room(at(mid))>=0)hi=mid;else lo=mid;}
+    return at(hi);
+  }
+  return best;
+}
 /** Closest point of segment ab to point p. */
 function nearest(p:pc.Vec3,a:pc.Vec3,b:pc.Vec3):pc.Vec3 {
   const ab=diff(b,a),t=clamp(diff(p,a).dot(ab)/Math.max(ab.lengthSq(),1e-9),0,1);
@@ -187,6 +225,15 @@ export class Athlete {
   private poleMoves:[number,number][]=[[0,0],[0,0]];
   /** Direction of a pole on the ground, tip to grip, once the racer has fallen. */
   private poleRests:(pc.Vec3|undefined)[]=[];
+  /** Set once a posture is drawn: the next one follows from it in a fall. */
+  private drawn=false;
+  private fallen=false;
+  /** The upright posture a fall starts from, and the time since. */
+  private falling?:{age:number;at:pc.Vec3;turns:Map<string,pc.Quat>};
+  /** Way (m, heading frame) the pelvis of a fallen body moved for its legs. */
+  private fallShift=new V();
+  /** How far (m) its boots rose off the snow for the same reason. */
+  private bootLift=[0,0];
   private armHolds:{place:(lift:number,wide:number)=>number;finish:()=>void}[]=[];
   private poleHolds:((move:readonly [number,number],aim?:pc.Vec3)=>{hand:pc.Quat;grip:pc.Vec3;turn:pc.Quat;up:pc.Vec3;depth:number})[]=[];
   private suit:pc.StandardMaterial;
@@ -334,7 +381,7 @@ export class Athlete {
       shinInCuff:[1,0].map(i=>{const [pivotM,acrossM,alongM]=this.shinInCuff[i];return {pivotM,acrossM,alongM};}),
       femurM:this.lengths[0][0],tibiaM:this.lengths[0][1]};
   }
-  resetCompetitionPose() {this.lengthError=0;this.relief=[0,0,0,0];this.armMoves=[[0,0],[0,0]];this.poleMoves=[[0,0],[0,0]];this.poleRests=[];}
+  resetCompetitionPose() {this.lengthError=0;this.relief=[0,0,0,0];this.armMoves=[[0,0],[0,0]];this.poleMoves=[[0,0],[0,0]];this.poleRests=[];this.drawn=this.fallen=false;this.falling=undefined;this.fallShift=new V();this.bootLift=[0,0];}
   /** Joint positions in the skier frame, for diagnostics. */
   dump(c:Track) {
     const inverse=this.root.getWorldTransform().clone().invert(),out:Record<string,number[]>={};
@@ -357,6 +404,18 @@ export class Athlete {
   update(f:Frame,c:Track,dt:number) {
     const sample=f.athlete??archivedStance(f,c);
     const floor=terrainHeight(f.x,f.z,c);
+    // A fall goes on from the posture last drawn, unless the athlete was put
+    // somewhere else in between (new run, jump in a replay).
+    const resting=sample.fallShift!==undefined;
+    const follows=resting&&this.drawn&&this.root.getPosition().distance(new V(f.x,floor,f.z))<FALL_JUMP;
+    const last=follows?this.limbs():undefined;
+    if(!resting)this.falling=undefined;
+    else if(!follows){this.falling=undefined;this.fallShift=new V();this.bootLift=[0,0];}
+    else if(!this.falling&&!this.fallen) {
+      this.falling={age:0,at:this.bones.root.getLocalPosition().clone(),turns:new Map(FALL_BONES.map(b=>[b,this.bones[b].getLocalRotation().clone()]))};
+      this.fallShift=new V();this.bootLift=[0,0];
+    }
+    this.fallen=resting;this.drawn=true;
     this.root.setPosition(f.x,floor,f.z);this.root.setEulerAngles(0,f.heading/RAD,0);
     const root=this.bones.root;
     // On his skis the athlete takes the posture solved from the forces
@@ -398,14 +457,15 @@ export class Athlete {
     this.bones.head.setLocalRotation(radians(-.08+nod*.5,look*.39,head));
     // A fallen body lies on the snow, never in it: the pelvis rises until the
     // trunk, the shoulders and the head rest on the surface.
-    const resting=sample.fallShift!==undefined;
     if(resting) {
-      const R=SEGMENT_RADIUS,at=(name:string)=>this.bones[name].getPosition().clone();
-      const pelvis=at("root"),neck=at("neck01");
-      const points:[pc.Vec3,number][]=[[at("head"),R.head],[at("upperarm01.L"),R.upperArm],[at("upperarm01.R"),R.upperArm],
-        [at("upperleg01.L"),R.thigh],[at("upperleg01.R"),R.thigh]];
-      for(let k=0;k<=4;k++)points.push([pelvis.clone().lerp(pelvis,neck,k/4),R.trunk]);
-      const lift=Math.max(0,...points.map(([p,r])=>terrainHeight(p.x,p.z,c)+r+.002-p.y));
+      // The body leaves its upright posture as it falls, not at once.
+      if(this.falling) {
+        this.falling.age+=dt;
+        const t=clamp(this.falling.age/FALL_EASE,0,1),share=t*t*(3-2*t);
+        root.setLocalPosition(new V().lerp(this.falling.at,root.getLocalPosition(),share));
+        for(const [b,turn] of this.falling.turns)this.bones[b].setLocalRotation(new Q().slerp(turn,this.bones[b].getLocalRotation(),share));
+      }
+      const lift=-this.bodyRoom(c);
       if(lift>0){const p=root.getLocalPosition();root.setLocalPosition(p.x,p.y+lift,p.z);}
     }
     // Ski attitude and the ankle target it gives (cuff centre).
@@ -416,9 +476,14 @@ export class Athlete {
       const attitude=radians(0,angleDiff(yaw,f.heading),0).mul(radians(-leg.pitch,0,0)).mul(radians(0,0,-roll));
       mount.setLocalPosition(side*STANCE_HALF,leg.heave,0);mount.setLocalRotation(attitude);
       // A fallen ski lies on the snow, not under it.
-      if(resting){const w=mount.getPosition(),sink=terrainHeight(w.x,w.z,c)-w.y;if(sink>0)mount.setLocalPosition(side*STANCE_HALF,leg.heave+sink,0);}
+      if(resting){const w=mount.getPosition(),sink=terrainHeight(w.x,w.z,c)-w.y;mount.setLocalPosition(side*STANCE_HALF,leg.heave+Math.max(0,sink)+this.bootLift[i],0);}
       return mount.getWorldTransform().transformPoint(new V(0,ANKLE_ABOVE_BASE,-.048));
     };
+    // What the legs asked of the pelvis fades as they need it less.
+    if(resting) {
+      this.fallShift.mulScalar(Math.exp(-dt*FALL_BACK));this.bootLift=this.bootLift.map(v=>v*Math.exp(-dt*FALL_BACK));
+      const p=root.getLocalPosition();root.setLocalPosition(p.x+this.fallShift.x,p.y+this.fallShift.y,p.z+this.fallShift.z);
+    }
     // The boots stay on the skis. A fallen pelvis drawn closer to a boot
     // than the deepest knee bend allows (KNEE_MAX) moves away from it until
     // the ankle reaches its boot; one where a straight leg would leave its
@@ -454,13 +519,14 @@ export class Athlete {
         spine.setLocalRotation(e.mul(spine.getLocalRotation()));
       }
     }
-    // The arms hang in the frame of the upper trunk.
-    const shoulders=pose?-(roll+bend):0;
+    // The arms hang in the frame of the upper trunk, on the snow too.
+    const shoulders=pose||resting?-(roll+bend):0;
     // Worst margin left by the knee search of a fallen body (below zero: no
     // bend keeps the leg above the snow and the hip within its ranges).
-    let worst=Infinity,toward=0;
-    const solveLegs=()=>{
-    worst=Infinity;toward=0;
+    let worst=Infinity;
+    const ease=1-Math.exp(-dt*FALL_BACK);
+    const solveLegs=(again=false)=>{
+    worst=Infinity;
     this.lengthError=0;
     for(const [i,suffix] of ["R","L"].entries()) {
       const side=i===0?-1:1, leg=sample.legs[i];
@@ -493,37 +559,51 @@ export class Athlete {
         const heading=new V();this.root.getWorldTransform().getZ(heading);
         const rg=ANATOMICAL_RANGES,margin=2;
         const within=(v:number,[lo,hi]:readonly [number,number])=>Math.min(v-lo,hi-v)-margin;
+        // The other leg, once it is in place, and the skis are in the way too.
+        const legOf=(k:pc.Vec3,h:pc.Vec3,f:pc.Vec3)=>({thigh:[h,k] as const,shank:[k,k.clone().lerp(k,f,.6)] as const});
+        const o=suffix==="R"?"L":"R",beside=i===1||again?legOf(this.bones["lowerleg01."+o].getPosition().clone(),other,this.bones["foot."+o].getPosition().clone()):undefined;
+        const skis=this.mounts.map(m=>m.getWorldTransform().clone().invert()),R=SEGMENT_RADIUS;
+        const clear=(kp:pc.Vec3,fp:pc.Vec3)=>{
+          const leg=legOf(kp,hp,fp);
+          const gaps=[...skis.map(q=>skiGap(q,...leg.thigh,R.thigh,this.equipment)),skiGap(skis[1-i],...leg.shank,R.shank,this.equipment)];
+          if(beside)gaps.push(segmentDistance(...leg.thigh,...beside.thigh)-2*R.thigh,segmentDistance(...leg.shank,...beside.shank)-2*R.shank,
+            segmentDistance(...leg.thigh,...beside.shank)-R.thigh-R.shank,segmentDistance(...leg.shank,...beside.thigh)-R.thigh-R.shank);
+          return Math.min(...gaps)-.002;
+        };
         const score=()=>{
           const kp=knee.getPosition(),fp=foot.getPosition();
           const above=(p:pc.Vec3,r:number)=>p.y-terrainHeight(p.x,p.z,c)-r;
-          let snow=Infinity;
+          let snow=above(hp,SEGMENT_RADIUS.thigh);
           for(let t=.25;t<=1;t+=.25)snow=Math.min(snow,above(hp.clone().lerp(hp,kp,t),SEGMENT_RADIUS.thigh),above(kp.clone().lerp(kp,fp,.6*t),SEGMENT_RADIUS.shank));
           const h=suffix==="L"?hipAngles(hp,other,"L",kp,fp,heading):hipAngles(other,hp,"R",kp,fp,heading);
-          return Math.min(snow*100,within(h.flexion,rg.hipFlexion),within(h.abduction,rg.hipAbduction),within(h.rotation,rg.hipRotation));
+          return Math.min((snow-.002)*100,clear(kp,fp)*100,within(h.flexion,rg.hipFlexion),within(h.abduction,rg.hipAbduction),within(h.rotation,rg.hipRotation));
         };
-        let best=score(),bestPole=front;
-        for(let step=1;step<=24&&best<0;step++) for(const sign of [1,-1]) {
-          const pole=new Q().setFromAxisAngle(axis,sign*step*7.5).transformVector(front);
+        // It starts from the bend last drawn, easing toward the natural one.
+        const bend=last?.knees[i],start=bend?new V().lerp(root.getRotation().transformVector(bend),front.clone().sub(axis.clone().mulScalar(axis.dot(front))).normalize(),ease).normalize():front;
+        const bent=(turn:number,from=start)=>{
+          const pole=new Q().setFromAxisAngle(axis,turn).transformVector(from);
           hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
           solveLeg(hip,knee,foot,target,pole,a,b);
-          const v=score();
+          return {pole,v:score()};
+        };
+        let {v:best,pole:bestPole}=bent(0);
+        for(let step=1;step<=24&&best<0;step++) for(const sign of [1,-1]) {
+          const {pole,v}=bent(sign*step*7.5);
           if(v>best){best=v;bestPole=pole;}
+          if(v<0)continue;
+          // Back toward the start as far as the margins allow.
+          let lo=(step-1)*7.5,hi=step*7.5;
+          for(let k=0;k<5;k++){const mid=.5*(lo+hi),got=bent(sign*mid);if(got.v>=0){hi=mid;best=got.v;bestPole=got.pole;}else lo=mid;}
+          break;
         }
         // Halve the step around the best bend while the margins conflict.
         for(let step=3.75;step>.05&&best<0;step/=2) for(const sign of [1,-1]) {
-          const pole=new Q().setFromAxisAngle(axis,sign*step).transformVector(bestPole);
-          hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
-          solveLeg(hip,knee,foot,target,pole,a,b);
-          const v=score();
+          const {pole,v}=bent(sign*step,bestPole);
           if(v>best){best=v;bestPole=pole;}
         }
         hip.setLocalRotation(Q.IDENTITY);knee.setLocalRotation(Q.IDENTITY);
         flex=solveLeg(hip,knee,foot,target,bestPole,a,b);
-        if(best<worst){
-          worst=best;
-          const frame=this.root.getWorldTransform().clone().invert();
-          toward=Math.sign(frame.transformPoint(target).x-frame.transformPoint(hp).x);
-        }
+        worst=Math.min(worst,best);
       }
       // Coupled screw-home rotation about the tibial shaft as the joint
       // extends. Rotating about knee–ankle preserves both segment lengths.
@@ -545,18 +625,40 @@ export class Athlete {
       this.lengthError=Math.max(this.lengthError,Math.abs(a-hip.getPosition().distance(knee.getPosition())),
         Math.abs(b-knee.getPosition().distance(foot.getPosition())));
     }
+    if(resting) {
+      const pelvis=this.bones.root.getPosition(),neck=this.bones.neck01.getPosition();
+      worst=Math.min(worst,100*(this.bodyRoom(c)+.001));
+      for(const m of this.mounts)worst=Math.min(worst,100*(skiGap(m.getWorldTransform().clone().invert(),pelvis,neck,SEGMENT_RADIUS.trunk,this.equipment)-.002));
+    }
     };
     solveLegs();
-    // No valid bend: the pelvis is drawn too far to the side of that leg's
-    // ski. It moves toward that ski by 1 cm steps (at most 6) and both legs
-    // are solved again.
+    // No valid bend: the pelvis is drawn too far to one side of that leg's
+    // ski, too low or too close, or the knee has no room between both. The
+    // pelvis moves (up, across or along the heading) or a boot rises, by 1 cm
+    // steps, whichever helps most, and both legs are solved again, until they
+    // fit or four steps in a row have not helped.
     if(resting&&worst<0) {
-      const parent=root.parent!.getWorldTransform().clone().invert();
-      for(let k=0;k<6&&worst<0&&toward;k++) {
-        const step=parent.transformVector(this.root.getWorldTransform().transformVector(new V(toward,0,0)).normalize().mulScalar(.01));
-        const p=root.getLocalPosition();root.setLocalPosition(p.x+step.x,p.y+step.y,p.z+step.z);
-        solveLegs();
+      const parent=root.parent!.getWorldTransform().clone().invert(),frame=this.root.getWorldTransform();
+      const ways=[V.UP,...[[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>frame.transformVector(new V(x,0,z)).normalize())]
+        .map(way=>({step:parent.transformVector(way.clone().mulScalar(.01)),boots:[0,0]}));
+      ways.push({step:new V(),boots:[.01,0]},{step:new V(),boots:[0,.01]});
+      type Place={at:pc.Vec3;boots:number[]};
+      const here=():Place=>({at:root.getLocalPosition().clone(),boots:[...this.bootLift]});
+      const go=({at,boots}:Place)=>{root.setLocalPosition(at);this.bootLift=[...boots];solveLegs(true);return worst;};
+      const next=(from:Place,way:typeof ways[number])=>go({at:from.at.clone().add(way.step),boots:from.boots.map((v,k)=>v+way.boots[k])});
+      const before=here();
+      let kept=before,margin=worst,way=ways[0];
+      for(let k=0,idle=0;k<24&&idle<4&&worst<0;k++) {
+        // On the same way as long as it helps, else on the best of all.
+        const from=here();
+        if(k===0||idle>0||next(from,way)<=margin) {
+          const got=ways.map(w=>next(from,w));
+          way=ways[got.indexOf(Math.max(...got))];next(from,way);
+        }
+        if(worst>margin){margin=worst;kept=here();idle=0;}else idle++;
       }
+      if(worst<margin)go(kept);
+      this.fallShift.add(root.getLocalPosition()).sub(before.at);
     }
     // Arms after both legs: a hand must not pass through either thigh.
     const thighs=["R","L"].map(s=>[this.bones["upperleg01."+s].getPosition().clone(),this.bones["lowerleg01."+s].getPosition().clone()] as const);
@@ -567,12 +669,14 @@ export class Athlete {
     // hanging toward the snow, which comes up on the inside.
     const trail=pose&&!gesture?clamp(Math.abs(pose.incline)/POLE_TRAIL[0],0,1):0;
     const sides=[...["R","L"].entries()];
-    for(const [i,suffix] of sides)this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,trail,resting?c:undefined,guard,gesture&&{...gesture.arms[i],share:by});
+    for(const [i,suffix] of sides)this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,trail,resting?c:undefined,guard,gesture&&{...gesture.arms[i],share:by},last&&{arm:last.arms[i],ease});
     const skis=this.mounts.map(m=>m.getWorldTransform().clone().invert());
     for(const [i,suffix] of sides as [number,"L"|"R"][]) {
       if(resting)this.layPole(i,suffix,c,skis,dt);
       else{this.poleRests[i]=undefined;this.holdPole(i,suffix,c,skis,dt);}
     }
+    // The left hand has turned with its pole since the right one was laid.
+    if(resting)this.layPole(0,"R",c,skis,0);
   }
   /** Fits the legs between the pelvis and the boots. The hips keep their
    * anatomical ranges (AAOS) and the legs stay clear of one another and of
@@ -660,7 +764,7 @@ export class Athlete {
     this.swivels=shares;
     return -q[3]*RAD;
   }
-  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],trail:number,snow?:Track,guard=0,gesture?:ArmGesture&{share:number}) {
+  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],trail:number,snow?:Track,guard=0,gesture?:ArmGesture&{share:number},last?:{arm:readonly [pc.Vec3,pc.Vec3];ease:number}) {
     const side=i===0?-1:1,by=gesture?.share??0;
     if(gesture)limb={...limb,shoulder:lerp(limb.shoulder,gesture.shoulder,by),elbow:lerp(limb.elbow,gesture.elbow,by),pole:lerp(limb.pole,gesture.pole,by)};
     const n=(name:string)=>this.bones[name+"."+suffix];
@@ -721,36 +825,41 @@ export class Athlete {
     // pole of all of them, is solved for both together in holdPole().
     if(snow)this.armMoves[i]=[0,0];
     place(...this.armMoves[i]);
-    // On the ground the arms are passive: each segment turns about its joint
-    // to lie on the snow, and the forearm turns away from the trunk, the head
-    // and the thighs it would otherwise cross.
+    // On the ground the arms are passive: each segment turns about its joint,
+    // from where it was in the trunk and as little as needed, to lie on the snow clear of the trunk, the head
+    // and the thighs, without folding the elbow beyond its range.
     if(snow) {
-      const R=SEGMENT_RADIUS;
-      const s=arm.getPosition().clone();
-      let upper=diff(elbow.getPosition(),s).normalize();
-      for(let k=0;k<16;k++) {
-        upper=onSnow(s,upper,a,R.upperArm,snow);
+      const R=SEGMENT_RADIUS,s=arm.getPosition().clone();
+      const body:[pc.Vec3,pc.Vec3,number][]=[[pelvis,neck,R.trunk],[head,head,R.head],...thighs.map(([h,k])=>[h,k,R.thigh] as [pc.Vec3,pc.Vec3,number])];
+      const upperRoom=(d:pc.Vec3)=>{
+        const e=s.clone().add(d.clone().mulScalar(a));
+        return Math.min(overSnow(s,e,R.upperArm,snow),e.distance(nearest(e,pelvis,neck))-R.trunk-R.foreArm-.02);
+      };
+      const reach=b+HAND_LENGTH,folded=Math.cos((ANATOMICAL_RANGES.elbowFlexion[1]-1)*RAD),chest=this.bones.spine05.getRotation();
+      const [loose,passive]=[diff(elbow.getPosition(),s).normalize(),diff(wrist.getPosition(),elbow.getPosition()).normalize()]
+        .map((d,k)=>last?new V().lerp(chest.transformVector(last.arm[k]),d,last.ease).normalize():d);
+      const foreRoom=(upper:pc.Vec3)=>{
         const e=s.clone().add(upper.clone().mulScalar(a));
-        const t=nearest(e,pelvis,neck);
-        if(e.distance(t)>=R.trunk+R.foreArm+.02)break;
-        upper=upper.add(diff(e,t).normalize().mulScalar(.3)).normalize();
+        return (d:pc.Vec3)=>{
+          const tip=e.clone().add(d.clone().mulScalar(reach)),w=e.clone().add(d.clone().mulScalar(b));
+          // Around the wrist, room for the hand to turn with its pole.
+          return Math.min(overSnow(e,tip,R.foreArm,snow),w.y-terrainHeight(w.x,w.z,snow)-HAND_ROOM,b*(d.dot(upper)-folded),
+            ...body.map(([p,q,r])=>Math.min(segmentDistance(e,tip,p,q)-r-R.foreArm-.01,w.distance(nearest(w,p,q))-r-HAND_ROOM)));
+        };
+      };
+      let upper=clearDirection(loose,upperRoom),fore=clearDirection(passive,foreRoom(upper));
+      // A forearm caught between the body and the snow, or that would have to
+      // swing over to another side: the upper arm gives way first.
+      let left=foreRoom(upper)(fore),turned=left<0?Infinity:-fore.dot(passive);
+      const little=-Math.cos(CLEAR_TILTS[3]*RAD);
+      if(turned>little)for(const t of around(upper,[4,8,14,22,32,45],10)) {
+        if(upperRoom(t)<0)continue;
+        const room=foreRoom(t),f=clearDirection(passive,room,4),got=room(f),turn=got<0?Infinity:-f.dot(passive);
+        if(turn<turned||left<0&&got>left){upper=t;fore=f;left=got;turned=turn;}
+        if(turned<=little)break;
       }
-      align(arm,elbow,s.clone().add(upper.mulScalar(a)));
-      const e=elbow.getPosition().clone(),reach=b+HAND_LENGTH;
-      const obstacles:[pc.Vec3,pc.Vec3,number][]=[[pelvis,neck,R.trunk],[head,head,R.head],...thighs.map(([h,k])=>[h,k,R.thigh] as [pc.Vec3,pc.Vec3,number])];
-      let fore=diff(wrist.getPosition(),e).normalize();
-      for(let k=0;k<16;k++) {
-        fore=onSnow(e,fore,reach,R.foreArm,snow);
-        const tip=e.clone().add(fore.clone().mulScalar(reach));
-        let worst=Infinity,away=new V();
-        for(const [p,q,r] of obstacles) {
-          const gap=segmentDistance(e,tip,p,q)-r-R.foreArm-.01;
-          if(gap<worst){worst=gap;const c0=nearest(tip,p,q);away=diff(tip,c0);}
-        }
-        if(worst>=0)break;
-        fore=fore.add(away.normalize().mulScalar(.3)).normalize();
-      }
-      align(elbow,wrist,e.clone().add(fore.mulScalar(b)));
+      align(arm,elbow,s.clone().add(upper.clone().mulScalar(a)));
+      align(elbow,wrist,elbow.getPosition().clone().add(fore.mulScalar(b)));
     }
     const finish=()=>{
       const twistAxis=diff(wrist.getPosition(),n("lowerarm02").getPosition()).normalize();
@@ -761,6 +870,32 @@ export class Athlete {
     };
     this.armHolds[i]={place,finish};
     finish();
+  }
+  /** Lowest height (m) over the snow of the trunk, the head, the shoulders and
+   * the hips, less 2 mm. */
+  private bodyRoom(c:Track) {
+    const R=SEGMENT_RADIUS,at=(name:string)=>this.bones[name].getPosition();
+    const pelvis=at("root"),neck=at("neck01");
+    const points:[pc.Vec3,number][]=[[at("head"),R.head],[at("upperarm01.L"),R.upperArm],[at("upperarm01.R"),R.upperArm],
+      [at("upperleg01.L"),R.thigh],[at("upperleg01.R"),R.thigh]];
+    for(let k=0;k<=4;k++)points.push([new V().lerp(pelvis,neck,k/4),R.trunk]);
+    return Math.min(...points.map(([p,r])=>p.y-terrainHeight(p.x,p.z,c)-r-.002));
+  }
+  /** Where the limbs are drawn: the bend of each knee in the pelvis, and both
+   * segments of each arm in the upper trunk. */
+  private limbs() {
+    const at=(name:string)=>this.bones[name].getPosition();
+    const pelvis=this.bones.root.getRotation().clone().invert(),chest=this.bones.spine05.getRotation().clone().invert();
+    return {
+      knees:["R","L"].map(s=>{
+        const h=at("upperleg01."+s),k=at("lowerleg01."+s),off=diff(k,nearest(k,h,at("foot."+s)));
+        return off.length()>.01?pelvis.transformVector(off.normalize()):undefined;
+      }),
+      arms:["R","L"].map(s=>{
+        const e=at("lowerarm01."+s);
+        return [diff(e,at("upperarm01."+s)),diff(at("wrist."+s),e)].map(d=>chest.transformVector(d.normalize())) as [pc.Vec3,pc.Vec3];
+      }),
+    };
   }
   /** Hand and pole as the current move of the pole holds them. */
   private setPole(i:number,suffix:string) {

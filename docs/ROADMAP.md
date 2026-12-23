@@ -50,7 +50,8 @@
 
 - Fait le 22 décembre 2026 : audit anatomique complet des descentes SL, GS et DH, zéro défaut ([détails](JALON4_BIOMECANIQUE.md)).
 - Fait le 23 décembre 2026 : bâtons vers l'arrière dans les virages, sans traverser le corps ni la neige ([détails](BATONS.md)).
-- Corriger les jambes et les hanches du skieur tombé en slalom, en géant et en descente, puis tester ces chutes.
+- Fait le 23 décembre 2026 : skieur tombé sans défaut dans les quatre disciplines, chutes testées ([détails](JALON5_COLLISIONS.md)).
+- Fait le 23 décembre 2026 : résultat affiché 4 s après une chute, même si le corps glisse encore ([détails](JALON5_COLLISIONS.md)).
 - Vérifier l'angle du poignet et supprimer les derniers à-coups des bâtons en slalom.
 - Essai par un joueur du SL avec la nouvelle posture.
 

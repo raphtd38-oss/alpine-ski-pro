@@ -83,3 +83,65 @@ test("fallen athlete stays within anatomical ranges and on the snow for every fa
   }
   expect(errors).toEqual([]);
 });
+
+// The same in every discipline, 60 drawings per second, whatever ends the run
+// there (a slalom has no banners), and after two seconds on the skis ("glide").
+// That last fall goes on from the posture drawn before it: seen from the
+// pelvis, no joint jumps from one drawing to the next.
+for(const discipline of ["SG","SL","GS","DH"] as const)
+  test(`fallen athlete stays whole in ${discipline}`,async({page})=>{
+    test.setTimeout(300000);
+    const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
+    await page.goto(`/?quality=low&renderer=webgl2&discipline=${discipline}`);
+    await expect(page.locator("#loading")).toHaveCount(0,{timeout:120000});
+    await page.locator("#play").click();
+    for(const fall of ["banner","pole","edge","landing","boundary","glide"] as const){
+      const audit=await page.evaluate(c=>{const a=(window as any).__ski;a.start();a.freezeSimulation(true);
+        return c==="glide"?a.auditCrash("edge",120*30,2,2):a.auditCrash(c,120*30,2);},fall);
+      expect(audit.course).toBe(discipline);
+      expect(audit.cause,`${fall}: the athlete falls`).toBeTruthy();
+      expect(audit.samples).toBeGreaterThan(150);
+      expect(audit.violations,fall).toEqual([]);
+      if(fall!=="glide")continue;
+      expect(audit.crashAt).toBeGreaterThanOrEqual(2);
+      expect(audit.jump.m,`${audit.jump.joint} at ${audit.jump.t.toFixed(2)} s`).toBeLessThan(.15);
+    }
+    expect(errors).toEqual([]);
+  });
+
+// On the steep slalom slope a body can slide for more than 25 s. The player
+// does not wait for it: the result opens 4 s after the fall, over the slide.
+test("the result opens four seconds after a fall, over the slide",async({page})=>{
+  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("/?quality=low&renderer=webgl2&discipline=SL");
+  await expect(page.locator("#loading")).toHaveCount(0,{timeout:120000});
+  await page.locator("#play").click();
+  await page.evaluate(()=>{const a=(window as any).__ski;a.start();a.freezeSimulation(true);a.prepareCrashScenario("edge");});
+  const read=()=>page.evaluate(()=>(window as any).__ski.getState());
+  const step=(n:number)=>page.evaluate(n=>(window as any).__ski.step(n,{steer:0,tuck:false,brake:false,jump:false}),n);
+  await step(3*120);await waitForGameFrame(page);
+  expect((await read()).crashCause).toBe("edge");
+  await expect(page.locator("#again")).toHaveCount(0);
+  await step(120+12);await waitForGameFrame(page);
+  await expect(page.locator("#again")).toBeVisible();
+  await expect(page.getByText("ABANDON · CHUTE (DNF)")).toBeVisible();
+  const before=await read();
+  expect(before.phase).toBe("racing");expect(Math.hypot(before.vx,before.vz)).toBeGreaterThan(.6);
+  // In the running game, the body slides on and the pause menu does not cover
+  // the result.
+  await page.evaluate(()=>(window as any).__ski.freezeSimulation(false));
+  await page.keyboard.press("Escape");
+  await expect.poll(async()=>(await read()).z).toBeGreaterThan(before.z);
+  await expect(page.locator("#again")).toBeVisible();
+  await page.locator("#replay").click();
+  await expect(page.locator("#replay-controls")).toBeVisible();
+  await page.locator("#replay-exit").click();
+  await expect(page.locator("#again")).toBeFocused();
+  await page.locator("#restart-quick").click();
+  await expect(page.locator("#modal")).toBeHidden();
+  await expect(page.locator("#hud")).toBeVisible();
+  const retry=await read();
+  expect(retry.replaying).toBe(false);
+  expect(retry.crashCause).toBeFalsy();
+  expect(errors).toEqual([]);
+});

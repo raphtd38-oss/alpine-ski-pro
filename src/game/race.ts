@@ -10,7 +10,7 @@ import type {
   SkierState,
 } from "./types";
 import { angleDiff } from "./types";
-import { crashSettled } from "./crash";
+import { crashSettled, retirementKnown } from "./crash";
 import { hasStartHouse, startGateAngle } from "./start-gate";
 import { finishPoseReach, detectFinishBeam, finishPassageValid } from "./finish-timing";
 /** Ten real seconds of PRESTART television coverage before GO on Super-G.
@@ -188,12 +188,12 @@ export class Race {
       this.recordTimer = 0;
     }
     if (s.crashCause) {
-      if (crashSettled(s)) {
-        this.phase = "finished";
+      // The result comes first; the run goes on until the body has stopped.
+      if (!this.result && retirementKnown(s))
         this.result = {time:this.retirementTime ?? this.time,valid:false,missed:this.missed,
           passed:this.gateStatus.filter(v=>v==="passed").length,retirement:s.crashCause,
           splits:[...this.splits],course:this.course.id,equipment:this.equipment,date:new Date().toISOString()};
-      }
+      if (crashSettled(s)) this.phase = "finished";
       return;
     }
     if (s.z >= this.course.length + .35) {

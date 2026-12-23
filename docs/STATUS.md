@@ -25,6 +25,16 @@ barres, regroupe les caractéristiques sur une ligne en paysage et permet de dé
 Le test tactile reproduit la panne initiale, vérifie les deux boutons après rotation et lance l’entraînement.
 [Menu avant correction](captures/records/depart-avant.png) · [Menu après correction](captures/records/depart-apres.png)
 
+## Abandon affiché 4 s après la chute · 23 décembre 2026
+
+Le joueur n'attend plus que le skieur tombé ait fini de glisser : le résultat s'affiche 4 s après la chute et le corps
+continue derrière. Sur le mur du slalom, l'attente pouvait dépasser 25 s. [Détails](JALON5_COLLISIONS.md)
+
+## Chutes dans toutes les disciplines · 23 décembre 2026
+
+Sur 24 chutes d'essai, 11 montraient un membre dans le corps, les skis ou la neige, ou un angle impossible. Il n'y en a
+plus. Au moment du choc, le corps ne saute plus de 28 à 47 cm d'une image à l'autre. [Mesures et limites](JALON5_COLLISIONS.md)
+
 ## Bâtons du skieur · 23 décembre 2026
 
 Les bâtons traversaient le corps pendant 68 à 93 % des descentes. Ils passent maintenant sous les bras et le long des
