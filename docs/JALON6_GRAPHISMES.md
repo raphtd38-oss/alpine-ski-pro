@@ -76,14 +76,47 @@ Ce tableau ne dit rien du calcul des pixels, que ce jalon avait augmenté d'envi
 
 - **Images par seconde non mesurées sur une vraie carte graphique.** L'environnement de travail n'en a
   pas. Les branches en volume ajoutent des triangles ; le gain vient des appels de dessin.
-- **L'image WebGPU n'a pas été vue.** Le rendu WebGPU logiciel plante ici, même avec un matériau standard.
-  Le code compile, mais il faut un coup d'œil sur une vraie machine. Repli : `?renderer=webgl2`.
-- Les textures photo CC0 ne se téléchargent pas ici. La CI les ajoute à la neige et à la roche des
-  rochers isolés, pas aux parois.
+- L'image WebGPU a été vue le 23 décembre 2026, avec un rendu logiciel : elle est la même qu'en WebGL2. Il reste à la
+  voir sur une vraie carte graphique. Repli : `?renderer=webgl2`.
 - Le relief régional reste à 50 m : la silhouette des sommets est juste mais adoucie.
+
+## Roche photographiée et glace au pixel (23 décembre 2026)
+
+![Avant à gauche, après à droite](captures/roche-et-glace/avant-apres.jpg)
+
+| Défaut visible | Cause |
+|---|---|
+| Falaises d'aspect brossé, au départ de Cortina et de Wengen | les bancs de roche viennent d'un bruit étiré 8 à 12 fois ; de près, ses détails les plus fins deviennent des poils |
+| Traînées en paille à Wengen | le plissement des bancs déplaçait aussi le grain ; là où il compensait la pente, le grain s'étirait sans fin |
+| Talus beige au départ de Wengen | à 45°, la pente était déclarée rocheuse, comme sur le relief lointain à mailles de 50 m |
+| Glace en aplats gris-bleu à bords droits | elle avait son propre matériau, sans texture, découpé selon les triangles de 5 m |
+
+- **Parois.** Les bancs et les coulures ne descendent plus sous 30 cm d'épaisseur. Fissures, écailles et creux viennent
+  de la roche photographiée du projet ([rock_face_03](https://polyhaven.com/a/rock_face_03), CC0), posée droite sur les
+  parois à deux tailles, 12 et 53 m. Ses trois images sont réunies en une seule au chargement (`packRock`) : pente du
+  relief, clarté rapportée à la moyenne, creux. La couleur reste celle du massif.
+- **Teinte.** Pierre plus sombre : une falaise au soleil était aussi claire que la neige. Le taux d'ocre est plein pour
+  les Dolomites et réduit à un cinquième ailleurs.
+- **Neige sur les pentes raides.** Sur le relevé à 5 m, la roche apparaît vers 52° au lieu de 43°.
+- **Glace.** Même surface que la piste, teintée et lustrée au pixel. Les plaques couvrent 10 à 13 % de la piste, là où
+  l'adhérence baisse déjà ; leur bord est maintenant irrégulier et sans couture. L'adhérence ne change pas.
+
+Coût d'une image (rendu logiciel, 1280 × 720, qualité moyenne, quatre endroits du super-G, trois passages alternés) :
+1 286 ms avant, 1 176 ms après. La roche lit autant de textures qu'avant.
+
+Sans les images de la CI, les parois gardent les bancs et perdent les fissures. Pour les voir en local :
+`npm run assets:alpine`.
+
+Limites : la photo n'est pas de la dolomie ; seuls son relief et ses contrastes servent. Le gris des trois autres sites
+est réglé à l'œil, sans source géologique.
 
 ## Références
 
+- Neige sur les parois : au-delà de 60°, la neige fraîche glisse souvent
+  ([Avalanche Canada](https://avalanche.ca/glossary/terms/slope-angle)) ; sur une paroi suisse mesurée au laser, les
+  zones de plus de 60° gardaient 10 % de la neige pour 15 % des chutes
+  ([Frontiers in Earth Science, 2015](https://www.frontiersin.org/articles/10.3389/feart.2015.00073/pdf), lu par un
+  résumé de recherche). Le seuil exact est réglé à l'œil.
 - Dolomia Principale : dolomie claire du Trias, litée, dont le nom allemand est Hauptdolomit
   ([ISPRA, fiche de la formation](https://www.isprambiente.gov.it/contentfiles/00002900/2943-quad-7-vi-dolomia-principale.pdf),
   [Wikipedia, « Main Dolomite »](https://en.wikipedia.org/wiki/Main_Dolomite)). L'épaisseur des bancs, les

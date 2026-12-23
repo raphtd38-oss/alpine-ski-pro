@@ -5,6 +5,7 @@ import { terrainHeight, courseCenterX } from "../game/course";
 import { superGSector } from "../game/superg";
 import { rng } from "./geometry";
 import { chooseDetailVisibility, detailRange } from "./scenery-lod";
+import type { RockPhoto } from "./terrain-shading";
 
 /**
  * Optional licensed visual upgrade. The original course, collision logic and
@@ -115,6 +116,21 @@ export class AlpineAssets {
     material.metalness = 0;
     material.update();
     return true;
+  }
+
+  /** Pixels of the photographed rock face, for the walls of the measured terrain. */
+  rockPhoto(size: number): RockPhoto | null {
+    const read = (key: string) => {
+      const picture = this.textures.get(key)?.getSource() as CanvasImageSource | undefined;
+      if (!picture) return null;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      const context = canvas.getContext("2d", { willReadFrequently: true })!;
+      context.drawImage(picture, 0, 0, size, size);
+      return context.getImageData(0, 0, size, size).data;
+    };
+    const colour = read("rock-diffuse"), normal = read("rock-normal"), occlusion = read("rock-arm");
+    return colour && normal && occlusion && { size, colour, normal, occlusion };
   }
 
   private place(

@@ -125,6 +125,8 @@ test("measured course: descent, natural flight, landing and timed runout", async
   expect(visual.snow.diffuse).toBeTruthy();
   expect(visual.snow.normal).toBeTruthy();
   expect(visual.rock.some((m:any)=>m.diffuse&&m.normal)).toBe(true);
+  // The shader of the walls really reads it (CI: npm run assets:alpine).
+  expect(visual.rock.map((m:any)=>m.diffuse)).toContain("Terrain rock (photograph)");
   const state=await page.evaluate(()=> (window as any).__ski.getState());
   expect(state.blueBorderDye).toBe(true);
   expect(state.sprayedBlueDye).toBe(true);

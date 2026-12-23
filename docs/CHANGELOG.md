@@ -1,3 +1,11 @@
+## Vraie roche et glace sans bords — 23 décembre 2026
+
+- Falaises : fissures, écailles et creux d'une roche photographiée, à la place d'un aspect brossé. Visible dès le départ
+  de Cortina, entre les deux parois. [Avant et après](captures/roche-et-glace/avant-apres.jpg)
+- Le talus enneigé au départ de Wengen n'est plus une plaque beige.
+- Glace : teintée et lustrée au pixel, sans les aplats à bords droits. L'adhérence ne change pas.
+- Image WebGPU enfin contrôlée : la même qu'en WebGL2. [Détails et mesures](JALON6_GRAPHISMES.md)
+
 ## Décor sans jouets — 23 décembre 2026
 
 - Les sapins en cônes rayés, les boules grises, la cabane et les panneaux roses posés au bord des quatre pistes ont

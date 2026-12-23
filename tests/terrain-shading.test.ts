@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeCover, encodeEdge, GRADIENT_RANGE, packGradient, TERRAIN_CHUNKS, tileableNoise } from "../src/render/terrain-shading";
+import { encodeCover, encodeEdge, GRADIENT_RANGE, packGradient, TERRAIN_CHUNKS, tileableNoise, packRock, ROCK_SLOPE, ROCK_TONE } from "../src/render/terrain-shading";
 import { raceTrackPoints, trackStrength } from "../src/render/race-tracks";
 import { daylightRadiance } from "../src/render/cortina-environment-light";
 import { PROP_GROUPS } from "../src/render/prop-batches";
@@ -35,6 +35,24 @@ describe("terrain shading", () => {
     expect(slope).toBeGreaterThan(Math.PI * .85);
     expect(slope).toBeLessThan(Math.PI * 1.15);
     expect(Math.abs(out[1] - 127.5)).toBeLessThanOrEqual(1);
+  });
+
+  it("packs a photographed rock into slope, tone and open sky", () => {
+    // Four pixels: flat dark, flat bright, leaning right, leaning up in a crack.
+    const colour = new Uint8ClampedArray([60, 60, 60, 255, 180, 180, 180, 255, 120, 120, 120, 255, 120, 120, 120, 255]);
+    const normal = new Uint8ClampedArray([128, 128, 255, 255, 128, 128, 255, 255, 218, 128, 218, 255, 128, 218, 218, 255]);
+    const occlusion = new Uint8ClampedArray([255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 90, 0, 0, 255]);
+    const map = packRock({ size: 2, colour, normal, occlusion });
+    const slope = (k: number, axis: number) => (map[k * 4 + axis] / 127.5 - 1) * ROCK_SLOPE;
+    const tone = [0, 1, 2, 3].map(k => map[k * 4 + 2] / 255 * ROCK_TONE);
+    for (const k of [0, 1]) for (const axis of [0, 1]) expect(slope(k, axis)).toBeCloseTo(0, 1);
+    // A normal that leans one way means a surface that rises the other way.
+    expect(slope(2, 0)).toBeCloseTo(-1, 1);
+    expect(slope(3, 1)).toBeCloseTo(-1, 1);
+    // The stone keeps the brightness of its massif: the photograph averages to 1.
+    expect(tone.reduce((a, b) => a + b) / 4).toBeCloseTo(1, 1);
+    expect(tone[1]).toBeGreaterThan(tone[0] * 4);
+    expect(map[3 * 4 + 3]).toBe(90);
   });
 
   it("keeps the WebGL2 and WebGPU versions in step", () => {

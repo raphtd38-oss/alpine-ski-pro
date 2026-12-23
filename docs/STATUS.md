@@ -1,3 +1,9 @@
+## Vraie roche et glace sans bords · 23 décembre 2026
+
+Les falaises du départ de Cortina avaient l'air brossées. Elles portent maintenant les fissures et les écailles d'une
+roche photographiée. La glace se voit mieux et n'a plus de bords droits. Une image ne coûte pas plus cher à calculer.
+[Mesures et limites](JALON6_GRAPHISMES.md)
+
 ## Décor sans jouets · 23 décembre 2026
 
 Le jeu publié posait au bord des quatre pistes 73 à 84 modèles de jouet que les essais locaux ne montraient pas : sapins
