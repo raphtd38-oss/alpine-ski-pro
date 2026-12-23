@@ -134,7 +134,8 @@ export class AthleteAudit {
   }
 
   /** Measure the posture currently drawn by an athlete rig. */
-  sample(bones: Record<string, GraphNode>, root: GraphNode, mounts: GraphNode[], e: RaceEquipment, c: Course, z: number) {
+  sample(bones: Record<string, GraphNode>, root: GraphNode, mounts: GraphNode[], e: RaceEquipment, c: Course, z: number,
+    poles: { gap: number; worst: string; height: number }[] = []) {
     this.samples++;
     const at = (name: string) => bones[name].getPosition().clone();
     const hip = { R: at("upperleg01.R"), L: at("upperleg01.L") };
@@ -234,6 +235,14 @@ export class AthleteAudit {
     }
     this.detail = worst;
     this.note("bodyClearance", body, z);
+    this.detail = "";
+
+    // Poles against the body and the skis, and over the snow (held-pole.ts).
+    for (const [i, pole] of poles.entries()) {
+      this.detail = pole.worst + "/pole" + "RL"[i];
+      this.note("poleClearance", pole.gap, z);
+      this.note("poleHeight", pole.height, z);
+    }
     this.detail = "";
   }
 

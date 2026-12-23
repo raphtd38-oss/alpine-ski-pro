@@ -28,7 +28,7 @@ silhouette de schuss sans que W/↑ soit tenu :
   multipliée par un facteur « skis à plat » (carres sous 6°, nulle au-delà de
   18°), filtrée sur 0,25 s. Les mains reviennent devant en 0,3 à 0,8 s.
 - Bras (`src/render/athlete.ts`) : garde de slalom ajoutée aux angles
-  mécaniques, épaule +22°, bras un peu écartés, avant-bras vers l'avant.
+  mécaniques, épaule +22°, coude −40° (depuis le 23 décembre 2026), bras un peu écartés, avant-bras vers l'avant.
   Aucun geste n'est déclenché par les portes ; la réaction mécanique existante
   au contact réel d'un piquet (`poleImpact`) est conservée.
 
@@ -56,5 +56,5 @@ Physique identique avant/après sur les 271 + 103 images enregistrées
 - L'audit anatomique d'une descente SL complète (pilote automatique) échoue
   déjà sur main : 382 dépassements ; 400 avec ce correctif, dans les mêmes
   catégories (jambes, rotations du tronc et de la hanche), aucun sur les bras.
-- Les bâtons gardent leur orientation mécanique ; ils pointent parfois vers
-  l'avant dans les virages très inclinés, avant comme après.
+- Les bâtons gardaient leur orientation mécanique et pointaient parfois vers l'avant dans les virages très inclinés.
+  Corrigé le 23 décembre 2026 ([BATONS.md](BATONS.md)).

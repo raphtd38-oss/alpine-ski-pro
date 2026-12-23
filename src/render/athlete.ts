@@ -8,6 +8,7 @@ import { pelvisSwing, type Boot } from "../game/athlete/posture";
 import { finishGesture, type ArmGesture } from "../game/athlete/finish-gesture";
 import { RaceSki } from "./race-ski";
 import { ANATOMICAL_RANGES, SEGMENT_RADIUS, hipAngles, segmentDistance, skiGap, type AthleteAudit } from "./athlete-audit";
+import { poleBend, poleClearance, poleHeight, poleObstacles, shaftPoints, straightenPole, underArm } from "./held-pole";
 /** Wrist to the middle of the grip (m). */
 const HAND_LENGTH=.09;
 /** Centre of the cuff mouth in the cuff frame: top of the shell above its
@@ -21,6 +22,44 @@ const RELIEF_FADE=7;
 /** Shoulder flexion (radians) and opening to the side tried for an arm that
  * meets the body. */
 const ARM_MOVES=[0,10,20,30,40,50,60].flatMap(lift=>[0,.1,.2,.3,.4,.5,.6,.7,.8].map((wide):[number,number]=>[lift*RAD,wide]));
+/** A pole that would cross the body, a ski or the snow is held further back
+ * (radians) and turned out or in (share of its length). Positions tried when
+ * no small move is enough: those of a racer, then lower ones, then any. */
+const POLE_MOVES=[0,.1,.2,.3,.4].flatMap(back=>[0,.08,.16,.24,.32,-.08].map((out):[number,number]=>[back,out]));
+const POLE_LOWER=[-.12,-.24,-.36,-.5].flatMap(back=>[0,.08,.16,.24,.32].map((out):[number,number]=>[back,out]));
+const POLE_REACHES=[0,.15,.3,.45,.6,.75,-.15,-.3,-.45].flatMap(back=>[.45,.6,.32,.16,0,-.16,-.3].map((out):[number,number]=>[back,out]));
+/** Arm moves tried with them: in a deep tuck the arms open a little to let
+ * the poles pass between the trunk, the thighs and the elbows. */
+const POLE_ARMS=ARM_MOVES.filter(([lift,wide])=>lift<=30.1*RAD&&wide<=.41);
+/** Room (m) kept around the pole, and largest angle to the vertical: just
+ * above level, as in a tuck on a steep slope. */
+const POLE_ROOM=.006, POLE_BACK=1.75;
+/** Room (m) under which pole and arm start to move away, so that there is
+ * some left when the body comes, and their largest rates: arm flexion (rad/s),
+ * arm opening (1/s), pole back (rad/s) and out (1/s). */
+const POLE_EASE=.05, HOLD_RATES=[3,3,5,5] as const;
+/** Sizes and directions of the smallest move that clears them, looked for
+ * before any other position. */
+const HOLD_STEPS=[.02,.045,.08,.13,.2] as const;
+const HOLD_WAYS=[-1,0,1].flatMap(a=>[-1,0,1].flatMap(b=>[-1,0,1].flatMap(p=>[-1,0,1].map(q=>[a,b,p,q].map(v=>v/(Math.hypot(a,b,p,q)||1))))));
+/** Bounds of those moves, in the same order. Below where the mechanics hold
+ * it, a pole goes far in slalom only: in a tuck it would hang in the wind. */
+const POLE_LOW={slalom:-.5,speed:-.12} as const;
+const POLE_IN=-.1, HOLD_MAX=[60*RAD,.8,.45,.34] as const;
+/** Pole pitch (rad) up to which its tip may be planted for a push, and pitch
+ * from which it must be clear of the snow; how deep it may be until then (m). */
+const POLE_PLANTED=[.75,1.05] as const, POLE_DEPTH=.35;
+const lifted=(pitch:number)=>clamp((pitch-POLE_PLANTED[0])/(POLE_PLANTED[1]-POLE_PLANTED[0]),0,1);
+/** Pole on the ground after a fall: grip to tip (m), heights over the snow
+ * tried (rad), and how fast it swings there (rad/s). */
+const POLE_LENGTH=1.138, POLE_RISES=[.01,.03,.06,.1,.16,.25,.4,.6,.9,1.3], POLE_SWING=10;
+/** Inclination (rad) at which the poles trail fully, and that pitch (rad). */
+const POLE_TRAIL=[.8,1.4] as const;
+/** Largest pitch in slalom (rad): the hands stay ahead of the body and the
+ * poles hang from them, tips beside the boots. */
+const POLE_SLALOM=.6;
+/** Outward lean (share of the pole's length) they return to, clear of the hips. */
+const POLE_SPLAY=.16;
 const V=pc.Vec3,Q=pc.Quat;
 type Track = Course<PhysicsDiscipline>;
 const radians = (x:number,y:number,z:number) => new Q().setFromEulerAngles(x/RAD,y/RAD,z/RAD);
@@ -105,12 +144,28 @@ export function archivedStance(f:Frame,c:Track):AthleteSample {
 }
 
 export const RACER_URL="assets/racer/competitor.glb";
-/** Slalom hand guard, added to the mechanical arm angles: further shoulder
- * flexion (rad), lateral spread of the upper arm and outward lean of the
- * forearm (direction components in the trunk frame). */
 /** Share of the slalom guard kept out of the tuck in the other disciplines. */
 const SPEED_GUARD=.6;
-const GUARD={flexion:22*RAD,width:.07,forearm:.06};
+/** Slalom hand guard, added to the mechanical arm angles: further shoulder
+ * flexion and less elbow flexion (rad), so that the hands stay below the face
+ * and ahead, lateral spread of the upper arm and outward lean of the forearm
+ * (direction components in the trunk frame). */
+const GUARD={flexion:22*RAD,elbow:40*RAD,width:.07,forearm:.06};
+/** Give a pole of the rig its own straight meshes (held-pole.ts). */
+function straighten(app:pc.AppBase,pole:pc.Entity,side:number) {
+  for(const instance of pole.render?.meshInstances??[]) {
+    const bent=instance.mesh!,mesh=new pc.Mesh(app.graphicsDevice);
+    const positions:number[]=[],normals:number[]=[],uvs:number[]=[],colors:number[]=[],indices:number[]=[];
+    bent.getPositions(positions);bent.getNormals(normals);bent.getIndices(indices);
+    straightenPole(positions,normals,side);
+    mesh.setPositions(positions);mesh.setNormals(normals);mesh.setIndices(indices);
+    if(bent.getUvs(0,uvs))mesh.setUvs(0,uvs);
+    if(bent.getColors(colors))mesh.setColors(colors,3*colors.length/positions.length);
+    mesh.update(pc.PRIMITIVE_TRIANGLES);
+    instance.mesh=mesh;
+  }
+}
+
 export class Athlete {
   readonly root=new pc.Entity("Skier");
   readonly rig:pc.Entity;
@@ -129,6 +184,11 @@ export class Athlete {
   private swivels:[number,number]=[1,1];
   private relief=[0,0,0,0];
   private armMoves:[number,number][]=[[0,0],[0,0]];
+  private poleMoves:[number,number][]=[[0,0],[0,0]];
+  /** Direction of a pole on the ground, tip to grip, once the racer has fallen. */
+  private poleRests:(pc.Vec3|undefined)[]=[];
+  private armHolds:{place:(lift:number,wide:number)=>number;finish:()=>void}[]=[];
+  private poleHolds:((move:readonly [number,number],aim?:pc.Vec3)=>{hand:pc.Quat;grip:pc.Vec3;turn:pc.Quat;up:pc.Vec3;depth:number})[]=[];
   private suit:pc.StandardMaterial;
   private skiMaterial:pc.StandardMaterial;
   private numberedFabric?:pc.Texture;
@@ -193,6 +253,7 @@ export class Athlete {
       this.mounts.push(mount);
       this.blades.push(new RaceSki(app,mount,this.skiMaterial,equipment));
       this.poles.push(this.rig.findByName("Pole "+gear) as pc.Entity);
+      if(equipment.id==="SL")straighten(app,this.poles[i],side);
       // Slalom only: shin guards and pole guards against the hinged poles.
       for(const name of ["Slalom shin guard "+suffix,"Slalom pole guard "+gear]) {
         const part=this.rig.findByName(name) as pc.Entity|null;
@@ -273,7 +334,7 @@ export class Athlete {
       shinInCuff:[1,0].map(i=>{const [pivotM,acrossM,alongM]=this.shinInCuff[i];return {pivotM,acrossM,alongM};}),
       femurM:this.lengths[0][0],tibiaM:this.lengths[0][1]};
   }
-  resetCompetitionPose() {this.lengthError=0;this.relief=[0,0,0,0];this.armMoves=[[0,0],[0,0]];}
+  resetCompetitionPose() {this.lengthError=0;this.relief=[0,0,0,0];this.armMoves=[[0,0],[0,0]];this.poleMoves=[[0,0],[0,0]];this.poleRests=[];}
   /** Joint positions in the skier frame, for diagnostics. */
   dump(c:Track) {
     const inverse=this.root.getWorldTransform().clone().invert(),out:Record<string,number[]>={};
@@ -283,7 +344,16 @@ export class Athlete {
     return out;
   }
   /** Measure the drawn posture (joint ranges, clearances) into an audit. */
-  audit(audit:AthleteAudit,c:Track,z:number) {audit.sample(this.bones,this.root,this.mounts,this.equipment,c,z);}
+  audit(audit:AthleteAudit,c:Track,z:number) {
+    const skis=this.mounts.map(m=>m.getWorldTransform().clone().invert());
+    const poles=this.poles.map((pole,i)=>{
+      const points=shaftPoints(this.equipment.id,pole.getPosition(),pole.getRotation(),i===0?-1:1);
+      // A pole planted for a push has its tip in the snow, then leaves it.
+      return {...poleClearance(points,poleObstacles(this.bones,i===0?"R":"L"),skis,this.equipment),
+        height:poleHeight(points,c)+this.poleHolds[i]([0,0]).depth};
+    });
+    audit.sample(this.bones,this.root,this.mounts,this.equipment,c,z,poles);
+  }
   update(f:Frame,c:Track,dt:number) {
     const sample=f.athlete??archivedStance(f,c);
     const floor=terrainHeight(f.x,f.z,c);
@@ -493,7 +563,16 @@ export class Athlete {
     // Out of the tuck the hands stay ahead and apart in every discipline, never
     // in front of the zip; less raised at speed than in slalom, for the drag.
     const guard=pose?pose.guard??SPEED_GUARD*(1-compact):0;
-    for(const [i,suffix] of ["R","L"].entries()) this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,resting?c:undefined,guard,gesture&&{...gesture.arms[i],share:by},Math.exp(-dt*RELIEF_FADE));
+    // Leaning into a turn, the poles trail behind the hands instead of
+    // hanging toward the snow, which comes up on the inside.
+    const trail=pose&&!gesture?clamp(Math.abs(pose.incline)/POLE_TRAIL[0],0,1):0;
+    const sides=[...["R","L"].entries()];
+    for(const [i,suffix] of sides)this.arm(i,suffix,sample.legs[i],compact,shoulders,thighs,trail,resting?c:undefined,guard,gesture&&{...gesture.arms[i],share:by});
+    const skis=this.mounts.map(m=>m.getWorldTransform().clone().invert());
+    for(const [i,suffix] of sides as [number,"L"|"R"][]) {
+      if(resting)this.layPole(i,suffix,c,skis,dt);
+      else{this.poleRests[i]=undefined;this.holdPole(i,suffix,c,skis,dt);}
+    }
   }
   /** Fits the legs between the pelvis and the boots. The hips keep their
    * anatomical ranges (AAOS) and the legs stay clear of one another and of
@@ -581,7 +660,7 @@ export class Athlete {
     this.swivels=shares;
     return -q[3]*RAD;
   }
-  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],snow?:Track,guard=0,gesture?:ArmGesture&{share:number},fade=0) {
+  private arm(i:number,suffix:string,limb:LimbSample,tuck:number,shoulders:number,thighs:(readonly [pc.Vec3,pc.Vec3])[],trail:number,snow?:Track,guard=0,gesture?:ArmGesture&{share:number}) {
     const side=i===0?-1:1,by=gesture?.share??0;
     if(gesture)limb={...limb,shoulder:lerp(limb.shoulder,gesture.shoulder,by),elbow:lerp(limb.elbow,gesture.elbow,by),pole:lerp(limb.pole,gesture.pole,by)};
     const n=(name:string)=>this.bones[name+"."+suffix];
@@ -599,25 +678,38 @@ export class Athlete {
     // instead of in toward the midline, so the hands stay in front and apart.
     // The attitude of the hand comes from the pole and not from the arm.
     const gripAxis=this.handAxes[i];
-    const up=world.transformVector(new V(-side*.055,Math.cos(limb.pole),Math.sin(limb.pole))).normalize();
-    const handRotation=new Q().setFromDirections(world.transformVector(gripAxis),up).mul(world);
-    const across=(axis:pc.Vec3)=>axis.sub(up.clone().mulScalar(axis.dot(up))).normalize();
-    const palm=across(handRotation.transformVector(this.palmAxes[i]));
-    const direction=across(world.transformVector(new V(-side*.65,-.10,.92)));
-    const swivel=Math.atan2(up.dot(new V().cross(palm,direction)),palm.dot(direction));
-    const roll=new Q().setFromAxisAngle(up,(swivel+side*(limb.pronation-.4)*.50)/RAD);
-    const handTurn=roll.mul(handRotation);
+    const slalom=this.equipment.id==="SL",rest=slalom?Math.min(limb.pole,POLE_SLALOM):Math.max(limb.pole,POLE_TRAIL[1]);
+    const pitch=lerp(limb.pole,rest,(slalom?1:trail)*lifted(limb.pole));
+    const back=world.clone().invert(),scale=wrist.getWorldTransform().getScale().clone(),bend=new Q().setFromEulerAngles(0,poleBend(this.equipment.id,side),0);
+    // Everything that follows from the direction of the pole: the hand closed
+    // on it, the grip, and the turn of the shaft, the same in every heading.
+    const hold=([lean,out]:readonly [number,number],aim?:pc.Vec3)=>{
+      const angle=Math.min(POLE_BACK,pitch+lean);
+      const up=aim??world.transformVector(new V(-side*(.055+out),Math.cos(angle),Math.sin(angle))).normalize();
+      const handRotation=new Q().setFromDirections(world.transformVector(gripAxis),up).mul(world);
+      const across=(axis:pc.Vec3)=>axis.sub(up.clone().mulScalar(axis.dot(up))).normalize();
+      const palm=across(handRotation.transformVector(this.palmAxes[i]));
+      const direction=across(world.transformVector(new V(-side*.65,-.10,.92)));
+      const swivel=Math.atan2(up.dot(new V().cross(palm,direction)),palm.dot(direction));
+      const roll=new Q().setFromAxisAngle(up,(swivel+side*(limb.pronation-.4)*.50)/RAD);
+      const hand=roll.mul(handRotation);
+      const grip=hand.transformVector(this.gripCenters[i].clone().mul(scale)).add(wrist.getPosition());
+      const turn=world.clone().mul(new Q().setFromDirections(V.UP,back.transformVector(up))).mul(bend);
+      return {hand,grip,turn,up,depth:snow?0:POLE_DEPTH*(1-lifted(limb.pole))};
+    };
+    this.poleHolds[i]=hold;
+    const {hand:handTurn,up}=hold(this.poleMoves[i]);
     const fingers=handTurn.transformVector(wrist.getWorldTransform().clone().invert().transformPoint(n("finger3-2").getPosition()).mul(wrist.getWorldTransform().getScale()));
     const pelvis=this.bones.root.getPosition().clone(),neck=this.bones.neck01.getPosition().clone(),head=this.bones.head.getPosition().clone();
     const place=(lift:number,wide:number)=>{
-      const shoulder=limb.shoulder+guard*GUARD.flexion+lift;
+      const shoulder=limb.shoulder+guard*GUARD.flexion+lift,raised=shoulder+Math.max(0,limb.elbow-guard*GUARD.elbow);
       arm.setLocalRotation(Q.IDENTITY);elbow.setLocalRotation(Q.IDENTITY);
       const down=new V(side*(lerp(.37-.05*tuck+guard*GUARD.width,gesture?.out??0,by)+wide),-Math.cos(shoulder),Math.sin(shoulder)).normalize();
       align(arm,elbow,world.transformVector(down).mulScalar(a).add(arm.getPosition()));
       // Hands held ahead of the body come in toward the midline; a forearm
       // swung down along the body (end of a pole push) passes outside the hip.
-      const ahead=clamp(Math.sin(shoulder+limb.elbow)/Math.sin(60*RAD),0,1);
-      const fore=new V(side*(lerp((1-guard)*(.12-(.55+.23*tuck)*ahead)+guard*GUARD.forearm,gesture?.fore??0,by)+wide),-Math.cos(shoulder+limb.elbow),Math.sin(shoulder+limb.elbow)).normalize();
+      const ahead=clamp(Math.sin(raised)/Math.sin(60*RAD),0,1);
+      const fore=new V(side*(lerp((1-guard)*(.12-(.55+.23*tuck)*ahead)+guard*GUARD.forearm,gesture?.fore??0,by)+wide),-Math.cos(raised),Math.sin(raised)).normalize();
       const foreWorld=world.transformVector(fore).normalize();
       align(elbow,wrist,foreWorld.clone().mulScalar(b).add(elbow.getPosition()));
       const R=SEGMENT_RADIUS,e=elbow.getPosition(),w=wrist.getPosition(),tip=w.clone().add(foreWorld.clone().mulScalar(HAND_LENGTH)),hand=w.clone().add(fingers);
@@ -625,32 +717,10 @@ export class Athlete {
         segmentDistance(e,w,head,head)-R.head-R.foreArm-.002,segmentDistance(w,hand,head,head)-R.head-R.hand-.002,
         segmentDistance(e,w,pelvis,neck)-R.trunk-R.foreArm-.002,segmentDistance(w,hand,pelvis,neck)-R.trunk-R.hand-.002);
     };
-    // An arm that meets the head, the trunk or a thigh flexes further at the
-    // shoulder, opens to the side, or both: the clear position closest to
-    // that of the previous frame, which itself fades back to the mechanics.
-    if(snow){place(0,0);this.armMoves[i]=[0,0];}
-    else {
-      const faded=this.armMoves[i].map(x=>Math.abs(x*fade)<.004?0:x*fade) as [number,number];
-      let move=faded;
-      if(place(...faded)<0) {
-        const near=(t:readonly number[])=>Math.hypot(t[0]-faded[0],t[1]-faded[1]);
-        let best=faded,bestGap=-Infinity;
-        for(const t of [...ARM_MOVES].sort((x,y)=>near(x)-near(y))) {
-          const gap=place(...t);
-          if(gap>bestGap){best=t;bestGap=gap;}
-          if(gap>=0)break;
-        }
-        move=best;
-        if(bestGap>=0) {
-          let lo=0,hi=1;
-          const mix=(t:number):[number,number]=>[lerp(faded[0],best[0],t),lerp(faded[1],best[1],t)];
-          for(let k=0;k<6;k++){const mid=.5*(lo+hi);if(place(...mix(mid))>=0)hi=mid;else lo=mid;}
-          move=mix(hi);
-        }
-        place(...move);
-      }
-      this.armMoves[i]=move;
-    }
+    // How the arm keeps clear of the head, the trunk and the thighs, and the
+    // pole of all of them, is solved for both together in holdPole().
+    if(snow)this.armMoves[i]=[0,0];
+    place(...this.armMoves[i]);
     // On the ground the arms are passive: each segment turns about its joint
     // to lie on the snow, and the forearm turns away from the trunk, the head
     // and the thighs it would otherwise cross.
@@ -682,17 +752,141 @@ export class Athlete {
       }
       align(elbow,wrist,e.clone().add(fore.mulScalar(b)));
     }
-    const twistAxis=diff(wrist.getPosition(),n("lowerarm02").getPosition()).normalize();
-    const twist=new Q().setFromAxisAngle(twistAxis,side*limb.pronation/RAD);
-    n("lowerarm02").setRotation(twist.mul(n("lowerarm02").getRotation()));
-    wrist.setRotation(handTurn);
-    const grip=wrist.getWorldTransform().transformPoint(this.gripCenters[i]);
-    this.poles[i].setPosition(grip);
-    const middle=n("finger3-2").getPosition();
-    const relative=diff(middle,grip);
+    const finish=()=>{
+      const twistAxis=diff(wrist.getPosition(),n("lowerarm02").getPosition()).normalize();
+      const twist=new Q().setFromAxisAngle(twistAxis,side*limb.pronation/RAD);
+      n("lowerarm02").setLocalRotation(Q.IDENTITY);
+      n("lowerarm02").setRotation(twist.mul(n("lowerarm02").getRotation()));
+      this.setPole(i,suffix);
+    };
+    this.armHolds[i]={place,finish};
+    finish();
+  }
+  /** Hand and pole as the current move of the pole holds them. */
+  private setPole(i:number,suffix:string) {
+    const wrist=this.bones["wrist."+suffix],{hand,grip,turn,up}=this.poleHolds[i](this.poleMoves[i],this.poleRests[i]);
+    wrist.setRotation(hand);
+    this.poles[i].setPosition(grip);this.poles[i].setRotation(turn);
+    const relative=diff(this.bones["finger3-2."+suffix].getPosition(),grip);
     this.poleGripError[i]=Math.abs(relative.sub(up.clone().mulScalar(relative.dot(up))).length()-.021);
-    const axis=wrist.getRotation().transformVector(gripAxis);
-    this.poles[i].setRotation(new Q().setFromDirections(V.UP,axis));
+  }
+  /** Keep the arm out of the body, and the pole out of the body, the skis and
+   * the snow. Both fade back to the mechanics where there is room, and move
+   * away little by little where there is little; where there is none, they take
+   * the clear position closest to that of the previous frame. */
+  private holdPole(i:number,suffix:"L"|"R",c:Track,skis:pc.Mat4[],dt:number) {
+    type Hold=[number,number,number,number];
+    const lowest=[0,0,this.equipment.id==="SL"?POLE_LOW.slalom:POLE_LOW.speed,POLE_IN];
+    const side=i===0?-1:1,{place,finish}=this.armHolds[i],hold=this.poleHolds[i];
+    const own=(name:string)=>name==="upperArm"+suffix||name==="foreArm"+suffix;
+    const body=poleObstacles(this.bones,suffix).filter(o=>!own(o.name));
+    const armRoom=(x:readonly number[])=>place(x[0],x[1]);
+    const shoulder=this.bones["upperarm01."+suffix].getPosition().clone(),ahead=this.root.forward.clone().mulScalar(-1);
+    // The poles run under the arms, unless nothing else is left.
+    let anyhow=false;
+    // Below `floor` the value no longer matters and the rest is not worked out.
+    const poleRoom=(x:readonly number[],floor=-Infinity)=>{
+      const {grip,turn,depth}=hold([x[2],x[3]]),points=shaftPoints(this.equipment.id,grip,turn,side);
+      const around=[...body,...poleObstacles(this.bones,suffix,true)];
+      let left=anyhow?Infinity:underArm(points,shoulder,ahead)-POLE_ROOM;
+      if(left>floor)left=Math.min(left,poleClearance(points,around,skis,this.equipment).gap-POLE_ROOM);
+      return left>floor?Math.min(left,poleHeight(points,c)+depth-POLE_ROOM):left;
+    };
+    // An arm may come closer to the body than a pole.
+    const room=(x:readonly number[],floor=-Infinity)=>{const arm=3*armRoom(x);return arm<0||arm<=floor?arm:Math.min(arm,poleRoom(x,floor));};
+    const was:Hold=[...this.armMoves[i],...this.poleMoves[i]],fade=Math.exp(-dt*RELIEF_FADE);
+    const home:Hold=[0,0,0,POLE_SPLAY];
+    let x=was.map((v,k)=>{const d=(v-home[k])*fade;return Math.abs(d)<.004?home[k]:home[k]+d;}) as Hold,left=room(x);
+    if(left<POLE_EASE) {
+      const stay=room(was);
+      if(stay>=left){x=[...was];left=stay;}
+      // The pole first, then the arm if that leaves too little.
+      for(const k of [2,3,0,1]) {
+        if(k<2&&left>.5*POLE_EASE)break;
+        const step=HOLD_RATES[k]*dt*clamp(1-left/POLE_EASE,0,1),from=x[k];
+        for(const way of [1,-1]) {
+          const t=[...x] as Hold;t[k]=clamp(from+way*step,Math.min(from,lowest[k]),Math.max(from,HOLD_MAX[k]));
+          const got=room(t,left);
+          if(got>left+1e-4){x=t;left=got;}
+        }
+      }
+    }
+    if(left<0) {
+      // The smallest move, of arm and pole together, that clears them.
+      const from=x;
+      for(const size of HOLD_STEPS) {
+        for(const way of HOLD_WAYS) {
+          const t=from.map((v,k)=>clamp(v+way[k]*size,Math.min(v,lowest[k]),Math.max(v,HOLD_MAX[k]))) as Hold,got=room(t,left);
+          if(got>left){x=t;left=got;}
+        }
+        if(left>=0)break;
+      }
+    }
+    if(left<0) {
+      const from=x,near=(a:number,b:number)=>(t:readonly number[])=>Math.hypot(t[0]-a,t[1]-b);
+      let best=x,bestRoom=left;
+      const search=(arms:readonly (readonly [number,number])[],poles:readonly (readonly [number,number])[])=>{
+        const arm=near(from[0],from[1]),pole=near(from[2],from[3]),turns=[...poles].sort((a,b)=>pole(a)-pole(b));
+        for(const a of [...arms].sort((p,q)=>arm(p)-arm(q))) {
+          if(armRoom(a)<0)continue;
+          for(const p of turns) {
+            const t:Hold=[a[0],a[1],p[0],p[1]],got=poleRoom(t,bestRoom);
+            if(got>bestRoom){best=t;bestRoom=got;}
+            if(got>=0)return true;
+          }
+        }
+        return false;
+      };
+      const here:[number,number][]=[[from[0],from[1]]];
+      if(!search(here,POLE_MOVES)&&!search(here,POLE_LOWER)&&!search(POLE_ARMS,POLE_MOVES)&&!search(POLE_ARMS,POLE_LOWER)) {
+        // Rather over the shoulder or far out than through the body.
+        anyhow=true;bestRoom=room(best);search(ARM_MOVES,[...POLE_MOVES,...POLE_REACHES]);
+      }
+      x=best;
+      if(bestRoom>=0) {
+        let lo=0,hi=1;
+        const mix=(t:number)=>from.map((v,k)=>lerp(v,best[k],t)) as Hold;
+        for(let k=0;k<6;k++){const mid=.5*(lo+hi);if(room(mix(mid))>=0)hi=mid;else lo=mid;}
+        x=mix(hi);
+      }
+    }
+    this.armMoves[i]=[x[0],x[1]];this.poleMoves[i]=[x[2],x[3]];
+    place(x[0],x[1]);finish();
+  }
+  /** After a fall the poles stay in the hands and drop to the snow beside the
+   * body: the lowest clear direction, near that of the previous frame. */
+  private layPole(i:number,suffix:"L"|"R",c:Track,skis:pc.Mat4[],dt:number) {
+    const side=i===0?-1:1,hold=this.poleHolds[i],obstacles=poleObstacles(this.bones,suffix);
+    // The hand turns with the pole and must not sink in either.
+    const wrist=this.bones["wrist."+suffix],w=wrist.getPosition().clone(),r=SEGMENT_RADIUS.hand+.002;
+    const fingers=wrist.getRotation().clone().invert().transformVector(diff(this.bones["finger3-2."+suffix].getPosition(),w));
+    const near=obstacles.filter(o=>/^(trunk|head|thigh)/.test(o.name));
+    const room=(up:pc.Vec3)=>{
+      const {hand,grip,turn}=hold([0,0],up),points=shaftPoints(this.equipment.id,grip,turn,side),tip=hand.transformVector(fingers).add(w);
+      return Math.min(poleClearance(points,obstacles,skis,this.equipment).gap-POLE_ROOM,poleHeight(points,c)-POLE_ROOM,
+        ...[.25,.5,.75,1].map(t=>{const p=new V().lerp(w,tip,t);return p.y-terrainHeight(p.x,p.z,c)-r;}),
+        ...near.map(o=>segmentDistance(w,tip,o.a,o.b)-o.r-r));
+    };
+    const was=this.poleRests[i]??this.poles[i].getRotation().transformVector(new V(0,1,0));
+    const {grip}=hold([0,0],was),heading=Math.atan2(-was.z,-was.x),tries:{cost:number;up:pc.Vec3}[]=[];
+    for(let k=-12;k<12;k++) {
+      const a=heading+k*Math.PI/12,flat=onSnow(grip,new V(.1*Math.cos(a),-.995,.1*Math.sin(a)),POLE_LENGTH,.01,c),low=Math.asin(clamp(flat.y,-1,1));
+      for(const rise of POLE_RISES) {
+        const pitch=Math.min(1.4,low+rise);
+        tries.push({cost:Math.abs(k)*Math.PI/12+2*rise,up:new V(-Math.cos(a)*Math.cos(pitch),-Math.sin(pitch),-Math.sin(a)*Math.cos(pitch))});
+      }
+    }
+    let best=was,bestRoom=room(was);
+    for(const {up} of tries.sort((a,b)=>a.cost-b.cost)) {
+      const got=room(up);
+      if(got>=0||got>bestRoom){best=up;bestRoom=got;}
+      if(got>=0)break;
+    }
+    // It swings there in a few frames, unless something is in the way.
+    const angle=Math.acos(clamp(was.dot(best),-1,1)),step=POLE_SWING*dt;
+    if(angle>step){const part=new V().lerp(was,best,step/angle).normalize();if(room(part)>=0)best=part;}
+    this.poleRests[i]=best;
+    this.armHolds[i].finish();
   }
   destroy(){
     this.root.destroy();this.suit.destroy();this.numberedFabric?.destroy();this.skiMaterial.destroy();

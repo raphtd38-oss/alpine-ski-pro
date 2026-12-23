@@ -1,3 +1,10 @@
+## Bâtons du skieur — 23 décembre 2026
+
+- Les bâtons ne traversent plus le corps, les skis ni la neige, dans les quatre disciplines.
+- Slalom : bâtons droits, mains plus basses et plus en avant.
+- Skieur tombé : les bâtons se posent sur la neige au lieu d'y disparaître.
+- L'audit anatomique mesure aussi les bâtons. [Documentation](BATONS.md).
+
 ## Skier sans freiner, tracés refaits — 23 décembre 2026
 
 - Neige : un virage coupé coûte de la vitesse, beaucoup en slalom, peu en descente (`turn-loss.ts`).

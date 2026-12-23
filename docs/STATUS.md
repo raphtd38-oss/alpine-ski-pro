@@ -1,3 +1,9 @@
+## Bâtons du skieur · 23 décembre 2026
+
+Les bâtons traversaient le corps pendant 68 à 93 % des descentes. Ils passent maintenant sous les bras et le long des
+hanches, sans rien toucher. En slalom, ils sont droits et les mains sont plus basses. Après une chute, ils se posent sur
+la neige. Il reste environ un petit à-coup toutes les quatre secondes en slalom. [Mesures et limites](BATONS.md)
+
 ## Skier sans freiner, tracés refaits · 23 décembre 2026
 
 Un slalom sans freiner montait à 96 km/h et manquait 25 portes sur 64, même avec un joueur simulé parfait. Un virage coupé
