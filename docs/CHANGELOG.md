@@ -1,3 +1,9 @@
+## Panneaux de porte à l'endroit — 23 décembre 2026
+
+- Géant, super-G, descente : le nom du jeu se lisait à l'envers sur un panneau sur deux, celui de gauche. Il se lit
+  maintenant à l'endroit des deux côtés. [Avant et après](captures/logo-portes/avant-apres.jpg)
+- Nouveau test `panneaux-lisibles.test.ts` sur toutes les portes des trois parcours.
+
 ## Appui continu et touche dosable — 23 décembre 2026
 
 - Géant, super-G, descente : le skieur ne décolle plus en plein virage. Une touche tenue tourne sans coupure.

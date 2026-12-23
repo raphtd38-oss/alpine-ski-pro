@@ -274,6 +274,8 @@ export class ElasticGateFlag {
     private readonly outer: DeformableGatePole,
     quality: Quality,
     private readonly outerOffset = new pc.Vec3(),
+    /** Side of the gate the pair stands on, in its frame (+1 is the racer's left). */
+    side = -1,
   ) {
     this.cols = quality === "low" ? 10 : 14;
     this.rows = quality === "low" ? 5 : 8;
@@ -291,7 +293,9 @@ export class ElasticGateFlag {
     for (let row = 0; row <= this.rows; row++) {
       for (let col = 0; col <= this.cols; col++) {
         const vertex = row * this.stride + col;
-        uv[vertex * 2] = col / this.cols;
+        // The columns run from the inner pole outwards. The racer reads the
+        // panel from left to right, which is inwards on the pair to their left.
+        uv[vertex * 2] = side > 0 ? 1 - col / this.cols : col / this.cols;
         uv[vertex * 2 + 1] = 1 - row / this.rows;
         if (row < this.rows && col < this.cols) {
           const a = vertex;
@@ -563,6 +567,7 @@ class FlagPair {
       this.outer,
       quality,
       otherBase,
+      side,
     );
 
     // Conservons les noms attendus par les tests et le debug du jeu.
