@@ -7,7 +7,7 @@ import "@fontsource/barlow-condensed/latin-500.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
-import { COURSES, EQUIPMENT, terrainHeight, configureMeasuredCourse, configureVenetoCourse, courseCenterX, courseNetX, gradient } from "./game/course";
+import { COURSES, EQUIPMENT, terrainHeight, configureMeasuredCourse, configureVenetoCourse, courseCenterX, courseNetX, gradient, remainingOnSnow } from "./game/course";
 import { equipmentWithSetup } from "./game/ski-setup";
 
 import { hasStartHouse, startPose, startGateImpulseFraction, startGateAngle } from "./game/start-gate";
@@ -461,7 +461,7 @@ async function boot(discipline: Discipline = "SG") {
     }
     const upcoming = race.course.gates[nextGate];
     ui.text("next-gate", upcoming
-      ? `PORTE ${String(nextGate + 1).padStart(2, "0")} · ${Math.max(0, Math.round(upcoming.z - state.z))} m`
+      ? `PORTE ${String(nextGate + 1).padStart(2, "0")} · ${Math.round(Math.hypot(upcoming.x - state.x, upcoming.z - state.z))} m`
       : "ARRIVÉE · DERNIÈRE LIGNE DROITE");
     ui.text(
       "gates",
@@ -479,10 +479,8 @@ async function boot(discipline: Discipline = "SG") {
             ? "DÉSÉQUILIBRE"
             : "EN PISTE",
     );
-    ui.text(
-      "remaining",
-      String(Math.max(0, Math.round(race.course.length - state.z))),
-    );
+    const left = remainingOnSnow(state.z, race.course);
+    ui.text("remaining", String(Math.round(left)));
     ui.text(
       "edge-label",
       settings.edges
@@ -505,7 +503,7 @@ async function boot(discipline: Discipline = "SG") {
       ui.text("split", "REPLAY");
       ui.resetSplit();
     }
-    ui.setGauges(state.z / race.course.length, Math.hypot(state.vx, state.vz) * 3.6);
+    ui.setGauges(1 - left / remainingOnSnow(0, race.course), Math.hypot(state.vx, state.vz) * 3.6);
     // The blurred border costs a compositor pass: off on the low preset.
     speedBlur.update(Math.hypot(state.vx, state.vz),
       settings.motionBlur !== false && !gamePace(settings.pace).calmCamera && settings.quality !== "low" && playing && !paused && !replaying && race.phase === "racing" && !state.crashCause);

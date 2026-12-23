@@ -146,16 +146,16 @@ kbd {
 .tv-live b.ahead { color: var(--good); }
 .tv-live b.behind { color: var(--bad); }
 .timing.split-flash .tv-split #split { color: var(--ice); }
-.race-brand { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-align: right; padding-top: 2px; }
-.bug-live { display: inline-flex; align-items: center; gap: 7px; padding: 4px 9px; background: var(--ink-a); font: 700 11px/1 var(--display); letter-spacing: 0.16em; }
+.race-brand { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: end; align-content: center; gap: 5px 14px; height: 44px; padding: 0 14px; background: var(--ink-a); }
+.bug-live { display: inline-flex; align-items: center; gap: 7px; font: 700 11px/1 var(--display); letter-spacing: 0.16em; }
 .bug-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: blink 1.4s ease-in-out infinite; }
-.bug-logo { font: 700 16px/1 var(--display); letter-spacing: 0.1em; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+.bug-logo { font: 700 16px/1 var(--display); letter-spacing: 0.1em; text-align: right; }
 .bug-logo b { color: var(--accent); }
-.race-brand small { font: 600 10px/1 Barlow, sans-serif; letter-spacing: 0.16em; color: #dce8ef; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+.race-brand small { grid-column: 1 / -1; font: 600 10px/1 Barlow, sans-serif; letter-spacing: 0.12em; text-align: right; color: #dce8ef; }
 .race-actions { display: flex; gap: 8px; }
 .course-rail { position: absolute; right: 30px; top: 104px; bottom: 214px; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.rail-cap { font: 700 9px/1 var(--display); letter-spacing: 0.18em; color: #dce8ef; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
-.rail-track { position: relative; flex: 1; width: 4px; background: rgba(238, 245, 249, 0.28); box-shadow: 0 0 0 1px rgba(4, 11, 18, 0.25); }
+.rail-cap { padding: 4px 6px; background: var(--ink-a); font: 700 9px/1 var(--display); letter-spacing: 0.14em; color: #dce8ef; }
+.rail-track { position: relative; flex: 1; width: 4px; margin: 9px 0; background: rgba(238, 245, 249, 0.28); box-shadow: 0 0 0 9px var(--ink-a); }
 .rail-ticks i { position: absolute; left: -4px; width: 12px; height: 1px; background: rgba(238, 245, 249, 0.6); }
 .rail-track #progress { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--progress, 0) * 100%); background: var(--accent); }
 .rail-skier { position: absolute; left: 50%; top: calc(var(--progress, 0) * 100%); width: 14px; height: 14px; transform: translate(-50%, -50%) rotate(45deg); background: var(--ice); border: 3px solid var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }

@@ -43,6 +43,28 @@ export function courseAxis(c: AnyCourse): PisteAxis {
   if (!axis) byLength.set(c.length, axis = pisteAxis(z => courseCenterX(z, c), -200, c.length + 200, 1));
   return axis;
 }
+/** Metres left to ski on the snow from station z to the finish line, along the
+ * piste axis. Station z is a projection on the start-finish line, 10 to 18 %
+ * shorter. The schematic Super-G keeps its official length. */
+export function remainingOnSnow(z: number, c: AnyCourse): number {
+  if (!c.site) return Math.max(0, c.length - z);
+  const axis = courseAxis(c), last = Math.ceil(c.length);
+  let left = snowLeft.get(axis);
+  if (!left) {
+    snowLeft.set(axis, left = new Float64Array(last + 1));
+    const point = (at: number) => { const x = courseCenterX(at, c); return [x, terrainHeight(x, at, c), at] as const; };
+    let b = point(c.length);
+    for (let i = last - 1; i >= 0; i--) {
+      const a = point(i);
+      left[i] = left[i + 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      b = a;
+    }
+  }
+  const at = Math.max(0, Math.min(c.length, z)), i = Math.min(last - 1, Math.floor(at));
+  const u = (at - i) / (Math.min(c.length, i + 1) - i);
+  return left[i] * (1 - u) + left[i + 1] * u;
+}
+const snowLeft = new WeakMap<PisteAxis, Float64Array>();
 /** Lateral (x) offset of a net from the centre at station z: where the row
  * of constant z meets it (see corridor-geometry.ts). */
 export function courseNetX(z: number, side: number, c: Course<"SG" | "SL" | "GS" | "DH">): number {
