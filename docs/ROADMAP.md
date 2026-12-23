@@ -41,7 +41,9 @@
 ## Posture de slalomeur — suites possibles (19 décembre 2026)
 
 - Fait le 22 décembre 2026 : audit anatomique complet des descentes SL, GS et DH, zéro défaut ([détails](JALON4_BIOMECANIQUE.md)).
-- Orienter les bâtons vers l'arrière dans les virages très inclinés.
+- Fait le 23 décembre 2026 : bâtons vers l'arrière dans les virages, sans traverser le corps ni la neige ([détails](BATONS.md)).
+- Corriger les jambes et les hanches du skieur tombé en slalom, en géant et en descente, puis tester ces chutes.
+- Vérifier l'angle du poignet et supprimer les derniers à-coups des bâtons en slalom.
 - Essai par un joueur du SL avec la nouvelle posture.
 
 ## Géant : changements de carre — suites possibles (19 décembre 2026)
