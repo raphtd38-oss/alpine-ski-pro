@@ -13,6 +13,24 @@ test("lobby requires a discipline and loads no racing canvas", async ({ page }) 
   await expect(page.locator("#asp-training")).toBeEnabled();
 });
 
+test("a skier who has already raced finds the four events and the record", async ({page}) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("./");
+  await page.evaluate(async () => {
+    const { RECORD_KEYS } = await import(/* @vite-ignore */ new URL("./src/game/storage.ts", location.href).href);
+    const result = { time: 89.117, valid: true, missed: 0, splits: [], course: "GS", equipment: "GS", date: "2026-12-22T10:00:00Z" };
+    localStorage.setItem(RECORD_KEYS.GS, JSON.stringify({ version: 1, name: "Skieur", xp: 150, completed: 1, records: { GS: [result] }, ghosts: {} }));
+  });
+  await page.reload();
+  await expect(page.locator("[data-course]")).toHaveCount(4);
+  await expect(page.locator("[data-course=GS] .asp-card-best")).toHaveText("RECORD 1:29.11");
+  await expect(page.locator("[data-course=SL] .asp-card-best")).toHaveText("RECORD —");
+  await page.locator("[data-course=GS]").click();
+  await expect(page.locator("#asp-race")).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
 test("lobby saves graphics and assist settings before loading a course", async ({page}) => {
   await page.goto("./");
   await page.getByRole("button", {name:"Paramètres"}).click();

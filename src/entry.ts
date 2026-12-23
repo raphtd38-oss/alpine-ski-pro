@@ -29,21 +29,6 @@ const TIPS = [
 ];
 const esc = (s:string) => s.replace(/[&<>"']/g,c=>(({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"} as Record<string,string>)[c] ?? c));
 
-// Explicit deep links and developer inspection routes keep their original behavior.
-if (validDiscipline(params.get("discipline")) || ["terrain","anatomie","quality"].some(k=>params.has(k))) {
-  const id=params.get("discipline");
-  const card=courses.find(c=>c.id===(validDiscipline(id)?id:"SG"))!;
-  const event=document.querySelector("#loading-event");
-  if(event) event.textContent=`${card.title} · ${card.place} · ${card.piste}`;
-  const text=document.querySelector("#loading-text");
-  if(text) text.textContent=params.get("launch")==="training"?"Préparation de l’entraînement…":"Préparation de la piste…";
-  const tip=document.querySelector("#loading-tip");
-  if(tip) tip.innerHTML=`<b>CONSEIL</b>${esc(TIPS[Math.floor(Math.random()*TIPS.length)])}`;
-  void import("./main");
-} else {
-  lobby();
-}
-
 function bestTime(id:Discipline){
   try{
     const save=JSON.parse(localStorage.getItem(RECORD_KEYS[id])??"null");
@@ -53,7 +38,8 @@ function bestTime(id:Discipline){
     return {best:times.length?Math.min(...times):undefined,count:times.length,name:typeof save?.name==="string"?save.name.slice(0,32):""};
   }catch{return {best:undefined,count:0,name:""};}
 }
-const clock=(t:number)=>{const cs=Math.round(t*100);return Math.floor(cs/6000)+":"+String(Math.floor(cs/100)%60).padStart(2,"0")+"."+String(cs%100).padStart(2,"0");};
+/** Cut to the hundredth, like the official times of the race (formatTime). */
+const clock=(t:number)=>{const cs=Math.floor(t*100+1e-6);return Math.floor(cs/6000)+":"+String(Math.floor(cs/100)%60).padStart(2,"0")+"."+String(cs%100).padStart(2,"0");};
 /** Career totals follow the skier between saves: keep the most advanced one. */
 function profile(){
   let best={name:"Athlète",xp:0,completed:0};
@@ -225,4 +211,21 @@ function lobby() {
     else if((e.key==="t"||e.key==="T")&&selected) launch("training");
   });
   render();
+}
+
+// Last, once everything the lobby uses is defined: a record shown there called
+// `clock` before its definition, and the page stopped with no event to choose.
+// Explicit deep links and developer inspection routes keep their original behavior.
+if (validDiscipline(params.get("discipline")) || ["terrain","anatomie","quality"].some(k=>params.has(k))) {
+  const id=params.get("discipline");
+  const card=courses.find(c=>c.id===(validDiscipline(id)?id:"SG"))!;
+  const event=document.querySelector("#loading-event");
+  if(event) event.textContent=`${card.title} · ${card.place} · ${card.piste}`;
+  const text=document.querySelector("#loading-text");
+  if(text) text.textContent=params.get("launch")==="training"?"Préparation de l’entraînement…":"Préparation de la piste…";
+  const tip=document.querySelector("#loading-tip");
+  if(tip) tip.innerHTML=`<b>CONSEIL</b>${esc(TIPS[Math.floor(Math.random()*TIPS.length)])}`;
+  void import("./main");
+} else {
+  lobby();
 }

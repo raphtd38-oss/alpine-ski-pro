@@ -1,3 +1,10 @@
+## L'accueil fonctionne après une première course — 23 décembre 2026
+
+- Dès qu'un temps était enregistré, la page d'accueil n'affichait plus aucune épreuve : plus moyen de choisir une piste.
+  Le défaut datait de l'interface V6, le 19 décembre.
+- Le record de l'accueil est coupé au centième, comme le temps de la course. Il pouvait afficher un centième de plus.
+- Nouveau test : un skieur qui a déjà couru retrouve les quatre épreuves et son record.
+
 ## Habillage de course lisible et vraies distances — 23 décembre 2026
 
 - Le nom du jeu, la piste et la réglette de progression ont un fond plein. Ils se perdaient dans la neige et les arbres.
