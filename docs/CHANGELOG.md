@@ -1,3 +1,11 @@
+## Habillage de course lisible et vraies distances — 23 décembre 2026
+
+- Le nom du jeu, la piste et la réglette de progression ont un fond plein. Ils se perdaient dans la neige et les arbres.
+  [Avant et après](captures/habillage/avant-apres.jpg)
+- « Restant », la distance de la porte et la fiche de chaque piste donnent les mètres vraiment skiés. Ils donnaient la
+  projection sur la ligne départ-arrivée : 466 m pour un slalom de 565 m, 1 754 m au lieu de 2 146 m en super-G.
+- Nouveau test `course-cards` : les fiches du menu correspondent au terrain chargé.
+
 ## Un vrai départ — 23 décembre 2026
 
 - Le skieur attend appuyé sur ses bâtons, se jette en avant et pousse deux ou trois fois, bras jusque derrière les hanches.

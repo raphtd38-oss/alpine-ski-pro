@@ -1,6 +1,6 @@
 import { keyLabels, type KeyboardLayout, type MoveKeyLabels } from "../game/input";
 import type { SkiSetup } from "../game/ski-setup";
-import { COURSES, EQUIPMENT } from "../game/course";
+import { COURSES, EQUIPMENT, remainingOnSnow } from "../game/course";
 import { formatTime } from "../game/race";
 import type { Progress } from "../game/storage";
 import type { Discipline, Quality, Weather, Result } from "../game/types";
@@ -103,7 +103,7 @@ export class UI {
       <h1>PRENEZ <em>VOTRE</em> DÉPART</h1>
       <h2 id="course-name">Cortina · Olympia delle Tofane</h2>
       <p class="course-link" id="course-subtitle"></p>
-      <div class="course-stats"><div><strong id="course-gates">42</strong><small>PORTES</small></div><div><strong id="course-length">2 105 m</strong><small id="course-length-label">DISTANCE</small></div><div><strong id="course-drop">635 m</strong><small>DÉNIVELÉ</small></div><div><strong id="course-ski">212 cm</strong><small>SKI · RAYON <span id="course-radius">46</span> M</small></div></div>
+      <div class="course-stats"><div><strong id="course-gates">42</strong><small>PORTES</small></div><div><strong id="course-length">2 105 m</strong><small>LONGUEUR</small></div><div><strong id="course-drop">635 m</strong><small>DÉNIVELÉ</small></div><div><strong id="course-ski">212 cm</strong><small>SKI · RAYON <span id="course-radius">46</span> M</small></div></div>
       <div class="hero-actions"><button class="primary" id="play">PRENDRE LE DÉPART ${arrowIcon}</button><button class="secondary" id="train">S’entraîner</button></div>
       <div class="hint">${move("left")}${move("right")} carver <span class="separator">·</span> ${move("tuck")} schuss <span class="separator">·</span> ${move("brake")} freiner <span class="separator">·</span> ${key("Échap")} pause</div>
     </section>
@@ -216,8 +216,7 @@ export class UI {
     this.text("event-round", c.slalomRun ? `MANCHE ${c.slalomRun}` : "MANCHE UNIQUE");
     this.text("course-subtitle", c.id === "SG" && measured ? "LiDAR 5 m · axe estimé · FIS 2 105 m" : c.subtitle);
     this.text("course-gates", String(c.gates.length));
-    this.text("course-length", Math.round(c.length) + " m");
-    this.text("course-length-label", measured ? "PROJECTION HORIZ." : "DISTANCE");
+    this.text("course-length", Math.round(remainingOnSnow(0, c)) + " m");
     this.text("course-drop", Math.round(c.length * c.grade) + " m");
     this.text("course-ski", Math.round(eq.length * 100) + " cm");
     this.text("course-radius", String(eq.radius));
@@ -233,13 +232,14 @@ export class UI {
     this.hud.classList.toggle("telemetry", this.settings.edges);
     this.drawRail();
   }
-  /** Gate and split markers of the vertical course rail, by station. */
+  /** Gate markers of the vertical course rail, by distance skied. */
   drawRail() {
     const c = COURSES[this.settings.course];
     const ticks = this.el.querySelector<HTMLElement>("#rail-ticks");
     if (!ticks || !c.length) return;
+    const length = remainingOnSnow(0, c);
     ticks.innerHTML = c.gates
-      .map((g) => `<i style="top:${((100 * g.z) / c.length).toFixed(2)}%"></i>`)
+      .map((g) => `<i style="top:${(100 - (100 * remainingOnSnow(g.z, c)) / length).toFixed(2)}%"></i>`)
       .join("");
   }
   /** Course progress (0–1) and speed (km/h), as CSS custom properties. */
