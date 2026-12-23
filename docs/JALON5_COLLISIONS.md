@@ -273,7 +273,7 @@ pilote, pas de la règle.
 - μ vient d'extraits de l'article de Nachbauer et al. ; la modulation glace/neige profonde et
   la surface de traînée du corps allongé sont des estimations.
 - Une fois au sol, le corps glisse presque sans bouger : il ne roule pas et ne se débat pas.
-- Dans quatre des cinq montages d'essai, la chute commence à la première image. L'enchaînement
+- Les cinq montages d'essai lancent la chute en moins de 0,1 s (sauf deux en slalom). L'enchaînement
   avec la posture de course n'est donc testé que par la chute après 2 s de ski.
 - Les filets ne se déforment pas. Ils retiennent le corps par une perte fixe de vitesse
   tangentielle à chaque contact.
