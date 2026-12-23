@@ -241,7 +241,13 @@ test.describe("Measured mobile controls (Chromium, NOT Safari)",()=>{
   test("left and brake remain independently held and release on cancellation",async({page})=>{
     await loadGame(page);
     await page.locator("#play").tap();
-    await page.evaluate(()=> (window as any).__ski.step(1450,{steer:0,tuck:false,brake:false,jump:false}));
+    // The race waits while the fingers are placed. In real time, this skier without
+    // orders falls at 9 s and the results cover the buttons 4 s later: a slow
+    // machine then touched the results panel instead of the controls.
+    await page.evaluate(()=>{
+      const api=(window as any).__ski;
+      api.step(1450,{steer:0,tuck:false,brake:false,jump:false});api.freezeSimulation(true);
+    });
     const session=await page.context().newCDPSession(page);
     const controls=()=>page.evaluate(()=> (window as any).__ski.getControls());
     for(const viewport of [{width:390,height:844},{width:844,height:390}]){
