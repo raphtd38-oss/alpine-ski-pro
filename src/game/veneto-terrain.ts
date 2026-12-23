@@ -1,4 +1,4 @@
-import { groomV4Raster } from "./course-v4";
+import { coverUnderpasses, groomV4Raster } from "./course-v4";
 /** Measured race sites. Each one is a 5 m elevation raster plus the piste
  * axis, exported by tools/terrain (Cortina: export-cortina-veneto.py; the
  * others: export-site.py). The expected elevations are the documented start
@@ -11,6 +11,10 @@ export const MEASURED_SITES = Object.freeze({
   wengen: { crs: "EPSG:2056", startElevation: 1814, finishElevation: 1287, files: "wengen", context: "wengen" },
 });
 export type MeasuredSite = keyof typeof MEASURED_SITES;
+/** Where a path passes under the race piste in a tunnel, in metres down the
+ * course (OpenStreetMap: tunnel of the Mendelssohnweg under the Lauberhorn
+ * piste). The summer survey dips there; the winter piste does not. */
+export const UNDERPASSES: Readonly<Partial<Record<MeasuredSite, readonly number[]>>> = Object.freeze({ wengen: [770] });
 export const isMeasuredSite = (s: unknown): s is MeasuredSite =>
   typeof s === "string" && Object.prototype.hasOwnProperty.call(MEASURED_SITES, s);
 
@@ -198,7 +202,8 @@ export async function loadVenetoTerrain(base: URL, site: MeasuredSite = "cortina
   const metadata: VenetoMeta = await meta.json();
   if((metadata.site ?? "cortina") !== site) throw new Error(`Terrain asset ${name} is not ${site}`);
   const raw = new VenetoTerrain(metadata, values);
-  const groomed = groomV4Raster(raw, values);
+  const prepared = groomV4Raster(raw, values), under = UNDERPASSES[site];
+  const groomed = under ? coverUnderpasses(new VenetoTerrain(metadata, prepared), prepared, under) : prepared;
   const candidate = new VenetoTerrain(metadata,
     carveStartPlatform(new VenetoTerrain(metadata, groomed), groomed), START_PLATFORM.maxCutM);
   // Never start the measured experiment with a truncated racing corridor.

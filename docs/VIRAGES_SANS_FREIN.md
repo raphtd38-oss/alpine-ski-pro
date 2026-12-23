@@ -14,11 +14,13 @@ Joueurs simulés qui ne touchent jamais au frein, sans assistance, rythme Calme.
 | Joueur qui ne freine jamais | Slalom | Géant | Super-G | Descente |
 |---|---|---|---|---|
 | Parfait (sans retard ni erreur) | propre | propre | propre | propre |
-| Clavier, 32 joueurs | 31 propres | 26 propres | 30 propres | 22 propres |
+| Clavier, 32 joueurs | 31 propres | 26 propres | 30 propres | 28 propres* |
 | Souris, 16 joueurs | 16 propres | 16 propres | 16 propres | 16 propres |
-| Clavier lent, 16 joueurs | 5 propres | 6 propres | 9 propres | 9 propres |
+| Clavier lent, 16 joueurs | 5 propres | 6 propres | 9 propres | 14 propres* |
 
 Clavier et souris : 0,2 s de retard et 5 % d'erreur de direction. « Lent » : 0,28 s et 8 %.
+
+\* Depuis la correction des réceptions ([RECEPTIONS.md](RECEPTIONS.md)) ; 22 et 9 avant elle.
 
 Le même joueur parfait, sans freiner, avant et après :
 
@@ -118,7 +120,7 @@ La descente garde ses 22 portes, dont quelques-unes déplacées.
   braque à fond et coûte de la vitesse.
 - Des joueurs simulés comparent deux versions. Ils ne prédisent pas ce que fera une personne.
 - Un joueur lent qui ne freine jamais tombe ou manque encore des portes, une fois sur deux ou plus.
-- En descente, un joueur au clavier sur trois tombe s'il ne freine jamais ; 15 sur 16 passent en freinant.
+- En descente, 4 joueurs au clavier sur 96 tombent ou manquent une porte s'ils ne freinent jamais.
 - Le super-G sans freiner est 21 % plus lent que la vraie course : il tourne plus, et le joueur est moins rapide qu'une
   championne olympique.
 - Les positions exactes des portes de 2026 ne sont pas publiées : ces tracés sont ceux du jeu.

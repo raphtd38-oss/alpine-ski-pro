@@ -103,6 +103,9 @@ C'était la limite connue « coup de lacet à la réception, Wengen z ≈ 366 »
   maintenant les skis vers la direction de la trajectoire, et le bassin encaisse la réaction
   (le moment cinétique total reste conservé, la butée de 36° du bassin limite la correction).
 
+Suite du 23 décembre 2026 : la neige très tassée ne relance plus le skieur vers le haut
+([RECEPTIONS.md](RECEPTIONS.md)).
+
 ### 5. Accrochage de carre au changement de virage
 
 Si un virage dérapé se termine alors que les skis glissent encore vers l'extérieur, basculer sur

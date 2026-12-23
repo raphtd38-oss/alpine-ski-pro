@@ -1,3 +1,10 @@
+## Réceptions en descente — 23 décembre 2026
+
+- Une réception dure tasse la neige : elle ne renvoie plus le skieur en l'air.
+- Wengen : le petit tunnel sous la piste est recouvert de neige. Le relevé y creusait un fossé de 2,5 m.
+- Descente au clavier sans freiner : 92 joueurs simulés sur 96 passent toutes les portes, contre 75.
+- Nouveau test `reception.test.ts`. [Documentation](RECEPTIONS.md).
+
 ## Abandon affiché 4 s après la chute — 23 décembre 2026
 
 - Après une chute, le résultat s'affiche au bout de 4 s. Avant, il fallait attendre l'arrêt du corps, parfois plus de 25 s.

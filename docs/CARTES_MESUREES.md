@@ -47,6 +47,11 @@ compétition en deux manches sont conservés (`src/game/slalom/gates.ts`,
   `data/terrain/<site>/SHA256SUMS` et `OUTPUTS.SHA256`.
 - Licences : `public/terrain/NOTICE.txt` et le pied du menu Réglages.
 
+### Wengen : le tunnel sous la piste
+
+À 770 m de course, le relevé creuse un fossé de 2,5 m là où un chemin passe sous la piste. Depuis le 23 décembre 2026, le
+jeu le recouvre de neige, sur le terrain dessiné comme sur le terrain skié : [RECEPTIONS.md](RECEPTIONS.md).
+
 ### Wengen : pourquoi le départ est sous le Hundschopf
 
 > Depuis le 22 décembre 2026, le jeu part à 1 814 m et non plus à 1 870 m :

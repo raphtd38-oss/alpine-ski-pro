@@ -1,3 +1,10 @@
+## Réceptions en descente · 23 décembre 2026
+
+À Wengen, un joueur au clavier qui ne freinait jamais tombait une fois sur trois, souvent au même endroit : il s'envolait
+à 2 m sur un fossé du relevé, puis la neige le renvoyait en l'air. Le fossé, un tunnel sous la piste, est recouvert et la
+neige tassée ne rebondit plus. 92 joueurs simulés sur 96 passent toutes les portes, contre 75.
+[Mesures et limites](RECEPTIONS.md)
+
 ## Abandon affiché 4 s après la chute · 23 décembre 2026
 
 Le joueur n'attend plus que le skieur tombé ait fini de glisser : le résultat s'affiche 4 s après la chute et le corps
