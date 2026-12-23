@@ -1,49 +1,54 @@
 import type { Discipline, Frame, Result } from "./types";
 // Every layout has its own times and ghost. Career totals follow the skier.
 const PROFILE_KEY = "alpine-ski-pro:cortina-2026:profil-v1";
-const VENETO_V1_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v1";
-const VENETO_V2_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v2";
-const VENETO_V4_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v4";
-const VENETO_V5_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v5";
-const VENETO_V6_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v6";
+const VENETO = "alpine-ski-pro:cortina-2026:veneto-lidar-";
+/** Layouts of the measured Super-G, latest first. V7 has the gates of V6, run
+ * from the start ramp (docs/DEPART.md). */
+const VENETO_LAYOUTS = ["v7", "v6", "v5", "v4", "v2", "v1"] as const;
+const venetoLayout = () => VENETO_LAYOUTS.findIndex(v => KEY === VENETO + v);
 let KEY = PROFILE_KEY;
 let priorTimingKey: string | null = null;
 /** The layouts from V4 on already isolate their timing system. Synthetic or
  * historical layouts receive an independent timing archive as well. */
 export function useFinishTimingNamespace() {
-  if([VENETO_V4_KEY, VENETO_V5_KEY, VENETO_V6_KEY].includes(KEY) || priorTimingKey!==null) return;
+  const layout=venetoLayout();
+  if(layout>=0 && layout<=VENETO_LAYOUTS.indexOf("v4") || priorTimingKey!==null) return;
   priorTimingKey=KEY; KEY += ":finish-v4";
 }
-/** Times run on the gates before those set for a skier who never brakes
+/** Archive of each other measured course (SL Planai, GS Adelboden, DH Wengen).
+ * The earlier ones hold times that do not compare with those of today, and
+ * only give the career totals: run before the start ramp (docs/DEPART.md), on
+ * the gates before those set for a skier who never brakes
  * (docs/VIRAGES_SANS_FREIN.md), for the giant slalom before they were set again
  * (docs/APPUI_CONTINU.md) and, for the downhill, from the start at 1870 m
- * before it moved to 1814 m (docs/DEPART_DESCENTE.md), latest first: only the
- * career totals are kept. */
-const PREVIOUS_MEASURED_KEYS: Partial<Record<Discipline, readonly string[]>> = {
-  SL: ["alpine-ski-pro:sl-measured:v1:finish-v4"],
-  GS: ["alpine-ski-pro:gs-measured:v2:finish-v4", "alpine-ski-pro:gs-measured:v1:finish-v4"],
-  DH: ["alpine-ski-pro:dh-measured:v2:finish-v4", "alpine-ski-pro:dh-measured:v1:finish-v4"],
-};
+ * before it moved to 1814 m (docs/DEPART_DESCENTE.md). */
+const MEASURED_ARCHIVE = { SL: 3, GS: 4, DH: 4 } as const;
+type MeasuredCourse = keyof typeof MEASURED_ARCHIVE;
+const measuredKey = (course: MeasuredCourse, archive: number = MEASURED_ARCHIVE[course]) =>
+  `alpine-ski-pro:${course.toLowerCase()}-measured:v${archive}`;
+const earlierKeys = (course: MeasuredCourse) =>
+  Array.from({ length: MEASURED_ARCHIVE[course] - 1 }, (_, i) => `${measuredKey(course, MEASURED_ARCHIVE[course] - 1 - i)}:finish-v4`);
+/** Where the published game keeps the times of each course. */
+export const RECORD_KEYS: Record<Discipline, string> = { SG: `${VENETO}${VENETO_LAYOUTS[0]}`,
+  SL: `${measuredKey("SL")}:finish-v4`, GS: `${measuredKey("GS")}:finish-v4`, DH: `${measuredKey("DH")}:finish-v4` };
 const saved = (keys: readonly string[]) => keys.map(k => localStorage.getItem(k)).find(save => save !== null) ?? null;
-/** Each measured course (SL Planai, GS Adelboden, DH Wengen) keeps its own
- * times and ghost; career totals are migrated from the previous save. */
-export function useMeasuredProgressNamespace(course: Exclude<Discipline, "SG">) {
+/** Each measured course keeps its own times and ghost; career totals are
+ * migrated from the previous save. */
+export function useMeasuredProgressNamespace(course: MeasuredCourse) {
   priorTimingKey=null;
   ACTIVE=course;
-  KEY = `alpine-ski-pro:${course.toLowerCase()}-measured:${course === "SL" ? "v2" : "v3"}`;
+  KEY = measuredKey(course);
 }
 /** Opt in only when the course of that layout is active, not for the historical one. */
-export function useVenetoProgressNamespace(layout: "v2" | "v4" | "v5" | "v6" = "v2") {
+export function useVenetoProgressNamespace(layout: "v2" | "v4" | "v5" | "v6" | "v7" = "v2") {
   priorTimingKey=null;
-  KEY = { v2: VENETO_V2_KEY, v4: VENETO_V4_KEY, v5: VENETO_V5_KEY, v6: VENETO_V6_KEY }[layout];
+  KEY = VENETO + layout;
 }
 function previousVenetoSave(): string | null {
+  const layout=venetoLayout(), earlier=layout<0 ? ["v1"] : VENETO_LAYOUTS.slice(layout+1);
   return (priorTimingKey ? localStorage.getItem(priorTimingKey) : null)
-    ?? saved(PREVIOUS_MEASURED_KEYS[ACTIVE] ?? [])
-    ?? (KEY === VENETO_V6_KEY ? localStorage.getItem(VENETO_V5_KEY) : null)
-    ?? (KEY === VENETO_V6_KEY || KEY === VENETO_V5_KEY ? localStorage.getItem(VENETO_V4_KEY) : null)
-    ?? (KEY === VENETO_V6_KEY || KEY === VENETO_V5_KEY || KEY === VENETO_V4_KEY ? localStorage.getItem(VENETO_V2_KEY) : null)
-    ?? localStorage.getItem(VENETO_V1_KEY) ?? localStorage.getItem(PROFILE_KEY);
+    ?? saved(ACTIVE==="SG" ? [] : earlierKeys(ACTIVE))
+    ?? saved(earlier.map(v=>VENETO+v)) ?? localStorage.getItem(PROFILE_KEY);
 }
 const PREVIOUS_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v3";
 const OLDER_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v2";

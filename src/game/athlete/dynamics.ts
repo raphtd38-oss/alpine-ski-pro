@@ -1,10 +1,12 @@
 import { gradient, measuredTerrain, terrainHeight } from "../course";
 import { DISCIPLINE_PHYSICS, type PhysicsDiscipline } from "../discipline-physics";
 import { turnLoss } from "../turn-loss";
+import { START_TIP_AHEAD, waitsInGate } from "../start-gate";
 import { angleDiff, clamp, type Controls, type Course, type SkierState } from "../types";
 import { ATHLETE_MASS, GRAVITY, JOINT, RAD, STANCE_HALF, THIGH, SHANK, drive,
   kneeFromLength, kneeMomentArm, motor, type Motor, type AthleteSample } from "./anatomy";
-import { type Boot, type PoseState, poseState, updatePose } from "./posture";
+import { type Boot, type Pose, type PoseState, legLength, poseState, updatePose } from "./posture";
+import { type PoleArms, gateStance, plantInGate, polesPushing, pushArms, pushPosture, releasePoles, skiingShoulder } from "./start-push";
 import { ANKLE_ABOVE_BASE, CAMBER, RUNNING_FRACTION, SKI_SYSTEM_MASS, STATIONS,
   sectionHeight, sectionRoll, skiWidth, type RaceEquipment } from "./ski";
 
@@ -15,10 +17,13 @@ export interface Contact {
   /** Sideslip velocity of the edge point across the runner (m/s). */
   vSide?:number; shear?:number; limit?:number; vLong?:number;
 }
-interface Runner {
+export interface Runner {
   y:number; vy:number; pitch:number; pitchRate:number; pitchReference:number; yaw:number; yawRate:number;
   bend:number; bendRate:number; twist:Motor; roll:Motor; neutralRoll:number; cuff:Motor;
-  shoulder:Motor; elbow:Motor; pronation:Motor; pole:Motor; poleForce:number; anchor?:{x:number;y:number;z:number}; recovering?:boolean;
+  shoulder:Motor; elbow:Motor; pronation:Motor; pole:Motor; poleForce:number; anchor?:{x:number;y:number;z:number};
+  /** Where the arm holds the tip of the pole at the start, from the moment it
+   * comes down to strike until the hand lets go. */
+  tip?:[number,number,number];
   knee:number; kneeTorque:number; axialForce:number; load:number;
   quadricepsMoment:number; hamstringMoment:number; tendonForce:number; tendonStretch:number;
   contacts:Contact[];
@@ -40,6 +45,8 @@ export interface Mechanics {
   /** Direction of travel of the last sub-step, its filtered rate, and the
    * skid angle the athlete aims for in a pivoted turn. */
   travel?:number; travelRate?:number; skidAngle?:number; skidMemory?:number;
+  /** Both arms while the racer pushes on his poles (start-push.ts). */
+  arms?:PoleArms;
   /** Drawn posture solved from the forces (posture.ts). */
   pose?:PoseState;
 }
@@ -176,8 +183,41 @@ function init(s:SkierState,c:Track):Mechanics {
       shoulder:motor(.53),elbow:motor(1.09),pronation:motor(.34),pole:motor(.98),poleForce:0,knee:1.16,kneeTorque:72,quadricepsMoment:72,hamstringMoment:0,tendonForce:0,tendonStretch:0,axialForce:0,load:0,
       contacts:STATIONS.map(()=>({x:0,y:0,z:0,penetration:0,normal:0,fx:0,fy:0,fz:0}))};
   }
-  return {pelvisY:ground+s.height+.84,vy,bank:motor(),trunk:motor(.40),counter:motor(),axial:motor(s.heading),course:s.heading,
+  const m:Mechanics={pelvisY:ground+s.height+.84,vy,bank:motor(),trunk:motor(.40),counter:motor(),axial:motor(s.heading),course:s.heading,
     skis:[ski(0),ski(1)],extension:0,speedChange:0};
+  if(waitsInGate(c.id,s))standInGate(m,s,c,0);
+  return m;
+}
+
+/** The racer in the start gate, `toGo` seconds before the signal. Returns the
+ * load on each of his poles (N). */
+function standInGate(m:Mechanics,s:SkierState,c:Track,toGo:number) {
+  const {trunk,knee,elbow,load}=gateStance(toGo);
+  m.trunk.angle=trunk;
+  for(const ski of m.skis){ski.knee=knee;ski.cuff.angle=.10;}
+  const {dx,dyOffset,dz}=legOffsets(m,m.skis[0],-1,s.heading);
+  m.pelvisY=.5*(m.skis[0].y+m.skis[1].y)-dyOffset+Math.sqrt(legLength(knee)**2-dx*dx-dz*dz);
+  plantInGate(m,s,c,elbow,load);
+  return load;
+}
+/** One tick of the wait in the gate, `toGo` seconds before the signal. The
+ * racer does not move off: the physics of the run begins at the signal. */
+export function holdStart(s:SkierState,c:Track,toGo:number,dt:number) {
+  const m=s.mechanics??=init(s,c), load=2*standInGate(m,s,c,toGo), weight=TOTAL_MASS*GRAVITY;
+  writeSample(s,m,updatePose(m.pose??=poseState(),{dt,lateral:0,loads:[(weight-load)/2,(weight-load)/2],steer:0,
+    forward:0,up:weight,base:load*START_TIP_AHEAD/weight,cuffs:[m.skis[0].cuff.angle,m.skis[1].cuff.angle],
+    edges:[0,0],knees:[m.skis[0].knee,m.skis[1].knee],trunk:m.trunk.angle,compact:compactness(m),boots:bootsOf(s,m,terrainHeight(s.x,s.z,c))}),
+    terrainHeight(s.x,s.z,c));
+}
+const compactness=(m:Mechanics)=>clamp((m.trunk.angle-.39)/.70,0,1);
+const bootsOf=(s:SkierState,m:Mechanics,ground:number)=>
+  m.skis.map((k,i)=>({side:stanceSign(i),heave:k.y-ground,roll:k.roll.angle,pitch:k.pitch,yaw:angleDiff(k.yaw,s.heading)})) as [Boot,Boot];
+/** What the renderer draws of this tick. */
+function writeSample(s:SkierState,m:Mechanics,pose:Pose,ground:number) {
+  s.athlete={hip:m.pelvisY-ground,bank:m.bank.angle,trunk:m.trunk.angle,counter:m.counter.angle,axial:angleDiff(m.axial.angle,s.heading),pose:{...pose},
+    ...(m.arms&&{poling:true}),legs:m.skis.map(k=>({heave:k.y-ground,pitch:k.pitch,roll:k.roll.angle,bend:k.bend,twist:k.twist.angle,cuff:k.cuff.angle,
+      shoulder:k.shoulder.angle,elbow:k.elbow.angle,pronation:k.pronation.angle,pole:k.pole.angle,
+      ...(k.tip&&{tip:[...k.tip]})})) as AthleteSample["legs"]};
 }
 
 // HM08 hip centres relative to its root, and the ankle relative to the boot sole.
@@ -215,7 +255,7 @@ function constrainLegs(m:Mechanics,heading:number,h:number,bank?:number,shift?:n
 /** Share of his weight the athlete takes off the push to end an extension. */
 const EXTENSION_BRAKE=.3;
 
-function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:number, dt:number,braking:number,closing:number,kneeFloor=0,retraction=0) {
+function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:number, dt:number,braking:number,closing:number,kneeFloor=0,retraction=0,crouch=0) {
   // Coupled knee coordinate. Virtual work: F_axial * dL = -tau_knee * dtheta.
   const {dx:lateral,dz:foreAft,dyOffset}=legOffsets(m,ski,side,heading);
   const dy=m.pelvisY-ski.y+dyOffset;
@@ -224,7 +264,7 @@ function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:num
   const lever = kneeMomentArm(knee,length);
   // Straight braking (snowplough) spreads the load; a skidded turn keeps it
   // on the outer ski like a carved one.
-  const desired = clamp(1.16 + .53*tuck + retraction*clamp(1-Math.abs(m.bank.angle)/.78,0,1) + side*m.bank.angle*(1.35-.80*braking), Math.max(JOINT.knee.min,kneeFloor), JOINT.knee.max);
+  const desired = clamp(1.16 + .53*tuck + crouch + retraction*clamp(1-Math.abs(m.bank.angle)/.78,0,1) + side*m.bank.angle*(1.35-.80*braking), Math.max(JOINT.knee.min,kneeFloor), JOINT.knee.max);
   const share = .5 - side*(.43-.24*braking)*Math.sin(m.bank.angle);
   const relativeSpeed = (m.vy-ski.vy)*dy/length;
   const reducedMass = 1/(1/SKI_SYSTEM_MASS + 1/ATHLETE_MASS);
@@ -283,7 +323,9 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
 
   const startX=s.x,startZ=s.z,oldSpeed=Math.hypot(s.vx,s.vz);
   const oldAir=s.height>0 || (s.normalForceLeft+s.normalForceRight===0), previousVy=m.vy;
-  const tuck = input.tuck && !input.brake ? 1 : 0;
+  // Slow, the racer pushes on his poles instead of tucking.
+  const plant=!input.brake && polesPushing(m,oldSpeed,!!input.push,input.tuck);
+  const tuck = input.tuck && !input.brake && !plant ? 1 : 0;
   const steer = clamp(input.steer,-1,1);
   const measured=measuredTerrain(c);
   function groundPlane(x:number,z:number,triangle=measured?.triangleId(x,z)) {
@@ -329,7 +371,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   if (input.jump && !s.jumpHeld && !oldAir && oldSpeed>3 && m.extension<=0) m.extension=.18;
   s.jumpHeld=input.jump;
   const steps=Math.max(1,Math.ceil(dt*360-1e-8)), h=dt/steps;
-  let sideForce=0, slip=0, maxShock=0, impactSpeed=0, snowForward=0, snowUp=0;
+  let sideForce=0, slip=0, maxShock=0, impactSpeed=0, snowForward=0, snowUp=0, poles={forward:0,up:0,moment:0};
   for(let n=0;n<steps;n++) {
     // The trunk supplies balance and modifies drag through its actual flexion.
     const speedBank=Math.min(.78,.08+oldSpeed*oldSpeed/540);
@@ -340,11 +382,16 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const leadBank=profile.bankLead*Math.atan(carveLateral(oldSpeed,Math.abs(steer)*authority*profile.maxEdgeRad,e.radius)/GRAVITY);
     const desiredBank = steer*Math.max(speedBank,Math.min(.78,Math.max(balanceBank,leadBank)))*(.60+.40*e.stability);
     drive(m.bank,bankDrive[discipline],desiredBank,clamp(-s.lateralAcceleration*.85,-17,17),h);
-    drive(m.trunk,JOINT.trunk,.39+.70*tuck-.16*Math.abs(m.bank.angle),
+    const [pushTrunk,pushKnees]=pushPosture(m);
+    drive(m.trunk,JOINT.trunk,plant?pushTrunk:.39+.70*tuck-.16*Math.abs(m.bank.angle),
       clamp(-m.speedChange*.37,-8,8),h);
     drive(m.counter,JOINT.counter,-.48*m.bank.angle,clamp(-s.yawRate*2,-8,8),h);
     let fx=0,fz=0,bodySupport=0,stanceYawMoment=0;
     sideForce=0; slip=0; snowForward=0; snowUp=0;
+    if(plant) {
+      poles=pushArms(m,s,c,profile.startPush,oldSpeed,h);
+      fx+=poles.forward*Math.sin(s.heading);fz+=poles.forward*Math.cos(s.heading);bodySupport+=poles.up;
+    } else releasePoles(m);
     const separation=angleDiff(m.skis[0].yaw,m.skis[1].yaw);
     const relativeRate=m.skis[0].yawRate-m.skis[1].yawRate;
     // Equal/opposite hip internal-rotation torques. The upper body carries
@@ -450,7 +497,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       // Until the skid angle that brakes is reached (the skis still carve),
       // the athlete keeps metering the snowplough's base friction.
       const meteredBrake=input.brake ? 1-pivot*clamp(Math.sign(steer)*slipAngle/Math.max(.05,brakeSkid),0,1) : 0;
-      const axial=legForce(m,ski,side,tuck,s.heading,h,straightBrake,closing[i],profile.kneeFloor,profile.retraction);
+      const axial=legForce(m,ski,side,tuck,s.heading,h,straightBrake,closing[i],profile.kneeFloor,profile.retraction,plant?pushKnees:0);
       bodySupport+=axial;
       const speedAuthority=.20+.80*clamp((oldSpeed-1)/8,0,1);
       const edgeGoal=edgeReady*Math.sign(steer)*Math.max(Math.abs(steer)*(speedAuthority+(1-speedAuthority)*pivot)*profile.maxEdgeRad,
@@ -478,46 +525,16 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       const catchGuard=1-(1-clamp(1-(slide-catchStart)/catchSpan,angleCatch?0:INSIDE_LEAN,1))*(1-straightBrake);
       drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*easedEdge, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h,profile.edgeBrake);
       drive(ski.cuff,JOINT.cuff,.013+.000048*ski.axialForce+.035*tuck,0,h);
-      const plant=(input.push||input.tuck) && oldSpeed<5.5 && !input.brake;
-      const armDrive=plant?(ski.anchor?-.25:.56):.57+.30*tuck-side*.24*m.bank.angle;
-      drive(ski.shoulder,JOINT.shoulder,armDrive,
-        clamp(-m.speedChange*.032,-1,1),h);
-      drive(ski.elbow,JOINT.elbow,plant ? (ski.anchor ? .30 : .83) : 1.05+.43*tuck+side*.20*m.bank.angle,
-        clamp(-s.poleImpact*.4,-.4,0),h);
+      if(!plant) {
+        drive(ski.shoulder,skiingShoulder(ski.shoulder.angle),.57+.30*tuck-side*.24*m.bank.angle,clamp(-m.speedChange*.032,-1,1),h);
+        drive(ski.elbow,JOINT.elbow,1.05+.43*tuck+side*.20*m.bank.angle,clamp(-s.poleImpact*.4,-.4,0),h);
+        drive(ski.pole,JOINT.pole,1.00+.34*tuck,0,h);
+      }
       drive(ski.pronation,JOINT.forearm,.40+.20*tuck-side*.18*m.bank.angle,0,h);
       const sx=Math.sin(ski.yaw),sz=Math.cos(ski.yaw);
       const across=s.vx*sz-s.vz*sx;
       const centerX=s.x+side*STANCE_HALF*Math.cos(s.heading);
       const centerZ=s.z-side*STANCE_HALF*Math.sin(s.heading);
-      // Compressive shaft reaction using a reduced hand chain. The grip on
-      // the graphical hand inherits the same bounded pole pitch.
-      const armAngle=ski.shoulder.angle, foreAngle=armAngle+ski.elbow.angle;
-      const gripY=m.pelvisY+.47*Math.cos(m.trunk.angle)-.265*Math.cos(armAngle)-.273*Math.cos(foreAngle)-.043;
-      const gripForward=-.11+.47*Math.sin(m.trunk.angle)+.265*Math.sin(armAngle)+.273*Math.sin(foreAngle);
-      const handX=centerX+sx*gripForward,handZ=centerZ+sz*gripForward;
-      const poleAngle=ski.pole.angle,trailing=1.138*Math.sin(poleAngle);
-      const tipX=handX-sx*trailing,tipZ=handZ-sz*trailing;
-      const tipY=gripY-1.138*Math.cos(poleAngle);
-      const snowY=terrainHeight(tipX,tipZ,c);
-      if(!plant){ski.anchor=undefined;ski.recovering=false;}
-      if(ski.recovering && ski.shoulder.angle>.44)ski.recovering=false;
-      if(plant && !ski.recovering && !ski.anchor && tipY<=snowY)
-        ski.anchor={x:tipX,y:snowY,z:tipZ};
-      let goalPole=plant ? (ski.recovering ? .88 : .43) : 1.00+.34*tuck;
-      ski.poleForce=0;
-      if(ski.anchor){
-        const dx=handX-ski.anchor.x,dy=gripY-ski.anchor.y,dz=handZ-ski.anchor.z;
-        const length=Math.max(.01,Math.hypot(dx,dy,dz));
-        if(length>1.142 || ski.shoulder.angle<-.13 || dy<.25) {
-          ski.anchor=undefined;ski.recovering=true;
-        }else{
-          goalPole=Math.atan2(dx*sx+dz*sz,dy);
-          const reaction=Math.min(170*profile.startPush,2200*profile.startPush*Math.max(0,1.138-length));
-          ski.poleForce=reaction;
-          fx+=reaction*dx/length;fz+=reaction*dz/length;bodySupport+=reaction*dy/length;
-        }
-      }
-      drive(ski.pole,JOINT.pole,goalPole,0,h);
       const cs=Math.cos(ski.pitch), sn=Math.sin(ski.pitch);
       let support=0,vertical=0, pitchMoment=0,bendForce=0,edgeTorque=0,yawDamping=0,bendDamping=0;
       const crushed=clamp(((ski.crush??0)-CRUSH[0])/CRUSH[1],0,1);
@@ -760,14 +777,11 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   m.speedChange=(Math.hypot(s.vx,s.vz)-oldSpeed)/dt;
   s.distance+=Math.hypot(s.x-startX,s.z-startZ);
   // The posture is drawn from these forces; it does not act back on them.
-  const pose=updatePose(m.pose??=poseState(),{dt,discipline,lateral:sideForce,loads:[left.load,right.load],steer,
-    forward:snowForward,up:snowUp,cuffs:[left.cuff.angle,right.cuff.angle],
+  const boots=bootsOf(s,m,ground), up=snowUp+poles.up;
+  writeSample(s,m,updatePose(m.pose??=poseState(),{dt,discipline:plant?undefined:discipline,lateral:sideForce,loads:[left.load,right.load],steer,
+    forward:snowForward+poles.forward,up,base:poles.moment/Math.max(1,up),cuffs:[left.cuff.angle,right.cuff.angle],
     edges:[s.edgeLeft,s.edgeRight],
-    knees:[left.knee,right.knee],trunk:m.trunk.angle,compact:clamp((m.trunk.angle-.39)/.70,0,1),
-    boots:m.skis.map((k,i)=>({side:stanceSign(i),heave:k.y-ground,roll:k.roll.angle,pitch:k.pitch,yaw:angleDiff(k.yaw,s.heading)})) as [Boot,Boot]});
-  s.athlete={hip:m.pelvisY-ground,bank:m.bank.angle,trunk:m.trunk.angle,counter:m.counter.angle,axial:angleDiff(m.axial.angle,s.heading),pose:{...pose},
-    legs:m.skis.map(k=>({heave:k.y-ground,pitch:k.pitch,roll:k.roll.angle,bend:k.bend,twist:k.twist.angle,cuff:k.cuff.angle,
-      shoulder:k.shoulder.angle,elbow:k.elbow.angle,pronation:k.pronation.angle,pole:k.pole.angle})) as AthleteSample["legs"]};
+    knees:[left.knee,right.knee],trunk:m.trunk.angle,compact:compactness(m),boots}),ground);
   return {maxShock,impactSpeed};
 }
 

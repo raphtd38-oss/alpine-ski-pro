@@ -1,3 +1,8 @@
+## Départ — suites possibles (23 décembre 2026)
+
+- [ ] Essai par le propriétaire du nouveau départ dans les quatre disciplines.
+- Pas de patineur en géant, où la piste ne descend que de 9° au départ ([limites](DEPART.md)).
+
 ## Skier sans freiner — suites possibles (23 décembre 2026)
 
 - [ ] Essai par le propriétaire des quatre nouveaux tracés, sans freiner.
@@ -87,6 +92,7 @@
 
 - [x] État mesuré des tests unitaires, de la compilation et des tests navigateur ; causes profondes documentées. [Stabilisation](STABILISATION_JALON1.md)
 - [x] Départ : le portillon s'ouvre à la première poussée (0,48 s après le GO).
+- [x] Départ crédible dans les quatre disciplines : rampe, appui et poussées sur les bâtons, plans TV sur le bon coureur (23 décembre 2026, [DEPART.md](DEPART.md)).
 - [x] Caméra de poursuite SG recadrée pour le rig HM08.
 - [x] Contact ski-neige : plateforme orientée, accrochage de carre, flexion et lacet semi-implicites.
 - [x] Super-G : ligne de course, 5 profils à boutons, neige et collision sur la descente complète.

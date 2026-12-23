@@ -22,6 +22,10 @@ export const ALPINE_START_GATE = Object.freeze({
  * beyond it; the first push opens the gate. */
 export const START_STANCE_Z = ALPINE_START_GATE.contactBeginZ - 0.05;
 
+/** The tips of his poles, planted ahead of the boots (m): 0.26 m beyond the
+ * wand, at the edge of the deck. */
+export const START_TIP_AHEAD = 0.48;
+
 /** Orientation of each course's start house about the vertical axis through
  * the course origin, as a skier heading in radians: 0 faces +z, negative
  * turns towards -x. The house, its wand, the racer's stance and the TV start
@@ -51,7 +55,16 @@ export function fromStartFrame(course: string, lateral: number, along: number): 
  * facing down the start axis. */
 export function startPose(course: string) {
   const [x, z] = fromStartFrame(course, 0, START_STANCE_Z);
-  return { x, z, heading: startHeading(course) };
+  const heading = startHeading(course);
+  // The skis point where the racer does: at rest, no step turns them.
+  return { x, z, heading, skiYawLeft: heading, skiYawRight: heading };
+}
+
+/** Whether a skier at rest is the racer waiting in the start house. */
+export function waitsInGate(course: string, s: { x: number; z: number; vx: number; vz: number }) {
+  if (!startHouses.has(course) || s.vx !== 0 || s.vz !== 0) return false;
+  const [x, z] = toStartFrame(course, s.x, s.z);
+  return Math.abs(x) < .02 && Math.abs(z - START_STANCE_Z) < .02;
 }
 
 /** Courses raced from a start house with a timed wand: the Super-G, and

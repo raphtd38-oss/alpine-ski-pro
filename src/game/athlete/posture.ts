@@ -206,7 +206,7 @@ export interface PoseState {
   pose?: Pose;
   /** Low-passed snow forces along the heading and up (N), sagittal lean of
    * the reaction, pelvis swing and drawn trunk flexion, with their rates. */
-  forward?: number; up?: number; lean?: number; leanRate?: number;
+  forward?: number; up?: number; base?: number; lean?: number; leanRate?: number;
   swing?: number; swingRate?: number; flex?: number; flexRate?: number;
   /** Slalom only: drawn tuck share. */
   tuck?: number;
@@ -225,6 +225,9 @@ export interface PoseInput {
   /** Snow force along the heading and up (N), and the cuff flexion of each
    * boot (rad). Without them the drawn body keeps no sagittal swing. */
   forward?: number; up?: number; cuffs?: [number, number];
+  /** Leaning on his poles, the athlete is held up further forward than under
+   * his boots: place of the resultant on the ground (m). */
+  base?: number;
   /** Discipline; the slalom stance applies to "SL" only. */
   discipline?: PhysicsDiscipline;
 }
@@ -301,6 +304,7 @@ function sagittal(st: PoseState, p: PoseInput, pose: Pose, grounded: boolean) {
   const T = POSE_TUNING, a = 1 - Math.exp(-p.dt / T.forceLag);
   st.forward = (st.forward ?? p.forward!) + (p.forward! - (st.forward ?? p.forward!)) * a;
   st.up = (st.up ?? p.up!) + (p.up! - (st.up ?? p.up!)) * a;
+  const base = st.base = (st.base ?? p.base ?? 0) + ((p.base ?? 0) - (st.base ?? p.base ?? 0)) * a;
   // Airborne, the athlete stays square to his skis.
   const pitch = .5 * (p.boots[0].pitch + p.boots[1].pitch);
   const leanGoal = clamp(grounded && st.up > 120 ? Math.atan2(st.forward, st.up) : -pitch, -20 * RAD, 40 * RAD);
@@ -327,8 +331,9 @@ function sagittal(st: PoseState, p: PoseInput, pose: Pose, grounded: boolean) {
       mz += THIGH_MASS * (hip[2] + SEGMENT_COM * (kz - hip[2])) + SHANK_MASS * (kz + SEGMENT_COM * (ankle[2] - kz)) + FOOT_MASS * ankle[2];
       my += THIGH_MASS * (hip[1] + SEGMENT_COM * (ky - hip[1])) + SHANK_MASS * (ky + SEGMENT_COM * (ankle[1] - ky)) + FOOT_MASS * ankle[1];
     }
-    // Centre of pressure under the boot centres (z = 0), by load.
-    const k = ((HAT_MASS + 2 * LEG_MASS) * (0 - t * copY) - HAT_MASS * (hz - t * hy) - (mz - t * my)) / (HAT_MASS * HAT_REACH);
+    // Centre of pressure under the boot centres (z = 0), by load, and ahead
+    // of them with the weight on the poles.
+    const k = ((HAT_MASS + 2 * LEG_MASS) * (base - t * copY) - HAT_MASS * (hz - t * hy) - (mz - t * my)) / (HAT_MASS * HAT_REACH);
     return Math.atan(t) + Math.asin(clamp(k / Math.hypot(1, t), -1, 1));
   };
   // The trunk never stands straighter than the flexion that sets the drag

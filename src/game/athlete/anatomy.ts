@@ -53,6 +53,9 @@ export const STANCE_HALF = .192;
 /** Dressed segment lengths are updated from the authored rest landmarks. */
 export const THIGH = .447295;
 export const SHANK = .455230;
+/** Reduced arm: shoulder above the hips along the trunk, upper arm, forearm
+ * to the grip (m). */
+export const TRUNK_REACH = .47, UPPER_ARM = .265, FOREARM = .273;
 export function kneeFromLength(length: number) {
   return Math.acos(clamp((length * length - THIGH * THIGH - SHANK * SHANK) / (2 * THIGH * SHANK), -1, 1));
 }
@@ -62,10 +65,14 @@ export function kneeMomentArm(angle: number, length: number) {
 export interface LimbSample {
   heave: number; pitch: number; roll?:number; bend: number; twist: number; cuff: number;
   shoulder: number; elbow: number; pronation: number; pole: number;
+  /** Tip, in the world, of a pole held in place: planted, or about to be. */
+  tip?: [number, number, number];
 }
 export interface AthleteSample {
   fallShift?:number; axial?:number; hip: number; bank: number; trunk: number; counter: number;
   legs: [LimbSample, LimbSample];
+  /** Set while the racer pushes on his poles (start-push.ts). */
+  poling?: boolean;
   /** Posture solved from the forces (posture.ts), drawn instead of the
    * mechanical pelvis while the athlete is on his skis. */
   pose?: Pose;
@@ -74,15 +81,17 @@ export function interpolateAthlete(a: AthleteSample | undefined, b: AthleteSampl
   if (!a || !b) return a ?? b;
   const mix = (x:number,y:number) => x + (y-x)*t;
   function limb(x:LimbSample,y:LimbSample):LimbSample {
+    const tip=x.tip&&y.tip?x.tip.map((v,i)=>mix(v,y.tip![i])) as LimbSample["tip"]:(t<.5?x:y).tip;
     return {heave:mix(x.heave,y.heave), roll:x.roll===undefined||y.roll===undefined?x.roll??y.roll:mix(x.roll,y.roll),pitch:mix(x.pitch,y.pitch), bend:mix(x.bend,y.bend),
       twist:mix(x.twist,y.twist), cuff:mix(x.cuff,y.cuff), shoulder:mix(x.shoulder,y.shoulder),
-      elbow:mix(x.elbow,y.elbow), pronation:mix(x.pronation,y.pronation), pole:mix(x.pole,y.pole)};
+      elbow:mix(x.elbow,y.elbow), pronation:mix(x.pronation,y.pronation), pole:mix(x.pole,y.pole),
+      ...(tip&&{tip})};
   }
   // Every channel of the solved posture, whichever ones it has: a channel left
   // out here would only be missing on screen, never in the tests of a step.
   const [p,q] = [a.pose,b.pose];
   const pose = p && q ? Object.fromEntries((Object.keys(q) as (keyof Pose)[])
     .filter(key=>q[key]!==undefined).map(key=>[key,mix(p[key]??q[key]!,q[key]!)])) as unknown as Pose : t < .5 ? p : q;
-  return {pose,axial:mix(a.axial??0,b.axial??0),fallShift:a.fallShift===undefined&&b.fallShift===undefined?undefined:mix(a.fallShift??.50*Math.sin(a.bank),b.fallShift??.50*Math.sin(b.bank)), hip:mix(a.hip,b.hip), bank:mix(a.bank,b.bank), trunk:mix(a.trunk,b.trunk),
+  return {pose,...((t<.5?a:b).poling&&{poling:true}),axial:mix(a.axial??0,b.axial??0),fallShift:a.fallShift===undefined&&b.fallShift===undefined?undefined:mix(a.fallShift??.50*Math.sin(a.bank),b.fallShift??.50*Math.sin(b.bank)), hip:mix(a.hip,b.hip), bank:mix(a.bank,b.bank), trunk:mix(a.trunk,b.trunk),
     counter:mix(a.counter,b.counter), legs:[limb(a.legs[0],b.legs[0]),limb(a.legs[1],b.legs[1])] } satisfies AthleteSample;
 }

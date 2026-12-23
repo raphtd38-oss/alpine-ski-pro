@@ -125,15 +125,12 @@ sur ses 20 premiers mètres. Dans ce repère sont définis :
 
 Les autres parcours gardent un cap de 0 : comportement identique.
 
-**Palier de départ** (`START_PLATFORM`, `carveStartPlatform`) : il est taillé
-dans la grille unique (physique = rendu), dans le repère du départ, au niveau
-de la neige mesurée juste après le portillon. Il couvre la cabane plus environ
-une diagonale de maille (7 m) derrière et sur les côtés, car le raster de 5 m
-est interpolé entre ses nœuds, et 4 m devant le portillon. Mesures : le couloir
-du coureur est plan à 2 cm près, la cabane à 15 cm près (coins avant), puis la
-rampe passe par 5 % et 25 %, avant la pente naturelle de 40 à 48 % à partir de
-8 m. Le palier est creusé de 1,44 m sous le point de départ mesuré à 2195 m
-(maximum documenté : 2,5 m).
+**Palier de départ** (`START_PLATFORM`, `startDeck`) : il est taillé dans le
+terrain unique (physique = rendu), dans le repère du départ, au niveau de la
+neige mesurée juste après le portillon. Depuis le 23 décembre 2026, il a sa
+propre grille, un point tous les 50 cm, et s'arrête 25 cm après la tige : le
+coureur plonge aussitôt dans la pente. Avant, sur la grille de 5 m, il
+continuait à plat 3 m plus loin. Voir [DEPART.md](DEPART.md).
 
 ### 6. Arrêt dans l'aire d'arrivée mesurée
 

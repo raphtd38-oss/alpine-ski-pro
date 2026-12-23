@@ -41,8 +41,8 @@ export interface DisciplinePhysics {
   startPush: number;
 }
 export const DISCIPLINE_PHYSICS: Readonly<Record<PhysicsDiscipline, Readonly<DisciplinePhysics>>> = {
-  SL: {maxEdgeRad:1.16,edgeResponse:1.65,maxOutsideBias:.43,loadResponse:13,gripScale:1.10,dragUprightM2:.81,dragTuckM2:.57,suspensionOmega:24,flexScale:1.15,edgeRate:3,edgeBrake:16,bankRate:2.6,bankLead:1,kneeFloor:.45,retraction:.5,startPush:1.7},
-  GS: {maxEdgeRad:1.13,edgeResponse:1.25,maxOutsideBias:.42,loadResponse:10,gripScale:1.07,dragUprightM2:.79,dragTuckM2:.48,suspensionOmega:21,flexScale:1.08,edgeRate:2,edgeBrake:10,bankRate:2,bankLead:1,kneeFloor:.35,retraction:.35,startPush:1.7},
+  SL: {maxEdgeRad:1.16,edgeResponse:1.65,maxOutsideBias:.43,loadResponse:13,gripScale:1.10,dragUprightM2:.81,dragTuckM2:.57,suspensionOmega:24,flexScale:1.15,edgeRate:3,edgeBrake:16,bankRate:2.6,bankLead:1,kneeFloor:.45,retraction:.5,startPush:1.15},
+  GS: {maxEdgeRad:1.13,edgeResponse:1.25,maxOutsideBias:.42,loadResponse:10,gripScale:1.07,dragUprightM2:.79,dragTuckM2:.48,suspensionOmega:21,flexScale:1.08,edgeRate:2,edgeBrake:10,bankRate:2,bankLead:1,kneeFloor:.35,retraction:.35,startPush:1.15},
   SG: {maxEdgeRad:1.10,edgeResponse:1,maxOutsideBias:.40,loadResponse:8,gripScale:1,dragUprightM2:.79,dragTuckM2:.40,suspensionOmega:18,flexScale:1,edgeRate:1,edgeBrake:0,bankRate:1,bankLead:0,kneeFloor:0,retraction:0,startPush:1},
   DH: {maxEdgeRad:1.02,edgeResponse:.80,maxOutsideBias:.36,loadResponse:6,gripScale:.96,dragUprightM2:.76,dragTuckM2:.36,suspensionOmega:16,flexScale:.94,edgeRate:1,edgeBrake:0,bankRate:1,bankLead:0,kneeFloor:0,retraction:0,startPush:1},
 };

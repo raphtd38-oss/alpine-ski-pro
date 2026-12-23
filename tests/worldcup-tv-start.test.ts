@@ -1,6 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {START_HOUSE_DIMENSIONS} from "../src/render/worldcup-start-compound";
 import {planStartBroadcast} from "../src/render/worldcup-start-broadcast";
+import {START_STANCE_Z} from "../src/game/start-gate";
 
 describe("World Cup television start area — shots and dimensions",()=>{
   it("stages waiting racer, coach, technical, close-up and launch shots",()=>{
@@ -35,13 +36,14 @@ describe("World Cup television start area — shots and dimensions",()=>{
     expect(planStartBroadcast(-.5,10)).not.toBeNull();
     const launch0=planStartBroadcast(.5,0)!;
     const launch12=planStartBroadcast(.5,12)!;
-    expect(p.cameraZ).toBeCloseTo(4.64,2);
-    expect(p.focusZ).toBeCloseTo(3,2);
-    // Player spawn position comes from initialState().z = 3.0, not z = 0.
+    // The racer waits with his boots at START_STANCE_Z (3.83 m). Aimed at
+    // z = 3, where he once stood, the camera showed the next racer behind him.
+    expect(Math.abs(p.focusZ-START_STANCE_Z)).toBeLessThan(.5);
+    expect(p.cameraZ).toBeGreaterThan(START_STANCE_Z+1);
     expect(p.cameraZ-p.focusZ).toBeLessThan(4);
     expect(planStartBroadcast(-2,0)!.focusZ).toBeGreaterThan(-.5);
-    // The camera is physically closer to the racer; a 43° lens shows
-    // the head and poles without cutting off the skinned race bib.
+    // The lens shows the head and poles without cutting off the skinned
+    // race bib (framing of each shot: depart-portillon.test.ts).
     expect(p.fovDeg).toBeLessThanOrEqual(45);
     const coach=planStartBroadcast(-4.1,0)!;
     const queue=planStartBroadcast(-6.6,0)!;

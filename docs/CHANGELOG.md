@@ -1,3 +1,15 @@
+## Un vrai départ — 23 décembre 2026
+
+- Le skieur attend appuyé sur ses bâtons, se jette en avant et pousse deux ou trois fois, bras jusque derrière les hanches.
+  En super-G, il est à 33 km/h après trois secondes, contre 4.
+  [Avant et après](captures/depart-portillon/poussees-avant-apres.jpg)
+- La piste plonge juste après le portillon, dans les quatre disciplines. Elle restait plate 3 m de trop.
+- Film du départ : chaque plan montre ton skieur. « Au portillon » montrait le coureur suivant.
+  [Avant et après](captures/depart-portillon/plans-avant-apres.jpg)
+- La bande sombre du bas de l'écran a disparu, et le compte à rebours ne cache plus le skieur.
+- Les records des quatre disciplines repartent de zéro, la progression est gardée.
+- Nouveaux tests `depart-portillon` : rampe, attente, poussées, cadrage, corps et bâtons dessinés. [Détails](DEPART.md)
+
 ## La posture calculée enfin à l'écran — 23 décembre 2026
 
 - Entre deux pas de physique, l'image perdait une partie de la posture calculée : flexion du tronc, avancée du bassin,
