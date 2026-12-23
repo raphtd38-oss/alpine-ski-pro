@@ -68,8 +68,8 @@ Descente complète du pilote automatique, une mesure toutes les 50 ms :
 - L'angle du poignet n'est pas vérifié. En recherche de vitesse, le bâton est à environ 29° de l'avant-bras : une vraie main
   desserre les doigts pour cela, celle du jeu reste fermée.
 - Pendant une poussée au départ, la pointe peut être dans la neige : l'audit l'accepte tant que le bâton est planté.
-- Les chutes en slalom, en géant et en descente ne sont pas testées. L'audit y trouve des défauts de jambes et de hanches
-  qui existaient déjà.
+- Les chutes des quatre disciplines sont testées depuis le 23 décembre 2026
+  ([détails](JALON5_COLLISIONS.md#chutes-dans-les-quatre-disciplines-23-décembre-2026)).
 - L'allure reste à juger par un œil de skieur.
 
 ## Sources

@@ -1,3 +1,9 @@
+## Chutes dans toutes les disciplines · 23 décembre 2026
+
+Sur 24 chutes d'essai, 11 montraient un membre dans le corps, les skis ou la neige, ou un angle impossible. Il n'y en a
+plus. Au moment du choc, le corps ne saute plus de 28 à 47 cm d'une image à l'autre. Les longues glissades après une chute
+en slalom restent à raccourcir. [Mesures et limites](JALON5_COLLISIONS.md)
+
 ## Bâtons du skieur · 23 décembre 2026
 
 Les bâtons traversaient le corps pendant 68 à 93 % des descentes. Ils passent maintenant sous les bras et le long des

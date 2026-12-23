@@ -68,7 +68,6 @@ export function hipAngles(hipL: Vec3, hipR: Vec3, leg: "L" | "R", knee: Vec3, an
   const lateral = unit(sub(hipL, hipR));
   const forward = across(heading, lateral);
   const up = unit(new Vec3().cross(forward, lateral));
-  if (up.y < 0) up.mulScalar(-1);
   const side = Math.sign(sub(hip, centre).dot(lateral)) || 1;
   const thigh = sub(knee, hip), calf = sub(ankle, knee), flexion = angle(thigh, calf);
   const axis = unit(thigh), plane = unit(new Vec3().cross(thigh, calf));
@@ -153,7 +152,6 @@ export class AthleteAudit {
     const heading = new Vec3(); root.getWorldTransform().getZ(heading);
     const forward = across(heading, lateral);
     const up = unit(new Vec3().cross(forward, lateral));
-    if (up.y < 0) up.mulScalar(-1);
     const centre = hip.L.clone().add(hip.R).mulScalar(.5);
 
     for (const s of ["R", "L"] as const) {
