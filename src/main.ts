@@ -45,6 +45,7 @@ import { LAYERID_SKYBOX, Vec3 } from "playcanvas";
 import { LiveGap } from "./game/live-gap";
 import { UI, type Settings } from "./ui/ui";
 import type { Frame, Controls, CrashCause, Discipline } from "./game/types";
+import { beginMajorCrash } from "./game/crash";
 import { angleDiff } from "./game/types";
 
 async function boot(discipline: Discipline = "SG") {
@@ -1069,6 +1070,15 @@ async function boot(discipline: Discipline = "SG") {
           } finally { autoDriver = false; }
           return { ...audit.report(), tips, phase: race.phase, course: race.course.id };
         },
+        /** DEV ONLY: a fall begins here and now, for pictures of falls. */
+        fallHere: (cause: CrashCause, side: -1 | 1, severity: number) => { beginMajorCrash(state, cause, side, severity); },
+        /** DEV ONLY: goes on for `n` drawings of 1/60 s, without the clock. */
+        drawOn: (n: number) => {
+          for (let k = 0; k < n; k++) {
+            for (let i = 0; i < 2; i++) fixed(FIXED_DT, { steer: 0, tuck: false, brake: false, jump: false });
+            renderer.athlete.update(snapshot(race.time), race.course, 2 * FIXED_DT);
+          }
+        },
         /** DEV ONLY: run a crash fixture with the real solver and audit the
          * drawn rig every `stride` ticks, through the fall and the slide.
          * With `glide` (s), the athlete skis that long before the edge slips.
@@ -1078,7 +1088,7 @@ async function boot(discipline: Discipline = "SG") {
           const hooks = (window as unknown as { __ski: Record<string, (...a: unknown[]) => unknown> }).__ski;
           if (cause === "banner") hooks.prepareCollisionScenario(.60); else hooks.prepareCrashScenario(cause);
           const audit = new RacerAudit(), track: { t: number; x: number; z: number; v: number; height: number }[] = [];
-          const joints = ["head", ...["lowerleg01", "foot", "lowerarm01", "wrist"].flatMap(j => [j + ".L", j + ".R"])];
+          const joints = ["head", ...["shin", "cuff", "fore", "hand"].flatMap(j => [j + "L", j + "R"])];
           const jump = { m: 0, joint: "", t: 0 };
           // As in a run, the athlete is on his skis in the drawing before.
           renderer.athlete.update(snapshot(race.time), race.course, 0);
@@ -1098,7 +1108,7 @@ async function boot(discipline: Discipline = "SG") {
               renderer.athlete.audit(audit, race.course, state.z);
               const rig = renderer.athlete.dump(race.course);
               if (state.crashCause) for (const j of joints) {
-                const m = Math.hypot(...[0, 1, 2].map(k => rig[j][k] - rig.root[k] - before[j][k] + before.root[k]));
+                const m = Math.hypot(...[0, 1, 2].map(k => rig[j][k] - rig.pelvis[k] - before[j][k] + before.pelvis[k]));
                 if (m > jump.m) Object.assign(jump, { m, joint: j, t: tick * FIXED_DT });
               }
               before = rig;

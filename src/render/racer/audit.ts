@@ -25,10 +25,18 @@ export type Measure = keyof typeof RANGES;
 interface Extreme { value: number; z: number }
 export interface Violation { measure: string; value: number; z: number; detail?: string }
 
+interface Found { name: string; value: number; detail?: string }
 /** Every measure of a drawn posture: angles in degrees, clearances in m, with
  * what each clearance is to. */
-export function measure(f: Figure, e: RaceEquipment, ground: Ground, planted: readonly boolean[] = [false, false]) {
-  const out: { name: string; value: number; detail?: string }[] = [], note = (name: string, value: number, detail?: string) => { if (Number.isFinite(value)) out.push({ name, value, detail }); };
+export const measure = (f: Figure, e: RaceEquipment, ground: Ground, planted?: readonly boolean[]) => [...anglesOf(f), ...clearancesOf(f, e, ground, planted)];
+/** Is a measure out of its range, or a clearance negative? */
+export function isOut({ name, value }: Found) {
+  const range = (RANGES as unknown as Record<string, readonly [number, number]>)[name];
+  return range ? value < range[0] || value > range[1] : value < 0;
+}
+
+function anglesOf(f: Figure) {
+  const out: Found[] = [], note = (name: string, value: number, detail?: string) => { out.push({ name, value, detail }); };
   const hips = f.legs.map(l => l.hip) as [V3, V3];
   f.legs.forEach((l, i) => {
     const h = hipAngles(hips, i, l.knee, l.ankle), thigh = unturned(f.pelvis.turn, sub(l.knee, l.hip));
@@ -39,7 +47,10 @@ export function measure(f: Figure, e: RaceEquipment, ground: Ground, planted: re
   note("backFlexion", back.flexion); note("backLateral", back.lateral); note("backRotation", back.rotation);
   note("neckFlexion", neck.flexion); note("neckLateral", neck.lateral); note("neckRotation", neck.rotation);
   f.arms.forEach((a, i) => { note("elbowFlexion", a.flex * DEG, "RL"[i]); note("forearmRotation", a.turn * DEG, "RL"[i]); note("wristDeviation", a.tilt * DEG, "RL"[i]); note("wristFlexion", a.bend * DEG, "RL"[i]); });
-
+  return out;
+}
+function clearancesOf(f: Figure, e: RaceEquipment, ground: Ground, planted: readonly boolean[] = [false, false]) {
+  const out: Found[] = [], note = (name: string, value: number, detail?: string) => { if (Number.isFinite(value)) out.push({ name, value, detail }); };
   const legs = legCapsules(f.legs), trunk = trunkOf(f), head = headOf(f), arms = f.arms.flatMap((a, i) => armCapsules(i, a)), all = [...legs, ...trunk, head, ...arms];
   const least = (name: string, pairs: Iterable<[number, string]>) => { let gap = Infinity, worst = ""; for (const [g, w] of pairs) if (g < gap) { gap = g; worst = w; } note(name, gap, worst); };
   least("snowClearance", all.map(c => [overSnow(c, ground), c.name]));
@@ -74,8 +85,7 @@ export class RacerAudit {
   sample(f: Figure, e: RaceEquipment, ground: Ground, z: number, planted?: readonly boolean[], error = 0) {
     this.samples++;
     for (const { name, value, detail } of [...measure(f, e, ground, planted), { name: "drawnAtItsPlace", value: .0005 - error, detail: undefined }]) {
-      const range = (RANGES as unknown as Record<string, readonly [number, number]>)[name], bad = range ? value < range[0] || value > range[1] : value < 0;
-      if (bad && this.violations.length < 400) this.violations.push({ measure: name, value, z, detail });
+      if (isOut({ name, value }) && this.violations.length < 400) this.violations.push({ measure: name, value, z, detail });
       if (!this.min[name] || value < this.min[name].value) this.min[name] = { value, z };
       if (!this.max[name] || value > this.max[name].value) this.max[name] = { value, z };
     }

@@ -1,9 +1,10 @@
 import { RAD } from "../../game/athlete/anatomy";
 import { skiWidth, type RaceEquipment } from "../../game/athlete/ski";
 import { SUIT_SNOW_FRICTION } from "../../game/crash-slide";
+import { isOut, measure } from "./audit";
 import type { Stage } from "./body";
 import { BOOT_TOP, RADII, SHAFT_RADIUS } from "./clear";
-import { ANKLE, BENT, ELBOW, ELBOW_MAX, HIPS, JOINTS, KNEE, KNEE_MAX, NECK_SHARE, REST, STRAIGHT, TRUNK, backOf, clavicleOf, gripOf, handOn, neckOf, shoulderOf, type Figure, type Turns, type Two, type Wrist } from "./figure";
+import { ANKLE, BENT, ELBOW, ELBOW_MAX, HIPS, JOINTS, KNEE, KNEE_MAX, NECK_SHARE, REST, STRAIGHT, TRUNK, backOf, clavicleOf, figureOf, gripOf, handOn, neckOf, shoulderOf, type Figure, type Turns, type Two, type Wrist } from "./figure";
 import { Solid, brake, part, pin, twist } from "./solid";
 import { X, Y, Z, ZERO, about, add, after, along, between, byVector, cross, dot, gapBetween, inverse, mix, mul, shortest, size, square, sub, turned, unit, unturned, vector, yaw, type Turn, type V3 } from "./space";
 
@@ -23,13 +24,15 @@ const TICK = 1 / 120, STEPS = 8, STEP = TICK / STEPS;
 const SETTLED = .6;
 /** What is further than this (m) does not touch before the next look. */
 const NEAR = .10;
-/** Passes that put a drawing right, at most. */
-const MOST = 40;
+/** Passes that put a drawing right, at most, and how often they start again. */
+const MOST = 40, AGAIN = 6;
 /** How far a bent shaft strays from the line between its ends (m), at most. */
 const SAG = .20;
 /** Room kept between two parts, and between a part and the snow (m); speed at
  * which parts that start closer make it (m/s), and joints out of range (rad/s). */
-const ROOM = .009, SNOW_ROOM = .010, APART = .35, RETURN = 1.6;
+const ROOM = .012, SNOW_ROOM = .010, APART = .35, RETURN = 1.6;
+/** How well a tie holds in a drawing (m). */
+const HOLDS = .0015;
 /** Friction on the snow: suit (crash-slide.ts), boots and helmet, shafts, and
  * skis along and across. */
 const SLIDE = { suit: SUIT_SNOW_FRICTION, shell: .28, shaft: .12, along: .05, across: .42 } as const;
@@ -68,8 +71,9 @@ const LOOSE = { back: 24 * RAD, hip: 50 * RAD, apart: 12 * RAD, knee: 62 * RAD, 
 const TONE = { back: [170, 9], neck: [34, 9], hip: [75, 6], knee: [48, 6], boot: [320, 20], shoulder: [20, 5], elbow: [11, 5] } as const;
 /** He holds his last posture for about this long (s), this much stiffer. */
 const HELD = .16, STIFF = 7;
-/** No limb goes faster than this in the tumble, over the run (rad/s, m/s). */
-const FASTEST = { turn: 40, move: 13 } as const;
+/** No part goes faster than this in the tumble, over the run (rad/s, m/s), nor
+ * the end of a limb seen from the pelvis. */
+const FASTEST = { turn: 40, move: 13, end: 7.5 } as const;
 const atMost = (v: V3, most: number) => { const n = size(v); return n > most ? mul(v, most / n) : v; };
 /** Fastest turn of a hand on its forearm (rad/s), and share by which a wrist at
  * the end of its range gives way to a pole that is caught. */
@@ -171,9 +175,9 @@ export class Fall {
     // What can touch what.
     const rod = (a: Solid, pa: V3, ra: number, b: Solid, pb: V3, rb: number): Rod => { const r = { a, b, pa, pb, ra, rb, p: a.at(pa), q: b.at(pb) }; this.rods.push(r); return r; };
     const ball = (on: Solid, p: V3, r: number, kind: Foot["kind"] = "suit") => { const f: Foot = { on, p, r, kind, room: SNOW_ROOM, load: 0, x: 0, z: 0, h: 0, gx: 0, gz: 0, n: Y, lever: ZERO }; this.feet.push(f); return f; };
-    const trunk = both(i => { const s = (i === 0 ? -1 : 1) * .055, low = sub([s, 1, .018], PELVIS), high = sub([s, 1.3, .012], CHEST), [r0, r1] = RADII.trunk; ball(pelvis, low, r0); ball(chest, high, r1); return rod(pelvis, low, r0, chest, high, r1); });
+    const trunk = both(i => { const s = (i === 0 ? -1 : 1) * .055, low = sub([s, 1, .018], PELVIS), high = sub([s, 1.3, .012], CHEST), [r0, r1] = RADII.trunk; ball(pelvis, low, r0); ball(chest, high, r1); ball(chest, sub([s, 1.15, .015], CHEST), .5 * (r0 + r1)); return rod(pelvis, low, r0, chest, high, r1); });
     const skull = rod(head, ZERO, RADII.head[0], head, ZERO, RADII.head[1]); ball(head, ZERO, RADII.head[0], "shell");
-    const thighs = both(i => { const [r0, r1] = RADII.thigh; ball(this.thighs[i], HIP_IN_THIGH[i], r0); ball(this.thighs[i], KNEE_IN_THIGH[i], r1); return rod(this.thighs[i], HIP_IN_THIGH[i], r0, this.thighs[i], KNEE_IN_THIGH[i], r1); });
+    const thighs = both(i => { const [r0, r1] = RADII.thigh; ball(this.thighs[i], HIP_IN_THIGH[i], r0); ball(this.thighs[i], KNEE_IN_THIGH[i], r1); ball(this.thighs[i], mix(HIP_IN_THIGH[i], KNEE_IN_THIGH[i], .5), .5 * (r0 + r1)); return rod(this.thighs[i], HIP_IN_THIGH[i], r0, this.thighs[i], KNEE_IN_THIGH[i], r1); });
     // The upper third of the thighs touches in anyone.
     const apart = both(i => rod(this.thighs[i], mix(HIP_IN_THIGH[i], KNEE_IN_THIGH[i], .33), .078, this.thighs[i], KNEE_IN_THIGH[i], RADII.thigh[1]));
     const shanks = both(i => { const [r0, r1] = RADII.shank, top = mix(KNEE_IN_SHIN[i], ANKLE_IN_SHIN[i], BOOT_TOP); ball(this.shins[i], KNEE_IN_SHIN[i], r0); ball(this.shins[i], top, r1, "shell"); return rod(this.shins[i], KNEE_IN_SHIN[i], r0, this.shins[i], top, r1); });
@@ -205,8 +209,7 @@ export class Fall {
     for (const p of [uppers[0], fores[0], this.hands[0]]) for (const q of [uppers[1], fores[1], this.hands[1]]) if (p !== uppers[0] || q !== uppers[1]) pair(p, q);
 
     // What starts too close, or out of range, comes back without a jolt.
-    this.look(0);
-    this.tidy(MOST);
+    this.ready();
   }
 
   /** Goes on to where the physics has him, `slide.time` seconds after the fall
@@ -221,7 +224,7 @@ export class Fall {
       this.calm = this.solids.every(s => size(s.v) < .06 && size(s.w) < .35) ? this.calm + TICK : 0;
     }
     this.slide = { ...slide };
-    if (this.calm < SETTLED) { this.look(0); this.tidy(MOST); }
+    if (this.calm < SETTLED) this.ready();
   }
   /** Time (s) he has hardly moved for: he then stays as he lies. */
   private calm = 0;
@@ -235,6 +238,8 @@ export class Fall {
     for (const f of this.near.feet) f.load = 0;
     this.hold(h);
     for (const s of this.solids) { s.settle(h); s.w = atMost(s.w, FASTEST.turn); s.v = add(pace, atMost(sub(s.v, pace), FASTEST.move)); }
+    this.temper([this.chest, this.head], HEAD_FOOT);
+    for (const i of [0, 1]) { this.temper([this.arms[i], this.fores[i], this.poles[i]], ELBOW_IN_FORE[i], WRIST_IN_FORE[i]); this.temper([this.thighs[i], this.shins[i], this.boots[i]], KNEE_IN_SHIN[i], ANKLE_IN_SHIN[i]); }
     for (const p of this.poles) p.w = square(p.w, p.t[1]);
     for (const f of this.near.feet) if (f.load > 0) this.rub(f, h);
     for (const l of this.links) brake(l.a, l.b, 1 - Math.exp(-h * l.tone[1] * (1 + 3 * Math.exp(-this.age / HELD))));
@@ -244,6 +249,12 @@ export class Fall {
     const dx = pace[0] - this.offset[0] * fade / .8 + 9 * (x + this.offset[0] * fade - c[0]) - v[0], dz = pace[2] - this.offset[2] * fade / .8 + 9 * (z + this.offset[2] * fade - c[2]) - v[2];
     const pull: V3 = [dx, this.touching ? gx * dx + gz * dz : 0, dz];
     for (const s of this.solids) s.v = add(s.v, pull);
+  }
+  /** Slows a limb whose end whips: its joints go no faster than `FASTEST.end`
+   * seen from the pelvis. */
+  private temper(limb: readonly Solid[], ...ends: readonly V3[]) {
+    const v = this.pelvis.v, low = limb[1], k = FASTEST.end / Math.max(...ends.map(end => size(sub(low.speed(turned(low.t, end)), v))));
+    if (k < 1) for (const s of limb) { s.v = mix(v, s.v, k); s.w = mul(s.w, k); }
   }
   /** Slope of the snow under his centre of mass. */
   private fall: readonly [number, number] = [0, 0];
@@ -273,8 +284,28 @@ export class Fall {
       f.on.push(f.lever, mul(f.n, load)); f.load += load;
     }
   }
-  /** Puts the last millimetres right without giving speed. */
-  private tidy(most: number) { for (let n = 0; n < most && (n === 0 || this.worst > .001); n++) this.hold(0); this.move(); }
+  /** Puts the last millimetres right without giving speed. All parts weigh the
+   * same then: a forearm between the trunk and the snow must lift the trunk. */
+  private tidy() {
+    for (const s of this.solids) s.weigh(1 / s.mass);
+    for (let n = 0; n < MOST && (n === 0 || this.worst > HOLDS); n++) this.hold(0);
+    for (const s of this.solids) s.weigh(1);
+    this.move();
+  }
+  /** Gets the posture ready to be drawn: sound as the audit sees it, and lifted
+   * where the snow rises between the parts that lie on it. */
+  private ready() {
+    this.look(0);
+    for (let n = 0, sound = false; n < AGAIN && !sound; n++) {
+      let sunk = 0; sound = true; this.lift = 0; this.tidy();
+      for (const one of measure(figureOf(this.posture()), this.equipment, this.ground)) if (isOut(one)) {
+        if (one.name === "snowClearance" || one.name === "poleHeight") sunk = Math.max(sunk, -one.value); else sound = false;
+      }
+      if (sunk > 0) this.lift = sunk + .001;
+    }
+  }
+  private lift = 0;
+  private readonly ground = (x: number, z: number) => this.snow.height(x, z);
   /** How far a tie was from holding (m), at worst in the pass. */
   private worst = 0;
   private off(lack: number) { this.worst = Math.max(this.worst, lack); return lack; }
@@ -470,7 +501,7 @@ export class Fall {
   /** The racer as he lies, in the world. */
   posture(): Turns {
     const two = (all: Two<Solid>): Two<Turn> => [all[0].t, all[1].t];
-    return { hips: this.pelvis.at(HIPS_IN_PELVIS), pelvis: this.pelvis.t, chest: this.chest.t, head: this.head.t, thighs: two(this.thighs), shins: two(this.shins), mounts: two(this.boots), arms: two(this.arms), fores: two(this.fores),
+    return { hips: add(this.pelvis.at(HIPS_IN_PELVIS), [0, this.lift, 0]), pelvis: this.pelvis.t, chest: this.chest.t, head: this.head.t, thighs: two(this.thighs), shins: two(this.shins), mounts: two(this.boots), arms: two(this.arms), fores: two(this.fores),
       hands: both(i => after(this.fores[i].t, this.palms[i])), poles: two(this.poles), ways: both(i => turned(this.chest.t, this.ways[i])), wrists: [...this.wrists] };
   }
 }

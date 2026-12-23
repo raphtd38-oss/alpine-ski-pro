@@ -11,16 +11,16 @@ import { ZERO, add, after, along, byVector, cross, dot, inverse, mul, size, squa
 
 export class Solid {
   v: V3 = ZERO; w: V3 = ZERO;
-  /** Inverse of the mass, 1/kg. */
-  readonly free: number;
-  private readonly around: number; private readonly extra: number;
+  /** Inverse of the mass, 1/kg, and of the inertia. */
+  free = 1; private around = 1; private extra = 0;
   private long: V3; private c0: V3; private t0: Turn;
   /** Mass (kg), inertia across and about its long axis (kg m2), centre of
    * mass and turn in the world. */
-  constructor(readonly mass: number, across: number, about: number, private readonly axis: V3, public c: V3, public t: Turn) {
-    this.free = 1 / mass; this.around = 1 / across; this.extra = 1 / about - 1 / across;
-    this.long = turned(t, axis); this.c0 = c; this.t0 = t;
+  constructor(readonly mass: number, private readonly across: number, private readonly about: number, private readonly axis: V3, public c: V3, public t: Turn) {
+    this.weigh(1); this.long = turned(t, axis); this.c0 = c; this.t0 = t;
   }
+  /** Counts as `share` of its mass, spread the same way. */
+  weigh(share: number) { const k = 1 / share; this.free = k / this.mass; this.around = k / this.across; this.extra = k / this.about - k / this.across; }
   /** Place in the world of a point given from the centre of mass. */
   at(p: V3) { return add(this.c, turned(this.t, p)); }
   /** What a turning impulse makes it turn by. */
