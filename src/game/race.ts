@@ -1,3 +1,4 @@
+import { SPLIT_INTERVAL } from "./timing";
 import { gateCrossing, gateLocal } from "./gate-frame";
 import { skiTelemetry, interpolateSkiTelemetry } from "./ski-telemetry";
 import type {
@@ -143,7 +144,7 @@ export class Race {
         Math.abs(crossingX - g.x) <= halfCorridor;
       this.gateStatus[this.nextGate] = valid ? "passed" : "missed";
       if (!valid) this.missed++;
-      if ((this.nextGate + 1) % 5 === 0) this.splits.push(startTime + dt * f);
+      if ((this.nextGate + 1) % SPLIT_INTERVAL === 0) this.splits.push(startTime + dt * f);
       this.nextGate++;
     }
     }
@@ -283,9 +284,4 @@ export function replayAt(frames: Frame[], time: number): Frame | null {
   };
 }
 /** Display elapsed hundredths without ever rounding a second into "60.00". */
-export function formatTime(t: number): string {
-  const hundredths = Math.floor(Math.max(0, Number.isFinite(t) ? t : 0) * 100);
-  const minutes = Math.floor(hundredths / 6000);
-  const seconds = Math.floor((hundredths % 6000) / 100);
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(hundredths % 100).padStart(2, "0")}`;
-}
+export { formatTime } from "./timing";

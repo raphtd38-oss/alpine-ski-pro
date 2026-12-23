@@ -1,3 +1,4 @@
+import { readRecords } from "./records";
 import type { Discipline, Frame, Result } from "./types";
 // Every layout has its own times and ghost. Career totals follow the skier.
 const PROFILE_KEY = "alpine-ski-pro:cortina-2026:profil-v1";
@@ -5,13 +6,20 @@ const VENETO_V1_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v1";
 const VENETO_V2_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v2";
 const VENETO_V4_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v4";
 const VENETO_V5_KEY = "alpine-ski-pro:cortina-2026:veneto-lidar-v5";
+const FINISH_SUFFIX = ":finish-v4";
+const measuredKey = (course: Exclude<Discipline, "SG">) =>
+  `alpine-ski-pro:${course.toLowerCase()}-measured:${course === "DH" ? "v3" : "v2"}`;
+/** Only the current measured layouts belong on the four lobby cards. */
+export function currentRecordKey(course: Discipline): string {
+  return course === "SG" ? VENETO_V5_KEY : measuredKey(course) + FINISH_SUFFIX;
+}
 let KEY = PROFILE_KEY;
 let priorTimingKey: string | null = null;
 /** The V4 and V5 layouts already isolate their timing system. Synthetic or
  * historical layouts receive an independent timing archive as well. */
 export function useFinishTimingNamespace() {
   if(KEY===VENETO_V4_KEY || KEY===VENETO_V5_KEY || priorTimingKey!==null) return;
-  priorTimingKey=KEY; KEY += ":finish-v4";
+  priorTimingKey=KEY; KEY += FINISH_SUFFIX;
 }
 /** Times run on the gates before those set for a skier who never brakes
  * (docs/VIRAGES_SANS_FREIN.md) and, for the downhill, from the start at 1870 m
@@ -28,10 +36,11 @@ const saved = (keys: readonly string[]) => keys.map(k => localStorage.getItem(k)
 export function useMeasuredProgressNamespace(course: Exclude<Discipline, "SG">) {
   priorTimingKey=null;
   ACTIVE=course;
-  KEY = `alpine-ski-pro:${course.toLowerCase()}-measured:${course === "DH" ? "v3" : "v2"}`;
+  KEY = measuredKey(course);
 }
 /** Opt in only when the V4 or V5 course is active, not for the historical layout. */
 export function useVenetoProgressNamespace(layout: "v2" | "v4" | "v5" = "v2") {
+  ACTIVE = "SG";
   priorTimingKey=null;
   KEY = layout === "v5" ? VENETO_V5_KEY : layout === "v4" ? VENETO_V4_KEY : VENETO_V2_KEY;
 }
@@ -47,6 +56,12 @@ const OLDER_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v2";
 const PREVIOUS_CORTINA_KEY = "alpine-ski-pro:cortina-2026:v1";
 const LEGACY_KEY = "alpine-ski-pro:v1";
 type Ghost = { time: number; frames: Frame[] };
+type ReplayPointer = Ghost | { time: number; external: true };
+/** The lobby need only check the pointer. Frame validation happens in Progress. */
+export function hasRecording(ghost: ReplayPointer | undefined, first?: Result) {
+  return !!first && !!ghost && ghost.time === first.time &&
+    ("external" in ghost ? ghost.external === true : Array.isArray(ghost.frames) && ghost.frames.length >= 2);
+}
 export interface Save {
   version: 1;
   name: string;
@@ -66,15 +81,6 @@ const defaults = (): Save => ({
 const disciplines: Discipline[] = ["SG", "SL", "GS", "DH"];
 /** Course whose oversized ghost may overflow to IndexedDB in this namespace. */
 let ACTIVE: Discipline = "SG";
-const validResult = (r: Result) =>
-  r &&
-  r.valid === true &&
-  Number.isFinite(r.time) &&
-  r.time > 0 &&
-  disciplines.includes(r.course) &&
-  disciplines.includes(r.equipment) &&
-  typeof r.date === "string" &&
-  Array.isArray(r.splits);
 function validGhost(g: Ghost | undefined): g is Ghost {
   return !!g && Number.isFinite(g.time) && Array.isArray(g.frames) &&
     g.frames.length <= 30000 && g.frames.every(f => f &&
@@ -114,6 +120,17 @@ export class Progress {
   available = true;
   replayReady: Promise<void> = Promise.resolve();
   private externalGhost?: Ghost;
+  personalReplay(course: Discipline) {
+    const result = this.data.records[course]?.[0];
+    const ghost = this.data.ghosts[course];
+    if (!result || !ghost || !hasRecording(ghost, result)) return;
+    const { frames } = ghost;
+    // A damaged or partial archive may still have a perfectly good finish time.
+    if (frames.length < 2 || frames[0].t < 0 || frames[0].t > 1 ||
+        Math.abs(frames[frames.length - 1].t - result.time) > 1 ||
+        frames.some((f, i) => i > 0 && f.t < frames[i - 1].t)) return;
+    return { result, frames };
+  }
   constructor() {
     try {
       const raw = localStorage.getItem(KEY);
@@ -131,9 +148,7 @@ export class Progress {
             : 0;
           // Migrate career progress, never the old piste-specific records or ghost.
           for (const id of disciplines) {
-            this.data.records[id] = !fromOldCourse && Array.isArray(d.records?.[id])
-              ? d.records[id].filter(validResult).slice(0, 10)
-              : [];
+            this.data.records[id] = fromOldCourse ? [] : readRecords(d.records?.[id], id);
             if (fromOldCourse) continue;
             const g = d.ghosts?.[id];
             if (validGhost(g)) this.data.ghosts[id] = g;
@@ -199,10 +214,7 @@ export class Progress {
     try {
       const raw = (KEY !== PROFILE_KEY ? previousVenetoSave() : null) ?? localStorage.getItem(PREVIOUS_LAYOUT_KEY) ?? localStorage.getItem(OLDER_LAYOUT_KEY);
       const rows = raw && JSON.parse(raw).records?.[course];
-      if (Array.isArray(rows)) {
-        const times = rows.filter(validResult).map(r => r.time);
-        if (times.length) return Math.min(...times);
-      }
+      return readRecords(rows, course)[0]?.time;
     } catch { /* The previous archive is optional. */ }
     return undefined;
   }

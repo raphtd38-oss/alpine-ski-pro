@@ -7,7 +7,7 @@ Alpine Ski Pro simule le ski alpin dans le navigateur avec PlayCanvas et TypeScr
 - Le joueur agit sur le transfert d’appui, la prise de carre, la flexion et l’extension. Le solveur intègre les forces de chaque ski à 120 Hz, avec trois sous-pas mécaniques par pas de course.
 - Le corps HM08 utilise 83 os de rig. Le maillage habillé, les chaussures à collier articulé, les fixations, les bâtons et les deux skis déformables ont des fonctions distinctes. Les matériaux et les sources éditables sont documentés. [Provenance](docs/ASSETS.md)
 - Cortina dispose du relief préparé Veneto et de ses portes estimées, ainsi que du profil schématique à 42 portes. Le terrain Veneto se charge avec `?terrain=veneto`, le profil avec `?terrain=profile`. Le départ conserve sa cabane, son portillon et son chronométrage. La partie inclut météo, caméras, entraînement, records, fantôme et replays.
-- Le Super-G s’ouvre par défaut. Les autres épreuves sont accessibles avec `?discipline=SL`, `?discipline=GS` et `?discipline=DH`. Pour examiner les appuis et les articulations en Super-G, ouvrir `?anatomie=1` et cocher **Squelette et appuis**.
+- Le menu principal propose le slalom, le géant, le super-G et la descente. Un lien direct comme `?discipline=GS` ouvre la fiche de l’épreuve. Pour examiner les appuis et les articulations en Super-G, ouvrir `?anatomie=1` et cocher **Squelette et appuis**.
 
 ## Commandes
 
@@ -23,7 +23,14 @@ Alpine Ski Pro simule le ski alpin dans le navigateur avec PlayCanvas et TypeScr
 | Écran tactile | Flèches pour tourner. Maintenir **SCHUSS** pour prendre la position de recherche de vitesse ou **FREIN** pour ralentir. |
 | Manette standard | Stick gauche pour tourner, gâchette droite pour le schuss et gâchette gauche pour freiner. |
 
-Choisir **Prendre le départ** ou **S’entraîner**. Les options graphiques, la météo et la couleur de combinaison sont conservées. Les résultats et les replays sont enregistrés localement par tracé.
+Choisissez une discipline, puis **Course chronométrée** ou **Entraînement**. Dans **Paramètres**, choisissez le rythme de jeu et la direction au clavier ou à la souris.
+
+## Revoir et comparer ses manches
+
+**Records** affiche jusqu’à dix chronos par tracé dans ce navigateur. Seules les courses validées en mode Simulation entrent au classement. Sélectionnez une manche et une référence pour voir les écarts entre deux passages successifs. Le temps idéal additionne vos meilleurs secteurs compatibles et reste hors classement.
+
+- **Ouvrir dans l’atelier** copie les réglages du ski dans un brouillon. **Annuler la copie** récupère le brouillon précédent. **Enregistrer le réglage** applique les valeurs aux prochaines courses. Les anciens chronos sans réglage restent consultables.
+- **Revoir le record** lit le fantôme personnel quand le navigateur l’a conservé. Le replay de la manche en cours reste accessible depuis l’arrivée. **Revoir un secteur** et **Aller au secteur** permettent de rejoindre directement un passage.
 
 ## Développement et vérification
 

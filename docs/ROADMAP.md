@@ -1,3 +1,11 @@
+## Records et analyse des manches · 22–23 décembre 2026
+
+- [x] Comparer deux manches du même tracé par secteur et calculer un temps idéal hors classement.
+- [x] Revoir le record personnel après rechargement et rejoindre un secteur depuis le replay.
+- [x] Rétablir la navigation au clavier entre le menu et ses fenêtres.
+- [x] Garder le départ et l’entraînement accessibles en paysage, y compris en 512 × 320.
+- [ ] Vérifier les sélecteurs de secteurs et les commandes de replay sur un téléphone physique.
+
 ## Skier sans freiner — suites possibles (23 décembre 2026)
 
 - [ ] Essai par le propriétaire des quatre nouveaux tracés, sans freiner.
@@ -70,7 +78,7 @@
 ## Atelier matériel — suites possibles (19 décembre 2026)
 
 - Mesurer l’assistance au pilotage sur le ski réglé plutôt que sur le ski de série.
-- Enregistrer le réglage utilisé avec chaque chrono.
+- [x] Conserver le réglage de chaque nouveau chrono classé et le recopier dans l’atelier à la demande.
 - Modéliser chaussures, plaque et fixation dans la physique avant de les rendre réglables.
 
 ## Interface V6 — suites possibles (18 décembre 2026)

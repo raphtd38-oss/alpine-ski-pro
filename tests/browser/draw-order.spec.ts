@@ -10,8 +10,12 @@ test("drawing from near to far gives the same image as grouping by material", as
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 640, height: 360 });
   await page.goto("/?terrain=veneto&quality=medium&renderer=webgl2&racer=mobile&lighting=daylight");
-  await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120_000 });
-  await page.waitForFunction(() => !!(window as any).__ski, null, { timeout: 15_000 });
+  // Check both signals together. The first software-rendered frame can
+  // hold the main thread between two separate readiness checks.
+  await expect.poll(() => page.evaluate(() => ({
+    loading: !!document.querySelector("#loading"),
+    ready: !!(window as any).__ski,
+  })), { timeout: 120_000 }).toEqual({ loading: false, ready: true });
   const result = await page.evaluate(async () => {
     const api = (window as any).__ski, app = api.getApp();
     api.start(); api.freezeSimulation(true);

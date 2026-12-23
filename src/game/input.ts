@@ -102,13 +102,14 @@ export class Input {
     if (typeof navigator.getGamepads === "function") requestAnimationFrame(pollPad);
     window.addEventListener("keydown", (e) => {
       const target = e.target as HTMLElement;
-      if (target.matches("select,textarea,input:not([type=checkbox])")) return;
-      // A focused checkbox (pause menu, settings) keeps Space for itself but
-      // must not swallow Escape: the player can still resume the race.
-      if (target.matches("input[type=checkbox]")) {
+      // Menu controls keep their native activation keys. In particular,
+      // Enter on "Train" must not also launch a ranked race.
+      if (target.matches("select,textarea,input")) {
         if (e.code === "Escape" && !e.repeat) this.onAction(e.code);
         return;
       }
+      if (target.closest("#menu, #header, #modal, #replay-controls") &&
+          (e.code === "Space" || e.code === "Enter" || e.code.startsWith("Arrow"))) return;
       if (
         ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(
           e.code,

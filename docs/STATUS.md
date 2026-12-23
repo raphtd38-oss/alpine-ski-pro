@@ -1,3 +1,49 @@
+## Comparer deux manches et revoir le record · 22–23 décembre 2026
+
+Dans **Records**, choisissez deux manches du même tracé pour repérer les secteurs où vous gagnez ou perdez du temps.
+L’écart se calcule entre deux passages successifs, jusqu’à la ligne d’arrivée. La somme des écarts correspond à
+l’écart final affiché au centième. Le temps idéal regroupe les meilleurs secteurs compatibles de vos dix meilleurs
+chronos sur ce navigateur. Il reste hors classement.
+
+Exemple sur le nouveau géant d’Adelboden, avec cinq manches simulées au clavier sans assistance. Les cinq passent
+les 49 portes. La deuxième meilleure termine en 2 min 20 s 26, à 12 centièmes du record de 2 min 20 s 14.
+Elle gagne 98 centièmes entre les portes 10 et 15 et en perd 96 entre les portes 25 et 30.
+[Écran sur ordinateur](captures/records/chronos-geant.png) · [Détail sur mobile](captures/records/chronos-mobile.png)
+
+Les nouveaux chronos conservent le ski utilisé au départ, la météo et le rythme. **Ouvrir dans l’atelier** prépare une
+copie modifiable. L’enregistrement reste explicite. Les anciennes manches sans réglages gardent leur chrono.
+Quand les portes changent, l’XP et le nombre de manches suivent le joueur. Les anciens chronos et fantômes
+restent dans leur archive. Les quatre classements correspondent aux tracés du 23 décembre.
+
+À l’arrivée, **Revoir un secteur** ouvre la manche au passage choisi. Après rechargement, seul le record personnel
+peut être rejoué si son fantôme est disponible sur l’appareil. Le replay utilise les options d’affichage actuelles.
+La fermeture d’une fenêtre au clavier rend le focus au bouton qui l’a ouverte.
+
+Sur les téléphones en paysage, le menu de l’épreuve plaçait les deux boutons sous la barre de navigation.
+En 512 × 320, le bouton de départ était entièrement hors écran. Le menu réserve maintenant la place des deux
+barres, regroupe les caractéristiques sur une ligne en paysage et permet de défiler si le texte prend plus de place.
+Le test tactile reproduit la panne initiale, vérifie les deux boutons après rotation et lance l’entraînement.
+[Menu avant correction](captures/records/depart-avant.png) · [Menu après correction](captures/records/depart-apres.png)
+
+Après un abandon, le résultat reste à l’écran pendant la glissade. On peut revoir les images enregistrées
+jusqu’au lancement du replay, revenir au résultat puis repartir immédiatement.
+
+### Vérifications locales
+
+La commande `npm test -- --maxWorkers=2` a validé 490 tests. Dix tests ont été ignorés. Les contrôles
+de migration couvrent les quatre disciplines et vérifient que chaque ancienne sauvegarde reste intacte.
+
+Les 63 scénarios Playwright ont réussi par groupes au cours du développement, sous Chromium avec rendu logiciel.
+Après l’intégration des changements sur les chutes, les 11 scénarios de collision et les 8 scénarios de navigation,
+de classement et de replay ont été rejoués avec succès. Les tests de collision et de décor à Cortina ont utilisé une
+fenêtre de 512 × 320, avec des délais étendus pour les scénarios longs. Le test d’ordre de dessin conserve ses
+seuils et sa fenêtre de 640 × 360. Il vérifie ensemble la fin du chargement et la disponibilité du jeu.
+
+La compilation de production et l’audit des ressources avec le pack alpin complet ont réussi. Les 960 000 altitudes
+du relief de Cortina ont été vérifiées à l’octet près hors ligne. Le fichier JavaScript principal dépasse toujours
+le seuil d’avertissement de Vite. Reste à essayer les commandes sur un téléphone physique et à mesurer le rendu
+sur une carte graphique de joueur.
+
 ## Abandon affiché 4 s après la chute · 23 décembre 2026
 
 Le joueur n'attend plus que le skieur tombé ait fini de glisser : le résultat s'affiche 4 s après la chute et le corps

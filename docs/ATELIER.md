@@ -51,6 +51,7 @@ Le banc est chargé à la demande (import dynamique), pour que le lobby ne charg
 ## Limites
 
 - Les chaussures, la plaque et la fixation ne sont pas modélisées dans la physique. Elles ne sont donc pas réglables, pour ne pas afficher de réglage sans effet.
-- Les chronos réalisés avec un réglage personnel sont classés avec les autres. Le réglage utilisé n'est pas enregistré avec le temps.
+- Les skis de série et les skis personnalisés partagent le même classement. Le jeu enregistre avec chaque nouveau chrono classé la longueur, le rayon, le flex et l’angle de carre utilisés au départ, ainsi que la météo et le rythme. Les données antérieures restent intactes.
+- Depuis **Records**, **Ouvrir dans l’atelier** copie uniquement le ski. Vous pouvez annuler la copie ou tester le réglage avant de l’enregistrer. Si le navigateur refuse l’enregistrement, le réglage actif reste inchangé.
 
 Captures : `docs/references/atelier/avant-equipement.jpg`, `docs/references/atelier/apres-atelier-gs.jpg`.

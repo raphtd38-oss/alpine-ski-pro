@@ -1,0 +1,110 @@
+/* Same discipline accents and race clock as the event menu. */
+.asp-times-events {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 20px;
+}
+.asp-times-events button {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-top: 3px solid var(--event);
+  color: var(--ice);
+  background: var(--ink-a);
+  text-align: left;
+}
+.asp-times-events button:hover { background: var(--ink-2); }
+.asp-times-events span, .asp-times h3, .asp-times-columns label {
+  font: 600 14px/1.2 var(--display);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.asp-times-events span { color: var(--event); }
+.asp-times-events b, .asp-run-clock strong {
+  font: 700 clamp(26px, 2.4vw, 36px)/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.asp-times-events small { color: var(--muted); font-size: 13px; }
+.asp-times-events [aria-pressed="true"] { background: var(--event); color: var(--ink); }
+.asp-times-events [aria-pressed="true"] :is(small, span) { color: inherit; }
+.asp-times-columns {
+  display: grid;
+  grid-template-columns: minmax(280px, .85fr) minmax(0, 1.15fr);
+  gap: 8px;
+  margin-top: 8px;
+  align-items: start;
+}
+.asp-times-columns section, .asp-times-empty { background: var(--ink-a); padding: 20px; }
+.asp-times-empty { margin-top: 8px; border-left: 3px solid var(--event); }
+.asp-times-empty p, #asp-run-setup p { margin: 8px 0 0; line-height: 1.45; }
+.asp-times h2 { margin: 0 0 16px; font: 700 25px/1.1 var(--display); }
+.asp-times h3 { margin: 18px 0 0; color: var(--event); }
+.asp-times-columns label { display: block; color: #cbd9e3; }
+.asp-times-columns select { display: block; width: 100%; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.asp-run-clock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 20px; }
+.asp-run-clock strong { font-size: 42px; }
+.asp-run-clock span { font-size: 14px; color: var(--event); font-weight: 600; }
+.asp-times-run .asp-secondary { width: 100%; min-height: 44px; margin-top: 18px; padding: 0 8px; }
+.asp-sector-focus {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  background: var(--ink-2);
+  font-size: 14px;
+}
+.asp-sector-focus strong { color: #ff9988; }
+.asp-sectors {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.asp-sectors th { text-align: left; }
+.asp-sectors thead th {
+  font: 600 13px/1.2 var(--display);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+}
+.asp-sectors thead th:not(:first-child) { text-align: right; }
+.asp-sectors th, .asp-sectors td { padding: 7px 0; border-bottom: 1px solid var(--line); font-weight: 600; }
+.asp-sectors td:nth-child(3) { white-space: nowrap; }
+.asp-sectors .faster { color: #53df9c; }
+.asp-sectors .slower { color: #ff8876; }
+.asp-gap-axis {
+  display: inline-block;
+  vertical-align: middle;
+  position: relative;
+  height: 8px;
+  width: clamp(36px, 8vw, 124px);
+  margin-right: 6px;
+  background: var(--line);
+}
+.asp-gap-axis::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 50%;
+  border-left: 1px solid var(--muted);
+}
+.asp-gap-axis i { position: absolute; inset: 0 auto 0 50%; background: currentColor; }
+.faster .asp-gap-axis i { left: auto; right: 50%; }
+@media (max-width: 990px) and (min-width: 901px), (max-width: 740px) {
+  .asp-times-columns { grid-template-columns: minmax(0, 1fr); }
+  .asp-times-events button, .asp-times-columns section { padding: 14px; }
+  .asp-times-run .asp-secondary { max-width: 300px; }
+}
+@media (max-width: 620px) {
+  .asp-times-events { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .asp-times-events button { padding: 10px 12px; }
+  .asp-sectors { font-size: 14px; }
+}
+@media (max-width: 345px) {
+  .asp-gap-axis { display: none; }
+}

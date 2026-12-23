@@ -9,6 +9,7 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "./ui/style.css";
 import { COURSES, EQUIPMENT, terrainHeight, configureMeasuredCourse, configureVenetoCourse, courseCenterX, courseNetX, gradient } from "./game/course";
 import { equipmentWithSetup } from "./game/ski-setup";
+import { configurationAtStart } from "./game/records";
 
 import { hasStartHouse, startPose, startGateImpulseFraction, startGateAngle } from "./game/start-gate";
 import { finishPoseReach } from "./game/finish-timing";
@@ -22,6 +23,7 @@ import {
   stepPhysics,
 } from "./game/physics";
 import { skiTelemetry, interpolateSkiTelemetry } from "./game/ski-telemetry";
+import { Playback } from "./game/playback";
 import { Race, replayAt, formatTime } from "./game/race";
 import { PoleSimulation } from "./game/poles";
 import { gateWorld } from "./game/gate-frame";
@@ -41,7 +43,7 @@ import { createRenderer } from "./render/engine";
 import { LAYERID_SKYBOX, Vec3 } from "playcanvas";
 import { LiveGap } from "./game/live-gap";
 import { UI, type Settings } from "./ui/ui";
-import type { Frame, Controls, CrashCause, Discipline } from "./game/types";
+import type { Frame, Controls, CrashCause, Discipline, Result } from "./game/types";
 import { angleDiff } from "./game/types";
 
 async function boot(discipline: Discipline = "SG") {
@@ -61,8 +63,10 @@ async function boot(discipline: Discipline = "SG") {
   let wasPlanting = false;
   const settings = readSettings();
   settings.course = settings.equipment = discipline;
-  // The workshop setup of this discipline (stock ski when none).
-  const raceEquipment = () => equipmentWithSetup(EQUIPMENT[settings.equipment], settings.setups?.[settings.equipment]);
+  // The workshop only changes between events. Resolve the ski once, outside
+  // the 120 Hz loop, and keep the same setup for the result.
+  const raceEquipment = equipmentWithSetup(EQUIPMENT[discipline], settings.setups?.[discipline]);
+  let configuration = configurationAtStart(settings);
   const requestedQuality = new URLSearchParams(location.search).get("quality");
   if (
     requestedQuality &&
@@ -86,7 +90,7 @@ async function boot(discipline: Discipline = "SG") {
   const speedBlur = new SpeedBlur(document.querySelector("#game")!);
   renderer.build(
     COURSES[settings.course],
-    raceEquipment(),
+    raceEquipment,
     settings.quality,
     settings.weather,
     settings.autoPerformance,
@@ -98,9 +102,6 @@ async function boot(discipline: Discipline = "SG") {
     race = new Race(COURSES[settings.course], settings.equipment),
     paused = false,
     playing = false,
-    replaying = false,
-    replayTime = 0,
-    replaySpeed = 1,
     resultShown = false,
     celebrationTime = 0,
     celebrationPending = false,
@@ -116,8 +117,15 @@ async function boot(discipline: Discipline = "SG") {
   const pilotAssist = new PilotAssist();
   const steerEase = new SteerEase();
   let runAssist = normalizeAssistLevel(settings.assist);
-  let lastFrames: Frame[] = [];
-  let lastResult: ReturnType<typeof Object.assign> | null = null;
+  let playback: Playback | undefined;
+  let lastResult: Result | null = null;
+  function clearPlayback() {
+    if (!playback) return;
+    renderer.cameraMode = playback.previousCamera;
+    renderer.cameraReady = false;
+    playback = undefined;
+    ui.setReplayUI(false);
+  }
   const snapshot = (time: number): Frame => ({
     ...skiTelemetry(state),
     t: time,
@@ -165,7 +173,7 @@ async function boot(discipline: Discipline = "SG") {
   const build = () => {
     renderer.build(
       COURSES[settings.course],
-      raceEquipment(),
+      raceEquipment,
       settings.quality,
       settings.weather,
       settings.autoPerformance,
@@ -179,6 +187,7 @@ async function boot(discipline: Discipline = "SG") {
    * run must not become its own reference at the finish or in its replay. */
   let referenceSplits: number[] | undefined;
   function start(training = false, skipFilm = false) {
+    configuration = configurationAtStart(settings);
     wasPlanting = false;
     liveGap.reset(progress.data.ghosts[settings.course]?.frames ?? []);
     referenceSplits = progress.data.records[settings.course]?.[0]?.splits;
@@ -193,7 +202,7 @@ async function boot(discipline: Discipline = "SG") {
     renderer.skipStartFilm = skipFilm;
     poles = new PoleSimulation(race.course);
     playing = true;
-    replaying = false;
+    clearPlayback();
     paused = false;
     resultShown = false;
     celebrationTime = 0;
@@ -209,7 +218,6 @@ async function boot(discipline: Discipline = "SG") {
     renderer.effects.reset();
     if (renderer.world.trainingGuide)
       renderer.world.trainingGuide.enabled = training || settings.raceLine;
-    ui.setReplayUI(false);
     ui.setRace(true);
     ui.text("race-message", "");
     ui.text("pilot-assist-label", runAssist==="simulation"?"":"IA · "+assistLabel(runAssist));
@@ -229,8 +237,8 @@ async function boot(discipline: Discipline = "SG") {
   ui.changeCamera = () => {
     if (playing) ui.toast(renderer.changeCamera());
   };
-  ui.restart = () => start(race.training);
-  ui.restartQuick = () => start(race.training, true);
+  ui.restart = () => start(playback?.saved ? false : race.training);
+  ui.restartQuick = () => start(playback?.saved ? false : race.training, true);
   const setRaceLine = (enabled: boolean) => {
     if (!renderer.world.trainingGuide) return;
     renderer.world.trainingGuide.enabled = enabled;
@@ -240,12 +248,12 @@ async function boot(discipline: Discipline = "SG") {
     }
   };
   ui.pause = () => {
-    if (!playing || paused) return;
+    if (!playing || paused || (race.result && !playback && !celebrationPending)) return;
     paused = true;
     input.clear();
     audio.update(0, 0, 0, false);
     const guide = renderer.world.trainingGuide;
-    ui.paused(guide && !replaying ? { enabled: guide.enabled, change: setRaceLine } : undefined);
+    ui.paused(guide && !playback ? { enabled: guide.enabled, change: setRaceLine } : undefined);
   };
   ui.resume = () => {
     paused = false;
@@ -254,7 +262,7 @@ async function boot(discipline: Discipline = "SG") {
   ui.home = () => {
     playing = false;
     paused = false;
-    replaying = false;
+    clearPlayback();
     celebrationTime = 0;
     celebrationPending = false;
     finishStoppedFor = 0;
@@ -268,61 +276,91 @@ async function boot(discipline: Discipline = "SG") {
     clock.reset();
     renderer.effects.reset();
     if (renderer.world.trainingGuide) renderer.world.trainingGuide.enabled = false;
-    ui.setReplayUI(false);
     ui.setRace(false);
     ui.text("race-message", "");
   };
-  ui.replay = () => {
-    if (!lastFrames.length) return;
-    replaying = true;
-    replayTime = 0;
-    replaySpeed = 1;
+  function playReplay(frames: Frame[], result: Result, saved: boolean, startAt = 0) {
+    if (!frames.length) return;
+    playback = new Playback(frames, result, saved, renderer.cameraMode, race.gateStatus);
+    playback.seek(startAt);
     paused = false;
     playing = true;
+    input.clear();
     renderer.menu = false;
     renderer.cameraMode = 3;
     renderer.cameraReady = false;
+    renderer.effects.reset();
     if (renderer.world.trainingGuide) renderer.world.trainingGuide.enabled = false;
     ui.setRace(true);
-    ui.setReplayUI(true);
+    ui.setReplayUI(true, result, saved);
+    ui.updateReplayTime(playback.time, playback.duration);
     ui.text("countdown", "");
-    ui.toast("Replay · C : caméra · Échap : pause · R : nouvelle course");
+    ui.text("pilot-assist-label", "");
+    ui.toast(saved ? "Record personnel · " + formatTime(result.time) : "Replay · C pour changer de caméra");
+  }
+  ui.replay = (startAt = 0) => {
+    if (race.result) playReplay(race.frames, race.result, false, startAt);
+  };
+  ui.watchBest = () => {
+    const saved = progress.personalReplay(discipline);
+    if (saved) playReplay(saved.frames, saved.result, true);
+    else ui.toast("Le replay est indisponible. Votre chrono est conservé.");
+  };
+  ui.exitReplay = () => {
+    if (!playback) return;
+    const saved = playback.saved;
+    clearPlayback();
+    if (saved) {
+      ui.home();
+      ui.open("leaderboard");
+    } else {
+      playing = false;
+      ui.results(race.result!, best, race.training, runAssist);
+    }
   };
   ui.onReplaySpeed = (speed) => {
-    if (replaying && [0.5, 1, 2].includes(speed)) replaySpeed = speed;
+    if (playback && [0.5, 1, 2].includes(speed)) playback.speed = speed;
   };
   ui.onReplaySeek = (fraction) => {
-    if (!replaying || !lastFrames.length) return;
-    replayTime = Math.max(0, Math.min(1, fraction)) *
-      lastFrames[lastFrames.length - 1].t;
+    if (!playback) return;
+    ui.onReplayJump(fraction * playback.duration);
+  };
+  ui.onReplayJump = (seconds) => {
+    if (!playback) return;
+    playback.seek(seconds);
+    renderer.cameraReady = false;
+    renderer.effects.reset();
   };
   ui.settingsChanged = () => {
     input.mouseSteering = settings.steering === "mouse";
     if (!writeSettings(settings))
       ui.toast("Préférences conservées pour cette session uniquement.");
     build();
-    if (playing) start(race.training);
+    if (playing && race.phase !== "finished") start(race.training);
   };
   input.onAction = (key) => {
     // R is the retry key: straight back into the gate, without the
     // 10-second TV prestart (still played from the menus).
     if (key === "KeyR" && playing) ui.restartQuick();
     if (key === "KeyC") ui.changeCamera();
-    if (key === "KeyG" && playing && !paused && !replaying && renderer.world.trainingGuide) {
+    if (key === "KeyG" && playing && !paused && !playback && renderer.world.trainingGuide) {
       setRaceLine(!renderer.world.trainingGuide.enabled);
       ui.toast(renderer.world.trainingGuide.enabled
         ? "Trajectoire affichée · passe entre les deux fanions"
         : "Trajectoire masquée");
     }
-    if (key === "Escape" && !playing && !ui.modal.hidden) {
-      ui.close();
+    if (key === "Escape" && !ui.modal.hidden) {
+      // During a retirement the result stays over the live slide. Escape
+      // can dismiss the result once the slide ends.
+      if (playing && !playback && race.result?.retirement && race.phase !== "finished") return;
+      ui.dismiss();
       return;
     }
     if (key === "Escape" && playing) {
       if (paused) {
         ui.close();
         ui.resume();
-      } else if (!race.result || replaying) ui.pause();
+      } else if (!race.result || playback) ui.pause();
     }
     if (key === "Enter" && !playing && ui.modal.hidden) start();
   };
@@ -335,7 +373,7 @@ async function boot(discipline: Discipline = "SG") {
   );
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      if (playing && (!race.result || replaying)) ui.pause();
+      if (playing && (!race.result || playback)) ui.pause();
       void audio.ctx?.suspend();
     } else if (audio.ctx) void audio.ctx.resume();
   });
@@ -365,7 +403,7 @@ async function boot(discipline: Discipline = "SG") {
       previous = { ...state };
       const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
       celebrationTime += dt;
-      const stopped = stepFinishRunout(state,race.course,raceEquipment(),dt,celebrationTime,snow.grip,snow.ice,snow.depth);
+      const stopped = stepFinishRunout(state,race.course,raceEquipment,dt,celebrationTime,snow.grip,snow.ice,snow.depth);
       finishStoppedFor = stopped ? finishStoppedFor + dt : 0;
       return;
     }
@@ -377,7 +415,7 @@ async function boot(discipline: Discipline = "SG") {
     stepPhysics(
       state,
       { ...control, push:control.push||race.launchTime<2.6 },
-      raceEquipment(),
+      raceEquipment,
       race.course,
       dt,
       snow.grip,
@@ -433,24 +471,24 @@ async function boot(discipline: Discipline = "SG") {
     // Right after the frame is drawn, so the giant screen can show it.
     if (state.z > race.course.length - 260)
       renderer.world.updateTiming(
-        replaying ? replayTime : race.competitionTime,
+        playback?.time ?? race.competitionTime,
         race.missed + (race.result && !race.result.valid && !race.missed ? 1 : 0),
-        replaying ? 0 : finishRank,
+        playback ? 0 : finishRank,
         Math.hypot(state.vx, state.vz) * 3.6,
         renderer.app.graphicsDevice.canvas as HTMLCanvasElement,
       );
-    ui.text("time", formatTime(replaying ? replayTime : race.competitionTime));
+    ui.text("time", formatTime(playback?.time ?? race.competitionTime));
     ui.text("speed", String(Math.round(Math.hypot(state.vx, state.vz) * 3.6)));
     const surface = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     ui.text("surface-label", snowLabel(surface));
     ui.text("fps-meter", `${Math.round(renderer.fps)} FPS · RENDU ${Math.round(renderer.renderScale * 100)}%`);
     let nextGate = race.nextGate;
     let passedGates = nextGate - race.missed;
-    if (replaying) {
+    if (playback) {
       nextGate = 0;
       passedGates = 0;
       while (nextGate < race.course.gates.length && race.course.gates[nextGate].z <= state.z) {
-        if (race.gateStatus[nextGate] === "passed") passedGates++;
+        if (playback.gates[nextGate] === "passed") passedGates++;
         nextGate++;
       }
     }
@@ -463,7 +501,7 @@ async function boot(discipline: Discipline = "SG") {
       `${passedGates} / ${race.course.gates.length}`,
     );
     ui.setStatus(
-      replaying
+      playback
         ? "REPLAY"
         : state.crashCause ? "ABANDON · CHUTE"
         : race.missed
@@ -488,24 +526,26 @@ async function boot(discipline: Discipline = "SG") {
       "countdown",
       race.phase === "countdown"
         ? String(Math.ceil(race.countdown))
-        : !replaying && !state.crashCause && state.z < 10 && race.time < 0.8 && race.phase === "racing"
+        : !playback && !state.crashCause && state.z < 10 && race.time < 0.8 && race.phase === "racing"
           ? "GO"
           : "",
     );
-    const splitCount = replaying ? race.splits.filter(t => t <= replayTime).length : race.splits.length;
+    const splits = playback?.result.splits ?? race.splits;
+    const time = playback?.time ?? Infinity;
+    const splitCount = playback ? splits.filter(t => t <= time).length : splits.length;
     if (splitCount) {
       const index = splitCount - 1;
-      ui.setSplit(index, race.splits[index], referenceSplits?.[index]);
-    } else if (replaying) {
+      ui.setSplit(index, splits[index], playback?.saved ? undefined : referenceSplits?.[index]);
+    } else if (playback) {
       ui.text("split", "REPLAY");
       ui.resetSplit();
     }
     ui.setGauges(state.z / race.course.length, Math.hypot(state.vx, state.vz) * 3.6);
     // The blurred border costs a compositor pass: off on the low preset.
     speedBlur.update(Math.hypot(state.vx, state.vz),
-      settings.motionBlur !== false && !gamePace(settings.pace).calmCamera && settings.quality !== "low" && playing && !paused && !replaying && race.phase === "racing" && !state.crashCause);
+      settings.motionBlur !== false && !gamePace(settings.pace).calmCamera && settings.quality !== "low" && playing && !paused && !playback && race.phase === "racing" && !state.crashCause);
     ui.setLiveGap(
-      !replaying && race.phase === "racing" && !state.crashCause ? liveGap.gap(state.z, race.time) : undefined,
+      !playback && race.phase === "racing" && !state.crashCause ? liveGap.gap(state.z, race.time) : undefined,
     );
   };
   const anatomy = new URLSearchParams(location.search).has("anatomie") ? new AthleteInspection() : null;
@@ -524,14 +564,14 @@ async function boot(discipline: Discipline = "SG") {
       control = input.analogSteer ? shaped : { ...shaped, steer: steerEase.apply(shaped.steer, pace.steerRate, dt) };
     let alpha = 1;
     let frame = snapshot(race.time);
-    if (playing && !paused) {
-      if (replaying) {
-        replayTime += dt * replaySpeed;
-        const f = replayAt(lastFrames, replayTime);
+    if (playing && (!paused || playback)) {
+      if (playback) {
+        if (!paused) playback.advance(dt);
+        const f = replayAt(playback.frames, playback.time);
         if (f) {
           frame = f;
           const prevZ = state.z, prevX = state.x;
-          const elapsed = Math.max(0.001, dt * replaySpeed);
+          const elapsed = Math.max(0.001, dt * playback.speed);
           state = {
             ...state,
             ...Object.fromEntries(Object.entries(skiTelemetry(f)).filter(([, v]) => v !== undefined)),
@@ -561,13 +601,11 @@ async function boot(discipline: Discipline = "SG") {
             vz: f.vz ?? Math.max(0, Math.min(70, (f.z - prevZ) / elapsed)),
             vx: f.vx ?? Math.max(-40, Math.min(40, (f.x - prevX) / elapsed)),
           };
-          ui.updateReplayTime(replayTime, lastFrames[lastFrames.length - 1].t);
+          ui.updateReplayTime(playback.time, playback.duration);
         }
-        if (replayTime >= lastFrames[lastFrames.length - 1].t) {
-          replaying = false;
-          playing = false;
-          ui.setReplayUI(false);
-          ui.results(race.result!, best, race.training, runAssist);
+        if (playback.time >= playback.duration) {
+          ui.exitReplay();
+          return;
         }
       } else {
         alpha = clock.advance(raceDt, (d) => fixed(d, control));
@@ -587,9 +625,9 @@ async function boot(discipline: Discipline = "SG") {
     }
     // After a fall the result shows while the body still slides behind it; the
     // replay keeps the frames recorded until it opens.
-    if (race.result && !resultShown && !replaying) {
+    if (race.result && !resultShown && !playback) {
       resultShown = true;
-      lastFrames = race.frames;
+      race.result.configuration = configuration;
       lastResult = race.result;
       const standing=finishStanding(race.result!,progress.data.records[settings.course]??[],race.training||Boolean(anatomy)||runAssist!=="simulation");
       finishRank=standing.rank;
@@ -603,7 +641,7 @@ async function boot(discipline: Discipline = "SG") {
         celebrationTime = 0;
       } else ui.results(race.result!, best, race.training, runAssist);
     }
-    if (celebrationPending && !paused && !replaying) {
+    if (celebrationPending && !paused && !playback) {
       frame.finishReach = finishStartReach * Math.max(0,1-celebrationTime*2.3);
       frame.tuck *= Math.max(0,1-celebrationTime*1.6);
       frame.finishMood=finishMood;
@@ -617,7 +655,7 @@ async function boot(discipline: Discipline = "SG") {
       }
     }
     const ghost =
-      playing && !replaying && settings.ghost && race.phase === "racing"
+      playing && !playback && settings.ghost && race.phase === "racing"
         ? replayAt(
             progress.data.ghosts[settings.course]?.frames ?? [],
             race.time,
@@ -627,23 +665,23 @@ async function boot(discipline: Discipline = "SG") {
       state,
       frame,
       realDt,
-      playing && !paused && !replaying && (race.phase === "racing" || celebrationPending),
+      playing && !paused && !playback && (race.phase === "racing" || celebrationPending),
       ghost,
     );
-    renderer.world.updateGates(race.gateStatus, poles.poles, realDt, state.z);
-    if (playing) anatomy?.update(renderer, frame,replaying?undefined:state);
+    renderer.world.updateGates(playback?.gates ?? race.gateStatus, poles.poles, realDt, state.z);
+    if (playing) anatomy?.update(renderer, frame,playback?undefined:state);
     audio.update(
       Math.hypot(state.vx, state.vz),
       state.edge,
       state.slip,
-      playing && !paused && (replaying || race.phase === "racing" || celebrationPending),
+      playing && !paused && (Boolean(playback) || race.phase === "racing" || celebrationPending),
       sampleSnowSurface(state.x, state.z, race.course, settings.weather).grip,
       {
         chatter: state.chatter, skid: state.skid, pressure: state.pressure,
         depth: sampleSnowSurface(state.x, state.z, race.course, settings.weather).depth,
       },
     );
-    audio.startAmbience(playing && !paused && !replaying && race.phase === "countdown" && hasStartHouse(race.course.id));
+    audio.startAmbience(playing && !paused && !playback && race.phase === "countdown" && hasStartHouse(race.course.id));
     audio.menu(!playing);
     audio.crowd(
       playing && !paused ? 1 - Math.abs(race.course.length - state.z) / 100 : 0,
@@ -661,11 +699,17 @@ async function boot(discipline: Discipline = "SG") {
   document.querySelector("#loading")!.remove();
   renderer.app.start();
   const launchMode = new URLSearchParams(location.search).get("launch");
-  if (launchMode === "race" || launchMode === "training") {
+  if (launchMode === "race" || launchMode === "training" || launchMode === "record") {
     const clean = new URL(location.href);
     clean.searchParams.delete("launch");
     history.replaceState(null, "", clean);
-    start(launchMode === "training");
+    if (launchMode === "record") {
+      // Overflow replays are kept in IndexedDB. Do not interrupt a new race
+      // if the player already took the start while storage was loading.
+      void progress.replayReady.then(() => {
+        if (!playing && ui.modal.hidden && race.phase === "ready") ui.watchBest();
+      });
+    } else start(launchMode === "training");
   }
   if (new URLSearchParams(location.search).has("graphics-recovery"))
     ui.toast("Rendu WebGL 2 activé après un problème WebGPU.");
@@ -703,7 +747,7 @@ async function boot(discipline: Discipline = "SG") {
         renderer.camera.lookAt(x+fx*4,y+Math.max(0,inspection.height)+.65,z+fz*4);
         document.getElementById("worldcup-tv-start-lowerthird")?.classList.remove("active");
         renderer.world.updateCortinaLights(z);
-        renderer.world.updateGates(race.gateStatus, poles.poles, 0, z);
+        renderer.world.updateGates(playback?.gates ?? race.gateStatus, poles.poles, 0, z);
         renderer.alpineAssets.updateVisuals(.1, renderer.camera.getPosition(), renderer.quality);
       }
       renderer.camera.camera!.fov = sceneryInspection ? 58 : 35;
@@ -924,9 +968,9 @@ async function boot(discipline: Discipline = "SG") {
           athleteSurfaces: renderer.athlete.rig.findComponents("render").reduce(
             (n, c) => n + (c as import("playcanvas").RenderComponent).meshInstances.length, 0,
           ),
-          replaying,
-          replaySpeed,
-          replayTime,
+          replaying: Boolean(playback),
+          replaySpeed: playback?.speed ?? 1,
+          replayTime: playback?.time ?? 0,
           renderer: renderer.app.graphicsDevice.deviceType,
         }),
         start,

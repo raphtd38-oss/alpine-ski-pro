@@ -135,5 +135,13 @@ test("the result opens four seconds after a fall, over the slide",async({page})=
   await expect(page.locator("#again")).toBeVisible();
   await page.locator("#replay").click();
   await expect(page.locator("#replay-controls")).toBeVisible();
+  await page.locator("#replay-exit").click();
+  await expect(page.locator("#again")).toBeFocused();
+  await page.locator("#restart-quick").click();
+  await expect(page.locator("#modal")).toBeHidden();
+  await expect(page.locator("#hud")).toBeVisible();
+  const retry=await read();
+  expect(retry.replaying).toBe(false);
+  expect(retry.crashCause).toBeFalsy();
   expect(errors).toEqual([]);
 });

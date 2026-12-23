@@ -8,6 +8,12 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource/barlow-condensed/latin-700-italic.css";
 import "./ui/style.css";
 import "./ui/lobby.css";
+import "./ui/records.css";
+import { currentRecordKey, hasRecording } from "./game/storage";
+import { readRecords } from "./game/records";
+import { formatTime } from "./game/timing";
+import { GAME_PACES, normalizeGamePace } from "./game/game-pace";
+import { showRecords, type Rankings } from "./ui/records";
 import { readSettings, writeSettings } from "./game/settings";
 import { ASSIST_LEVELS, normalizeAssistLevel, assistLabel } from "./game/assist-level";
 import type { Discipline, Quality, Weather } from "./game/types";
@@ -24,7 +30,6 @@ const courses = [
 ] as const;
 type CourseCard = (typeof courses)[number];
 const validDiscipline = (id: string | null): id is Discipline => courses.some(c=>c.id===id);
-const RECORD_KEYS: Record<Discipline,string> = {SL:"alpine-ski-pro:sl-measured:v2:finish-v4",GS:"alpine-ski-pro:gs-measured:v2:finish-v4",SG:"alpine-ski-pro:cortina-2026:veneto-lidar-v5",DH:"alpine-ski-pro:dh-measured:v3:finish-v4"};
 const TIPS = [
   "Regardez deux portes à l’avance : la ligne se prépare avant la porte, pas dedans.",
   "En Super-G, un virage carvé conserve la vitesse ; un dérapage la détruit.",
@@ -50,28 +55,32 @@ if (validDiscipline(params.get("discipline")) || ["terrain","anatomie","quality"
   lobby();
 }
 
-function bestTime(id:Discipline){
-  try{
-    const save=JSON.parse(localStorage.getItem(RECORD_KEYS[id])??"null");
-    const times=(Array.isArray(save?.records?.[id])?save.records[id]:[])
-      .filter((r:{valid?:boolean;time?:number;course?:string})=>r?.valid===true&&r.course===id&&Number.isFinite(r.time)&&Number(r.time)>0)
-      .map((r:{time:number})=>r.time);
-    return {best:times.length?Math.min(...times):undefined,count:times.length,name:typeof save?.name==="string"?save.name.slice(0,32):""};
-  }catch{return {best:undefined,count:0,name:""};}
-}
-const clock=(t:number)=>{const cs=Math.round(t*100);return Math.floor(cs/6000)+":"+String(Math.floor(cs/100)%60).padStart(2,"0")+"."+String(cs%100).padStart(2,"0");};
-/** Career totals follow the skier between saves: keep the most advanced one. */
-function profile(){
-  let best={name:"Athlète",xp:0,completed:0};
-  try{
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
-      if(!k?.startsWith("alpine-ski-pro:")) continue;
-      const d=JSON.parse(localStorage.getItem(k)??"null");
-      if(d&&Number.isFinite(d.xp)&&d.xp>=best.xp) best={name:typeof d.name==="string"&&d.name.trim()?d.name.slice(0,32):best.name,xp:Math.max(0,d.xp),completed:Number.isFinite(d.completed)?d.completed:0};
+/** Read each large save once. Keep only the times, not its ghost frames. */
+function profile() {
+  let best = { name: "Athlète", xp: 0, completed: 0 };
+  const rankings: Rankings = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith("alpine-ski-pro:")) continue;
+      let d;
+      try { d = JSON.parse(localStorage.getItem(key) ?? "null"); }
+      catch { continue; } // A corrupted archive must not hide another discipline.
+      if (d && Number.isFinite(d.xp) && d.xp >= best.xp) {
+        best = {
+          name: typeof d.name === "string" && d.name.trim() ? d.name.slice(0, 32) : best.name,
+          xp: Math.max(0, d.xp),
+          completed: Number.isFinite(d.completed) ? d.completed : 0,
+        };
+      }
+      const event = courses.find(c => key === currentRecordKey(c.id));
+      if (event) {
+        const runs = readRecords(d?.records?.[event.id], event.id);
+        rankings[event.id] = { runs, hasReplay: hasRecording(d?.ghosts?.[event.id], runs[0]) };
+      }
     }
-  }catch{/* storage unavailable */}
-  return {...best,level:Math.floor(best.xp/500)+1};
+  } catch { /* Storage is unavailable. The lobby still works. */ }
+  return { ...best, level: Math.floor(best.xp / 500) + 1, rankings };
 }
 
 function lobby() {
@@ -81,6 +90,7 @@ function lobby() {
   let view = "race";
   let gearDiscipline: Discipline = "SG";
   const gearDraft: Partial<Record<Discipline, SkiSetup>> = {};
+  const beforeImport: Partial<Record<Discipline, SkiSetup>> = {};
   const BENCH_KMH: Record<Discipline, readonly number[]> = {SL:[30,40,50],GS:[45,60,75],SG:[65,85,105],DH:[75,100,120]};
   const num=(v:number,digits=0)=>v.toLocaleString("fr-FR",{minimumFractionDigits:digits,maximumFractionDigits:digits});
   const setupValue=(k:keyof SkiSetup,v:number)=>k==="length"?`${Math.round(v*100)} cm`:k==="radius"?`${num(v,1)} m`:k==="flex"?`${Math.round(v)} %`:`${num(v,1)}°`;
@@ -101,7 +111,16 @@ function lobby() {
       body.innerHTML=BENCH_KMH[d].map((k,i)=>{const diff=mine[i].g-stock[i].g;return `<tr><th scope="row">${k} km/h</th><td>${num(stock[i].g,2)} g<small>R ${num(stock[i].radius,1)} m</small></td><td class="${diff>.005?"up":diff<-.005?"down":""}">${num(mine[i].g,2)} g<small>R ${num(mine[i].radius,1)} m</small></td></tr>`;}).join("");
     },delay);
   }
-  const me = profile();
+  let me = profile();
+  const profileBadge = () => `<span class="asp-level"><small>NIV</small>${me.level}</span><span class="asp-who"><b>${esc(me.name)}</b><small>${me.xp} XP · ${me.completed} course${me.completed > 1 ? "s" : ""}</small><i style="--xp:${((me.xp%500)/500).toFixed(3)}"></i></span>`;
+  // Back from a race, a restored tab may still hold the previous ranking.
+  window.addEventListener("pageshow", e => {
+    if (e.persisted) {
+      me = profile();
+      root.querySelector(".asp-profile")!.innerHTML = profileBadge();
+      if (view === "race" || view === "records") render();
+    }
+  });
   root.classList.add("asp-lobby");
   document.querySelector<HTMLElement>("#game")!.hidden=true;
   document.querySelector("#loading")?.remove();
@@ -128,7 +147,7 @@ function lobby() {
   </div>
   <div class="asp-shell">
     <header class="asp-header"><a href="./" class="asp-logo" aria-label="Accueil"><span class="asp-mark" aria-hidden="true"></span><span>ALPINE <b>SKI PRO</b><small>ALPINE RACING SIMULATION</small></span></a>
-      <div class="asp-profile" title="Profil local"><span class="asp-level"><small>NIV</small>${me.level}</span><span class="asp-who"><b>${esc(me.name)}</b><small>${me.xp} XP · ${me.completed} course(s)</small><i style="--xp:${((me.xp%500)/500).toFixed(3)}"></i></span></div>
+      <div class="asp-profile" title="Profil local">${profileBadge()}</div>
     </header>
     <div class="asp-body">
       <nav class="asp-nav" aria-label="Menu principal">${views.map(([id,name,sub],i)=>`<button data-view="${id}" aria-label="${name}" aria-pressed="${id===view}"><span class="asp-nav-n" aria-hidden="true">0${i+1}</span><span class="asp-nav-t" aria-hidden="true">${name}<small>${sub}</small></span></button>`).join("")}</nav>
@@ -138,15 +157,16 @@ function lobby() {
   </div>`;
   const content = root.querySelector<HTMLElement>("#asp-content")!;
   const keys = root.querySelector<HTMLElement>("#asp-keys")!;
-  function launch(mode:"race"|"training") {
-    if(!selected) return;
+  function launch(mode:"race"|"training"|"record", id = selected?.id) {
+    if(!id) return;
     const url=new URL(location.href);
-    url.searchParams.set("discipline",selected.id);
+    url.searchParams.set("discipline",id);
     url.searchParams.set("launch",mode);
+    if (id === "SG") url.searchParams.set("terrain", "veneto");
     location.assign(url.toString());
   }
-  function open(next:string) {
-    if(next==="gear"&&selected&&view!=="gear") gearDiscipline=selected.id;
+  function open(next:string, equipment = selected?.id) {
+    if (next === "gear" && equipment && view !== "gear") gearDiscipline = equipment;
     view=next;
     root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===view)));
     render();
@@ -166,7 +186,7 @@ function lobby() {
     if(view==="race") {
       content.innerHTML=`<section class="asp-event">
       <div class="asp-heading"><div><div class="asp-kicker">CIRCUIT ALPIN · SAISON 2026</div><h2>Choisissez votre discipline</h2></div><span>4 ÉPREUVES</span></div>
-      <div class="asp-cards">${courses.map(c=>{const r=bestTime(c.id);return `<button class="asp-card" data-course="${c.id}" aria-pressed="${selected?.id===c.id}" style="--accent:${c.color}"><span class="asp-card-code" aria-hidden="true">${c.id}</span><span class="asp-card-top"><span>${c.country} · ${c.place}</span><span class="asp-card-tag">${c.tag}</span></span><span class="asp-card-gate">${gate(c.id)}</span><span class="asp-card-name">${c.title}</span><span class="asp-card-place">${c.piste}</span><span class="asp-card-stats"><span><b>${c.length}</b>longueur</span><span><b>${c.drop}</b>dénivelé</span><span><b>${c.ski}</b>ski</span></span><span class="asp-card-best">RECORD <b>${r.best===undefined?"—":clock(r.best)}</b></span></button>`;}).join("")}</div>
+      <div class="asp-cards">${courses.map(c=>{const best=me.rankings[c.id]?.runs[0]?.time;return `<button class="asp-card" data-course="${c.id}" aria-pressed="${selected?.id===c.id}" style="--accent:${c.color}"><span class="asp-card-code" aria-hidden="true">${c.id}</span><span class="asp-card-top"><span>${c.country} · ${c.place}</span><span class="asp-card-tag">${c.tag}</span></span><span class="asp-card-gate">${gate(c.id)}</span><span class="asp-card-name">${c.title}</span><span class="asp-card-place">${c.piste}</span><span class="asp-card-stats"><span><b>${c.length}</b>longueur</span><span><b>${c.drop}</b>dénivelé</span><span><b>${settings.setups?.[c.id] ? Math.round(settings.setups[c.id]!.length * 100) + " cm" : c.ski}</b>ski</span></span><span class="asp-card-best">RECORD <b>${best===undefined?"—":formatTime(best)}</b></span></button>`;}).join("")}</div>
       <section class="asp-selection ${selected?"":"empty"}" aria-live="polite" style="--accent:${selected?.color??"#ff6a45"}"><div class="asp-sel-info"><small>${selected ? selected.country+" · "+selected.place : "AUCUNE ÉPREUVE SÉLECTIONNÉE"}</small><h3>${selected ? selected.title+" · "+selected.piste : "Sélectionnez une épreuve"}</h3><p>${selected?.desc ?? "Choisissez une carte, puis prenez le départ d’une course chronométrée ou d’un entraînement."}</p></div>${selected?`<dl class="asp-sel-facts"><div><dt>Météo</dt><dd>${["Grand beau","Couvert","Neige / brume"][["clear","overcast","snow"].indexOf(settings.weather)]??"—"}</dd></div><div><dt>Assistance</dt><dd>${assistLabel(normalizeAssistLevel(settings.assist))}</dd></div><div><dt>Ski</dt><dd>${settings.setups?.[selected.id]?`${Math.round(settings.setups[selected.id]!.length*100)} cm · R ${num(settings.setups[selected.id]!.radius,1)} m · réglé`:`${selected.ski} · R ${selected.radius}`}</dd></div></dl>`:""}<div class="asp-actions"><button class="asp-primary" id="asp-race" ${selected?"":"disabled"}>COURSE CHRONOMÉTRÉE <span aria-hidden="true">→</span></button><button class="asp-secondary" id="asp-training" ${selected?"":"disabled"}>ENTRAÎNEMENT</button></div></section></section>`;
       content.querySelectorAll<HTMLButtonElement>("[data-course]").forEach(b=>b.onclick=()=>select(courses.find(c=>c.id===b.dataset.course)));
       content.querySelector<HTMLButtonElement>("#asp-race")!.onclick=()=>launch("race");
@@ -174,12 +194,18 @@ function lobby() {
     } else if(view==="settings") {
       const toggle=(k:"autoPerformance"|"sound"|"ghost"|"raceLine"|"edges"|"motionBlur",name:string,hint:string)=>`<label class="asp-toggle"><span>${name}<small>${hint}</small></span><input type="checkbox" name="${k}" ${settings[k]!==false?"checked":""}></label>`;
       content.innerHTML=`<div class="asp-page"><div class="asp-kicker">CONFIGURATION</div><h1>Paramètres</h1><p>Réglez le rendu et les aides avant le chargement de la piste.</p><form id="asp-settings" class="asp-form">
-      <fieldset><legend>Pilotage</legend><label>Assistance au pilotage<select name="assist">${ASSIST_LEVELS.map(l=>`<option value="${l.id}" ${l.id===normalizeAssistLevel(settings.assist)?"selected":""}>${l.label}</option>`).join("")}</select><small>Intermédiaire conseillé pour apprendre. Chronos assistés hors records simulation.</small></label>${toggle("raceLine","Trajectoire assistée","Ligne pointillée en course (touche G)")}${toggle("edges","Télémétrie des carres","Angle de carre et images par seconde")}</fieldset>
+      <fieldset><legend>Pilotage</legend><label>Assistance au pilotage<select name="assist">${ASSIST_LEVELS.map(l=>`<option value="${l.id}" ${l.id===normalizeAssistLevel(settings.assist)?"selected":""}>${l.label}</option>`).join("")}</select><small>Intermédiaire conseillé pour apprendre. Chronos assistés hors records simulation.</small></label>
+        <label>Rythme de jeu<select name="pace">${GAME_PACES.map(p=>`<option value="${p.id}" ${p.id===settings.pace?"selected":""}>${p.label}</option>`).join("")}</select><small>La vitesse de jeu change. Le chronomètre mesure toujours le temps de course.</small></label>
+        <label>Direction<select name="steering"><option value="keys">Clavier</option><option value="mouse" ${settings.steering==="mouse"?"selected":""}>Souris</option></select></label>
+        ${toggle("raceLine","Trajectoire assistée","Ligne pointillée en course (touche G)")}${toggle("edges","Télémétrie des carres","Angle de carre et images par seconde")}</fieldset>
       <fieldset><legend>Graphismes</legend><label>Qualité graphique<select name="quality">${["low","medium","high","ultra"].map((q,i)=>`<option value="${q}" ${settings.quality===q?"selected":""}>${["Faible","Moyenne","Élevée","Ultra"][i]}</option>`).join("")}</select></label>${toggle("autoPerformance","Fluidité automatique","Résolution et ombres ajustées si nécessaire")}${toggle("motionBlur","Flou de vitesse","Bordure de l’écran seulement, centre toujours net")}</fieldset>
       <fieldset><legend>Course et audio</legend><label>Météo<select name="weather">${["clear","overcast","snow"].map((q,i)=>`<option value="${q}" ${settings.weather===q?"selected":""}>${["Grand beau","Couvert","Neige / brume"][i]}</option>`).join("")}</select></label>${toggle("ghost","Fantôme personnel","Votre meilleure descente en transparence")}${toggle("sound","Ambiance sonore","Public, carres, piquets et vent")}</fieldset>
       <div class="asp-form-actions"><button class="asp-primary" type="submit">ENREGISTRER</button><p id="asp-save" role="status"></p></div></form></div>`;
       const form=content.querySelector<HTMLFormElement>("form")!;
-      form.onsubmit=e=>{e.preventDefault();const data=new FormData(form);settings.assist=normalizeAssistLevel(data.get("assist"));settings.quality=data.get("quality") as Quality;settings.weather=data.get("weather") as Weather;for(const k of ["autoPerformance","sound","ghost","raceLine","edges","motionBlur"] as const)settings[k]=data.has(k);content.querySelector("#asp-save")!.textContent=writeSettings(settings)?"Préférences enregistrées.":"Stockage indisponible : les préférences ne seront pas conservées.";};
+      form.onsubmit=e=>{e.preventDefault();const data=new FormData(form);settings.assist=normalizeAssistLevel(data.get("assist"));
+        settings.pace = normalizeGamePace(data.get("pace"));
+        settings.steering = data.get("steering") === "mouse" ? "mouse" : "keys";
+        settings.quality=data.get("quality") as Quality;settings.weather=data.get("weather") as Weather;for(const k of ["autoPerformance","sound","ghost","raceLine","edges","motionBlur"] as const)settings[k]=data.has(k);content.querySelector("#asp-save")!.textContent=writeSettings(settings)?"Préférences enregistrées.":"Stockage indisponible : les préférences ne seront pas conservées.";};
     } else if(view==="gear") {
       const d=gearDiscipline, card=courses.find(c=>c.id===d)!, r=SETUP_RANGES[d], fis=FIS_MINIMUM[d];
       const draft=gearDraft[d]??=settings.setups?.[d]?{...settings.setups[d]!}:defaultSetup(d);
@@ -195,20 +221,64 @@ function lobby() {
         <form class="asp-sheet" id="asp-setup"><header><span>Fiche de réglages · ${card.title}</span><button type="button" class="asp-link" id="asp-stock">Revenir à la série</button></header>
           <fieldset><legend>Skis</legend>${row("length","Longueur",`Minimum FIS ${Math.round(fis.length*100)} cm`)}${row("radius","Rayon de cote",fis.radius?`Minimum FIS ${fis.radius} m`:"Pas de minimum FIS en slalom")}${row("flex","Rigidité en flexion","Plus dur : plus stable, moins vif")}</fieldset>
           <fieldset><legend>Affûtage</legend>${row("edgeAngle","Angle de carre","86° mord la glace, 88° relâche plus facilement")}</fieldset>
-          <footer><button class="asp-primary" type="submit">ENREGISTRER LE RÉGLAGE</button><span role="status" id="asp-setup-status">${settings.setups?.[d]?"Réglage personnel actif.":"Ski de série."}</span></footer></form>
+          <footer><button class="asp-primary" type="submit">ENREGISTRER LE RÉGLAGE</button>
+          ${beforeImport[d] ? '<button type="button" class="asp-link" id="asp-undo-import">Annuler la copie</button>' : ""}
+          <span role="status" id="asp-setup-status">${settings.setups?.[d]?"Réglage personnel actif.":"Ski de série."}</span></footer></form>
       </div>
       <h2 class="asp-subtitle">Combinaison</h2><div class="asp-swatches">${["#b71d38","#1688b0","#e2c95e","#e9f0ec"].map((color,i)=>`<button aria-label="${["Rouge","Bleue","Jaune","Blanche"][i]}" aria-pressed="${settings.suit===color}" data-suit="${color}" style="--suit:${color}"><i></i><span aria-hidden="true">${["Rouge","Bleue","Jaune","Blanche"][i]}</span></button>`).join("")}</div><p role="status" id="asp-save"></p></div>`;
       content.querySelectorAll<HTMLButtonElement>("[data-suit]").forEach(b=>b.onclick=()=>{settings.suit=b.dataset.suit!;const ok=writeSettings(settings);render();content.querySelector("#asp-save")!.textContent=ok?"Combinaison enregistrée.":"Impossible d’enregistrer la combinaison.";content.querySelector<HTMLButtonElement>('[data-suit="'+settings.suit+'"]')?.focus();});
       content.querySelectorAll<HTMLButtonElement>("[data-gear]").forEach(b=>b.onclick=()=>{gearDiscipline=b.dataset.gear as Discipline;render();content.querySelector<HTMLButtonElement>(`[data-gear="${gearDiscipline}"]`)?.focus();});
       const form=content.querySelector<HTMLFormElement>("#asp-setup")!, status=content.querySelector("#asp-setup-status")!;
+      const active = settings.setups?.[d] ?? defaultSetup(d);
+      if ((Object.keys(active) as (keyof SkiSetup)[]).some(k => draft[k] !== active[k])) {
+        status.textContent = "Réglage modifié, non enregistré.";
+        status.classList.add("pending");
+      }
+      content.querySelector("#asp-undo-import")?.addEventListener("click", () => {
+        gearDraft[d] = beforeImport[d];
+        delete beforeImport[d];
+        render();
+        content.querySelector<HTMLInputElement>('[name="length"]')?.focus();
+      });
       const refresh=()=>{content.querySelector("#asp-ski-name")!.textContent=skiName(d,draft);content.querySelector("#asp-spec-list")!.innerHTML=specList(d,draft);scheduleBench(d,draft);};
       form.oninput=e=>{const input=e.target as HTMLInputElement, k=input.name as keyof SkiSetup;if(!(k in draft))return;draft[k]=+input.value;const text=setupValue(k,draft[k]);content.querySelector(`#asp-out-${k}`)!.textContent=text;input.setAttribute("aria-valuetext",text);status.textContent="Réglage modifié, non enregistré.";status.classList.add("pending");refresh();};
-      content.querySelector<HTMLButtonElement>("#asp-stock")!.onclick=()=>{gearDraft[d]=defaultSetup(d);delete settings.setups?.[d];const ok=writeSettings(settings);render();content.querySelector("#asp-setup-status")!.textContent=ok?"Ski de série rétabli.":"Impossible d’enregistrer.";};
-      form.onsubmit=e=>{e.preventDefault();status.classList.remove("pending");const setup=normalizeSetup(d,draft);if(isStockSetup(d,setup))delete settings.setups?.[d];else (settings.setups??={})[d]=setup;status.textContent=writeSettings(settings)?(settings.setups?.[d]?"Réglage enregistré : il s’applique à la prochaine course.":"Ski de série enregistré."):"Stockage indisponible : le réglage ne sera pas conservé.";};
+      function saveSki(setup: SkiSetup) {
+        const setups = { ...settings.setups };
+        if (isStockSetup(d, setup)) delete setups[d];
+        else setups[d] = setup;
+        if (!writeSettings({ ...settings, setups })) {
+          status.classList.add("pending");
+          status.textContent = "Stockage indisponible. Le réglage n’a pas été enregistré.";
+          return false;
+        }
+        settings.setups = setups;
+        delete beforeImport[d];
+        return true;
+      }
+      content.querySelector<HTMLButtonElement>("#asp-stock")!.onclick = () => {
+        const stock = defaultSetup(d);
+        if (!saveSki(stock)) return;
+        gearDraft[d] = stock;
+        render();
+        content.querySelector("#asp-setup-status")!.textContent = "Ski de série rétabli.";
+        content.querySelector<HTMLButtonElement>("#asp-stock")!.focus();
+      };
+      form.onsubmit = e => {
+        e.preventDefault();
+        if (!saveSki(normalizeSetup(d, draft))) return;
+        content.querySelector("#asp-undo-import")?.remove();
+        status.classList.remove("pending");
+        status.textContent = settings.setups?.[d]
+          ? "Réglage enregistré pour la prochaine course." : "Ski de série enregistré.";
+      };
       scheduleBench(d,draft,0);
     } else if(view==="records") {
-      const rows=courses.map(c=>{const r=bestTime(c.id);return `<div style="--accent:${c.color}"><span class="asp-rec-code">${c.id}</span><span>${c.title} · ${c.place}<small>${esc(r.name)}${r.name?" · ":""}${r.count} chrono(s) conservé(s)</small></span><strong>${r.best===undefined?"—":clock(r.best)}</strong></div>`;}).join("");
-      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">CHRONOMÉTRAGE</div><h1>Vos records</h1><p>Meilleurs temps validés dans ce navigateur, pour les tracés mesurés actuels. Pas de classement en ligne.</p><div class="asp-records">${rows}</div></div>`;
+      showRecords(content, courses, me.rankings, selected?.id, (id, setup) => {
+        beforeImport[id] ??= gearDraft[id] ?? settings.setups?.[id] ?? defaultSetup(id);
+        gearDraft[id] = setup;
+        open("gear", id);
+        content.querySelector<HTMLButtonElement>(`[data-gear="${id}"]`)?.focus();
+      }, id => launch("record", id));
     } else {
       const group=(title:string,list:[string,string][])=>`<section><h2 class="asp-subtitle">${title}</h2><div class="asp-records asp-keymap">${list.map(([k,v])=>`<div><span>${v}</span><strong>${k.split(" / ").map(x=>`<kbd>${x}</kbd>`).join("")}</strong></div>`).join("")}</div></section>`;
       content.innerHTML=`<div class="asp-page"><div class="asp-kicker">GUIDE DE PILOTAGE</div><h1>Commandes</h1><div class="asp-keygroups">${group("En course",[["A / D","Changer de direction"],["W","Schuss"],["S","Freiner"],["S / PUIS A OU D","Slalom : ralentir en tournant"],["A OU D / PUIS S","Slalom : pivoter les skis"],["ESPACE","Impulsion"]])}${group("Caméra et aides",[["C","Changer de caméra"],["G","Afficher / masquer la trajectoire"],["R","Recommencer"],["ÉCHAP","Pause"]])}${group("Manette",[["STICK G / CROIX","Direction"],["RT / ↑","Schuss"],["LT / ↓","Freiner"],["A","Impulsion"],["Y","Caméra"],["START","Pause"],["BACK","Recommencer"]])}</div></div>`;
@@ -218,9 +288,8 @@ function lobby() {
   // Console-style navigation: arrows choose an event, Enter starts, T trains, Escape goes back.
   document.addEventListener("keydown",e=>{
     const target=e.target as HTMLElement;
-    if(target.closest("select,input,textarea")) return;
     if(e.key==="Escape"&&view!=="race"){open("race");root.querySelector<HTMLButtonElement>('[data-view="race"]')?.focus();return;}
-    if(view!=="race") return;
+    if(view!=="race" || target.closest("select,input,textarea")) return;
     const index=courses.findIndex(c=>c.id===selected?.id);
     if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
       e.preventDefault();

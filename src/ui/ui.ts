@@ -1,7 +1,9 @@
 import { keyLabels, type KeyboardLayout, type MoveKeyLabels } from "../game/input";
-import type { SkiSetup } from "../game/ski-setup";
+import { equipmentWithSetup, type SkiSetup } from "../game/ski-setup";
 import { COURSES, EQUIPMENT } from "../game/course";
-import { formatTime } from "../game/race";
+import { formatClock, formatTime, hundredths } from "../game/timing";
+import { compareSectors } from "../game/records";
+import { formatGap, sectorLabel, setupLabel, WEATHER_LABEL } from "./records";
 import type { Progress } from "../game/storage";
 import type { Discipline, Quality, Weather, Result } from "../game/types";
 import { ASSIST_LEVELS, normalizeAssistLevel, assistLabel, type AssistLevel } from "../game/assist-level";
@@ -13,7 +15,6 @@ import condensedNotice from "../../docs/licenses/BarlowCondensed-OFL.txt?url&no-
 
 const DISCIPLINE_LABEL = { SG: "SUPER-G / SG", SL: "SLALOM / SL", GS: "SLALOM GÉANT / GS", DH: "DESCENTE / DH" } as const;
 const DISCIPLINE_NAME = { SG: "Super-G", SL: "Slalom", GS: "Slalom géant", DH: "Descente" } as const;
-const WEATHER_LABEL: Record<Weather, string> = { clear: "Grand beau", overcast: "Ciel couvert", snow: "Brume neigeuse" };
 /** Bib worn by the player's competitor (see render/athlete.ts and the TV start). */
 export const PLAYER_BIB = 27;
 /** Speed that fills the gauge: above the fastest SG/DH sections of the game. */
@@ -66,12 +67,16 @@ export class UI {
   restart: () => void = () => {};
   restartQuick: () => void = () => {};
   home: () => void = () => {};
-  replay: () => void = () => {};
+  replay: (startAt?: number) => void = () => {};
+  watchBest: () => void = () => {};
+  exitReplay: () => void = () => {};
+  onReplayJump: (seconds: number) => void = () => {};
   onReplaySpeed: (speed: number) => void = () => {};
   onReplaySeek: (fraction: number) => void = () => {};
   settingsChanged: () => void = () => {};
   hud: HTMLElement;
   modal: HTMLElement;
+  private returnFocus?: HTMLElement;
   menu: HTMLElement;
   toastTimer = 0;
   hintTimer = 0;
@@ -153,7 +158,12 @@ export class UI {
       <button data-touch="brake">FREIN</button>
     </div>
   </section>
-  <div id="replay-controls" hidden aria-label="Commandes du replay"><span class="replay-title"><i></i>REPLAY · ANALYSE DE LA TRAJECTOIRE</span><div class="replay-toolbar"><span id="replay-timecode">00:00.00 / 00:00.00</span><input id="replay-seek" aria-label="Position de la vidéo" type="range" min="0" max="1000" value="0"><div class="replay-speeds" aria-label="Vitesse de lecture"><button type="button" data-replay-speed="0.5">0,5×</button><button type="button" data-replay-speed="1" class="active">1×</button><button type="button" data-replay-speed="2">2×</button></div><span class="replay-key">${key("C")} caméra</span></div></div>
+  <div id="replay-controls" hidden aria-label="Commandes du replay">
+    <div class="replay-heading">
+      <span class="replay-title"><i></i><span id="replay-source">REPLAY</span></span>
+      <select id="replay-sector" aria-label="Aller au secteur" hidden></select>
+      <button id="replay-exit" type="button">Résultats</button>
+    </div><div class="replay-toolbar"><span id="replay-timecode">00:00.00 / 00:00.00</span><input id="replay-seek" aria-label="Position de la vidéo" type="range" min="0" max="1000" value="0"><div class="replay-speeds" aria-label="Vitesse de lecture"><button type="button" data-replay-speed="0.5">0,5×</button><button type="button" data-replay-speed="1" class="active">1×</button><button type="button" data-replay-speed="2">2×</button></div><span class="replay-key">${key("C")} caméra</span></div></div>
   <div id="modal" class="modal-backdrop" hidden></div><div id="toast" role="status"></div>`;
     this.menu = el.querySelector("#menu")!;
     this.hud = el.querySelector("#hud")!;
@@ -173,24 +183,43 @@ export class UI {
     this.el.querySelectorAll<HTMLButtonElement>("[data-replay-speed]").forEach((button) =>
       button.addEventListener("click", () => {
         const speed = Number(button.dataset.replaySpeed);
-        this.el.querySelectorAll("[data-replay-speed]").forEach((b) => b.classList.toggle("active", b === button));
+        this.showReplaySpeed(speed);
         this.onReplaySpeed(speed);
       }),
     );
+    el.querySelector("#replay-exit")!.addEventListener("click", () => this.exitReplay());
+    const sector = el.querySelector<HTMLSelectElement>("#replay-sector")!;
+    sector.addEventListener("change", () => {
+      if (sector.value) this.onReplayJump(Number(sector.value));
+      sector.selectedIndex = 0;
+    });
     this.el.querySelector<HTMLInputElement>("#replay-seek")?.addEventListener("input", (event) => {
       this.onReplaySeek(Number((event.target as HTMLInputElement).value) / 1000);
     });
     this.updateCourse();
   }
-  setReplayUI(on: boolean) {
+  private showReplaySpeed(speed: number) {
+    this.el.querySelectorAll<HTMLElement>("[data-replay-speed]").forEach(b => {
+      const current = Number(b.dataset.replaySpeed) === speed;
+      b.classList.toggle("active", current);
+      b.setAttribute("aria-pressed", String(current));
+    });
+  }
+  setReplayUI(on: boolean, result?: Result, saved = false) {
     this.el.querySelector<HTMLElement>("#replay-controls")!.hidden = !on;
     this.el.querySelector<HTMLElement>("#touch-controls")!.hidden = on;
     this.hud.classList.toggle("in-replay", on);
     if (on) {
+      this.text("replay-source", saved ? "REPLAY · RECORD PERSONNEL" : "REPLAY · VOTRE MANCHE");
+      this.text("replay-exit", saved ? "Records" : "Résultats");
+      const sectors = result ? compareSectors(result) : [];
+      const picker = this.el.querySelector<HTMLSelectElement>("#replay-sector")!;
+      picker.hidden = !sectors.length;
+      picker.innerHTML = '<option value="">Aller au secteur</option>' +
+        sectors.map((s, i) => `<option value="${s.start}">${sectorLabel(i, sectors.length)}</option>`).join("");
       this.resetSplit();
-      this.el.querySelectorAll("[data-replay-speed]").forEach((b) =>
-        b.classList.toggle("active", (b as HTMLElement).dataset.replaySpeed === "1"),
-      );
+      this.text("split", "REPLAY");
+      this.showReplaySpeed(1);
     }
   }
   updateReplayTime(time: number, duration: number) {
@@ -209,7 +238,7 @@ export class UI {
   }
   updateCourse() {
     const c = COURSES[this.settings.course];
-    const eq = EQUIPMENT[this.settings.equipment];
+    const eq = equipmentWithSetup(EQUIPMENT[this.settings.equipment], this.settings.setups?.[this.settings.equipment]);
     const measured = Boolean(c.site);
     this.text("course-name", c.name);
     this.text("discipline-label", DISCIPLINE_LABEL[c.id]);
@@ -220,7 +249,7 @@ export class UI {
     this.text("course-length-label", measured ? "PROJECTION HORIZ." : "DISTANCE");
     this.text("course-drop", Math.round(c.length * c.grade) + " m");
     this.text("course-ski", Math.round(eq.length * 100) + " cm");
-    this.text("course-radius", String(eq.radius));
+    this.text("course-radius", eq.radius.toLocaleString("fr-FR"));
     const best = this.bestTime(c.id);
     this.text("event-best", best === undefined ? "Aucun chrono" : formatTime(best));
     this.text("event-equipment", eq.name);
@@ -262,8 +291,8 @@ export class UI {
   setSplit(index: number, time: number, reference?: number) {
     this.text("split", `INTER ${index + 1}  ${formatTime(time)}`);
     const delta = this.el.querySelector<HTMLElement>("#split-delta")!;
-    const gap = reference === undefined ? undefined : time - reference;
-    delta.textContent = gap === undefined ? "" : signed(gap);
+    const gap = reference === undefined ? undefined : hundredths(time) - hundredths(reference);
+    delta.textContent = gap === undefined ? "" : formatGap(gap);
     delta.className = gap === undefined ? "" : gap <= 0 ? "ahead" : "behind";
     if (index !== this.shownSplit) {
       this.shownSplit = index;
@@ -317,21 +346,44 @@ export class UI {
     }
     this.close();
   }
+  private setBackgroundInert(inert: boolean) {
+    this.el.querySelector<HTMLElement>("#header")!.inert = inert;
+    this.menu.inert = inert;
+    this.hud.inert = inert;
+    this.el.querySelector<HTMLElement>("#replay-controls")!.inert = inert;
+  }
   close() {
+    if (this.modal.hidden) return;
+    this.setBackgroundInert(false);
     this.modal.hidden = true;
     this.modal.className = "modal-backdrop";
     this.modal.innerHTML = "";
+    if (!this.menu.hidden) {
+      this.el.querySelectorAll<HTMLElement>("header [data-nav]").forEach(b =>
+        b.classList.toggle("active", b.dataset.nav === "play"));
+      this.returnFocus?.focus({ preventScroll: true });
+    }
+    this.returnFocus = undefined;
+  }
+  dismiss() {
+    // Closing a finished race must leave the player with a usable menu.
+    if (this.modal.classList.contains("modal-results")) return this.home();
+    this.close();
+    if (!this.hud.hidden) this.resume();
   }
   panel(title: string, body: string, variant = "") {
+    if (this.modal.hidden && document.activeElement instanceof HTMLElement &&
+        document.activeElement.closest("#header, #menu")) this.returnFocus = document.activeElement;
     this.modal.className = "modal-backdrop" + (variant ? " modal-" + variant : "");
     this.modal.innerHTML = `<section class="panel ${variant ? "panel-" + variant : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="panel-header"><div><small>ALPINE SKI PRO</small><h2>${title}</h2></div><button class="close icon-button" aria-label="Fermer">×</button></div>${body}</section>`;
+    this.setBackgroundInert(true);
     this.modal.hidden = false;
-    this.modal.querySelector(".close")!.addEventListener("click", () => {
-      this.close();
-      if (!this.hud.hidden) this.resume();
-    });
+    this.modal.querySelector(".close")!.addEventListener("click", () => this.dismiss());
     // Enter after a fall must start another run, not switch the assistance on.
-    this.modal.querySelector<HTMLButtonElement>(".panel button:not(.close):not(#restart-help)")?.focus({ preventScroll: true });
+    const firstAction = this.modal.querySelector<HTMLButtonElement>(
+      variant === "results" ? "#again" : ".panel button:not(.close):enabled",
+    );
+    (firstAction ?? this.modal.querySelector<HTMLButtonElement>(".close")!).focus({ preventScroll: true });
   }
   open(view: string) {
     this.el.querySelectorAll<HTMLElement>("header [data-nav]").forEach((b) =>
@@ -375,6 +427,7 @@ export class UI {
       this.panel(
         "Votre skieur",
         `<div class="gear-grid">${Object.values(EQUIPMENT)
+          .map(e => equipmentWithSetup(e, this.settings.setups?.[e.id]))
           .map(
             (e) =>
               `<div class="gear-card ${e.id === current.id ? "selected" : ""}"><small>${e.id} · RACE SERIES</small><h3>${e.name}</h3><p>${Math.round(e.length * 100)} cm <b>·</b> rayon ${e.radius} m</p><label>Accroche <meter min="0" max="1.2" value="${e.grip}"></meter></label><label>Réactivité <meter min="0" max="7" value="${e.response}"></meter></label><label>Stabilité <meter min="0" max="1" value="${e.stability}"></meter></label></div>`,
@@ -389,7 +442,7 @@ export class UI {
             ([hex, name]) =>
               `<button class="swatch ${this.settings.suit === hex ? "active" : ""}" data-color="${hex}" style="--suit:${hex}" aria-label="Combinaison ${name}"><i></i><span>${name}</span></button>`,
           )
-          .join("")}</div><p class="footnote">Chaque discipline a son ski de course : SL 165 cm, GS 193 cm, SG 212 cm, DH 218 cm. Longueur, rayon, rigidité, accroche et réactivité influencent réellement la conduite.</p>`,
+          .join("")}</div><p class="footnote">Pour régler la longueur, le rayon, le flex et l’angle de carre, ouvrez Équipement dans le menu principal.</p>`,
       );
       this.modal.querySelectorAll<HTMLElement>("[data-color]").forEach(
         (b) =>
@@ -410,12 +463,13 @@ export class UI {
             ? rows
                 .map(
                   (r, i) =>
-                    `<div class="${i === 0 ? "first" : ""}"><span class="rank">${i + 1}</span><span>${esc(EQUIPMENT[r.equipment]?.name ?? r.equipment)}<small>${new Date(r.date).toLocaleDateString("fr-FR")}</small></span><strong>${formatTime(r.time)}</strong><em>${i === 0 || best === undefined ? "" : signed(r.time - best)}</em></div>`,
+                    `<div class="${i === 0 ? "first" : ""}"><span class="rank">${i + 1}</span><span>${esc(r.configuration ? equipmentWithSetup(EQUIPMENT[r.equipment], r.configuration.setup).name : DISCIPLINE_NAME[r.equipment])}<small>${new Date(r.date).toLocaleDateString("fr-FR")}</small></span><strong>${formatTime(r.time)}</strong><em>${i === 0 || best === undefined ? "" : formatGap(hundredths(r.time) - hundredths(best))}</em></div>`,
                 )
                 .join("")
             : '<div class="empty-state">Votre première ligne reste à tracer.<br><small>Terminez une course sans manquer de porte pour inscrire votre temps.</small></div>'
-        }</div>${previousBest === undefined ? "" : `<p class="footnote">Tracé précédent · meilleur temps ${formatTime(previousBest)}</p>`}<p class="footnote">Les performances locales ne sont pas vérifiées par un serveur.</p>`,
+        }</div>${this.progress.personalReplay(this.settings.course) ? '<button class="secondary watch-best" id="watch-best">Revoir le record</button>' : ""}${previousBest === undefined ? "" : `<p class="footnote">Tracé précédent · meilleur temps ${formatTime(previousBest)}</p>`}<p class="footnote">Les performances locales ne sont pas vérifiées par un serveur.</p>`,
       );
+      this.modal.querySelector("#watch-best")?.addEventListener("click", () => this.watchBest());
     } else if (view === "career") {
       const xp = this.progress.data.xp;
       this.panel(
@@ -459,7 +513,21 @@ export class UI {
     const mine = records.findIndex((x) => x.date === r.date && x.time === r.time);
     const others = records.filter((_, i) => i !== mine);
     const reference = others.length ? others.reduce((a, b) => (b.time < a.time ? b : a)) : undefined;
-    const gap = r.valid && reference ? r.time - reference.time : undefined;
+    const gap = r.valid && reference ? hundredths(r.time) - hundredths(reference.time) : undefined;
+    const sectors = compareSectors(r, reference);
+    const sectorReview = sectors.length ? `
+      <details class="result-sectors">
+        <summary>Revoir un secteur</summary>
+        <p class="footnote">Sélectionnez un secteur pour lancer le replay à cet endroit.${sectors[0].delta === undefined ? "" : " Les écarts comparent chaque secteur à votre précédent record."}</p>
+        ${sectors.map(({ duration, delta }, i) => `
+          <button type="button" data-sector="${i}">
+            <span>${sectorLabel(i, sectors.length)}</span>
+            <b>${formatClock(duration)}</b>
+            <em class="${!delta ? "" : delta < 0 ? "ahead" : "behind"}">${delta === undefined ? "" : formatGap(delta)}</em>
+            <span aria-hidden="true">▶</span>
+          </button>`).join("")}
+      </details>` : "";
+    const ski = equipmentWithSetup(EQUIPMENT[r.equipment], r.configuration?.setup);
     const rank = ranked && mine >= 0 ? mine + 1 : undefined;
     const badge = r.retirement
       ? "ABANDON · CHUTE (DNF)"
@@ -478,7 +546,7 @@ export class UI {
     const splitRows = r.splits
       .map((t, i) => {
         const ref = reference?.splits[i];
-        const d = ref === undefined ? "" : signed(t - ref);
+        const d = ref === undefined ? "" : formatGap(hundredths(t) - hundredths(ref));
         return `<div><span>INTER ${i + 1}</span><b>${formatTime(t)}</b><em class="${ref === undefined ? "" : t - ref <= 0 ? "ahead" : "behind"}">${d}</em></div>`;
       })
       .join("");
@@ -491,7 +559,7 @@ export class UI {
       .join("");
     this.panel(
       r.valid ? "Arrivée" : "Course terminée",
-      `<div class="result-hero ${r.valid ? "" : "invalid"} ${best && ranked ? "record" : ""}"><div class="result-rank"><small>${ranked ? "RANG PERSO" : "STATUT"}</small><strong>${status}</strong></div><div class="result-main"><div class="result-badge">${badge}</div><div class="result-time">${formatTime(r.time)}</div>${gap === undefined ? "" : `<div class="result-gap ${gap <= 0 ? "ahead" : "behind"}">${signed(gap)} <small>vs meilleur temps précédent</small></div>`}</div></div><div class="result-grid"><div><h3 class="section-title">Temps intermédiaires</h3><div class="splits">${splitRows || '<div class="empty-state">Aucun intermédiaire franchi.</div>'}<div class="split-finish"><span>ARRIVÉE</span><b>${formatTime(r.time)}</b><em class="${gap === undefined ? "" : gap <= 0 ? "ahead" : "behind"}">${gap === undefined ? "" : signed(gap)}</em></div></div></div><div><h3 class="section-title">Vos meilleurs temps · ${r.course}</h3><div class="leaderboard compact">${board || '<div class="empty-state">Aucun temps validé pour l’instant.</div>'}</div><div class="result-stats"><div><strong>${r.passed ?? course.gates.length - r.missed} / ${course.gates.length}</strong><small>PORTES VALIDÉES</small></div><div><strong>${esc(EQUIPMENT[r.equipment].name)}</strong><small>ÉQUIPEMENT</small></div></div></div></div><p class="footnote">${training ? "Les entraînements ne modifient pas les records." : assist !== "simulation" ? `Assistance ${assistLabel(assist)} · chrono indicatif, hors records simulation.` : r.valid ? (this.progress.available ? "Résultat et progression enregistrés sur ce navigateur." : "Stockage indisponible : résultat conservé uniquement pour cette session.") : "Le temps est affiché à titre indicatif et ne compte pas au classement."}</p>${offerHelp ? '<div class="result-help"><p><b>Envie d’aller au bout ?</b> Avec l’aide « Intermédiaire », le jeu corrige la trajectoire et freine avant les virages serrés. Vous gardez la main ; le temps ne compte pas pour les records.</p><button id="restart-help" class="secondary">Relancer avec l’aide</button></div>' : ""}<div class="result-actions"><button id="again" class="primary">UNE AUTRE DESCENTE ${arrowIcon}</button><button id="restart-quick" class="secondary">Sans cinématique</button><button id="replay" class="secondary">Voir le replay</button><button id="home" class="text-button">Menu</button></div>`,
+      `<div class="result-hero ${r.valid ? "" : "invalid"} ${best && ranked ? "record" : ""}"><div class="result-rank"><small>${ranked ? "RANG PERSO" : "STATUT"}</small><strong>${status}</strong></div><div class="result-main"><div class="result-badge">${badge}</div><div class="result-time">${formatTime(r.time)}</div>${gap === undefined ? "" : `<div class="result-gap ${gap <= 0 ? "ahead" : "behind"}">${formatGap(gap)} <small>vs meilleur temps précédent</small></div>`}</div></div><div class="result-grid"><div><h3 class="section-title">Temps intermédiaires</h3><div class="splits">${splitRows || '<div class="empty-state">Aucun intermédiaire franchi.</div>'}<div class="split-finish"><span>ARRIVÉE</span><b>${formatTime(r.time)}</b><em class="${gap === undefined ? "" : gap <= 0 ? "ahead" : "behind"}">${gap === undefined ? "" : formatGap(gap)}</em></div></div>${sectorReview}</div><div><h3 class="section-title">Vos meilleurs temps · ${r.course}</h3><div class="leaderboard compact">${board || '<div class="empty-state">Aucun temps validé pour l’instant.</div>'}</div><div class="result-stats"><div><strong>${r.passed ?? course.gates.length - r.missed} / ${course.gates.length}</strong><small>PORTES VALIDÉES</small></div><div><strong>${esc(ski.name)}</strong><small>ÉQUIPEMENT</small></div></div>${r.configuration ? `<p class="footnote">${setupLabel(r.configuration.setup)}</p>` : ""}</div></div><p class="footnote">${training ? "Les entraînements ne modifient pas les records." : assist !== "simulation" ? `Assistance ${assistLabel(assist)} · chrono indicatif, hors records simulation.` : r.valid ? (this.progress.available ? "Résultat et progression enregistrés sur ce navigateur." : "Stockage indisponible : résultat conservé uniquement pour cette session.") : "Le temps est affiché à titre indicatif et ne compte pas au classement."}</p>${offerHelp ? '<div class="result-help"><p><b>Envie d’aller au bout ?</b> Avec l’aide « Intermédiaire », le jeu corrige la trajectoire et freine avant les virages serrés. Vous gardez la main ; le temps ne compte pas pour les records.</p><button id="restart-help" class="secondary">Relancer avec l’aide</button></div>' : ""}<div class="result-actions"><button id="again" class="primary">UNE AUTRE DESCENTE ${arrowIcon}</button><button id="restart-quick" class="secondary">Sans cinématique</button><button id="replay" class="secondary">Voir le replay</button><button id="home" class="text-button">Menu</button></div>`,
       "results",
     );
     this.modal.querySelector("#again")!.addEventListener("click", () => this.restart());
@@ -501,10 +569,10 @@ export class UI {
       this.settingsChanged();
       this.restartQuick();
     });
-    this.modal.querySelector("#replay")!.addEventListener("click", () => {
-      this.close();
-      this.replay();
-    });
+    this.modal.querySelector("#replay")!.addEventListener("click", () => this.replay());
+    this.modal.querySelectorAll<HTMLButtonElement>("[data-sector]").forEach((button, i) =>
+      button.addEventListener("click", () => this.replay(sectors[i].start)),
+    );
     this.modal.querySelector("#home")!.addEventListener("click", () => this.home());
   }
   toast(message: string) {
