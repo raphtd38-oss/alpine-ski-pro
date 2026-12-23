@@ -77,10 +77,13 @@ describe.runIf(!GENERATE)("racers to beat", () => {
     await load(d);
     expect(RIVAL_TIMES[d].gates).toBe(COURSES[d].gates.length);
     expect(RIVAL_TIMES[d].racers).toHaveLength(ROSTER_SIZE);
-    for (const index of [0, 24, ROSTER_SIZE - 2]) {
+    // The last digit of Math.sin and Math.exp differs between JavaScript
+    // engines. A precise racer skis the same run on all of them; one who skids
+    // and hops amplifies that digit (by up to 2.8 s between Node 22 and 24).
+    for (const [index, tolerance] of [[0, .011], [1, .011], [ROSTER_SIZE - 2, 5]]) {
       const now = times(d, skier(index, d)), then = written(d, index);
       expect(now.length, `racer ${index}: gates passed`).toBe(then.length);
-      now.forEach((t, gate) => expect(Math.abs(t - then[gate]), `racer ${index}, gate ${gate + 1}`).toBeLessThan(.011));
+      now.forEach((t, gate) => expect(Math.abs(t - then[gate]), `racer ${index}, gate ${gate + 1}`).toBeLessThan(tolerance));
     }
   }, 120000);
 

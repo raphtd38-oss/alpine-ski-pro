@@ -82,6 +82,11 @@ géant en 79,7 s : le dernier circuit reste gagnable.
 GENERATE=all npx vitest run tests/adversaires.test.ts
 ```
 
+Le test compare strictement les deux meilleurs coureurs, et l'avant-dernier à 5 s près. `Math.sin` et `Math.exp` n'ont pas
+la même dernière décimale d'un moteur JavaScript à l'autre. Un coureur précis fait la même descente partout ; un coureur qui
+dérape et saute amplifie cet écart, jusqu'à 2,8 s entre Node 22 et Node 24. Les temps enregistrés restent les mêmes pour
+tous les joueurs.
+
 ## Corrigé au passage
 
 **Écran géant noir.** L'image en direct était prise avant le dessin de la scène, quand le navigateur a déjà vidé l'image
