@@ -22,6 +22,8 @@ interface Runner {
   knee:number; kneeTorque:number; axialForce:number; load:number;
   quadricepsMoment:number; hamstringMoment:number; tendonForce:number; tendonStretch:number;
   contacts:Contact[];
+  /** Deepest recent compaction of the snow under this ski (m). */
+  crush?:number;
 }
 export interface Mechanics {
   pelvisY:number; vy:number; bank:Motor; trunk:Motor; counter:Motor; axial:Motor;
@@ -58,6 +60,13 @@ const PLATFORM_SLIP=.1;
 const EDGE_CATCH_SLIP=3;
 /** Side-slip speed (m/s) at which an engaged edge reaches its full shear. */
 const CARVING_SLIP=.1;
+/** Compaction (m) past which groomed snow is crushed for good, and the further
+ * depth at which none of it springs back. Skiing stays above it: 99.9 % of
+ * the time the runners press 14 to 25 mm deep, crushed snow starts at 29. */
+const CRUSH=[.02,.015] as const;
+/** Speed (m/s) of a runner coming back up at which crushed snow no longer
+ * pushes it, and how long (s) the snow under it counts as crushed. */
+const CRUSH_RELEASE=.5, CRUSH_MEMORY=.1;
 /** Time constant (s) of the travel direction the pelvis faces. */
 const COURSE_LAG:Record<PhysicsDiscipline,number>={SL:.8,GS:1.4,SG:2.5,DH:2.5};
 /** Pivoted (skidded) turn, commanded by braking while steering: the athlete
@@ -486,6 +495,8 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       drive(ski.pole,JOINT.pole,goalPole,0,h);
       const cs=Math.cos(ski.pitch), sn=Math.sin(ski.pitch);
       let support=0,vertical=0, pitchMoment=0,bendForce=0,edgeTorque=0,yawDamping=0,bendDamping=0;
+      const crushed=clamp(((ski.crush??0)-CRUSH[0])/CRUSH[1],0,1);
+      let deepest=0;
       // Elastic hip coupling transmits equal/opposite yaw moments between the feet.
       // Medial axial hip moment under braking. Both feet receive equal
       // and opposite moments; transferring support changes the resultant turn.
@@ -527,8 +538,14 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         // Compaction reaches a stiffer prepared layer below the loose surface.
         // Rates and the compaction depth are snow-model calibration parameters.
         const compacted=Math.max(0,penetration-(.009+.035*depth));
-        const normal=penetration>0 ? Math.max(0,(23500-8500*depth)*penetration
-          +2_100_000*compacted*compacted+(96+2100*compacted)*approach) : 0;
+        deepest=Math.max(deepest,compacted);
+        // Snow compacts for good (hypoplastic, Mössner et al. 2014): crushed
+        // by a hard landing, it holds the runner up but does not throw it
+        // back. The spring alone returned the skier at 80 to 90 % of the
+        // speed of the landing.
+        const release=approach<0 ? 1-crushed*Math.min(1,-approach/CRUSH_RELEASE) : 1;
+        const normal=penetration>0 ? Math.max(0,((23500-8500*depth)*penetration
+          +2_100_000*compacted*compacted)*release+(96+2100*compacted)*approach) : 0;
         // Orthonormal tangent basis on this triangle. Both friction components
         // oppose the actual 3D point velocity, including pitch and yaw.
         const rollSlope=2*Math.sign(along)*ski.twist.angle/e.length;
@@ -599,6 +616,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         Object.assign(ski.contacts[j],{x:px,y:surface,z:pz,normal,penetration,fx:contactFx,fy:contactFy,fz:contactFz,vSide,shear,limit,vLong});
       }
       ski.load=support;
+      ski.crush=Math.max(deepest,(ski.crush??0)*Math.exp(-h/CRUSH_MEMORY));
       slip+=support*Math.abs(across);
       drive(ski.twist,twistJoint,0,edgeTorque,h);
       // First symmetric Ritz bending mode and pitch about the mounted boot.

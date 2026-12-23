@@ -8,7 +8,8 @@
 // near one they miss, or pass too close to its pole, is moved; the players ski
 // that stretch again, and the move stays when they miss less. The FIS rules of
 // the setter hold at each move, and the course may not turn less than 95 % of
-// what the setter gave it: a straight course is no answer.
+// what it did at the start (VIRAGES=1: no less at all): a straight course is no
+// answer. HASARD=<n> tries other moves.
 import { it } from "vitest";
 import { readFileSync, writeFileSync } from "fs";
 import { configureMeasuredCourse, courseEdgeDistance, measuredTerrain } from "../src/game/course";
@@ -54,7 +55,7 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
     return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), json: async () => JSON.parse(b.toString()) };
   };
   const race = d!, c = await configureMeasuredCourse(new URL("../public/terrain/", import.meta.url), race);
-  const terrain = measuredTerrain(c)!, spec = GATE_SETS[race], uniform = noise(77);
+  const terrain = measuredTerrain(c)!, spec = GATE_SETS[race], uniform = noise(+(process.env.HASARD ?? 77));
   const from = process.env.DEPART;
   const set = from === "traceur" ? setCourse(terrain, c.corridor, { ...spec, freeRun: UNBRAKED[race] })
     : raceSet(race, from ? JSON.parse(readFileSync(from, "utf8")) : undefined);
@@ -107,7 +108,7 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
       return `${runs.filter(e => e.end.race.gateStatus.every(g => g === "passed")).length}/${runs.length}`; }).join(" ")}`);
 
   let seed = 100, players = invite(seed), best = total(players), kept = 0;
-  const least = turning(c.gates) * .95, end = Date.now() + +(process.env.MINUTES ?? 45) * 60000;
+  const least = turning(c.gates) * +(process.env.VIRAGES ?? .95), end = Date.now() + +(process.env.MINUTES ?? 45) * 60000;
   report(`start${allowed(c.gates) ? "" : ", against the rules"}`, players);
   while (Date.now() < end) {
     // A gate at or just before one that costs, the costly ones more often.

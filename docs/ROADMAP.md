@@ -1,7 +1,8 @@
 ## Skier sans freiner — suites possibles (23 décembre 2026)
 
 - [ ] Essai par le propriétaire des quatre nouveaux tracés, sans freiner.
-- Descente et géant : réduire les chutes des joueurs au clavier qui ne freinent jamais (22 et 26 propres sur 32).
+- Fait le 23 décembre 2026 : chutes de la descente à la réception du tunnel de Wengen ([détails](RECEPTIONS.md)).
+- Géant : réduire les portes manquées des joueurs au clavier qui ne freinent jamais (26 propres sur 32).
 - Un slalom avec épingles et verticales, en option, pour les joueurs qui freinent.
 
 ## Jalon 7 · Ambiance course — suites possibles (22 décembre 2026)
