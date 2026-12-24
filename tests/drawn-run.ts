@@ -21,7 +21,8 @@ export async function loadCourse(id: Discipline) {
 }
 /** What the renderer draws of a state: main.ts records the same fields. */
 export const frameOf = (s: SkierState, t: number): Frame => ({ ...skiTelemetry(s), t, x: s.x, z: s.z, vx: s.vx, vz: s.vz, heading: s.heading, edge: s.edge, height: s.height, tuck: 0, fallen: s.fallen,
-  crashCause: s.crashCause, poleImpact: s.poleImpact, poleImpactSide: s.poleImpactSide });
+  crashCause: s.crashCause, crashTravelHeading: s.crashTravelHeading, gateCrashElapsed: s.gateCrashElapsed, gateCrashSide: s.gateCrashSide, gateCrashSeverity: s.gateCrashSeverity,
+  poleImpact: s.poleImpact, poleImpactSide: s.poleImpactSide });
 
 /** Runs a course with the driver of the racing line from the wait in the gate
  * to the finish and hands every `stride`th tick to `draw`, as frames. */

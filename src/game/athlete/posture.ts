@@ -15,9 +15,10 @@ import { ANKLE_ABOVE_BASE } from "./ski";
  * computed in the physics step and drawn by the renderer; it does not act
  * back on the contact mechanics. */
 
-/** Lateral offset of each HM08 hip centre from the pelvis origin, and its
- * height above it (the closed leg chain of dynamics.ts and the renderer). */
-export const HIP_HALF = .1143, HIP_RISE = .0095, HIP_FORWARD = .0544;
+/** Lateral offset of each hip centre of the drawn racer from the pelvis origin
+ * (render/racer/skeleton.json), its height above it and its place ahead of it
+ * (the closed leg chain of dynamics.ts). */
+export const HIP_HALF = .0972, HIP_RISE = .0095, HIP_FORWARD = .0544;
 /** Pelvis origin behind the boots, upright and in a full tuck. */
 export const PELVIS_BACK = .165, PELVIS_TUCK_BACK = .12;
 /** Segment fractions after Winter (Biomechanics and Motor Control of Human

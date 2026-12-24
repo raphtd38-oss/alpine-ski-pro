@@ -31,7 +31,7 @@ import { planStartBroadcast } from "./worldcup-start-broadcast";
 import { fromStartFrame, hasStartHouse, toStartFrame } from "../game/start-gate";
 import { HUMAN_START_ASSETS } from "./start-human-actors";
 export const CAMERAS = ["Poursuite", "Rapprochée", "Subjective", "Télévision"];
-/** Super-G chase on the schematic Cortina track. The HM08 racer holds a low,
+/** Super-G chase on the schematic Cortina track. The racer holds a low,
  * compact tuck (helmet about 0.85 m above the boots), so the lens is closer
  * and longer than for the former upright rig: the racer fills about a quarter
  * of the screen height while the next gate stays in view. */

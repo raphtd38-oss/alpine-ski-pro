@@ -7,7 +7,7 @@ import { finishGesture, type ArmGesture } from "../../game/athlete/finish-gestur
 import { HIP_FORWARD, HIP_RISE, pelvisSwing, type Boot } from "../../game/athlete/posture";
 import type { RaceEquipment } from "../../game/athlete/ski";
 import { armsState, buildArms } from "./arms";
-import { headOf, legCapsules, shoulderRoom, trunkOf, type Ground } from "./clear";
+import { headOf, legCapsules, shoulderRoom, skiHeight, trunkOf, type Ground } from "./clear";
 import type { Drawn } from "./fall";
 import { buildTrunk, thighFlex, type Figure } from "./figure";
 import { HIP_FLEX, legState, settleLegs } from "./legs";
@@ -99,7 +99,7 @@ export class Body {
   }
   private upright(f: Frame, c: Track, dt: number, stage: Stage): Figure {
     const sample = f.athlete ?? archivedStance(f, c), pose = sample.pose, id = this.equipment.id, first = this.slope === undefined;
-    const boots = bootsOf(f, sample), mounts = boots.map(mountOf) as [Place, Place];
+    const boots = bootsOf(f, sample), skis = boots.map(mountOf) as [Place, Place];
     // In slalom the drawn tuck comes from the posture (on nearly flat skis
     // only); elsewhere it is the mechanical one.
     const tuck = this.tuck = pose?.compact ?? clamp((sample.trunk - .39) / .70, 0, 1);
@@ -115,7 +115,8 @@ export class Body {
     const reacting = !!f.finishMood && (f.finishReaction ?? 0) > 0;
     this.clock = reacting ? this.clock + dt : 0;
     const gesture = reacting ? finishGesture(f.finishMood!, f.finishReaction!, f.finishLookYaw ?? 0, this.clock) : undefined, by = gesture?.share ?? 0;
-    const settled = settleLegs(this.legs, hips, lean, mounts, this.equipment, dt);
+    const lifted = skis.map(m => skiHeight(m, stage.ground, this.equipment) - .02) as [number, number];
+    const settled = settleLegs(this.legs, hips, lean, skis, lifted, stage.ground, this.equipment, dt), mounts = settled.mounts;
 
     const down = -.5 * (boots[0].pitch + boots[1].pitch), slope = this.slope = first ? down : this.slope! + (down - this.slope!) * (1 - Math.exp(-dt * SLOPE_RATE));
     const flex = (pose?.flex ?? sample.trunk) + by * (gesture?.flex ?? 0), eye: V3 = add(settled.hips, [0, .62 * Math.cos(flex) + .1, .62 * Math.sin(flex)]);

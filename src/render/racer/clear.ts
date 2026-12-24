@@ -61,6 +61,12 @@ export function skiRoom(mount: Place, a: V3, b: V3, ra: number, rb: number, e: R
 }
 /** Height of the snow, in the heading frame. */
 export type Ground = (x: number, z: number) => number;
+/** How far a ski is over the snow (m), at its lowest place. */
+export function skiHeight(mount: Place, ground: Ground, e: RaceEquipment) {
+  let low = Infinity;
+  for (let k = -4; k <= 4; k++) for (const x of [-.033, .033]) { const p = add(mount.at, turned(mount.turn, [x, 0, k / 9 * e.length])); low = Math.min(low, p[1] - ground(p[0], p[2])); }
+  return low;
+}
 export const overSnow = (c: Capsule, ground: Ground, stops = [0, .25, .5, .75, 1]) => {
   let gap = Infinity;
   for (const t of stops) { const p = mix(c.a, c.b, t); gap = Math.min(gap, p[1] - ground(p[0], p[2]) - c.ra - (c.rb - c.ra) * t); }

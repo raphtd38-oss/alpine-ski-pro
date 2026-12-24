@@ -58,7 +58,9 @@ export interface ArmsInput {
   /** In the finish area. */
   gesture?: { share: number; arms: readonly [ArmGesture, ArmGesture] };
 }
-interface ArmState { move: number[]; turn?: number; loose: number; lag: V3; drift: V3; was?: V3; speed: V3; stuck: number; tip?: V3 }
+interface ArmState { move: number[]; turn?: number; loose: number; lag: V3; drift: V3; was?: V3; speed: V3; stuck: number; tip?: V3;
+  /** Something pushed the pole out of its hole: it is let go until it is lifted. */
+  slipped?: boolean }
 const armState = (): ArmState => ({ move: [...REST], loose: 0, lag: [0, 0, 0], drift: [0, 0, 0], speed: [0, 0, 0], stuck: 0 });
 export interface ArmsState { arms: [ArmState, ArmState]; poling: number; fresh: boolean }
 export const armsState = (): ArmsState => ({ arms: [armState(), armState()], poling: 0, fresh: true });
@@ -127,7 +129,8 @@ export function buildArms(st: ArmsState, p: ArmsInput, id: PhysicsDiscipline, e:
     // straight, or it would be pulled back by its own pole.
     const tip = p.tips[i], long = slalom ? STRAIGHT_LENGTH : POLE_LENGTH;
     const down = tip ? (1 - smooth(0, STRIKE, tip[1] - p.ground(tip[0], tip[2]))) * (1 - smooth(long + reachAt(55 * RAD), long + reachAt(15 * RAD), distance(tip, shoulder))) : 0;
-    a.stuck = Math.max(down, st.fresh ? 0 : a.stuck * Math.exp(-dt * FREE_RATE));
+    if (down < .1) a.slipped = false;
+    a.stuck = Math.max(a.slipped ? 0 : down, st.fresh ? 0 : a.stuck * Math.exp(-dt * FREE_RATE));
     if (tip) a.tip = tip;
     if (a.stuck < .01 || !a.tip) a.stuck = 0;
     a.loose = OPEN_FIST * Math.max(a.stuck, st.poling * back);
@@ -172,6 +175,9 @@ const TIP_HEIGHT = .035;
 const PUSH = 5;
 /** Fastest a hand gets out of the way (m/s) and rate at which it does (1/s). */
 const DODGE = 3.2, DODGE_RATE = 24;
+/** Moves from which the way round something is sought when the nearest one is
+ * no way out: out, up, ahead or back, the pole swung out, up or down. */
+const ROUND: readonly Move[] = [[.10, 0, 0, 0, .25, 0], [0, .12, 0, .30, .15, 0], [.05, 0, .14, 0, .20, 0], [.05, 0, -.14, 0, .20, 0], [0, 0, 0, .45, .10, 0], [0, 0, 0, -.45, .10, 0], [.05, .05, 0, 0, .55, .3], [.12, .12, .12, .3, .4, 0], [0, 0, 0, 0, -.25, 0]];
 /** Fastest turn of a forearm (rad/s). */
 const FOREARM_TURN = 14;
 
@@ -207,9 +213,9 @@ const reachAt = (elbow: number) => { const f = FOREARM_LENGTH + .055; return Mat
  * leaves its hole and trails until the pole swings freely. */
 function held(q: Move, free: Reach, st: ArmState, i: number, p: ArmsInput, chest: Place, hub: V3, shoulder: V3, slalom: boolean, last?: readonly [number, number]): Arm {
   const s = i === 0 ? -1 : 1, long = slalom ? STRAIGHT_LENGTH : POLE_LENGTH, own = along(free.grip, free.shaft, long);
-  let hole = p.tips[i] ?? st.tip!;
-  if (!p.tips[i]) hole = [hole[0], Math.max(hole[1], p.ground(hole[0], hole[2]) + POLE_ROOM), hole[2]];
-  const aim = mix(own, hole, st.stuck), wide = clip((hub[0] + s * (STUCK_HAND + q[0]) - aim[0]) / long, -.5, .5), flat = Math.sqrt(1 - wide * wide);
+  // Out of its hole the tip stays over the snow all its way.
+  const out = (v: V3): V3 => (p.tips[i] ? v : [v[0], Math.max(v[1], p.ground(v[0], v[2]) + 2 * POLE_ROOM), v[2]]);
+  const aim = out(mix(own, out(p.tips[i] ?? st.tip!), st.stuck)), wide = clip((hub[0] + s * (STUCK_HAND + q[0]) - aim[0]) / long, -.5, .5), flat = Math.sqrt(1 - wide * wide);
   const at = (a: number): V3 => along(aim, [wide, flat * Math.cos(a), flat * Math.sin(a)], long);
   // Ahead of the line from the tip to the shoulder, neither further than the
   // arm reaches nor closer than a pushing elbow bends.
@@ -258,31 +264,64 @@ const size_ = (q: Move, from: Move = REST) => Math.hypot(...q.map((v, k) => WEIG
 function clearArm(st: ArmState, want: Reach, i: number, p: ArmsInput, chest: Place, hub: V3, shoulder: V3, frame: Turn, others: readonly Arm[], e: RaceEquipment, slalom: boolean, dt: number): Arm {
   const other = others[1 - i], last = st.turn === undefined || dt >= 1 ? undefined : [st.turn, FOREARM_TURN * dt] as const;
   const make = (q: Move) => { const free = moved(q, want, i, shoulder, frame, p.ground); return st.stuck ? held(q, free, st, i, p, chest, hub, shoulder, slalom, last) : buildArm(chest, i, free, st.loose, last); };
-  const around = obstacles(p, i, other, e, slalom, st.stuck);
+  // A pole in its hole goes through the snow.
+  const inWay = () => obstacles(p, i, other, e, slalom, p.tips[i] && !st.slipped ? 1 : st.stuck);
+  let around = inWay();
   const left = (q: Move, of: readonly number[] | undefined = undefined) => { const a = shapeOf(i, make(q), slalom); return of ? of.map(k => Math.min(FAR, around[k].room(a))) : around.map(o => Math.min(FAR, o.room(a))); };
   const was = st.move, step = [.004, .004, .004, .01, .01, .02];
   // What a move costs with the room it leaves: squares of its size over 10 cm
   // and of the room missing over EASY.
   const worth = (q: Move, rooms: readonly number[]) => { let v = (size_(q) / .1) ** 2; for (let k = 0; k < rooms.length; k++) v += PUSH * (Math.max(0, around[k].easy - rooms[k]) / EASY) ** 2; return v; };
-  let q = [...was], rooms = left(q), value = worth(q, rooms), asked = false;
-  for (let n = 0; n < 6; n++) {
-    const near: number[] = [];
-    rooms.forEach((r, k) => { if (r < around[k].easy) near.push(k); });
-    if (!near.length && size_(q) < .001) break;
-    asked = true;
-    // Least squares on what is near, no further than it does good.
-    const slope = near.length ? q.map((_, k) => { const w = q.map((v, j) => (j === k ? v + step[k] : v)), r = left(w, near); return near.map((j, m) => (r[m] - rooms[j]) / step[k]); }) : q.map(() => []);
-    const A = q.map((_, a) => q.map((_, b) => { let v = a === b ? (WEIGHT[a] / .1) ** 2 : 0; for (let j = 0; j < near.length; j++) v += PUSH / EASY ** 2 * slope[a][j] * slope[b][j]; return v; }));
-    const g = q.map((v, a) => { let r = -v * (WEIGHT[a] / .1) ** 2; for (let j = 0; j < near.length; j++) r += PUSH / EASY ** 2 * (around[near[j]].easy - rooms[near[j]]) * slope[a][j]; return r; });
-    const d = solve(A, g), long = size_(d);
-    if (long < .0015) break;
-    let k = long > .12 ? .12 / long : 1, better = false;
-    for (let m = 0; m < 5 && !better; m++, k *= .4) {
-      const next = q.map((v, a) => clip(v + k * d[a], MOST[a][0], MOST[a][1])), r = left(next), v = worth(next, r);
-      if (v < value - 1e-4) { q = next; rooms = r; value = v; better = true; }
+  /** A few steps of least squares from a move, on what is near. */
+  const search = (from: Move) => {
+    let q = [...from], rooms = left(q), value = worth(q, rooms), asked = false;
+    for (let n = 0; n < 6; n++) {
+      const near: number[] = [];
+      rooms.forEach((r, k) => { if (r < around[k].easy) near.push(k); });
+      if (!near.length && size_(q) < .001) break;
+      asked = true;
+      // No further than it does good.
+      const slope = near.length ? q.map((_, k) => { const w = q.map((v, j) => (j === k ? v + step[k] : v)), r = left(w, near); return near.map((j, m) => (r[m] - rooms[j]) / step[k]); }) : q.map(() => []);
+      const A = q.map((_, a) => q.map((_, b) => { let v = a === b ? (WEIGHT[a] / .1) ** 2 : 0; for (let j = 0; j < near.length; j++) v += PUSH / EASY ** 2 * slope[a][j] * slope[b][j]; return v; }));
+      const g = q.map((v, a) => { let r = -v * (WEIGHT[a] / .1) ** 2; for (let j = 0; j < near.length; j++) r += PUSH / EASY ** 2 * (around[near[j]].easy - rooms[near[j]]) * slope[a][j]; return r; });
+      const d = solve(A, g), long = size_(d);
+      if (long < .0015) break;
+      let k = long > .12 ? .12 / long : 1, better = false;
+      for (let m = 0; m < 5 && !better; m++, k *= .4) {
+        const next = q.map((v, a) => clip(v + k * d[a], MOST[a][0], MOST[a][1])), r = left(next), v = worth(next, r);
+        if (v < value - 1e-4) { q = next; rooms = r; value = v; better = true; }
+      }
+      if (!better) break;
     }
-    if (!better) break;
+    return { q, rooms, value, asked, least: least(rooms) };
+  };
+  /** The nearest way out; from the wrong side of something, the shortest one
+   * round it. */
+  const way = () => {
+    let found = search(was);
+    for (const wide of [1, 2, 3]) {
+      if (found.least >= 0) break;
+      for (const round of ROUND) {
+        const other = search(round.map((v, k) => clip(v * wide + was[k], MOST[k][0], MOST[k][1])));
+        if (other.least < 0 ? other.least > found.least : found.least < 0 || other.value < found.value) found = { ...other, asked: true };
+      }
+    }
+    return found;
+  };
+  let found = way();
+  // A leg or a ski pushes the pole out of its hole, as far as that takes.
+  if (found.least < 0 && st.stuck && p.tips[i]) {
+    const deep = st.stuck, first = found; let best = deep; st.slipped = true;
+    for (const share of [.6, .3, 0]) {
+      st.stuck = deep * share; around = inWay();
+      const out = way();
+      if (out.least > found.least) { found = out; best = st.stuck; }
+      if (found.least >= 0) break;
+    }
+    st.stuck = best; if (found === first) st.slipped = false;
+    around = inWay();
   }
+  let { q } = found; const { rooms, asked } = found;
   if (asked && dt < 1) {
     // No faster than an arm dodges, unless something would be touched.
     const far = size_(q, was), k = Math.min(1 - Math.exp(-dt * DODGE_RATE), far > 0 ? DODGE * dt / far : 1), part = (t: number) => was.map((v, a) => v + (q[a] - v) * t);

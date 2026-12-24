@@ -70,6 +70,10 @@ export function trunkTilts(flex: number, most: number) {
   for (let k = 0; k < 4; k++) bend += (flex - chord(at(bend))) / .57;
   return at(Math.max(BACK_BEND[0], Math.min(BACK_BEND[1], bend)));
 }
+/** Most the shoulders turn over the pelvis (rad): 30 degrees (Norkin and
+ * White), by the angle that the audit measures. */
+const BACK_TURN = 29.5 * RAD;
+const backTurn = (pelvis: Turn, chest: Turn) => { const [x] = after(inverse(pelvis), chest); return Math.atan2(-x[2], x[0]); };
 export interface TrunkGoal {
   hips: V3;
   /** Lean of the pelvis toward +x and further lean of the chest (rad). */
@@ -83,9 +87,28 @@ export interface TrunkGoal {
 }
 /** Neck and head over the chest: 70 degrees back, 45 aside, 70 around. */
 export const NECK = { back: 62 * RAD, forward: 40 * RAD, aside: 42 * RAD, around: 65 * RAD } as const;
+/** Ends of its ranges, by the angles that the audit measures. */
+const NECK_END = { back: 69 * RAD, forward: 44 * RAD, aside: 44 * RAD, around: 69 * RAD } as const;
+/** A turn of the head on the chest, held within these ends: the crown leans,
+ * then the face turns. */
+function onNeck([x, y]: Turn): Turn {
+  // Beyond a right angle the crown leans as far as it goes, the same way.
+  const far = y[1] < 0 ? 1 / Math.hypot(y[0], y[2]) : 1, side = clip(y[0] * far, -Math.sin(NECK_END.aside), Math.sin(NECK_END.aside)), fore = clip(y[2] * far, -Math.sin(NECK_END.back), Math.sin(NECK_END.forward));
+  const k = Math.min(1, .97 / Math.hypot(side, fore)), crown: V3 = [side * k, Math.sqrt(1 - (side * k) ** 2 - (fore * k) ** 2), fore * k];
+  const face = clip(Math.atan2(-x[2], x[0]), -NECK_END.around, NECK_END.around), c = Math.cos(face), s = Math.sin(face);
+  const ear = unit([c, (s * crown[2] - c * crown[0]) / crown[1], -s]);
+  return [ear, crown, cross(ear, crown)];
+}
 export function buildTrunk(g: TrunkGoal): Trunk {
   const tilts = trunkTilts(g.flex, g.tilt);
-  const turns = SHARES.map((s, k) => after(roll(-(g.roll + s * g.bend)), after(pitch(tilts[k]), yaw(s * g.axial))));
+  const turnsFor = (axial: number) => SHARES.map((s, k) => after(roll(-(g.roll + s * g.bend)), after(pitch(tilts[k]), yaw(s * axial))));
+  // A back that bends aside also turns: both together stay within its range.
+  let turns = turnsFor(g.axial), axial = g.axial;
+  for (let k = 0; k < 4; k++) {
+    const by = backTurn(turns[0], turns[4]), over = Math.abs(by) - BACK_TURN;
+    if (over <= 0) break;
+    axial -= Math.sign(by) * over; turns = turnsFor(axial);
+  }
   const pelvis: Place = { at: sub(g.hips, turned(turns[0], sub(HIPS, TRUNK.pelvis))), turn: turns[0] };
   let at = g.hips;
   const spots = CHAIN.map((v, k) => (at = add(at, turned(turns[k], v))));
@@ -94,7 +117,7 @@ export function buildTrunk(g: TrunkGoal): Trunk {
   // The head looks where it should as far as the neck lets it.
   const lean = g.roll + g.bend, side = lean + clip(g.level - lean, -NECK.aside, NECK.aside);
   const down = tilts[4] + clip(g.gaze - tilts[4], -NECK.back, NECK.forward), around = g.axial + clip(g.look - g.axial, -NECK.around, NECK.around);
-  const headTurn = after(roll(-side), after(yaw(around), pitch(down)));
+  const headTurn = after(chest.turn, onNeck(after(inverse(chest.turn), after(roll(-side), after(yaw(around), pitch(down))))));
   const neck: Place = { at: spots[4], turn: between(chest.turn, headTurn, NECK_SHARE) };
   const head: Place = { at: add(neck.at, turned(neck.turn, sub(TRUNK.head, TRUNK.neck))), turn: headTurn };
   return { hips: g.hips, pelvis, spine, chest, neck, head };
