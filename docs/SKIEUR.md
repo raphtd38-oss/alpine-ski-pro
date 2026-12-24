@@ -159,8 +159,9 @@ Le corps ajusté est gardé dans `scripts/racer/body.npz`, parce que cette reche
 mêmes chiffres. `FIT=1` en lance une nouvelle ; il faut alors aussi `src/human_male.oxb`, le corps masculin des Human Base
 Meshes ([adresse](#sources-et-licences)).
 
-Essai du 24 décembre 2026, dossier vide : combinaison, dossard et verre identiques, matériel à 0,7 mm près, bâtons à
-4 mm près, os à 0,3 mm près. L'écart vient du poing, refermé lui aussi par une recherche.
+Essai du 24 décembre 2026 dans un dossier vide : combinaison, dossard et verre identiques, bâtons à 0,3 mm près. Le
+matériel est à moins de 0,5 mm pour 99 points sur 100, et à 7 mm au pire. L'écart vient du poing, refermé lui aussi par une
+recherche.
 
 ## Tests
 
