@@ -8,6 +8,7 @@ import type { Course, Quality, SkierState, Weather } from "../game/types";
 import { rng } from "./geometry";
 import type { Racer } from "./racer/racer";
 import { SkiTracks } from "./ski-tracks";
+import { SnowFall, type Roof } from "./snow-fall";
 import { CROWD, SnowSpray } from "./snow-spray";
 
 /** Outlets of snow: both skis, then the parts of a fallen racer. */
@@ -18,23 +19,28 @@ const COVERED = .12;
 /** What of the racer is on the snow. */
 export type OnSnow = Pick<Racer, "skiEdges" | "onSnow">;
 
-/** What the racer does to the snow: the snow he throws, live or in a replay, and
- * the tracks he leaves (docs/NEIGE_PROJETEE.md). */
+/** The snow that moves: what the racer throws, live or in a replay, the tracks he
+ * leaves, and what falls from the sky (docs/NEIGE_PROJETEE.md). */
 export class SnowEffects {
   readonly root = new pc.Entity("Snow effects");
   /** Snow in the air. */
   readonly spray: SnowSpray;
   readonly tracks: SkiTracks;
+  /** Falling snow, in the weather that has some. */
+  readonly fall?: SnowFall;
   private readonly outlets: Outlet[];
   private random = rng(SEED);
 
   constructor(app: pc.AppBase, private readonly c: Course, quality: Quality, camera: pc.Entity, sun: pc.Vec3, private readonly weather: Weather,
     /** Share of the sun that the mountains leave at a point. */
-    private readonly sunlight: (x: number, z: number) => number) {
+    private readonly sunlight: (x: number, z: number) => number,
+    /** Where no snow falls. */
+    roof?: Roof) {
     app.root.addChild(this.root);
     const direct = weather === "clear" ? 1 : COVERED;
     this.tracks = new SkiTracks(app, this.root, quality, sun, direct, 3);
     this.spray = new SnowSpray(app, this.root, camera, sun, direct, quality, () => this.random());
+    if (weather === "snow") this.fall = new SnowFall(app, this.root, camera, quality, roof);
     this.outlets = Array.from({ length: PARTS }, () => new Outlet(this.spray.cloud, () => this.random(), CROWD[quality] / CROWD.high));
   }
 
@@ -46,7 +52,7 @@ export class SnowEffects {
     if (!underway || s.height > .005) { for (const o of this.outlets) o.stop(); for (const lane of this.tracks.lanes) lane.stop(); }
     else if (s.crashCause) this.slide(s, dt, racer);
     else this.ski(s, dt, racer);
-    this.spray.step(dt);
+    this.spray.step(dt); this.fall?.step(dt);
   }
   private readonly heightAt = (x: number, z: number) => terrainHeight(x, z, this.c);
   private light(s: SkierState) { return this.spray.light = this.sunlight(s.x, s.z); }
@@ -83,7 +89,7 @@ export class SnowEffects {
   reset() {
     this.random = rng(SEED);
     for (const outlet of this.outlets) outlet.stop();
-    this.tracks.reset(); this.spray.reset();
+    this.tracks.reset(); this.spray.reset(); this.fall?.reset();
   }
-  destroy() { this.spray.destroy(); this.tracks.destroy(); this.root.destroy(); }
+  destroy() { this.fall?.destroy(); this.spray.destroy(); this.tracks.destroy(); this.root.destroy(); }
 }

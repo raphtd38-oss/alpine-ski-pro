@@ -87,6 +87,16 @@ export class WorldCupStartCompound {
     this.cameraInside=inside;
     for(const e of this.cameraOccluders) e.enabled=!inside;
   }
+  /** For a camera near the cabin: whether a point is under its roof. */
+  roof(eye:pc.Vec3){
+    if(Math.hypot(eye.x,eye.z)>30) return undefined;
+    const h=startHeading(this.course.id),cos=Math.cos(h),sin=Math.sin(h),{halfWidth:w,backZ:a,frontZ:b,ridgeHeight}=START_HOUSE_DIMENSIONS;
+    const top=ridgeHeight+Math.max(...[-w,0,w].flatMap(x=>[a,0,b].map(z=>this.h(x,z))));
+    return (x:number,y:number,z:number)=>{
+      const along=x*sin+z*cos;
+      return y<top&&along>a&&along<b&&Math.abs(x*cos-z*sin)<w;
+    };
+  }
   /** Snow height under a point of the start frame (lateral x, along z). */
   private h(x:number,z:number){
     return terrainHeight(...fromStartFrame(this.course.id,x,z),this.course);

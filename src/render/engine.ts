@@ -259,7 +259,8 @@ export class Renderer {
     this.ghost = new Racer(this.app, this.asset, e, { ghost: true });
     this.ghost.root.enabled = false;
     const sun = measuredSun(cortinaLightingMode(window.location.search, !!activeVenetoTerrain()));
-    this.effects = new SnowEffects(this.app, c, quality, this.camera, new pc.Vec3(sun.x, sun.rise, sun.z).normalize(), weather, this.world.sunlight);
+    this.effects = new SnowEffects(this.app, c, quality, this.camera, new pc.Vec3(sun.x, sun.rise, sun.z).normalize(), weather, this.world.sunlight,
+      eye => this.world.worldCupStart?.roof(eye));
     configureWeather(this.app, this.camera, weather);
     this.cameraReady = false;
     this.lastBroadcastShotId = -1;
