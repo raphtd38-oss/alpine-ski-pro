@@ -17,6 +17,11 @@ manifest.set("public/assets/racer/racer.glb", {
   license: "Apache 2.0 body (docs/licenses/MHR-Apache-2.0.txt), CC0 1.0 face, original equipment; docs/ASSETS.md",
   max: 6_600_000,
 });
+manifest.set("public/assets/forest/forest.glb", {
+  source: "Original trees of the project, modelled and photographed by scripts/forest",
+  license: "Original project work; docs/ASSETS.md, docs/FORET.md",
+  max: 5_200_000,
+});
 // Owner-approved real-human World Cup start cast.
 manifest.set("public/assets/start/coach-ethan.glb", {
   source: "https://github.com/memoriesrohit/avatar-studio/models/ethan_casual.glb (derived from Microsoft Rocketbox)",
