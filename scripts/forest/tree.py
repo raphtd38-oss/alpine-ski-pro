@@ -31,15 +31,25 @@ for k, name in enumerate(TOPS):
 SPAN = {name: ((.20, .44) if name == 'pine' else (.44, .20)) for name in TOPS}
 
 
+# In the smaller pictures that a graphics card makes of the atlas, a cell takes
+# some of its neighbours: a line would run along the branches. Around the needles
+# GAP texels stay empty, and the bark, which is full, stops WIDE before its edge
+# and is used from 8 texels further in.
+GAP, WIDE = 6, 16
+
+
 def bark(rng, colour, furrow, plate, tone):
     """Bark along x, closed around y."""
-    h = noise((512, 256), plate, rng) * .6 + noise((512, 256), [p * .35 for p in plate], rng) * .4
+    size = (512 - 2 * WIDE - 16, 256 - 2 * WIDE - 16)
+    h = noise(size, plate, rng) * .6 + noise(size, [p * .35 for p in plate], rng) * .4
     cut = np.clip((h - .30) / .25, 0, 1)
-    c = (furrow * (1 - cut[..., None]) + colour * cut[..., None]) * (1 + tone * (noise((512, 256), 2.2, rng) - .5))[..., None]
+    c = (furrow * (1 - cut[..., None]) + colour * cut[..., None]) * (1 + tone * (noise(size, 2.2, rng) - .5))[..., None]
     g = np.gradient(ndimage.gaussian_filter(np.minimum(h, .62), 1, mode='wrap') * 14)
     n = unit(np.stack([-g[0], g[1], np.ones_like(h)], -1))
-    turn = lambda a: np.swapaxes(a, 0, 1)
-    return dict(c=turn(c), n=turn(n), a=np.ones((256, 512)))
+    turn = lambda a: np.swapaxes(np.pad(a, [(WIDE + 8, WIDE + 8)] * 2 + [(0, 0)] * (a.ndim - 2), mode='wrap'), 0, 1)
+    a = np.zeros((256, 512))
+    a[WIDE:-WIDE, WIDE:-WIDE] = 1
+    return dict(c=turn(c), n=turn(n), a=a)
 
 
 def paste(into, name, shot):
@@ -47,6 +57,10 @@ def paste(into, name, shot):
     assert shot['a'].shape == (h, w), (name, shot['a'].shape)
     for k in 'cna':
         into[k][y:y + h, x:x + w] = shot[k]
+    if not name.endswith('bark'):
+        clear = np.zeros((h, w))
+        clear[GAP:-GAP, GAP:-GAP] = 1
+        into['a'][y:y + h, x:x + w] *= clear
 
 
 def atlas(folder):
@@ -58,7 +72,7 @@ def atlas(folder):
                 paste(A, f'{name}/{view}', {k: d[f'{view}_{k}'] for k in 'cna'})
     rng = np.random.default_rng(3)
     paste(A, 'spruce/bark', bark(rng, lin(112, 94, 82), lin(48, 38, 33), [5, 4], .5))
-    paste(A, 'larch/bark', bark(rng, lin(126, 104, 90), lin(52, 38, 32), [13, 3.4], .5))
+    paste(A, 'larch/bark', bark(rng, lin(120, 103, 92), lin(50, 39, 34), [13, 3.4], .5))
     return A
 
 
@@ -84,6 +98,8 @@ class Mesh:
 def cell_uv(name, u, v):
     """u, v from 0 to 1 in a cell, half a texel inside it."""
     x, y, w, h = CELL[name]
+    if name.endswith('bark'):
+        x, y, w, h = x + WIDE + 8, y + WIDE + 8, w - 2 * WIDE - 16, h - 2 * WIDE - 16
     return np.stack(np.broadcast_arrays((x + .5 + u * (w - 1)) / SIZE, (y + .5 + v * (h - 1)) / SIZE), -1)
 
 
@@ -110,17 +126,36 @@ def branch(mesh, kind, foot, azimuth, rise, sag, lift, size, roll, fold, crown):
     tan = lambda sign: np.concatenate([t[:, None], np.full((many, 1, 1), sign)], -1)
     ys = np.array([1., 0, -1.])
     under = kind.replace('heavy', 'light') + '/under' if kind.startswith('spruce') or kind == 'pine' else kind + '/top'
-    mesh.strip(grid(ys, 0), n[:, None] * .75 + b[:, None] * (ys * np.sin(fold))[None, :, None] + away * .45, tan(1.), cell_uv(kind + '/top', s[:, None], (1 - ys)[None] / 2))
+    mesh.strip(grid(ys, 0), n[:, None] * .75 + b[:, None] * (ys * np.sin(fold))[None, :, None] + away * .45, tan(1.), cell_uv(kind + '/top', s[:, None], (1 - ys)[None] / 2), True)
     ys = np.array([1., -1.])
     if kind.startswith('larch'):
-        mesh.strip(grid(ys, .01), -n[:, None] + away * .45, tan(-1.), cell_uv(under, s[:, None], (1 - ys)[None] / 2), True)
+        mesh.strip(grid(ys, .01), -n[:, None] + away * .45, tan(-1.), cell_uv(under, s[:, None], (1 - ys)[None] / 2))
     else:
-        mesh.strip(grid(ys, .02), -n[:, None] + away * .45, tan(1.), cell_uv(under, s[:, None], (1 + ys)[None] / 2), True)
+        mesh.strip(grid(ys, .02), -n[:, None] + away * .45, tan(1.), cell_uv(under, s[:, None], (1 + ys)[None] / 2))
     low, high = SPAN[kind]
     zs = np.array([high, -low])
     face = c[:, None] + n[:, None] * (zs * size)[None, :, None]
     for sign in (1, -1):
-        mesh.strip(face, -b[:, None] * sign + away * .45, tan(sign * 1.), cell_uv(kind + '/side', s[:, None], np.array([0, 1.])[None]), sign < 0)
+        mesh.strip(face, -b[:, None] * sign + away * .45, tan(sign * 1.), cell_uv(kind + '/side', s[:, None], np.array([0, 1.])[None]), sign > 0)
+
+
+def curtain(mesh, kind, foot, r, turn, crown):
+    """The hanging twigs close to the trunk, which hide it: the fuller half of the
+    side picture of a branch, four times around, one time out of two turned over."""
+    low, high = SPAN[kind]
+    many = 8
+    w = turn + np.linspace(0, 2 * np.pi, many + 1)
+    out = np.stack([np.cos(w), np.sin(w), 0 * w], -1)
+    wide = .05, .35                                   # part of the length of the picture
+    size = np.pi / 2 * r / ((wide[1] - wide[0]) * LONG)
+    tall = 1.35 * low * size
+    points = foot + np.stack([out * r * .45, out * r - UP * tall * .55, out * r * 1.25 - UP * tall], 0)
+    u = np.interp(np.arange(many + 1) % 4, [0, 1, 2, 3], [wide[0], sum(wide) / 2, wide[1], sum(wide) / 2])
+    v = high / (low + high) + np.array([0, .55, 1]) * low / (low + high)
+    along = np.stack([-np.sin(w), np.cos(w), 0 * w, np.where(np.arange(many + 1) % 4 < 2, 1., -1.)], -1)
+    away = unit(points - crown)
+    mesh.strip(points, unit(out[None] + UP * .35) + away * .45, along[None], cell_uv(kind + '/side', u[None], v[:, None]))
+    return tall
 
 
 def trunk(mesh, H, r0, rows, name, lean, top=1.0):
@@ -158,6 +193,12 @@ def spruce(seed, H, wide, heavy, shape=.74):
             branch(m, kind, foot, turn + b * 2 * np.pi / many + rng.normal(0, .18), rise, sag, np.interp(g, [0, .5, 1], [.66, .46, .1]), size,
                    rng.normal(0, .14), np.radians(24), np.array([0, 0, foot[2] - reach * .55]))
         h += (.27 + .27 * (1 - f)) * rng.uniform(.8, 1.2)
+    h = 1.
+    while h < H * .94:
+        f = h / H
+        reach = wide * (1 - f) ** shape * min(1, .70 + f * 3)
+        h += .62 * curtain(m, ['spruceA-light', 'spruceB-light'][rng.integers(2)], np.array([lean[0] * f * f * H, lean[1] * f * f * H, h]), .30 * reach * rng.uniform(.8, 1.2), rng.uniform(0, 6),
+                           np.array([0, 0, h - reach * .55]))
     return m.done()
 
 
@@ -169,13 +210,13 @@ def larch(seed, H, wide):
     while h < H - .2:
         f = h / H
         reach = wide * (1 - f) ** .70 * min(1, .5 + f * 1.9) + .14
-        size = max(.10, reach * rng.uniform(.38, 1.15) / LONG)
-        rise = np.interp(f, [0, .3, .75, 1], np.radians([-10, 4, 24, 60])) + rng.normal(0, .17)
+        size = max(.10, reach * rng.uniform(.30, 1.18) / LONG)
+        rise = np.interp(f, [0, .3, .75, 1], np.radians([-6, 8, 28, 60])) + rng.normal(0, .24)
         turn += 2.4 + rng.normal(0, .5)
         foot = np.array([lean[0] * f * f * H, lean[1] * f * f * H, h])
-        branch(m, rng.choice(['larchA', 'larchB']), foot, turn, rise, np.interp(f, [0, 1], [.46, .1]), np.interp(f, [0, 1], [.80, .15]), size, rng.normal(0, .25), np.radians(18),
+        branch(m, rng.choice(['larchA', 'larchB']), foot, turn, rise, np.interp(f, [0, 1], [.66, .1]) * rng.uniform(.5, 1.4), np.interp(f, [0, 1], [.95, .15]) * rng.uniform(.4, 1.5), size, rng.normal(0, .35), np.radians(18),
                np.array([0, 0, foot[2] - reach * .4]))
-        h += (.075 + .085 * (1 - f)) * rng.uniform(.3, 1.7)
+        h += (.055 + .060 * (1 - f)) * rng.uniform(.2, 1.8)
     return m.done()
 
 

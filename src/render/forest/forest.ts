@@ -6,7 +6,7 @@ import { shadeForest } from "./shader";
 
 export const FOREST_URL = "assets/forest/forest.glb";
 /** How far from the camera (m) the trees are drawn branch by branch. */
-export const NEAR_RANGE: Record<Quality, number> = { low: 0, medium: 42, high: 62, ultra: 95 };
+export const NEAR_RANGE: Record<Quality, number> = { low: 0, medium: 32, high: 44, ultra: 70 };
 /** Metres of course, along Z, that one batch of distant trees covers. */
 const BATCH = 180;
 /** The near trees are chosen again when the camera has moved this far (m), or turned this much (cosine). */
@@ -33,12 +33,12 @@ export class Forest {
   private stop: (() => void) | null = null;
 
   /** `meshes`: the trees of the file by name; `skin`: its material, with the atlas;
-   * `sun`: the way to it on the ground; `course`: which way one comes to a tree. */
+   * `sun`: the way to it, 1 long on the ground; `from`: the place on the piste that one sees a tree from. */
   constructor(private readonly app: pc.AppBase, readonly trees: Tree[], quality: Quality, meshes: Map<string, pc.Mesh>, skin: pc.StandardMaterial,
-    sun: readonly [number, number], from: (z: number) => readonly [number, number]) {
+    sun: readonly [x: number, rise: number, z: number], from: (z: number) => readonly [number, number]) {
     const device = app.graphicsDevice, smooth = device.samples > 1;
     this.range = NEAR_RANGE[quality];
-    this.look[2] = sun[0]; this.look[3] = sun[1];
+    this.look[2] = sun[0]; this.look[3] = sun[2];
     const make = (name: string, far: boolean) => {
       const m = skin.clone();
       m.name = name;
@@ -56,6 +56,7 @@ export class Forest {
       return m;
     };
     this.far = make("Distant conifers", true);
+    this.far.setParameter("forest_rise", sun[1]);
     this.looks = new Uint8Array(trees.length);
     this.tints = new Float32Array(trees.length * 3);
     this.turns = new Float32Array(trees.length);

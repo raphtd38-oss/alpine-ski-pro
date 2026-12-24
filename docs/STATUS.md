@@ -1,3 +1,10 @@
+## Une vraie forêt · 24 décembre 2026
+
+Les mélèzes étaient des cônes orange et les épicéas portaient des boules de neige. Dix arbres modelés branche par branche
+les remplacent sur les quatre pistes, avec un bois presque deux fois plus dense. Une image ne coûte pas plus cher à calculer.
+La fluidité sur une vraie carte graphique reste à mesurer par le propriétaire. Il reste à refaire le pied des rochers.
+[Mesures, sources et limites](FORET.md)
+
 ## Neige en mouvement et lumière du jour · 24 décembre 2026
 
 La neige des skis était une suite de taches au ras du sol, et la piste de slalom une page blanche : trois projecteurs

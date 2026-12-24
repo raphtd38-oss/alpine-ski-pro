@@ -31,7 +31,7 @@
 
 - [x] Neige lancée par les skis, traces en relief, lumière du jour, temps couvert et neige qui tombe.
   [NEIGE_PROJETEE.md](NEIGE_PROJETEE.md)
-- [ ] Mélèzes d'hiver : de près, leurs branches trop régulières font un cône.
+- [x] Forêt : vrais épicéas, mélèzes d'hiver et pins cembro, modelés branche par branche. [FORET.md](FORET.md)
 - [ ] Pied des rochers : la texture s'étire là où la roche touche la neige.
 - [ ] Mesurer les images/s en 1080p sur la machine du propriétaire, en WebGPU et en WebGL2.
 - [ ] Voir l'image WebGPU sur une vraie carte graphique (le shader compile, l'image n'a pas été vue).

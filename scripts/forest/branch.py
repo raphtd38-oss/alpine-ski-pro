@@ -79,7 +79,7 @@ def larch(seed, L):
     second = twigs(first, .042, np.radians(46), .62, .46, .9, rng, first=.08, down=.55, keep=.72)
     second += twigs([axis], .10, np.radians(35), .16, .34, .9, rng, first=.1, down=1.2, keep=.8)
     third = twigs(second, .055, np.radians(38), .55, .22, .7, rng, first=.15, down=.5, keep=.5)
-    bark, young = lin(108, 94, 83), lin(156, 131, 98)
+    bark, young = lin(106, 95, 86), lin(150, 131, 106)
     # A shoot far under a texel wide would vanish: none is drawn thinner than 4 mm.
     parts = [tubes([axis], [np.linspace(.019, .0045, len(axis))], bark, rng, 5),
              tubes(first, [np.linspace(.0066, .0034, len(l)) for l in first], bark * 1.05, rng, 3, .2),
@@ -165,7 +165,7 @@ def catalogue():
     rng = np.random.default_rng(7)
     out = []
     for name, seed, hang in (('spruceA', 11, .62), ('spruceB', 23, .34)):
-        for load, frost, lying in (('light', .04, dict(thick=.045, cover=.20, inner=.50)), ('heavy', .30, dict(thick=.075, cover=.80, inner=.25))):
+        for load, frost, lying in (('light', .04, dict(thick=.045, cover=.20, inner=.50)), ('heavy', .55, dict(thick=.075, cover=.80, inner=.25))):
             wood, shoots = narrow(*spruce(seed, 2.45, hang, frost))
             out.append((f'{name}-{load}', wood, snow(shoots, rng, **lying), (.44, .20)))
     wood, ends = narrow(*pine(31, 2.2))

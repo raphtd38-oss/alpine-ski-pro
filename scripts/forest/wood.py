@@ -79,8 +79,9 @@ def needles(lines, per_metre, length, width, rng, inner, outer, spread=1.0, star
     f = np.arange(3 * m).reshape(-1, 3)
     tone = rng.uniform(.65, 1.3, m)[:, None]
     colour = (np.asarray(inner) * (1 - u[:, None] ** 2) + np.asarray(outer) * u[:, None] ** 2) * tone
-    white = (rng.random(m) < frost * np.clip(r[:, 2] * 1.4 + .35, 0, 1))[:, None]
-    colour = np.where(white, lin(226, 233, 240) * rng.uniform(.75, 1, m)[:, None], colour)
+    # Rime dulls a needle, it does not make a white dot of it.
+    white = (rng.random(m) < frost * np.clip(r[:, 2] * 1.4 + .35, 0, 1))[:, None] * rng.uniform(.2, .6, m)[:, None]
+    colour = lin(206, 216, 226) * white + colour * (1 - white)
     n = unit(r * .8 + np.array([0, 0, .45]))
     return dict(v=v, f=f, c=np.repeat(colour, 3, 0), n=np.repeat(n, 3, 0))
 

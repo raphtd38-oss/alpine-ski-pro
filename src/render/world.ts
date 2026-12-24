@@ -612,8 +612,8 @@ export class World {
     if (activeVenetoTerrain()) {
       const file = forestFile(this.forestAsset);
       if (!file) return;
-      const trees = plantForest(this.course, this.quality), sun = measuredSun(cortinaLightingMode(typeof window === "undefined" ? "" : window.location.search, true)), l = Math.hypot(sun.x, sun.z);
-      this.woods = new Forest(this.app, trees, this.quality, file.meshes, file.skin, [sun.x / l, sun.z / l], z => [courseCenterX(z, this.course), z]);
+      const trees = plantForest(this.course, this.quality), sun = measuredSun(cortinaLightingMode(window.location.search, true));
+      this.woods = new Forest(this.app, trees, this.quality, file.meshes, file.skin, [sun.x, sun.rise, sun.z], z => [courseCenterX(z, this.course), z]);
       this.forestTreeCount = trees.length;
       return;
     }

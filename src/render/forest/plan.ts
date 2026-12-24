@@ -9,7 +9,9 @@ import type { ConiferKind } from "./looks";
 /** One tree of a measured course: its foot on the snow, its species, its size. */
 export interface Tree { x: number; y: number; z: number; kind: ConiferKind; height: number; seed: number }
 
-const SPACING: Record<Quality, number> = { low: 11, medium: 9, high: 7.5, ultra: 6.5 };
+/** Metres between two trees: 400 to the hectare in the best quality, as in the
+ * managed spruce forests of the region; fewer on small machines. */
+const SPACING: Record<Quality, number> = { low: 9, medium: 7, high: 5.6, ultra: 5 };
 
 /** Where the trees stand: the measured tree cover (ESA WorldCover, 10 m) says
  * where there is forest, no stand is invented; species and size follow the
@@ -32,8 +34,8 @@ export function plantForest(course: Course, quality: Quality): Tree[] {
     const y = measured.height(x, z), life = forestEcology(y + m.startElevation, slope, .6);
     if (roll >= (land ? land.forest(east, north) : life.density) * .94) continue;
     const kind: ConiferKind = pick < life.larch ? "larch" : pick < life.larch + life.pine ? "pine" : pick < .62 ? "spruce" : "snowySpruce";
-    // Norway spruce in the Ampezzo forests: 18-32 m, shorter near the tree line.
-    const height = (kind === "pine" ? 9 : kind === "larch" ? 14 : 16) * (1 + grow * .75) * (.55 + .45 * life.treeline);
+    // Norway spruce in the Ampezzo forests: 18-32 m, shorter near the tree line; one tree out of six is young.
+    const height = (kind === "pine" ? 9 : kind === "larch" ? 14 : 16) * (grow < 1 / 6 ? .3 + 2.4 * grow : 1 + (grow - 1 / 6) * .9) * (.55 + .45 * life.treeline);
     trees.push({ x, y, z, kind, height, seed });
   }
   return trees;

@@ -3,8 +3,8 @@ import * as pc from "playcanvas";
 /* The parts of the engine's shader that the forest changes, for WebGL2 (GLSL)
  * and WebGPU (WGSL). Each tree is one instance:
  *   distant  line1 foot, height factor · line2 its picture in the atlas (u, v, du, dv)
- *            line3 width, foot and top of the picture, distance to the trunk
- *            that its shadow keeps · line4 tint
+ *            line3 width, foot and top of the picture, how far it is drawn
+ *            back along the light to throw its shadow · line4 tint
  *   near     the first three lines hold its axes, their 4th terms its tint,
  *            line4 its foot
  */
@@ -15,6 +15,7 @@ attribute vec4 instance_line3;
 attribute vec4 instance_line4;
 uniform vec4 forest_eye;
 uniform vec4 forest_look;
+uniform float forest_rise;
 uniform vec3 view_position;
 bool forestNear(vec2 foot) {
 	vec2 d = foot - forest_eye.xy;
@@ -24,8 +25,10 @@ bool forestNear(vec2 foot) {
 mat4 getModelMatrix() {
 	vec3 foot = instance_line1.xyz;
 	#ifdef SHADOW_PASS
+		// It faces the sun. Drawn back along the light, its shadow stays where the
+		// tree throws it, and the picture itself is not in it.
 		vec2 to = forest_look.zw;
-		foot.xz -= to * instance_line3.w;
+		foot -= vec3(to.x, forest_rise, to.y) * instance_line3.w;
 	#else
 		vec2 to = normalize(view_position.xz - foot.xz);
 	#endif
@@ -44,6 +47,7 @@ attribute instance_line3: vec4f;
 attribute instance_line4: vec4f;
 uniform forest_eye: vec4f;
 uniform forest_look: vec4f;
+uniform forest_rise: f32;
 uniform view_position: vec3f;
 fn forestNear(foot: vec2f) -> bool {
 	let d = foot - uniform.forest_eye.xy;
@@ -54,7 +58,7 @@ fn getModelMatrix() -> mat4x4f {
 	var foot = instance_line1.xyz;
 	#ifdef SHADOW_PASS
 		let to = uniform.forest_look.zw;
-		foot = foot - vec3f(to.x, 0.0, to.y) * instance_line3.w;
+		foot = foot - vec3f(to.x, uniform.forest_rise, to.y) * instance_line3.w;
 	#else
 		let to = normalize(uniform.view_position.xz - foot.xz);
 	#endif
@@ -97,7 +101,7 @@ const tint = (value: string, output: string, vec4: string) => `
 const NEAR_TINT = "instance_line1.w, instance_line2.w, instance_line3.w", FAR_TINT = "instance_line4.xyz";
 /* Seen from far away, a needle or a twig covers a part of a texel only: without
  * this the crowns would thin out, then vanish, in the smaller pictures of the
- * atlas (B. Golus, « Anti-aliased Alpha Test », 2017). */
+ * atlas. */
 const COVER_GLSL = `
 float forestCover(float a, vec2 uv) {
 	vec2 t = uv * ATLAS, x = dFdx(t), y = dFdy(t);
