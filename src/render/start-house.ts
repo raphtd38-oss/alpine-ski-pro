@@ -6,7 +6,7 @@ import { MeshBatch, type Rect, type V3 } from "./mesh-batch";
 import { EVENT_TITLES, SITE_TITLES } from "./finish-arena";
 import { NATION, WavingFlags, type Flag } from "./waving-flags";
 import { appendPerson, LOOKS, peopleAtlas, peopleColumn, peopleMaterial, showPeopleColumn } from "./people-atlas";
-import { cardMesh, type CardBatch } from "./conifer-cards";
+import { cardMesh, type CardBatch } from "./cards";
 
 /**
  * Shell and furniture of the start house, in the start frame (x across,

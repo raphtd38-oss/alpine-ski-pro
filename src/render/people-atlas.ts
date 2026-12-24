@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
 import type { Quality } from "../game/types";
 import { addRealSkiWinterUniform } from "./winter-rig-outfit";
-import type { CardBatch } from "./conifer-cards";
+import type { CardBatch } from "./cards";
 
 /**
  * Animated people for the stands and the side of the piste.

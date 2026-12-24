@@ -8,7 +8,7 @@ import { material, rng } from "./geometry";
 import { WavingFlags, type Flag } from "./waving-flags";
 import { MeshBatch, type Rect, type V3 } from "./mesh-batch";
 import { appendPerson, LOOKS, peopleAtlas, peopleColumn, peopleMaterial, showPeopleColumn } from "./people-atlas";
-import { cardMesh, type CardBatch } from "./conifer-cards";
+import { cardMesh, type CardBatch } from "./cards";
 
 /**
  * The finish area: gantry, padded fence, stands and public, giant screen,

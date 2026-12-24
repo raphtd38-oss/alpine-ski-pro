@@ -7,11 +7,18 @@
 (`src/render/waving-flags.ts`). Le public (`src/render/people-atlas.ts`) est une prise de vue du modèle Rocketbox déjà
 distribué avec le jeu sous licence MIT. [Licence du modèle](licenses/Rocketbox-MIT.txt)
 
-## Terrain, conifères et traces du jalon 6
+## Terrain et traces du jalon 6
 
 Œuvres originales du projet, calculées au chargement, sans fichier importé : bruit et pentes du terrain
-(`src/render/terrain-shading.ts`), atlas des conifères et des branches (`src/render/conifer-cards.ts`), traces
-de skis (`src/render/race-tracks.ts`).
+(`src/render/terrain-shading.ts`), traces de skis (`src/render/race-tracks.ts`). L'atlas de conifères peints de ce jalon a été
+remplacé le 24 décembre 2026 par la forêt ci-dessous.
+
+## Forêt
+
+Œuvres originales du projet : les dix arbres de `public/assets/forest/forest.glb` et leurs mesures
+(`src/render/forest/trees.json`), modelés et photographiés par `scripts/forest/`. Aucun modèle ni aucune photo importés. Les
+tailles des couronnes ont été comparées aux mesures de la base Tallo, qui n'est pas redistribuée.
+[Atelier et sources](FORET.md)
 
 ## Neige en mouvement
 

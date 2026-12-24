@@ -1,3 +1,11 @@
+## Une vraie forêt — 24 décembre 2026
+
+- Épicéas, épicéas enneigés, mélèzes d'hiver et pins cembro remplacent les arbres peints. Chaque branche est modelée, la
+  neige est posée dessus. [Avant et après](captures/foret/avant-apres.jpg)
+- Près de la piste, un arbre a toutes ses branches. Plus loin, sa photo le remplace sans que l'on voie le changement.
+- La forêt est presque deux fois plus dense en qualité haute, pour le même temps de calcul.
+- La physique, les temps et les records ne changent pas. [Détails, mesures et sources](FORET.md)
+
 ## Neige en mouvement et vraie lumière du jour — 24 décembre 2026
 
 - Les skis lancent la neige qu'ils déplacent : une gerbe en dérapage, quelques éclats en virage coupé, rien en l'air. Le
