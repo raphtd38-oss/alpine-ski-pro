@@ -6,7 +6,7 @@ import type { Course, Discipline, Frame, SkierState } from "../src/game/types";
 import { RacerAudit } from "../src/render/racer/audit";
 import { Body, stageOf } from "../src/render/racer/body";
 import { bonesOf, type Figure } from "../src/render/racer/figure";
-import { size, sub } from "../src/render/racer/space";
+import { mul, size, sub, type V3 } from "../src/render/racer/space";
 import { dice, drawnRun, frameOf, loadCourse, type Player } from "./drawn-run";
 
 /* What the drawn racer must hold in any discipline (docs/SKIEUR.md): the same
@@ -15,25 +15,30 @@ import { dice, drawnRun, frameOf, loadCourse, type Player } from "./drawn-run";
 
 /** Ends of the limbs, whose moves show a jump first. */
 const ENDS = ["head", "shinL", "shinR", "cuffL", "cuffR", "foreL", "foreR", "handL", "handR"];
+/** Where they are about the hips. */
+const places = (g: Figure) => { const p = bonesOf(g); return ENDS.map(k => sub(p[k].at, p.pelvis.at)); };
 /** Largest move (m) of a limb about the hips from a picture to the next. */
-function moved(a: Figure, b: Figure) {
-  const p = bonesOf(a), q = bonesOf(b);
-  return Math.max(...ENDS.map(k => size(sub(sub(p[k].at, p.pelvis.at), sub(q[k].at, q.pelvis.at)))));
-}
+const moved = (a: Figure, b: Figure) => { const q = places(b); return Math.max(...places(a).map((v, k) => size(sub(v, q[k])))); };
 const apart = (a: Figure, b: Figure) => { const p = bonesOf(a), q = bonesOf(b); return Math.max(...Object.keys(p).map(k => size(sub(p[k].at, q[k].at)))); };
 /** Said in a few words: what is wrong, and where. */
 const wrong = (audit: RacerAudit) => audit.violations.slice(0, 6).map(v => `${v.measure} ${v.detail ?? ""} ${v.value.toFixed(4)} at ${v.z.toFixed(1)}`);
 /** Draws and measures the racer over a run. */
 function audited(id: Discipline, options: Parameters<typeof drawnRun>[2]) {
-  const body = new Body(EQUIPMENT[id]), audit = new RacerAudit(); let before: Figure | undefined, jump = 0;
+  const body = new Body(EQUIPMENT[id]), audit = new RacerAudit(), last: { at: V3[]; dt: number }[] = []; let fast = 0, jerk = 0, jerks = 0;
   const race = drawnRun(id, (f, course, dt) => {
-    const stage = stageOf(f, course), figure = body.pose(f, course, dt, stage);
+    const stage = stageOf(f, course), figure = body.pose(f, course, dt, stage), at = places(figure);
     audit.sample(figure, EQUIPMENT[id], stage.ground, f.z, f.athlete!.legs.map(l => !!l.tip));
-    // Metres a second: an arm swings at 8 or so, a jump is far over it.
-    if (before) jump = Math.max(jump, moved(figure, before) / Math.max(dt, 1 / 60));
-    before = figure;
+    last.push({ at, dt }); if (last.length > 3) last.shift();
+    if (last.length === 3) {
+      const [a, b, c] = last, pace = (k: number, from: typeof a, to: typeof a) => mul(sub(to.at[k], from.at[k]), 1 / to.dt);
+      fast = Math.max(fast, ...ENDS.map((_, k) => size(pace(k, b, c))));
+      const pull = Math.max(...ENDS.map((_, k) => size(sub(pace(k, b, c), pace(k, a, b))) / c.dt));
+      jerk = Math.max(jerk, pull); if (pull > 110) jerks++;
+    }
   }, options);
-  return { audit, race, jump };
+  // Fastest limb about the hips (m/s), hardest pull on one (m/s2) and share
+  // of the pictures where one is pulled as hard as a hand that is thrown.
+  return { audit, race, fast, jerk, jerks: jerks / audit.samples };
 }
 /** Someone who presses the keys at random (0), who follows the line with
  * mistakes (1), or who follows it with the keys alone (2). */
@@ -53,11 +58,13 @@ export function checkRacer(id: Discipline) {
     beforeAll(async () => { course = await loadCourse(id); });
 
     it("holds a possible posture from the gate to the finish", () => {
-      const { audit, race, jump } = audited(id, { stride: 2 });
+      const { audit, race, fast, jerk, jerks } = audited(id, { stride: 2 });
       expect(race.phase).toBe("finished");
       expect(audit.samples).toBeGreaterThan(3000);
       expect(wrong(audit)).toEqual([]);
-      expect(jump).toBeLessThan(10);
+      // No limb jumps: a hand let go at the end of a push goes at 10 m/s and is
+      // stopped in a tenth of a second, and nothing else is as sudden.
+      expect(fast).toBeLessThan(10); expect(jerk).toBeLessThan(400); expect(jerks).toBeLessThan(.01);
     }, 120_000);
 
     it("holds it whatever the pace of the pictures", () => {

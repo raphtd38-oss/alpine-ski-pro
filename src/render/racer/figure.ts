@@ -311,7 +311,7 @@ export interface Turns {
   ways: Two<V3>; wrists: Two<Wrist>;
 }
 export type Two<T> = [T, T];
-const both = <T>(f: (i: number) => T): Two<T> => [f(0), f(1)];
+export const both = <T>(f: (i: number) => T): Two<T> => [f(0), f(1)];
 /** Segments of the back, hips first, for a pelvis and a chest turned so: the
  * vertebrae share the turn between them. The last one leads to the neck. */
 export const backOf = (pelvis: Turn, chest: Turn): V3[] => CHAIN.map((v, k) => turned(SHARES[k] === 0 ? pelvis : SHARES[k] === 1 ? chest : between(pelvis, chest, SHARES[k]), v));

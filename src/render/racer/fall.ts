@@ -4,7 +4,7 @@ import { SUIT_SNOW_FRICTION } from "../../game/crash-slide";
 import { isOut, measure } from "./audit";
 import type { Stage } from "./body";
 import { BOOT_TOP, RADII, SHAFT_RADIUS } from "./clear";
-import { ANKLE, BENT, ELBOW, ELBOW_MAX, HIPS, JOINTS, KNEE, KNEE_MAX, NECK_SHARE, REST, STRAIGHT, TRUNK, backOf, clavicleOf, figureOf, gripOf, handOn, neckOf, shoulderOf, type Figure, type Turns, type Two, type Wrist } from "./figure";
+import { ANKLE, BENT, ELBOW, ELBOW_MAX, HIPS, JOINTS, KNEE, KNEE_MAX, NECK_SHARE, REST, STRAIGHT, TRUNK, backOf, both, clavicleOf, figureOf, gripOf, handOn, neckOf, shoulderOf, type Figure, type Turns, type Two, type Wrist } from "./figure";
 import { Solid, brake, part, pin, twist } from "./solid";
 import { X, Y, Z, ZERO, about, add, after, along, between, byVector, cross, dot, gapBetween, inverse, mix, mul, shortest, size, square, sub, turned, unit, unturned, vector, yaw, type Turn, type V3 } from "./space";
 
@@ -14,7 +14,6 @@ import { X, Y, Z, ZERO, about, add, after, along, between, byVector, cross, dot,
  * The slide itself, how far and into which net, stays that of the physics
  * (game/crash-slide.ts): his centre of mass follows it. */
 
-const both = <T>(f: (i: number) => T): Two<T> => [f(0), f(1)];
 const clip = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const arc = (v: number) => Math.asin(clip(v, -1, 1));
 
@@ -25,7 +24,7 @@ const SETTLED = .6;
 /** What is further than this (m) does not touch before the next look. */
 const NEAR = .10;
 /** Passes that put a drawing right, at most, and how often they start again. */
-const MOST = 40, AGAIN = 6;
+const MOST = 40, AGAIN = 12;
 /** How far a bent shaft strays from the line between its ends (m), at most. */
 const SAG = .20;
 /** Room kept between two parts, and between a part and the snow (m); speed at

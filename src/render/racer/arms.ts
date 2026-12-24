@@ -3,8 +3,8 @@ import { RAD } from "../../game/athlete/anatomy";
 import type { ArmGesture } from "../../game/athlete/finish-gesture";
 import { type RaceEquipment } from "../../game/athlete/ski";
 import { armCapsules, foreArmOf, handOf, overSnow, poleAside, poleHeight, poleRoom, room, skiRoom, upperArmOf, type Capsule, type Ground } from "./clear";
-import { ARM_LENGTH, BENT, FOREARM_LENGTH, HAND_LENGTH, JOINTS, STRAIGHT, TRUNK, buildArm, shaftOf, type Arm, type LastHand, type Reach, type Trunk } from "./figure";
-import { X, add, after, along, cross, distance, follow, mix, mul, pitch, roll, shortest, solveSmall, square, sub, turned, unit, unturned, yaw, type Place, type Turn, type V3 } from "./space";
+import { ARM_LENGTH, BENT, FOREARM_LENGTH, HAND_LENGTH, JOINTS, STRAIGHT, TRUNK, both, buildArm, shaftOf, type Arm, type LastHand, type Reach, type Trunk } from "./figure";
+import { X, add, after, along, cross, distance, follow, mix, mul, pitch, roll, shortest, size, solveSmall, square, sub, turned, unit, unturned, yaw, type Place, type Turn, type V3 } from "./space";
 
 /* Arms and poles (docs/SKIEUR.md). The hands are held in the frame of the
  * shoulders, where a racer of each discipline carries them; they trail the
@@ -70,6 +70,9 @@ interface ArmState { move: number[]; swing: number[]; wrist?: Omit<LastHand, "dt
   held?: number[]; pace: number[];
   /** The same as it was really drawn, while the pole is planted. */
   real?: number[];
+  /** On its way to a hole where the mechanics planted the pole at once: from
+   * which share, and for how long (s). */
+  grasp?: { from: number; time: number };
   /** Something pushed the pole out of its hole: it is let go until it is lifted. */
   slipped?: boolean;
   /** Room left round each thing in its way, and how fast each comes nearer. */
@@ -88,6 +91,11 @@ const GESTURE_RATE = 30;
 /** Rate (1/s) at which the push fills the arms, and height (m) over the snow
  * from which a pole on its way down aims at its hole. */
 const POLING_RATE = 9, STRIKE = .35;
+/** How long it takes to plant a pole in no time (s), and the rate (1/s) from
+ * which it is planted in no time. The gesture is the smoothest there is, as
+ * those of a hand from a place to another. */
+const PLANT = .2, SUDDEN = 30;
+const gesture = (t: number) => t * t * t * (10 - 15 * t + 6 * t * t);
 /** Height over the snow (m) to which a free pole is held up, and how fast it
  * gets there once out of its hole (m/s). */
 const TIP_HEIGHT = .035, LIFT = .3;
@@ -97,6 +105,9 @@ const CLOSE = 10;
  * the way of an elbow or of a shaft (rad/s2): at the end of a push it is
  * thrown back at the speed of the racer. */
 const HAND_PULL = 200, TURN_PULL = 400;
+/** Fastest a hand is let go about the shoulders (m/s), and turn of an elbow or
+ * of a shaft then (rad/s). */
+const THROWN = 9, SWUNG = 12;
 /** A carry goes to the one that is wanted now. */
 function chase(at: number[], pace: number[], goal: readonly number[], dt: number) {
   const x = [...at], v = [...pace]; follow(at, pace, goal, GESTURE_RATE, dt);
@@ -115,10 +126,11 @@ const TRAIL = 92 * RAD;
 const POLE_LENGTH = Math.hypot(...BENT.at(-1)!), STRAIGHT_LENGTH = -STRAIGHT.at(-1)![1];
 
 /** Which way the elbow of a pushing arm points, for a hand in this direction
- * from the shoulder: behind the arm, whose hinge lies across the body, and a
- * little away from it, all the way from ahead of him to far behind him. */
-const ELBOW_OUT = 30 * RAD;
-const pushElbow = (i: number, line: V3): V3 => unit(add(mul(unit(cross(X, line)), Math.cos(ELBOW_OUT)), mul(unit(square([i === 0 ? -1 : 1, 0, 0], line)), Math.sin(ELBOW_OUT))));
+ * from the shoulder: behind and out from an arm held low ahead of him, and
+ * from there it goes along with the arm without a roll of its own. */
+const LOW_AHEAD = both(i => unit([i === 0 ? -.25 : .25, -.6, .76])), ELBOW_OUT = 30 * RAD;
+const LOW_ELBOW = both(i => unit(add(mul(unit(cross(X, LOW_AHEAD[i])), Math.cos(ELBOW_OUT)), mul(unit(square([i === 0 ? -1 : 1, 0, 0], LOW_AHEAD[i])), Math.sin(ELBOW_OUT)))));
+const pushElbow = (i: number, line: V3): V3 => turned(shortest(LOW_AHEAD[i], line), LOW_ELBOW[i]);
 /** Shoulder and grip of an arm given by its joint angles (finish-gesture.ts):
  * flexion of the shoulder from the vertical and of the elbow, sideways share
  * of both segments, pole to the vertical, in the heading frame. */
@@ -178,7 +190,11 @@ export function buildArms(st: ArmsState, p: ArmsInput, id: PhysicsDiscipline, e:
     const tip = p.tips[i], long = slalom ? STRAIGHT_LENGTH : POLE_LENGTH;
     const down = tip ? (1 - smooth(0, STRIKE, tip[1] - p.ground(tip[0], tip[2]))) * (1 - smooth(long + reachAt(55 * RAD), long + reachAt(15 * RAD), distance(tip, shoulder))) : 0;
     if (down < .1) a.slipped = false;
-    a.stuck = a.slipped ? 0 : down;
+    // A push that begins has its poles in the snow at once: the hands take
+    // the time of a gesture to get there.
+    if (!down || a.slipped || st.fresh) a.grasp = undefined; else if (down - a.stuck > SUDDEN * dt) a.grasp ??= { from: a.stuck, time: 0 };
+    if (a.grasp) { a.grasp.time += dt; if (a.grasp.time >= PLANT) a.grasp = undefined; }
+    a.stuck = a.slipped ? 0 : a.grasp ? a.grasp.from + (down - a.grasp.from) * gesture(a.grasp.time / PLANT) : down;
     a.tall = a.stuck ? 0 : st.fresh ? TIP_HEIGHT : Math.min(TIP_HEIGHT, a.tall + dt * LIFT);
     if (a.stuck < .01) a.stuck = 0;
     // The fist opens at once and closes in a tenth of a second.
@@ -193,7 +209,10 @@ export function buildArms(st: ArmsState, p: ArmsInput, id: PhysicsDiscipline, e:
       const q = a.move, real = [...sub(unturned(frame, sub(sub(arm.grip, a.lag), hub)), [(i === 0 ? -1 : 1) * q[0], q[1], q[2]]), ...(Math.hypot(...off) > .01 ? unturned(frame, unit(off)) : a.held.slice(3, 6)), ...unturned(frame, mul(arm.pole[1], -1)), arm.turn];
       a.held.forEach((v, k) => { a.held![k] += (real[k] - v) * a.stuck; });
       a.real ??= was;
-      if (!st.fresh && dt > 0) a.pace = a.pace.map((v, k) => v + ((real[k] - a.real![k]) / dt - v) * a.stuck);
+      if (!st.fresh && dt > 0) {
+        a.pace = a.pace.map((v, k) => v + ((real[k] - a.real![k]) / dt - v) * a.stuck);
+        for (const [from, to, most] of [[0, 3, THROWN], [3, 6, SWUNG], [6, 9, SWUNG], [9, 10, SWUNG]] as const) { const fast = Math.hypot(...a.pace.slice(from, to)); if (fast > most) for (let k = from; k < to; k++) a.pace[k] *= most / fast; }
+      }
       a.real = real;
     } else a.real = undefined;
   }
@@ -239,8 +258,9 @@ const FAR = .5;
 /** How much a missing EASY counts against a move of 10 cm. */
 const PUSH = 5;
 /** Natural frequencies (rad/s) at which an arm finds an easier place, and at
- * which it gets out of the way of something close. It does so for what comes nearer as if this were already there in AHEAD (s), and only
- * slowly forgets it (1/s). */
+ * which it gets out of the way of something close. It does so for what comes
+ * nearer as if this were already there in AHEAD (s), at most SOONEST (m)
+ * earlier, and only slowly forgets it (1/s). */
 const EASY_RATE = 30, DODGE_RATE = 45, AHEAD = .05, CALM = 12, SOONEST = .04;
 /** Moves from which the way round something is sought when the nearest one is
  * no way out: out, up, ahead or back, the pole swung out, up or down. */
@@ -277,13 +297,18 @@ const reachAt = (elbow: number) => { const f = FOREARM_LENGTH + .055; return Mat
  * the angle of the mechanics, within reach of the arm. */
 function held(q: Move, free: Reach, st: ArmState, i: number, p: ArmsInput, chest: Place, hub: V3, shoulder: V3, slalom: boolean, last?: LastHand): Arm {
   const s = i === 0 ? -1 : 1, long = slalom ? STRAIGHT_LENGTH : POLE_LENGTH, own = along(free.grip, free.shaft, long);
-  const aim = mix(own, p.tips[i]!, st.stuck), wide = clip((hub[0] + s * (STUCK_HAND + q[0]) - aim[0]) / long, -.5, .5), flat = Math.sqrt(1 - wide * wide);
-  const at = (a: number): V3 => along(aim, [wide, flat * Math.cos(a), flat * Math.sin(a)], long);
+  const aim = mix(own, p.tips[i]!, st.stuck), most = reachAt(8 * RAD), over = sub(shoulder, aim);
+  const line0 = Math.atan2(over[2], over[1]), put = (wide: number, a: number): V3 => { const flat = Math.sqrt(1 - wide * wide); return along(aim, [wide, flat * Math.cos(a), flat * Math.sin(a)], long); };
+  // As far out as a hand pushes, or toward the line from the tip to the
+  // shoulder when it would not reach there.
+  const far = clip((hub[0] + s * (STUCK_HAND + q[0]) - aim[0]) / long, -.5, .5), near = over[0] / size(over);
+  let toLine = 0;
+  if (distance(put(far, line0), shoulder) > most) { let lo = 0, hi = 1; for (let n = 0; n < 12; n++) { const mid = .5 * (lo + hi); if (distance(put(far + (near - far) * mid, line0), shoulder) > most) lo = mid; else hi = mid; } toLine = hi; }
+  const wide = far + (near - far) * toLine, at = (a: number) => put(wide, a);
   // Ahead of the line from the tip to the shoulder, neither further than the
   // arm reaches nor closer than a pushing elbow bends.
-  const line0 = Math.atan2(shoulder[2] - aim[2], shoulder[1] - aim[1]);
   const ahead = (reach: number) => { let lo = 0, hi = Math.PI; for (let n = 0; n < 14; n++) { const mid = .5 * (lo + hi); if (distance(at(line0 + mid), shoulder) < reach) lo = mid; else hi = mid; } return line0 + lo; };
-  const a = clip(p.angles[i].pole, ahead(reachAt(STUCK_ELBOW)), ahead(reachAt(8 * RAD)));
+  const a = clip(p.angles[i].pole, ahead(reachAt(STUCK_ELBOW)), ahead(most));
   const grip = mix(free.grip, at(a), st.stuck), shaft = unit(sub(aim, grip)), line = unit(sub(grip, shoulder));
   const off = pushElbow(i, line), way = add(mul(off, Math.cos(q[5])), mul(cross(line, off), s * Math.sin(q[5])));
   const arm = buildArm(chest, i, { grip, elbow: unit(mix(free.elbow, way, st.stuck)), shaft, palmDown: (free.palmDown ?? 0) * (1 - st.stuck) }, st.loose, last);
