@@ -25,7 +25,9 @@ export const JOINT = {
   elbow: joint("transverse", 4, 145, .09, 9.8, 1.8, 34),
   forearm: joint("forearm", -78, 78, .019, 1.4, .29, 7),
   edge: joint("longitudinal", -72, 72, .68, 96, 13, 69),
-  knee: joint("transverse", 5, 135, .37, 105, 10, 245),
+  // 330 N.m, 4.1 per kg: what 3.2 body weights, the most measured on giant slalom
+  // racers (Gilgien et al. 2018), ask of an outside knee bent at 45 deg.
+  knee: joint("transverse", 5, 135, .37, 105, 10, 330),
   pole: joint("transverse", 18, 88, .065, 4.2, .75, 4.8),
   cuff: joint("transverse", -5, 12, .04, 135, 3.2, 32),
 } as const;

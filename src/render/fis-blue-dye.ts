@@ -124,7 +124,7 @@ export function courseDye(course: Course, ground: Ground, edge: Edge): DyeStroke
     const q = sampleAt(line, b.s + ds), n = normal(q.heading);
     const reach = (dir: -1 | 1) => {
       let d = 0;
-      while (d < 70 && edge(q.x + dir * (d + SPACING_M) * n.x, q.z + dir * (d + SPACING_M) * n.z) < -1.5) d += SPACING_M;
+      while (d < 100 && edge(q.x + dir * (d + SPACING_M) * n.x, q.z + dir * (d + SPACING_M) * n.z) < -1.5) d += SPACING_M;
       return dir * d;
     };
     const a = reach(-1), e = reach(1), count = Math.max(1, Math.ceil((e - a) / SPACING_M));

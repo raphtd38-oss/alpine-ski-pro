@@ -13,10 +13,12 @@ const PLAYERS: Player[] = [
   { device: "mouse", reaction: 0, error: 0, noBrake: true, seed: 1 },
 ];
 
-/** Share of a run in the air, its flights, and its worst landing. */
+/** Share of a run in the air, its flights, and the most his legs carry (body
+ * weights, over 25 ms). The snow also stops the skis and the boots, a blow of
+ * a few milliseconds that never reaches the body. */
 async function flights(d: typeof DISCIPLINES[number], player: Player) {
-  const c = await loadCourse(d), run = new SimulatedRun(d, player), s = run.state, body = 88 * 9.81;
-  const list: { seconds: number; sink: number; knees: number[] }[] = [], loads = [0, 0, 0];
+  const c = await loadCourse(d), run = new SimulatedRun(d, player), s = run.state;
+  const list: { seconds: number; sink: number; knees: number[] }[] = [], fall = [0, 0, 0];
   let ticks = 0, air = 0, off = 0, sink = 0, knees = [0, 0], peak = 0;
   while (run.running) {
     if (s.height > .005) {
@@ -25,8 +27,9 @@ async function flights(d: typeof DISCIPLINES[number], player: Player) {
       knees = s.mechanics!.skis.map(k => k.knee * DEG);
     }
     run.step();
-    loads[ticks++ % 3] = (s.normalForceLeft! + s.normalForceRight!) / body;
-    peak = Math.max(peak, (loads[0] + loads[1] + loads[2]) / 3);
+    const { vy } = s.mechanics!, k = ticks++ % 3;
+    if (ticks > 3) peak = Math.max(peak, 1 + (vy - fall[k]) / (3 * FIXED_DT * 9.81));
+    fall[k] = vy;
     if (s.height > .005) { air++; off++; continue; }
     if (off * FIXED_DT > .12) list.push({ seconds: off * FIXED_DT, sink, knees });
     off = 0;
@@ -47,8 +50,9 @@ describe.each(DISCIPLINES)("skis on the snow at race speed (%s)", d => {
       if (d === "SL" || d === "SG") expect(long).toHaveLength(0);
       // The knees were at their stop, 5 deg, on every landing.
       for (const f of r.list) for (const k of f.knees) { expect(k).toBeGreaterThan(25); expect(k).toBeLessThan(75); }
-      // Averaged over 25 ms. Before: up to 8.7 under the big jump of Wengen.
-      expect(r.peak).toBeLessThan(7);
+      // Measured on racers (Gilgien et al. 2018): 3.2 in giant slalom, 2.8 in
+      // super-G. More under the big jump of Wengen, which they did not have.
+      expect(r.peak).toBeLessThan(d === "DH" ? 5 : 3.2);
     }
   }, 120000);
 });

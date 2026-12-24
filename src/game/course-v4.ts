@@ -105,7 +105,9 @@ export function smoothPiste(terrain:VenetoTerrain, raster:Float32Array, deck?:Te
   const spline=(t:number)=>[(1-t)**3/6,(3*t**3-6*t*t+4)/6,(-3*t**3+3*t*t+3*t+1)/6,t**3/6];
   const weights=Array.from({length:n+1},(_,k)=>spline(k/n));
   const cell=new Int32Array(columns*rows).fill(-1), seen=new Set<number>(), blocks:number[][]=[];
-  for(let z=0;z<=end;z+=2.5) for(let a=-42;a<=42;a+=2.5) {
+  // Wider and longer than the piste itself: cells further out, where the axis
+  // bends above all, still hold a corner of it.
+  for(let z=-10;z<=end+10;z+=2.5) for(let a=-50;a<=50;a+=2.5) {
     const [e,g]=terrain.unproject(terrain.center(z)+a,z), i=Math.floor((e-east)/5), j=Math.floor((north-g)/5), k=j*columns+i;
     if(seen.has(k)||i<1||j<1||i>columns-3||j>rows-3) continue;
     seen.add(k);

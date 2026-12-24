@@ -21,16 +21,17 @@ const DISCIPLINES: Discipline[] = ["SL", "GS", "SG", "DH"];
 const load = (d: Discipline) => configureMeasuredCourse(new URL("../public/terrain/", import.meta.url), d);
 
 /** Pace of the best racer and of the last one: where a racer brakes before a
- * bend (`pace` of simulated-player.ts). At 1.5 he hardly ever brakes and skis
- * as fast as a very good player who never does; at .55 he leaves a wide margin
- * before each turn. In between, simulated keyboard players of three levels (see
- * below) find racers of their own pace in each circuit. */
-const PACE = [1.5, .55] as const;
+ * bend (`pace` of simulated-player.ts). At the first he hardly ever brakes and
+ * skis as fast as a very good player who never does; at .55 he leaves a wide
+ * margin before each turn. In between, simulated keyboard players of three
+ * levels (see below) find racers of their own pace in each circuit. Slalom
+ * asks for less: at 1.5 the first twenty would finish within half a second. */
+const PACE: Record<Discipline, readonly [number, number]> = { SL: [1.3, .55], GS: [1.5, .55], SG: [1.5, .55], DH: [1.5, .55] };
 /** The first ones are close to each other, and precise; the last ones react
  * later and waver. */
 function skier(index: number, d: Discipline): Player {
-  const k = strength(index, d) / (ROSTER_SIZE - 1);
-  return { device: "mouse", pace: PACE[0] + (PACE[1] - PACE[0]) * k, reaction: .04 + .18 * k, error: .02 + .07 * k,
+  const k = strength(index, d) / (ROSTER_SIZE - 1), [first, last] = PACE[d];
+  return { device: "mouse", pace: first + (last - first) * k, reaction: .04 + .18 * k, error: .02 + .07 * k,
     seed: 4 * index + DISCIPLINES.indexOf(d) + 1 };
 }
 /** Times at the gates, then at the finish; cut short where the run ended. */
