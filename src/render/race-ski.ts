@@ -1,5 +1,5 @@
 import * as pc from "playcanvas";
-import { sectionHeight, sectionRoll, skiWidth, type RaceEquipment } from "../game/athlete/ski";
+import { sectionHeight, sectionRoll, skiThickness, skiWidth, type RaceEquipment } from "../game/athlete/ski";
 
 /** Places along the ski (-1 tail, 1 tip), closer to one another at the ends. */
 const STATIONS = [-1, -.996, -.985, ...Array.from({ length: 41 }, (_, k) => -.96 + k * .046), .9, .925, .945, .96, .972, .982, .99, .995, .998, 1];
@@ -60,7 +60,7 @@ export class RaceSki {
     const e = this.equipment, half = .5 * e.length;
     let o = 0;
     for (const t of STATIONS) {
-      const z = t * half, w = drawnHalfWidth(t, e), thick = .005 + .010 * Math.cos(t * Math.PI / 2) ** 2;
+      const z = t * half, w = drawnHalfWidth(t, e), thick = skiThickness(t);
       const turn = sectionRoll(z, e.length, 0, twist), c = Math.cos(turn), s = Math.sin(turn), h = sectionHeight(z, e.length, bend);
       const slope = (sectionHeight(z + .01, e.length, bend) - sectionHeight(z - .01, e.length, bend)) / .02;
       for (const q of SECTION) {

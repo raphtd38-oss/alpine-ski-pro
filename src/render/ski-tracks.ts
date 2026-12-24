@@ -1,5 +1,5 @@
 import * as pc from "playcanvas";
-import { ACROSS, type HeightAt, type Row } from "../game/ski-track";
+import { ACROSS, RELIEF, slopesOf, sunlitOf, type HeightAt, type Row } from "../game/ski-track";
 import type { Quality } from "../game/types";
 import { rng } from "./geometry";
 
@@ -15,24 +15,37 @@ const KEPT: Record<Quality, number> = { low: 5, medium: 9, high: 14, ultra: 20 }
 /** Height over the piste (m), so that neither goes through the other. */
 const LIFT = .015;
 const VERTEX = 12;
-/** Colours (linear): packed snow of the groove, loose snow of the bank and of the crumbs. */
-const PACKED = [.80, .85, .91], LOOSE = [.88, .91, .95];
+/** Colours (linear): packed snow of the groove, loose snow of the bank and the
+ * crumbs, and what clear ice does to them, as on the piste. */
+const PACKED = [.76, .84, .905], LOOSE = [.84, .89, .94], ICY = [.75, .87, .95];
 /** What is left of the sun's colour in the shadow of the mountains, as on the piste. */
 export const SHADED = [.68, .75, .87];
+/** Light of a cast shadow over that of the snow beside it: read on the shadows of
+ * the trees and of the racer. */
+const SHADOW = [.22, .31, .45];
 
-/** Left half: snow brushed along the way of the ski, opaque. Right half: crumbs, thinner and thinner. */
+/** Three strips. First half: snow brushed along the way of the ski. Third
+ * quarter: lumps of the bank. Last quarter: crumbs, fewer and fewer. */
 function paint(): Uint8Array {
-  const side = 256, out = new Uint8Array(side * side * 4).fill(255), r = rng(271), put = (x: number, y: number, v: number, channel: number) => { out[(((y + side) % side) * side + x) * 4 + channel] = v; };
+  const side = 256, out = new Uint8Array(side * side * 4).fill(255), r = rng(271);
+  const at = (x: number, y: number) => (((y + side) % side) * side + x) * 4, grey = (x: number, y: number, v: number) => { const k = at(x, y); out[k] = out[k + 1] = out[k + 2] = Math.round(255 * Math.max(0, Math.min(1, v))); };
   const stripe = Float32Array.from({ length: side }, r), blot = Float32Array.from({ length: 1024 }, r);
   for (let y = 0; y < side; y++) for (let x = 0; x < side / 2; x++) {
     const j = Math.floor(y / 8), t = (y % 8) / 8, slow = blot[(j * 37 + (x >> 2)) & 1023] * (1 - t) + blot[(((j + 1) % 32) * 37 + (x >> 2)) & 1023] * t;
-    const v = Math.round(255 * (.86 + .09 * stripe[x] + .05 * slow)); for (let c = 0; c < 3; c++) put(x, y, v, c);
+    grey(x, y, .84 + .11 * stripe[x] + .05 * slow);
   }
-  for (let y = 0; y < side; y++) for (let x = side / 2; x < side; x++) put(x, y, 0, 3);
-  for (let n = 0; n < 900; n++) {
-    const away = r() ** 1.7, cx = side * (.56 + .40 * away), cy = r() * side, size = 1 + 3.4 * r() ** 4 * (1 - .5 * away), shape = r() * 6.28;
-    for (let y = Math.floor(cy - size - 1); y <= cy + size + 1; y++) for (let x = Math.max(side / 2 + 4, Math.floor(cx - size - 1)); x <= Math.min(side - 3, cx + size + 1); x++) {
-      const dx = x - cx, dy = y - cy, edge = size * (.8 + .3 * Math.cos(2 * Math.atan2(dy, dx) + shape)), v = Math.max(0, Math.min(1, edge - Math.hypot(dx, dy) + .6)), k = (((y + side) % side) * side + x) * 4 + 3;
+  // Clods: each is lit on one side and dark on the other.
+  for (let n = 0; n < 700; n++) {
+    const cx = side * (.5 + .25 * r()), cy = r() * side, size = 1.5 + 5 * r() ** 2;
+    for (let y = Math.floor(cy - size); y <= cy + size; y++) for (let x = Math.max(side / 2, Math.floor(cx - size)); x <= Math.min(side * .75 - 1, cx + size); x++) {
+      const dx = (x - cx) / size, dy = (y - cy) / size, d = dx * dx + dy * dy; if (d < 1) grey(x, y, .86 + .14 * (dx + dy) * Math.sqrt(1 - d) + .06 * (1 - d));
+    }
+  }
+  for (let y = 0; y < side; y++) for (let x = side * .75; x < side; x++) out[at(x, y) + 3] = 0;
+  for (let n = 0; n < 420; n++) {
+    const away = r() ** 1.7, cx = side * (.78 + .20 * away), cy = r() * side, size = 1 + 3 * r() ** 4 * (1 - .5 * away), shape = r() * 6.28;
+    for (let y = Math.floor(cy - size - 1); y <= cy + size + 1; y++) for (let x = Math.max(side * .75 + 3, Math.floor(cx - size - 1)); x <= Math.min(side - 3, cx + size + 1); x++) {
+      const dx = x - cx, dy = y - cy, edge = size * (.8 + .3 * Math.cos(2 * Math.atan2(dy, dx) + shape)), v = Math.max(0, Math.min(1, edge - Math.hypot(dx, dy) + .6)), k = at(x, y) + 3;
       if (255 * v > out[k]) out[k] = Math.round(255 * v);
     }
   }
@@ -50,7 +63,9 @@ class Lane {
   private along = 0;
   /** Does the next row begin a track? Is the last one only for this drawing? */
   private start = true; private loose = false;
-  constructor(device: pc.GraphicsDevice, material: pc.Material, format: pc.VertexFormat, indices: pc.IndexBuffer, count: number) {
+  constructor(device: pc.GraphicsDevice, material: pc.Material, format: pc.VertexFormat, indices: pc.IndexBuffer, count: number, private readonly sun: pc.Vec3,
+    /** Part of the light that comes straight from the sun: little under a covered sky. */
+    private readonly direct: number) {
     this.pieces = Array.from({ length: count }, () => {
       const vertices = new pc.VertexBuffer(device, format, ROWS * ACROSS, { usage: pc.BUFFER_DYNAMIC }), mesh = new pc.Mesh(device);
       mesh.vertexBuffer = vertices; mesh.indexBuffer = [indices]; mesh.aabb = new pc.BoundingBox();
@@ -68,8 +83,9 @@ class Lane {
     this.send(p);
   }
   /** Goes on to `to` with the cut `row` across the way: `side` is the side of the
-   * way (+1: its left) that the snow goes to. `firm`: it has really changed. */
-  go(to: Point, side: number, firm: boolean, row: Row, heightAt: HeightAt, light: number) {
+   * way (+1: its left) that the snow goes to. `firm`: it has really changed.
+   * `light`: share of the sun that the mountains leave; `ice`: of the piste. */
+  go(to: Point, side: number, firm: boolean, row: Row, heightAt: HeightAt, light: number, ice: number) {
     if (side !== this.side && (firm || this.start)) { this.stop(); this.side = side; }
     const from = this.last, dx = to.x - (from?.x ?? to.x), dz = to.z - (from?.z ?? to.z), way = Math.hypot(dx, dz);
     if (!from || way > 12) { this.stop(); this.last = { x: to.x, z: to.z }; return; }
@@ -83,21 +99,28 @@ class Lane {
       this.now = (this.now + 1) % this.pieces.length; p = this.pieces[this.now]; p.rows = joined ? 1 : 0;
       if (joined) p.data.set(end);
     }
-    if (this.start) this.write(p, from, lx, lz, row, heightAt, light, this.along, 0);
-    this.write(p, to, lx, lz, row, heightAt, light, this.along + way, 1);
+    if (this.start) this.write(p, from, lx, lz, row, heightAt, light, ice, this.along, 0);
+    this.write(p, to, lx, lz, row, heightAt, light, ice, this.along + way, 1);
     this.start = false; this.loose = way < STEP;
     if (!this.loose) { this.along += way; this.last = { x: to.x, z: to.z }; }
     this.send(p);
   }
-  private write(p: Piece, at: Point, lx: number, lz: number, row: Row, heightAt: HeightAt, light: number, along: number, cover: number) {
+  private write(p: Piece, at: Point, lx: number, lz: number, row: Row, heightAt: HeightAt, light: number, ice: number, along: number, cover: number) {
     const h = heightAt(at.x, at.z), gx = (heightAt(at.x + .4, at.z) - h) / .4, gz = (heightAt(at.x, at.z + .4) - h) / .4, up = 1 / Math.hypot(1, gx, gz), rise = gx * lx + gz * lz, w = 1 / Math.hypot(1, rise), d = p.data;
+    // The sun over the snow and across the track; its light on a point of the
+    // relief that another one hides from it is that of a shadow.
+    const { x: sx, y: sy, z: sz } = this.sun, over = (sy - gx * sx - gz * sz) * up, aside = (sx * lx + sy * rise + sz * lz) * w, lean = slopesOf(row), sunlit = sunlitOf(row, aside, over);
     let o = p.rows++ * ACROSS * VERTEX;
     for (let j = 0; j < ACROSS; j++) {
-      const u = row.at[j], x = at.x + lx * u, z = at.z + lz * u, cos = Math.cos(row.lean[j]) * up, sin = Math.sin(row.lean[j]) * w, crumbs = j >= ACROSS - 2, tint = j >= 4 ? LOOSE : PACKED;
-      d[o] = x; d[o + 1] = heightAt(x, z) + LIFT + (j === 4 || j === 5 ? row.high : 0); d[o + 2] = z;
+      const u = row.at[j], x = at.x + lx * u, z = at.z + lz * u, k = 1 / Math.hypot(1, lean[j]), cos = k * up, sin = -lean[j] * k * w, crumbs = j >= RELIEF, tint = j > 6 ? LOOSE : PACKED;
+      d[o] = x; d[o + 1] = heightAt(x, z) + LIFT + Math.max(0, row.high[j]); d[o + 2] = z;
       d[o + 3] = -gx * cos + lx * sin; d[o + 4] = cos + rise * sin; d[o + 5] = -gz * cos + lz * sin;
-      d[o + 6] = crumbs ? (j === ACROSS - 2 ? .56 : .97) : .02 + .2 * (u - row.at[0]); d[o + 7] = along / (crumbs ? 1.1 : 2);
-      for (let k = 0; k < 3; k++) d[o + 8 + k] = tint[k] * (SHADED[k] + (1 - SHADED[k]) * light);
+      const facing = Math.max(0, k * (over - lean[j] * aside)) / Math.max(.05, over);
+      d[o + 6] = crumbs ? (j === RELIEF ? .775 : .985) : j > 6 ? .51 + .23 * (j - 7) / 2 : .01 + Math.min(.48, .6 * (u - row.at[0])); d[o + 7] = along / (crumbs ? 1.1 : j > 6 ? .8 : 2);
+      for (let c = 0; c < 3; c++) {
+        const sun = (1 / SHADOW[c] - 1) * facing * light * this.direct;
+        d[o + 8 + c] = tint[c] * (1 + (ICY[c] - 1) * ice * (crumbs ? .3 : .8)) * (SHADED[c] + (1 - SHADED[c]) * light) * (1 + sun * sunlit[j]) / (1 + sun);
+      }
       d[o + 11] = cover * row.cover[j]; o += VERTEX;
     }
   }
@@ -109,7 +132,7 @@ class Lane {
   }
 }
 /** Strips between the points of a row: the relief, then the crumbs. */
-const QUADS = [0, 1, 2, 3, 4, 5, 7];
+const QUADS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10];
 
 export class SkiTracks {
   readonly entity = new pc.Entity("Tracks of the skis");
@@ -118,7 +141,7 @@ export class SkiTracks {
   private readonly texture: pc.Texture;
   private readonly indices: pc.IndexBuffer;
 
-  constructor(app: pc.AppBase, parent: pc.Entity, quality: Quality, lanes: number) {
+  constructor(app: pc.AppBase, parent: pc.Entity, quality: Quality, sun: pc.Vec3, direct: number, lanes: number) {
     const device = app.graphicsDevice, m = this.material;
     this.texture = new pc.Texture(device, { name: "Brushed snow and crumbs", width: 256, height: 256, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, levels: [paint()], anisotropy: 8,
       minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_REPEAT });
@@ -131,7 +154,7 @@ export class SkiTracks {
       const q = Math.floor(n / 6), a = Math.floor(q / QUADS.length) * ACROSS + QUADS[q % QUADS.length]; return a + [0, ACROSS, 1, 1, ACROSS, ACROSS + 1][n % 6];
     });
     this.indices = new pc.IndexBuffer(device, pc.INDEXFORMAT_UINT16, order.length, pc.BUFFER_STATIC, order.buffer);
-    this.lanes = Array.from({ length: lanes }, () => new Lane(device, m, format, this.indices, KEPT[quality]));
+    this.lanes = Array.from({ length: lanes }, () => new Lane(device, m, format, this.indices, KEPT[quality], sun, direct));
     this.entity.addComponent("render", { meshInstances: this.lanes.flatMap(l => l.pieces.map(p => p.instance)), castShadows: false });
     parent.addChild(this.entity);
   }

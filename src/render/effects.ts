@@ -15,6 +15,8 @@ const DIGS = .02;
 /** Outlets of snow: both skis, then the parts of a fallen racer. */
 const PARTS = 40;
 const SEED = 20261116;
+/** What is left of the direct light of the sun behind the clouds. */
+const COVERED = .12;
 
 /** What the racer does to the snow: the snow he throws, live or in a replay, and
  * the tracks he leaves (docs/NEIGE_PROJETEE.md). */
@@ -30,8 +32,9 @@ export class SnowEffects {
     /** Share of the sun that the mountains leave at a point. */
     private readonly sunlight: (x: number, z: number) => number) {
     app.root.addChild(this.root);
-    this.tracks = new SkiTracks(app, this.root, quality, 3);
-    this.spray = new SnowSpray(app, this.root, camera, sun, quality, () => this.random());
+    const direct = weather === "clear" ? 1 : COVERED;
+    this.tracks = new SkiTracks(app, this.root, quality, sun, direct, 3);
+    this.spray = new SnowSpray(app, this.root, camera, sun, direct, quality, () => this.random());
     this.outlets = Array.from({ length: PARTS }, () => new Outlet(this.spray.cloud, () => this.random(), CROWD[quality] / CROWD.high));
   }
 
@@ -58,7 +61,7 @@ export class SnowEffects {
     racer.skiEdges().forEach(([tail, tip], i) => {
       const ski = i as 0 | 1, cut = cutOf(s, ski, snow);
       this.outlets[i].throwFromSki(thrownBySki(s, ski, snow), tail, tip, this.patch(.5 * (tail.x + tip.x), .5 * (tail.z + tip.z)), s.vx, s.vz, dt);
-      if (cut) lanes[i].go(tail, cut.side, cut.tilt > .12 || cut.swept > .08, rowOf(cut), this.heightAt, light); else lanes[i].stop();
+      if (cut) lanes[i].go(tail, cut.side, cut.tilt > .12 || cut.swept > .08, rowOf(cut), this.heightAt, light, snow.ice); else lanes[i].stop();
     });
     for (let i = 2; i < PARTS; i++) this.outlets[i].stop();
     lanes[2].stop();
@@ -75,7 +78,7 @@ export class SnowEffects {
       const aside = (x - s.x) * cos - (z - s.z) * sin; left = Math.max(left, aside + .5 * width); right = Math.min(right, aside - .5 * width);
     });
     if (pace < .7 || left <= right) { lanes[2].stop(); return; }
-    const middle = .5 * (left + right); lanes[2].go({ x: s.x + middle * cos, z: s.z - middle * sin }, 1, false, slideRow(left - right), this.heightAt, light);
+    const middle = .5 * (left + right); lanes[2].go({ x: s.x + middle * cos, z: s.z - middle * sin }, 1, false, slideRow(left - right), this.heightAt, light, 0);
   }
   reset() {
     this.random = rng(SEED);

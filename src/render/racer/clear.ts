@@ -1,4 +1,4 @@
-import { skiWidth, type RaceEquipment } from "../../game/athlete/ski";
+import { sectionHeight, skiThickness, skiWidth, type RaceEquipment } from "../../game/athlete/ski";
 import { clamp } from "../../game/types";
 import { JOINTS, shaftOf, TRUNK, type Arm, type Figure, type Leg, type Trunk } from "./figure";
 import { add, dot, gapBetween, mix, size, sub, turned, unit, unturned, type Place, type V3 } from "./space";
@@ -66,6 +66,16 @@ export function skiHeight(mount: Place, ground: Ground, e: RaceEquipment) {
   let low = Infinity;
   for (let k = -4; k <= 4; k++) for (const x of [-.033, .033]) { const p = add(mount.at, turned(mount.turn, [x, 0, k / 9 * e.length])); low = Math.min(low, p[1] - ground(p[0], p[2])); }
   return low;
+}
+/** How far (m) the top sheet of a ski bent by `bend` is under the snow, at its
+ * deepest place. */
+export function skiBuried(mount: Place, bend: number, ground: Ground, e: RaceEquipment) {
+  let deep = -Infinity;
+  for (let k = -6; k <= 6; k++) {
+    const t = .15 * k, z = t * e.length / 2, p = add(mount.at, turned(mount.turn, [0, sectionHeight(z, e.length, bend) + skiThickness(t), z]));
+    deep = Math.max(deep, ground(p[0], p[2]) - p[1]);
+  }
+  return deep;
 }
 export const overSnow = (c: Capsule, ground: Ground, stops = [0, .25, .5, .75, 1]) => {
   let gap = Infinity;

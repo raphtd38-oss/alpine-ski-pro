@@ -25,6 +25,8 @@ export function sectionHeight(z:number,length:number,bend:number) {
   const shovel = Math.max(0,(Math.abs(z)/(.5*length)-RUNNING_FRACTION)/(1-RUNNING_FRACTION));
   return (bend - CAMBER)*Math.min(u*u,1.35) + shovel*shovel*(z>0 ? .068 : .023);
 }
+/** From the base to the top sheet (m), at a share of the ski (-1 tail, 1 tip). */
+export const skiThickness = (t: number) => .005 + .010 * Math.cos(t * Math.PI / 2) ** 2;
 export function sectionRoll(z:number,length:number,roll:number,twist:number) {
   return roll + twist * Math.min(1,Math.abs(2*z/length));
 }

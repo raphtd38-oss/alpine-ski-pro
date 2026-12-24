@@ -1,11 +1,11 @@
 import * as pc from "playcanvas";
 import { ENVIRONMENT_PROFILES } from "./environment-profile";
-import type { Course, Quality } from "../game/types";
+import type { Course, Quality, Weather } from "../game/types";
 import { courseCenterX, terrainHeight } from "../game/course";
 import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { activeFarRelief } from "./far-relief";
 import { beam, color, material, meshEntity, shape } from "./geometry";
-import { cortinaLightingMode, cortinaSkyRGB, type CortinaLightMode } from "./cortina-sky-profile";
+import { cortinaLightingMode, cortinaSkyRGB, coveredSkyRGB, type CortinaLightMode } from "./cortina-sky-profile";
 
 /**
  * Cortina sunset set dressing, all original procedural geometry.
@@ -44,7 +44,7 @@ function cloudField(x:number,z:number,seed:number):number {
  * flatten toward the horizon and wrap around the camera without a seam.
  * Lighting, shadows and fog stay in the actual 3D world.
  */
-function panoramicSky(app:pc.Application,mode:CortinaLightMode,quality:Quality) {
+function panoramicSky(app:pc.Application,mode:CortinaLightMode,quality:Quality,weather:Weather) {
   const canvas=document.createElement("canvas");
   canvas.width=ENVIRONMENT_PROFILES[quality].skyWidth;
   canvas.height=canvas.width/2;
@@ -55,13 +55,18 @@ function panoramicSky(app:pc.Application,mode:CortinaLightMode,quality:Quality) 
     // Explicit UV convention: V=0 at north/zenith; canvas is not flipped.
     const phi=Math.PI/2-j/(h-1)*Math.PI;
     const elevation=Math.sin(phi),horizontal=Math.cos(phi);
-    const base=cortinaSkyRGB(elevation,mode);
+    const covered=weather!=="clear";
+    const base=covered?coveredSkyRGB(elevation,weather):cortinaSkyRGB(elevation,mode);
     const horizon=sat((elevation-.025)/.16);
     const proj=horizontal/Math.max(.06,elevation);
     for(let i=0;i<w;i++){
       const [dx,dz]=dirs[i];
       let r=base[0],g=base[1],b=base[2];
-      if(elevation>.025){
+      if(covered){
+        // One ceiling of cloud: only broad, faint folds show under it.
+        const fold=elevation>.025?(cloudField(dx*proj*.7+3.7,dz*proj*.7-8.1,47)-.5)*horizon*(weather==="snow"?.05:.17):0;
+        r+=fold;g+=fold;b+=.9*fold;
+      }else if(elevation>.025){
         const x=dx*proj*2.4+3.7,z=dz*proj*2.4-8.1;
         const f=cloudField(x,z,47);
         const shape=sat((f-.43)/.23);
@@ -87,7 +92,7 @@ function panoramicSky(app:pc.Application,mode:CortinaLightMode,quality:Quality) 
   texture.addressV=pc.ADDRESS_CLAMP_TO_EDGE;
   return texture;
 }
-function olympicSky(app:pc.Application,root:pc.Entity,course:Course,mode:CortinaLightMode,quality:Quality) {
+function olympicSky(app:pc.Application,root:pc.Entity,course:Course,mode:CortinaLightMode,quality:Quality,weather:Weather) {
   const p:number[]=[],colors:number[]=[],idx:number[]=[],uv:number[]=[];
   const measured=!!activeVenetoTerrain();
   // With the measured regional relief, the dome lies beyond its 25 km reach
@@ -112,7 +117,7 @@ function olympicSky(app:pc.Application,root:pc.Entity,course:Course,mode:Cortina
   const mat=material("Cortina procedural sunset sky","#000000");
   mat.useLighting=false;mat.useFog=false;mat.diffuseVertexColor=false;
   mat.emissive=new pc.Color(1,1,1);
-  const texture=measured?panoramicSky(app,mode,quality):null;
+  const texture=measured?panoramicSky(app,mode,quality,weather):null;
   mat.emissiveVertexColor=!texture;
   if(texture)mat.emissiveMap=texture;
   mat.cull=pc.CULLFACE_NONE;mat.depthWrite=false;mat.update();
@@ -144,7 +149,7 @@ export function selectFloodlightStations(
 
 /** Returns registered materials and a fast position-dependent light update. */
 export function createCortinaAtmosphere(
-  app: pc.Application, root: pc.Entity, course: Course, quality: Quality,
+  app: pc.Application, root: pc.Entity, course: Course, quality: Quality, weather: Weather = "clear",
 ): {
   materials: pc.StandardMaterial[];
   textures: pc.Texture[];
@@ -155,7 +160,7 @@ export function createCortinaAtmosphere(
   };
 } {
   const lightingMode = cortinaLightingMode(typeof window === "undefined" ? "" : window.location.search,!!activeVenetoTerrain());
-  const sky = olympicSky(app, root, course, lightingMode, quality);
+  const sky = olympicSky(app, root, course, lightingMode, quality, weather);
   const steel = material("Floodlight steel lattice", "#6f757c", 0.48, 0.40);
   const joint = material("Floodlight electrical box", "#4a515b", 0.14, 0.27);
   const white = material("Floodlight illuminated LED front", "#fff4da", 0.02, 0.12);
@@ -246,12 +251,13 @@ export function createCortinaAtmosphere(
     const sector = Math.round(skierZ / 8);
     if (sector === lastSector) return;
     lastSector = sector;
-    const nearestIds = selectFloodlightStations(skierZ/stationScale,budget,165/stationScale);
+    // By day they are off: next to the sun a floodlight adds a few hundredths of
+    // the light. Left on, they doubled that of the snow and washed its shadows out.
+    const nearestIds = lightingMode === "daylight" ? [] : selectFloodlightStations(skierZ/stationScale,budget,165/stationScale);
     const nearest = new Set(nearestIds);
     // Gradual switch-on: intensities rise as the run descends into dusk.
     // Sunset remains artistic (not a simulated astronomical clock).
-    const dusk = lightingMode === "sunset"
-      ? Math.max(0, Math.min(1, (skierZ - 80) / 900)) : 0.16;
+    const dusk = Math.max(0, Math.min(1, (skierZ - 80) / 900));
     lamps.forEach((item, index) => {
       const active = nearest.has(index);
       item.light.enabled = active;
