@@ -29,6 +29,8 @@ export interface Runner {
   contacts:Contact[];
   /** Deepest recent compaction of the snow under this ski (m). */
   crush?:number;
+  /** Push up this leg asks for by itself, before absorption (N). */
+  push?:number;
 }
 export interface Mechanics {
   pelvisY:number; vy:number; bank:Motor; trunk:Motor; counter:Motor; axial:Motor;
@@ -271,12 +273,14 @@ const ABSORB_FROM_MS=4;
 const ABSORB_LONG=.35, ABSORB_SHORT=2.35;
 /** Vertical acceleration of his body he accepts for it (m/s²): from legs that
  * give way under him to legs at their strongest. */
-const ABSORB_LEAST=-8, ABSORB_MOST=35;
+const ABSORB_LEAST=-8, ABSORB_MOST=45;
 /** Knee angle (rad) he lands with, and time (s) his legs take to come to it. */
 const FLIGHT_KNEE=.75, FLIGHT_SET_S=.05;
 /** Time the leg muscles take to follow a command (s), and to answer in a landing
  * they were tensed for beforehand. */
 const MUSCLE_LAG_S=.038, TENSED_LAG_S=.008;
+/** Share of the force lost when the legs, folded to the stop, open again. */
+const FLESH_LOSS=.85;
 
 /** Share of his weight the athlete takes off the push to end an extension. */
 const EXTENSION_BRAKE=.3;
@@ -340,10 +344,14 @@ function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:num
   const lengtheningRate=Math.max(0,-relativeSpeed)/lever;
   const eccentricGain=1+.45*lengtheningRate/(3+lengtheningRate);
   const viscous = damping*relativeSpeed/(1+dt*damping/reducedMass);
-  // Absorption: the push stays within what keeps the body in the legs' reach.
+  // Absorption: the two legs together push within what keeps the body in their
+  // reach. What they push too much or too little is shared out like the load.
+  const upright=Math.max(.2,dy/length), own=(push*eccentricGain/lever-viscous)*upright;
+  const both=own+(m.skis[ski===m.skis[0] ? 1 : 0].push??0);
+  ski.push=own;
   if(reach) {
-    const unit=ATHLETE_MASS*share*length/Math.max(.2,dy), force=push*eccentricGain/lever-viscous;
-    push+=lever*(clamp(force,unit*(GRAVITY+reach[0]),unit*(GRAVITY+reach[1]))-force)/eccentricGain;
+    const right=clamp(both,ATHLETE_MASS*(GRAVITY+reach[0]),ATHLETE_MASS*(GRAVITY+reach[1]));
+    push+=share*(right-both)/upright*lever/eccentricGain;
   }
   const requested=clamp(push,-64,JOINT.knee.maxTorque);
   // Antagonist groups share a co-contraction demand on loaded, unstable
@@ -361,11 +369,14 @@ function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:num
   ski.tendonStretch=ski.tendonForce/900_000;
   ski.kneeTorque=ski.tendonForce*patellarArm-ski.hamstringMoment;
   // Passive terminal stiffness and tensile retention permit a ski to unload in flight.
-  const terminal = 19500*Math.min(0,THIGH+SHANK-.012-length) + 11000*Math.max(0,.39-length);
+  // Folded to the stop, thighs against the chest: flesh gives back little of
+  // what crushed it.
+  const spring=1-FLESH_LOSS*clamp((m.vy-ski.vy)/.5,0,1);
+  const terminal = 19500*Math.min(0,THIGH+SHANK-.012-length) + 11000*spring*Math.max(0,.39-length);
   const axial = clamp(ski.kneeTorque/lever - viscous + terminal,-1800,3900);
   ski.axialForce = axial;
   ski.knee = knee;
-  return axial*dy/length + 24000*Math.max(0,.34-dy);
+  return axial*dy/length + 24000*spring*Math.max(0,.34-dy);
 }
 
 /** One reduced multibody step. The two foot centres share the transverse stance
@@ -425,7 +436,9 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   // the turn. The athlete sees it coming and eases the edges, or sets them more
   // over a crest, so that a command keeps giving the turn it gives elsewhere.
   const lookS=ABSORB_AHEAD_S/ABSORB_LOOKS, rise=ahead.length ? (ahead[COMPRESSION_LOOK]-ahead[COMPRESSION_LOOK-2])/(2*lookS) : 0;
-  const pressed=oldAir || !ahead.length ? 1 : clamp(1+(rise-m.vy)/(lookS*COMPRESSION_LOOK*GRAVITY),COMPRESSION[0],COMPRESSION[1]);
+  // Tipping into a turn lowers the hips too, and presses nothing.
+  const tipping=-(m.pelvisY-(m.skis[0].y+m.skis[1].y)*.5)*Math.tan(m.bank.angle)*m.bank.speed;
+  const pressed=oldAir || !ahead.length ? 1 : clamp(1+(rise-m.vy+tipping)/(lookS*COMPRESSION_LOOK*GRAVITY),COMPRESSION[0],COMPRESSION[1]);
   m.compression=(m.compression??1)+(pressed-(m.compression??1))*(1-Math.exp(-dt/COMPRESSION_LAG));
   if (input.jump && !s.jumpHeld && !oldAir && oldSpeed>3 && m.extension<=0) m.extension=.18;
   s.jumpHeld=input.jump;
