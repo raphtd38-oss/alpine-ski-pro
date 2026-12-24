@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { EQUIPMENT } from "../src/game/course";
+import { RAD } from "../src/game/athlete/anatomy";
 import type { RaceEquipment } from "../src/game/athlete/ski";
 import { Body, stageOf } from "../src/render/racer/body";
 import { poleAside, poleHeight, poleRoom, shaftOf, type Capsule } from "../src/render/racer/clear";
 import type { Figure } from "../src/render/racer/figure";
-import { STILL, add, dot, gapBetween, mix, mul, size, square, sub, unit, type V3 } from "../src/render/racer/space";
+import { STILL, add, dot, gapBetween, mix, mul, pitch, size, square, sub, unit, type V3 } from "../src/render/racer/space";
 import { drawnRun, loadCourse } from "./drawn-run";
 
 const upright = { grip: [0, 2, 0] as V3, pole: STILL }, e = EQUIPMENT.SL as RaceEquipment;
@@ -54,6 +55,12 @@ describe("pole in the hand (docs/BATONS.md)", () => {
     expect(hung(.15, .55)).toBeGreaterThan(.1);
     expect(hung(-.12, .05)).toBeLessThan(0);
     expect(hung(.15, .12)).toBeLessThan(0);
+    // One that trails behind him, its grip beside the hip, may be behind the
+    // leg, not inside it.
+    const trailing = (x: number, z: number) => poleAside(shaftOf(true, 1, { grip: [x, .8, z], pole: pitch(70 * RAD) }), 1, leg);
+    expect(trailing(.26, -.32)).toBeGreaterThan(.1);
+    expect(trailing(.15, -.45)).toBeGreaterThan(.1);
+    expect(trailing(-.14, -.2)).toBeLessThan(0);
     // From the outside to the inside it changes without a jump.
     let last = hung(.6, .1);
     for (let x = .595; x > -.3; x -= .005) { const now = hung(x, .1); expect(Math.abs(now - last)).toBeLessThan(.08); last = now; }

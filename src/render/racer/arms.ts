@@ -91,6 +91,9 @@ const GESTURE_RATE = 30;
 /** Rate (1/s) at which the push fills the arms, and height (m) over the snow
  * from which a pole on its way down aims at its hole. */
 const POLING_RATE = 9, STRIKE = .35;
+/** How far from its shoulder a hand reaches back after the pole it has let go
+ * (m): as far as an arm goes (see `stretch`). */
+const FOLLOW = .6;
 /** How long it takes to plant a pole in no time (s), and the rate (1/s) from
  * which it is planted in no time. The gesture is the smoothest there is, as
  * those of a hand from a place to another. */
@@ -169,6 +172,13 @@ export function buildArms(st: ArmsState, p: ArmsInput, id: PhysicsDiscipline, e:
       const push = byAngles(shoulder, i, { ...g, pole: g.pole + back * Math.max(0, TRAIL + p.slope - g.pole) });
       want = share(want, { ...push, elbow: pushElbow(i, unit(sub(push.grip, shoulder))) }, st.poling);
     }
+    // How firmly the snow holds the tip, on its way down or in its hole, and
+    // how far the body has left it behind, up to an arm nearly straight. Then
+    // the hand lets go, or that arm would be pulled back by its own pole: it
+    // goes on the way it was going, the pole still pointing at its hole.
+    const tip = p.tips[i], long = slalom ? STRAIGHT_LENGTH : POLE_LENGTH, line = tip && unit(sub(tip, shoulder));
+    const planted = tip ? 1 - smooth(0, STRIKE, tip[1] - p.ground(tip[0], tip[2])) : 0, left = tip ? smooth(long + reachAt(55 * RAD), long + reachAt(15 * RAD), distance(tip, shoulder)) : 0;
+    if (line && planted * left > 0) want = share(want, { grip: along(shoulder, line, FOLLOW), elbow: pushElbow(i, line), shaft: line }, planted * left);
     if (p.gesture && p.gesture.share > 0) want = share(want, byAngles(shoulder, i, p.gesture.arms[i]), smooth(0, 1, p.gesture.share));
     // It gets there as a gesture does.
     const goal = [...unturned(frame, sub(want.grip, hub)), ...unturned(frame, unit(want.elbow)), ...unturned(frame, unit(want.shaft)), want.palmDown ?? 0];
@@ -185,10 +195,7 @@ export function buildArms(st: ArmsState, p: ArmsInput, id: PhysicsDiscipline, e:
     const h = a.held;
     const to = sub(add(add(hub, turned(frame, [h[0], h[1], h[2]])), a.lag), shoulder);
     want = { grip: along(shoulder, unit(to), stretch(Math.hypot(...to))), elbow: turned(frame, unit([h[3], h[4], h[5]])), shaft: turned(frame, unit([h[6], h[7], h[8]])), palmDown: h[9] };
-    // The tip of a pole being planted or held: it is let go before the arm is
-    // straight, or that arm would be pulled back by its own pole.
-    const tip = p.tips[i], long = slalom ? STRAIGHT_LENGTH : POLE_LENGTH;
-    const down = tip ? (1 - smooth(0, STRIKE, tip[1] - p.ground(tip[0], tip[2]))) * (1 - smooth(long + reachAt(55 * RAD), long + reachAt(15 * RAD), distance(tip, shoulder))) : 0;
+    const down = planted * (1 - left);
     if (down < .1) a.slipped = false;
     // A push that begins has its poles in the snow at once: the hands take
     // the time of a gesture to get there.

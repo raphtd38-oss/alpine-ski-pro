@@ -81,6 +81,13 @@ export function checkRacer(id: Discipline) {
       }
     }, 120_000);
 
+    it("starts afresh when he is somewhere else", () => {
+      const live = new Body(EQUIPMENT[id]), seen: { f: Frame; dt: number }[] = [];
+      drawnRun(id, (f, _, dt) => { live.pose(f, course, dt); seen.push({ f: structuredClone(f), dt }); }, { stride: 4, until: 9 });
+      const { f, dt } = seen[60];
+      expect(apart(live.pose(f, course, dt), new Body(EQUIPMENT[id]).pose(f, course, dt))).toBeLessThan(1e-9);
+    });
+
     it("falls like a body, and the replay shows the same fall", () => {
       const live = new Body(EQUIPMENT[id]), before: { f: Frame; dt: number }[] = [], times = [9, 24, 43], step = 2 * FIXED_DT;
       const falls: { at: number; state: SkierState; before: typeof before }[] = [];

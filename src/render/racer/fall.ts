@@ -37,8 +37,8 @@ const HOLDS = .0015;
 const SLIDE = { suit: SUIT_SNOW_FRICTION, shell: .28, shaft: .12, along: .05, across: .42 } as const;
 
 /** Mass (kg), inertia across and about the segment (kg m2): shares of an 80 kg
- * body (Winter, Biomechanics and Motor Control of Human Movement, table 4.1)
- * with helmet, boots, skis and poles. Thin parts turn about themselves a
+ * body (Dempster's, as adapted by Winter, Biomechanics and Motor Control of
+ * Human Movement) with helmet, boots, skis and poles. Thin parts turn about themselves a
  * little less easily than they would, for steadier ties. */
 const BODY: Record<Part, readonly [number, number, number]> = {
   pelvis: [17, .22, .20], chest: [22.8, .46, .34], head: [7.3, .045, .045], thigh: [8, .135, .035], shin: [3.7, .062, .016],

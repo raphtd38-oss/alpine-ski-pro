@@ -71,8 +71,8 @@ export function trunkTilts(flex: number, most: number) {
   for (let k = 0; k < 4; k++) bend += (flex - chord(at(bend))) / .57;
   return at(Math.max(BACK_BEND[0], Math.min(BACK_BEND[1], bend)));
 }
-/** Most the shoulders turn over the pelvis (rad): 30 degrees (Norkin and
- * White), by the angle that the audit measures. */
+/** Most the shoulders turn over the pelvis (rad): 30 degrees (38 CFR 4.71a,
+ * note 2), by the angle that the audit measures. */
 const BACK_TURN = 29.5 * RAD;
 const backTurn = (pelvis: Turn, chest: Turn) => { const [x] = after(inverse(pelvis), chest); return Math.atan2(-x[2], x[0]); };
 export interface TrunkGoal {

@@ -1,7 +1,7 @@
 import { skiWidth, type RaceEquipment } from "../../game/athlete/ski";
 import { clamp } from "../../game/types";
 import { JOINTS, shaftOf, TRUNK, type Arm, type Figure, type Leg, type Trunk } from "./figure";
-import { add, dot, gapBetween, mix, sub, turned, unit, unturned, type Place, type V3 } from "./space";
+import { add, dot, gapBetween, mix, size, sub, turned, unit, unturned, type Place, type V3 } from "./space";
 
 /* How far the racer is from himself, his skis and the snow. The segments are
  * capsules measured on the dressed model (docs/SKIEUR.md): the radius of the
@@ -91,23 +91,28 @@ export function poleRoom(points: readonly V3[], around: readonly Capsule[], moun
 /** Room (m) between the shaft and the leg on its own side. The pole belongs
  * outside that leg or in front of it: over a level thigh, ahead of the shin.
  * Across the leg or behind it the room is negative, however far, and it goes
- * from one to the other without a jump. */
+ * from one to the other without a jump. A pole that trails behind him, nearest
+ * to the leg by its grip, may be behind it as well: only inside is wrong. */
 export function poleAside(points: readonly V3[], i: number, [thigh, shank]: readonly [Capsule, Capsule]) {
   const front = (c: Capsule): V3 => { const d = sub(c.b, c.a); return unit([0, d[2], -d[1]]); };
   const over = front(thigh), ahead = front(shank), knee = unit(add(over, ahead));
   let least = Infinity;
   for (const c of [thigh, shank]) {
-    let gap = Infinity, near = 0, off: V3 = [0, 0, 0], at = 0;
+    let gap = Infinity, near = 0, off: V3 = [0, 0, 0], at = 0, along = 0, past = 0;
     for (let n = 1; n < points.length - 1; n++) {
-      const [d, s, t] = gapBetween(points[n - 1], points[n], c.a, c.b), room = d - c.ra - (c.rb - c.ra) * t;
-      if (room < gap) { gap = room; near = d; at = t; off = sub(mix(points[n - 1], points[n], s), mix(c.a, c.b, t)); }
+      const [d, s, t] = gapBetween(points[n - 1], points[n], c.a, c.b), room = d - c.ra - (c.rb - c.ra) * t, long = size(sub(points[n], points[n - 1]));
+      if (room < gap) { gap = room; near = d; at = t; along = past + s * long; off = sub(mix(points[n - 1], points[n], s), mix(c.a, c.b, t)); }
+      past += long;
     }
     const bend = c === thigh ? clamp((at - .6) / .4, 0, 1) : clamp(1 - at / .4, 0, 1), n = mix(c === thigh ? over : ahead, knee, bend);
-    const side = near > 1e-6 ? dot(off, unit([i === 0 ? -1 : 1, .8 * n[1], .8 * n[2]])) / near : 0;
+    const toward = (front: number) => dot(off, unit([i === 0 ? -1 : 1, front * n[1], front * n[2]])) / near;
+    const side = near > 1e-6 ? Math.max(toward(.8), toward(-.8) - 2 * clamp(along / TRAILS, 0, 1)) : 0;
     least = Math.min(least, side < 0 ? gap - 2 * near * Math.min(1, -side / .35) : gap);
   }
   return least - SHAFT_RADIUS;
 }
+/** Length of the shaft under the grip (m) by which a pole trails. */
+const TRAILS = .3;
 /** Height of the lowest point of the shaft over the snow (m). */
 export const poleHeight = (points: readonly V3[], ground: Ground) => Math.min(...points.slice(1).map(p => p[1] - ground(p[0], p[2]) - .002));
 export { shaftOf };

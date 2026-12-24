@@ -21,7 +21,7 @@ import { Tape } from "./tape";
 
 type Track = Course<PhysicsDiscipline>;
 /** Most of the turn of the shoulders over the pelvis (rad), a little inside
- * the 30 degrees of thoracolumbar rotation (Norkin and White). */
+ * the 30 degrees of thoracolumbar rotation (38 CFR 4.71a, note 2). */
 const TRUNK_TURN = 27 * RAD;
 /** Room (m) the shoulders keep over the legs and what they like to have more,
  * the most the back rises for it (rad) and the natural frequency with which it
@@ -80,20 +80,26 @@ export class Body {
   /** The racer of frame `f`, `dt` seconds after the previous one. */
   pose(f: Frame, c: Track, dt: number, stage = stageOf(f, c)): Figure {
     if (hasFallen(f)) return this.fallen(f, c, dt, stage);
-    // Back on his skis: a replay was sought back, or a new run begins.
-    if (this.fell) { this.fell = false; this.reset(); }
+    // Back on his skis or somewhere else: a replay was sought back, or a new
+    // run begins. He does not come out of the gestures he was in.
+    if (this.fell || this.elsewhere(f, dt)) { this.fell = false; this.reset(); }
     const figure = this.upright(f, c, dt, stage);
     this.drawn = [{ figure, stage }, ...this.drawn.slice(0, 1)];
     return figure;
   }
   private fell = false;
+  /** Whether nobody can have come here from where he was drawn last. */
+  private elsewhere(f: Frame, dt: number) {
+    const last = this.drawn[0]?.stage;
+    return !!last && Math.hypot(last.x - f.x, last.z - f.z) > 2 + 45 * dt;
+  }
   /** The racer of a fall: simulated on from the posture drawn last, or as it
    * was simulated when the frame has been seen before. */
   private fallen(f: Frame, c: Track, dt: number, stage: Stage): Figure {
     if (!this.tape?.holds(f)) {
       let [last, before] = this.drawn;
       // No drawing just before: a fall opened in its middle starts there.
-      if (!last || Math.hypot(last.stage.x - f.x, last.stage.z - f.z) > 2 + 45 * dt) {
+      if (!last || this.elsewhere(f, dt)) {
         this.reset(); last = { stage, figure: this.upright({ ...f, athlete: archivedStance(f, c) }, c, 0, stage) }; before = undefined!;
       }
       this.tape = new Tape(f, last, this.equipment, { height: (x, z) => terrainHeight(x, z, c), slope: (x, z) => gradient(x, z, c) }, before);

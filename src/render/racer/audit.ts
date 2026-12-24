@@ -12,9 +12,8 @@ const DEG = 180 / Math.PI;
 /** Active ranges of motion of the healthy adult, in degrees. Hips and knees:
  * legs.ts. Thoracolumbar: flexion 80, extension 25, lateral flexion 25 to 35,
  * rotation 30; neck: 45 aside, 45 forward, 45 to 70 back, 60 to 80 around;
- * elbow 150; forearm 80 to 90 both ways; wrist 20 and 30 to 35, 80 and
- * 70 (AAOS, Joint
- * Motion, 1965; Norkin and White, Measurement of Joint Motion). */
+ * elbow 150; forearm 80 to 90 both ways; wrist 20 and 30 to 35, 80 and 70.
+ * Sources and how they were read: docs/SKIEUR.md. */
 export const RANGES = {
   ...LEG_RANGES,
   backFlexion: [BACK_BEND[0] * DEG - .01, 80], backLateral: [-35, 35], backRotation: [-30, 30],

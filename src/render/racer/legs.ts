@@ -12,8 +12,9 @@ import { cross, dot, follow, mix, square, sub, unit, Z, type Place, type V3 } fr
 /** Active ranges of the healthy adult (degrees), docs/JALON4_BIOMECANIQUE.md:
  * knee 0-135, hip extension 20, abduction 40, adduction 20 (AAOS), hip
  * rotation 42 (Sports Health, 2020). Hip flexion is measured on the pelvis
- * itself, which now tilts with the trunk: 122 +/- 6 in the adult (Boone and
- * Azen, 1979), a little more with the trunk pressed on the thighs. */
+ * itself, which now tilts with the trunk: 121 +/- 6 (Boone and Azen, 1979)
+ * and 120 +/- 8 (Roaas and Andersson, 1982) in men who bend the free leg, a
+ * little more here with the trunk pressed on the thighs. */
 export const LEG_RANGES = { kneeFlexion: [0, 135], hipFlexion: [-20, 130], hipAbduction: [-20, 40], hipRotation: [-42, 42] } as const;
 /** Most the pelvis tilts over the thighs (rad), a little inside the range. */
 export const HIP_FLEX = 128 * RAD;
@@ -52,12 +53,12 @@ const MOST = [16, 30, 18, 12] as const;
 /** Rate at which that move fades once it is no longer needed, 1/s. */
 const FADE = 7;
 /** Natural frequency (rad/s) at which a knee swings into the plane of its boot. */
-const KNEE_RATE = 25;
+const KNEE_RATE = 40;
 /** Margins (degrees): the one no knee goes under, the one it keeps at its
  * natural bend and what it adds to that in the plane of its boot; and for how
  * long ahead (s) it reckons with one that shrinks, at the most (degrees),
  * which it slowly forgets (1/s). */
-const ENOUGH = .8, EASY = 4, SOFT = 8, AHEAD = .07, SOONEST = 40, CALM = 12;
+const ENOUGH = .8, EASY = 2, SOFT = 3, AHEAD = .07, SOONEST = 40, CALM = 12;
 export interface Settled { hips: V3; roll: number; mounts: [Place, Place]; legs: [Leg, Leg] }
 /** The last move, the turn of each knee from its natural bend (rad) and how
  * fast that changed, the room left to each leg and between them, and how fast
