@@ -266,6 +266,9 @@ const EASY_RATE = 30, DODGE_RATE = 45, AHEAD = .05, CALM = 12, SOONEST = .04;
  * no way out: out, up, ahead or back, the pole swung out, up or down. */
 const ROUND: readonly Move[] = [[.10, 0, 0, 0, .25, 0], [0, .12, 0, .30, .15, 0], [.05, 0, .14, 0, .20, 0], [.05, 0, -.14, 0, .20, 0], [0, 0, 0, .45, .10, 0], [0, 0, 0, -.45, .10, 0], [.05, .05, 0, 0, .55, .3], [.12, .12, .12, .3, .4, 0], [0, 0, 0, 0, -.25, 0]];
 
+/** How many of them are looked at closely. */
+const LOOKS = 3;
+
 /** The shaft as near its way as it is over the snow. */
 export function overGround(grip: V3, shaft: V3, long: number, ground: Ground, tall = TIP_HEIGHT): V3 {
   let d = shaft;
@@ -393,15 +396,15 @@ function clearArm(st: ArmState, want: Reach, i: number, p: ArmsInput, chest: Pla
     return { q, rooms, value, least: least(rooms) };
   };
   /** The nearest way out; from the wrong side of something, the shortest one
-   * round it. */
+   * round it. Only the most promising ones are looked at closely. */
   const way = () => {
     let found = search(was);
-    for (const wide of [1, 2, 3]) {
-      if (found.least >= TOUCH) break;
-      for (const round of ROUND) {
-        const other = search(round.map((v, k) => clip(v * wide + was[k], MOST[k][0], MOST[k][1])));
-        if (other.least < TOUCH ? other.least > found.least : found.least < TOUCH || other.value < found.value) found = other;
-      }
+    if (found.least >= TOUCH) return found;
+    const starts = [1, 2, 3].flatMap(wide => ROUND.map(round => round.map((v, k) => clip(v * wide + was[k], MOST[k][0], MOST[k][1]))))
+      .map(q => ({ q, value: worth(q, left(q)) })).sort((a, b) => a.value - b.value);
+    for (const start of starts.slice(0, LOOKS)) {
+      const other = search(start.q);
+      if (other.least < TOUCH ? other.least > found.least : found.least < TOUCH || other.value < found.value) found = other;
     }
     return found;
   };
