@@ -92,7 +92,21 @@ Une descente complète par discipline, pilotée par le joueur simulé des tests,
 | Le même, ski très incliné | 26,5 mm | 10,3 mm | 18,5 mm | 7,5 mm |
 | Vitesse maximale d'un membre autour du bassin | 7,5 m/s | 7,0 m/s | 7,5 m/s | 6,1 m/s |
 
-@@AUTRES@@
+**Le bassin, ancien skieur → nouveau.** Accélération dépassée une image sur cent, en m/s² :
+
+| | Slalom | Géant | Super-G | Descente |
+|---|---:|---:|---:|---:|
+| Vue du sol | 17 → 17 | 43 → 20 | 62 → 25 | 126 → 48 |
+| Vue des skis | 19 → 13 | 36 → 12 | 54 → 18 | 115 → 18 |
+
+**Essais qui cherchent la panne.** Aucune posture impossible et aucun membre qui traverse dans :
+
+- 56 descentes de joueurs qui appuient au hasard, soit 93 092 images, chutes comprises ;
+- la même descente dessinée à 120, 60, 40, 30, 20 et 15 images par seconde, soit 89 370 images ;
+- 308 chutes de cinq secondes, soit 92 400 images. Le ralenti de 80 chutes retombe sur les mêmes images, au
+  dixième de millimètre.
+
+Calculer une posture prend 1,6 à 2,1 ms en moyenne dans le conteneur de développement, et 2,7 à 3,0 ms pendant une chute.
 
 ## Chutes
 
@@ -154,7 +168,7 @@ Essai du 24 décembre 2026, dossier vide : combinaison, dossard et verre identiq
 |---|---|
 | `racer-sl`, `racer-gs`, `racer-sg`, `racer-dh` | Une descente complète, des images irrégulières, six joueurs qui appuient au hasard, trois sortes de chutes et leur ralenti |
 | `racer-pole` | Les deux bâtons, leur longueur, de quel côté du corps ils passent |
-| `racer-model` | Le fichier 3D et le squelette des gestes sont les mêmes |
+| `racer-model` | Le fichier 3D et le squelette des gestes sont les mêmes, le bas de la combinaison tient à la chaussure, les lettres des skis se lisent à l'endroit |
 | `scripts/check_skier.mjs` | Le fichier 3D : os, poids, textures, casque fermé sous 288 angles |
 | `athlete-anatomy`, `athlete-biomechanics`, `boot-fit-motion`, `depart-portillon`, `collision-v4` (navigateur) | Le skieur affiché dans le jeu |
 
