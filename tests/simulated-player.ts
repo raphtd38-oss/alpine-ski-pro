@@ -8,8 +8,8 @@ import { PoleSimulation } from "../src/game/poles";
 import { plannedSpeed, raceLineControls } from "../src/game/race-line-driver";
 import { sampleSnowSurface } from "../src/game/surface";
 import { startGateImpulseFraction, startPose } from "../src/game/start-gate";
-import { SteerShaper, analogSteer } from "../src/game/steer-shaping";
-import { SteerEase } from "../src/game/game-pace";
+import { analogAxis, analogSteer } from "../src/game/steer-shaping";
+import { PlayerSteer, type EdgeControl } from "../src/game/player-steer";
 import { PilotAssist } from "../src/game/pilot-assist";
 import { turningPole } from "../src/game/gate-geometry";
 import type { AssistLevel } from "../src/game/assist-level";
@@ -22,7 +22,13 @@ export interface Player {
   reaction: number;
   /** Error on the steer judged right, standard deviation (share of full steer). */
   error: number;
+  /** Error on the moment an arrow goes down or up, standard deviation (s). */
+  timing?: number;
   seed: number;
+  /** « Prise de carre » : the racer sets the edge the turn needs and the player
+   * holds the arrow through it ("racer", the game's default), or the arrow is
+   * full lock and the player taps it ("player"). */
+  edge?: EdgeControl;
   assist?: AssistLevel;
   /** Share of the reference racer's speed margin the player uses (1: racing
    * pace; lower: a careful player who brakes earlier). */
@@ -38,11 +44,11 @@ export interface Player {
   weather?: Weather;
 }
 
-/** Steering rate of the default « Calme » pace for keys (1/s, game-pace.ts). */
-const KEY_RATE = 6;
 /** The player looks and decides every 50 ms, extrapolates 85 % of its own
  * reaction time, and lets go of a key within 10 % of the steer it wants. */
 const LOOK_TICKS = 6, ANTICIPATION = .85, TOLERANCE = .1;
+/** Steer from which a player presses the arrow, and below which it lets go. */
+const PRESS = .22, RELEASE = .14;
 
 /** Normal deviates whose state can be copied with the run. */
 class Noise {
@@ -81,12 +87,11 @@ export class SimulatedRun {
   readonly margins: number[] = [];
   private poles: PoleSimulation;
   private readonly noise: Noise;
-  private readonly shaper = new SteerShaper();
-  private readonly ease = new SteerEase();
+  private readonly steer = new PlayerSteer();
   private readonly assist = new PilotAssist();
   private readonly pending: { at: number; key: number; aim: number; brake: boolean; tuck: boolean }[] = [];
   private input = { key: 0, aim: 0, brake: false, tuck: false };
-  private key = 0; private applied = 0; private drift = 0; private heading: number; private t = 0; private tick = 0;
+  private key = 0; private late = 0; private applied = 0; private drift = 0; private heading: number; private t = 0; private tick = 0;
 
   constructor(readonly discipline: Discipline, readonly player: Player) {
     this.course = COURSES[discipline];
@@ -109,10 +114,21 @@ export class SimulatedRun {
     return run;
   }
 
+  /** Steer the arrows already pressed will have built when a new one takes effect. */
+  private expected(reaction: number, v: number) {
+    const steer = copied(this.steer, new Map()), { state: s, race, course, discipline, pending } = this;
+    let next = 0, held = this.input, value = this.applied;
+    for (let i = 0; i < Math.round(reaction / FIXED_DT); i++) {
+      while (next < pending.length && pending[next].at <= this.t + i * FIXED_DT) held = pending[next++];
+      value = steer.apply({ steer: held.key, tuck: false, brake: held.brake, jump: false }, false, "player", s, course, race.nextGate, FIXED_DT, discipline).steer;
+    }
+    return value;
+  }
+
   step() {
     const { state: s, race, course, discipline, pending } = this;
-    const { device, reaction, error, assist: level = "simulation", pace = 1, brakesInTurns = false, noBrake = false } = this.player;
-    const v = Math.hypot(s.vx, s.vz), t = this.t, keys = device === "keys";
+    const { device, reaction, error, timing = 0, assist: level = "simulation", pace = 1, brakesInTurns = false, noBrake = false } = this.player;
+    const v = Math.hypot(s.vx, s.vz), t = this.t, keys = device === "keys", edge = this.player.edge ?? "racer";
     this.top = Math.max(this.top, v);
     if (this.tick % 12 === 0) this.speeds.push(v * 3.6);
     if (this.tick % LOOK_TICKS === 0 && device !== "racer") {
@@ -125,28 +141,27 @@ export class SimulatedRun {
         vx: v * Math.sin(end), vz: v * Math.cos(end) } : s;
       const line = raceLineControls(seen, course, race.nextGate, pace);
       this.drift = this.drift * .9 + this.noise.next() * error * .44;
-      const aim = Math.max(-1, Math.min(1, line.steer + this.drift)), wanted = analogSteer(aim, v);
-      // The steer this input will meet: the keys already pressed still act.
-      let steer = this.applied;
-      if (keys) {
-        const sh = Object.assign(new SteerShaper(), this.shaper), ea = Object.assign(new SteerEase(), this.ease);
-        let next = 0, held = this.input;
-        for (let i = 0; i < Math.round(reaction / FIXED_DT); i++) {
-          while (next < pending.length && pending[next].at <= t + i * FIXED_DT) held = pending[next++];
-          steer = ea.apply(sh.apply({ steer: held.key, tuck: false, brake: held.brake, jump: false }, false, v, FIXED_DT, discipline).steer, KEY_RATE, FIXED_DT);
-        }
+      const aim = Math.max(-1, Math.min(1, line.steer + this.drift)), before = this.key;
+      if (keys && edge === "racer") {
+        // Holds the arrow for as long as the line turns.
+        const side = Math.sign(aim);
+        this.key = Math.abs(aim) > (before === side ? RELEASE : PRESS) ? side : 0;
+        if (this.key !== before && timing) this.late = this.noise.next() * timing;
+      } else if (keys) {
+        // Taps it, reckoning with the steer the arrows already pressed will give.
+        const wanted = analogSteer(aim, v), steer = this.expected(reaction, v);
+        if (Math.abs(wanted) < TOLERANCE) this.key = 0;
+        else if (Math.sign(wanted) !== Math.sign(steer) || Math.abs(steer) < Math.abs(wanted) - TOLERANCE) this.key = Math.sign(wanted);
+        else if (Math.abs(steer) > Math.abs(wanted) + TOLERANCE) this.key = 0;
       }
-      if (Math.abs(wanted) < TOLERANCE) this.key = 0;
-      else if (Math.sign(wanted) !== Math.sign(steer) || Math.abs(steer) < Math.abs(wanted) - TOLERANCE) this.key = Math.sign(wanted);
-      else if (Math.abs(steer) > Math.abs(wanted) + TOLERANCE) this.key = 0;
       const brake = noBrake ? false : brakesInTurns ? v > plannedSpeed(course, seen, pace) + .3 : !!line.brake;
-      pending.push({ at: t + Math.max(.03, reaction + this.noise.next() * .015), key: this.key, aim, brake,
-        tuck: !line.brake && Math.abs(wanted) < TOLERANCE && !!line.tuck });
+      pending.push({ at: t + Math.max(.03, reaction + this.late + this.noise.next() * .015), key: this.key, aim, brake,
+        tuck: !line.brake && Math.abs(analogSteer(aim, v)) < TOLERANCE && !!line.tuck });
     }
     while (pending.length && pending[0].at <= t) this.input = pending.shift()!;
     const { input } = this;
-    let c = this.shaper.apply({ steer: keys ? input.key : input.aim, tuck: input.tuck, brake: input.brake, jump: false }, !keys, v, FIXED_DT, discipline);
-    if (keys) c = { ...c, steer: this.ease.apply(c.steer, KEY_RATE, FIXED_DT) };
+    let c = this.steer.apply({ steer: keys ? input.key : analogAxis(input.aim, v), tuck: input.tuck, brake: input.brake, jump: false },
+      !keys, edge, s, course, race.nextGate, FIXED_DT, discipline);
     if (device === "racer") {
       const line = raceLineControls(s, course, race.nextGate);
       c = v > (this.player.limitMS ?? Infinity) ? { ...line, tuck: false, brake: true } : line;

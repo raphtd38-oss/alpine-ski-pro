@@ -30,13 +30,17 @@ const NEAR = { SL: .5, GS: .7, SG: 1, DH: 1.2 };
 const SHIFTS = { SL: [.4, .8, 1.3], GS: [.6, 1.2, 2.2], SG: [1, 2, 4], DH: [1.5, 3, 5] };
 /** Players: how many, and how much each one counts. */
 const PANEL: [Omit<Player, "seed">, number, number][] = [
+  // Arrows held through the turn, the racer dosing the edge: from the skilled
+  // player to the one who starts his turns a tenth of a second early or late.
+  [{ device: "keys", reaction: .2, error: .05, timing: .05, noBrake: true }, 7, 1],
+  [{ device: "keys", reaction: .28, error: .05, timing: .08, noBrake: true }, 7, .8],
+  [{ device: "keys", reaction: .35, error: .08, timing: .12, noBrake: true }, 5, .4],
   [{ device: "mouse", reaction: 0, error: 0, noBrake: true }, 1, 3],
-  [{ device: "keys", reaction: .2, error: .05, noBrake: true }, 8, 1],
-  [{ device: "mouse", reaction: .2, error: .05, noBrake: true }, 5, 1],
-  [{ device: "keys", reaction: .28, error: .08, noBrake: true }, 5, .4],
-  [{ device: "mouse", reaction: 0, error: 0 }, 1, 2],
-  [{ device: "keys", reaction: .18, error: .05 }, 3, .8],
-  [{ device: "keys", reaction: .25, error: .05, pace: .6 }, 3, .6],
+  [{ device: "mouse", reaction: .2, error: .05, noBrake: true }, 4, 1],
+  [{ device: "keys", reaction: .28, error: .05, timing: .08 }, 3, .6],
+  // The player's own edge: arrows tapped, or the mouse as it is.
+  [{ device: "keys", reaction: .2, error: .05, edge: "player", noBrake: true }, 3, .3],
+  [{ device: "mouse", reaction: .2, error: .05, edge: "player", noBrake: true }, 3, .3],
   // The test racer, at racing speed and held back: most course tests use it.
   [{ device: "racer", reaction: 0, error: 0 }, 1, 2],
   [{ device: "racer", reaction: 0, error: 0, limitMS: 22 }, 1, 1],
@@ -109,7 +113,7 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
     Array.from({ length: n * (player.error ? crowd : 1) }, (_, i) => ski({ player: { ...player, seed: seed + i }, weight: player.error ? weight / crowd : weight, at: new Map() }, 0)));
   const total = (list: Entry[]) => list.reduce((sum, e) => sum + lost(e, e.end, first, until), 0);
   const report = (what: string, list: Entry[]) => console.log(`${race} ${what}: lost ${total(list).toFixed(1)}, turn ${(turning(c.gates) * 57.3).toFixed(1)} deg, clean ${
-    PANEL.map(([p]) => { const runs = list.filter(e => e.player.device === p.device && e.player.reaction === p.reaction && e.player.noBrake === p.noBrake && e.player.limitMS === p.limitMS);
+    PANEL.map(([p]) => { const runs = list.filter(e => (Object.keys({ ...p, ...e.player }) as (keyof Player)[]).every(k => k === "seed" || e.player[k] === p[k as "device"]));
       return `${runs.filter(e => e.end.race.gateStatus.every((g, i) => g === "passed" || i < first || i > until)).length}/${runs.length}`; }).join(" ")}`);
 
   let seed = 100, players = invite(seed), best = total(players), kept = 0;

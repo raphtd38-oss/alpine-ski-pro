@@ -4,6 +4,8 @@ import { isCircuit } from "./circuits";
 import { normalizeGamePace } from "./game-pace";
 import { isStockSetup, normalizeSetup } from "./ski-setup";
 const KEY = "alpine-ski-pro:settings:v1";
+/** 2: the race clock runs in real time by default (docs/VITESSE_REELLE.md). */
+const VERSION = 2;
 export function readSettings(): Settings {
   const result: Settings = {
     course: "SG",
@@ -17,8 +19,9 @@ export function readSettings(): Settings {
     edges: true,
     motionBlur: true,
     assist: "simulation",
-    pace: "calm",
+    pace: "race",
     steering: "keys",
+    edge: "racer",
     // Cortina reference: competition crimson (still fully customizable).
     suit: "#b71d38",
   };
@@ -35,8 +38,11 @@ export function readSettings(): Settings {
     for (const name of ["sound", "ghost", "raceLine", "edges", "autoPerformance", "motionBlur"] as const)
       if (typeof v[name] === "boolean") result[name] = v[name];
     result.assist = normalizeAssistLevel(v.assist);
-    result.pace = normalizeGamePace(v.pace);
+    // « Calme » was the default, written with every other preference: only the
+    // paces a player picked himself are kept from the settings before.
+    if (v.version >= VERSION || v.pace !== "calm") result.pace = normalizeGamePace(v.pace);
     if (v.steering === "mouse" || v.steering === "keys") result.steering = v.steering;
+    if (v.edge === "player") result.edge = "player";
     if (typeof v.suit === "string" && /^#[0-9a-f]{6}$/i.test(v.suit))
       result.suit = v.suit;
     if (v.setups && typeof v.setups === "object") for (const d of ["SL", "GS", "SG", "DH"] as const) {
@@ -53,7 +59,7 @@ export function readSettings(): Settings {
 }
 export function writeSettings(value: Settings): boolean {
   try {
-    localStorage.setItem(KEY, JSON.stringify(value));
+    localStorage.setItem(KEY, JSON.stringify({ ...value, version: VERSION }));
     return true;
   } catch {
     return false;

@@ -34,8 +34,8 @@ import { Progress, useMeasuredProgressNamespace, useVenetoProgressNamespace, use
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
 import { PilotAssist } from "./game/pilot-assist";
-import { SteerShaper } from "./game/steer-shaping";
-import { SteerEase, gamePace } from "./game/game-pace";
+import { gamePace } from "./game/game-pace";
+import { PlayerSteer } from "./game/player-steer";
 import { SpeedBlur } from "./render/speed-blur";
 import { normalizeAssistLevel, assistLabel } from "./game/assist-level";
 import { AthleteInspection, inspectionCamera } from "./render/athlete-inspection";
@@ -118,7 +118,7 @@ async function boot(discipline: Discipline = "SG") {
   let poles = new PoleSimulation(COURSES[settings.course]);
   const clock = new FixedClock();
   const pilotAssist = new PilotAssist();
-  const steerEase = new SteerEase();
+  const playerSteer = new PlayerSteer();
   let runAssist = normalizeAssistLevel(settings.assist);
   let lastFrames: Frame[] = [];
   let lastResult: ReturnType<typeof Object.assign> | null = null;
@@ -193,7 +193,7 @@ async function boot(discipline: Discipline = "SG") {
     liveGap.reset(progress.data.ghosts[settings.course]?.frames ?? []);
     referenceSplits = progress.data.records[settings.course]?.[0]?.splits;
     pilotAssist.reset();
-    steerEase.reset();
+    playerSteer.reset();
     runAssist = normalizeAssistLevel(settings.assist);
     state = initialState();
     if (hasStartHouse(settings.course)) Object.assign(state, startPose(settings.course));
@@ -546,7 +546,6 @@ async function boot(discipline: Discipline = "SG") {
   const anatomy = new URLSearchParams(location.search).has("anatomie") ? new AthleteInspection() : null;
   /** DEV: the race-line driver steers instead of the player (anatomical audit). */
   let autoDriver = false;
-  const steerShaper = new SteerShaper();
   renderer.app.on("update", (realDt: number) => {
     if (import.meta.env.DEV && inspecting) return;
     // Game pace (docs/RYTHME_CALME.md): fewer race seconds per real second,
@@ -554,9 +553,7 @@ async function boot(discipline: Discipline = "SG") {
     const pace = gamePace(settings.pace);
     renderer.calmCamera = pace.calmCamera;
     const raceDt = anatomy && playing && !paused ? anatomy.seconds(realDt) : realDt * pace.timeScale;
-    const dt = Math.min(raceDt, 0.1),
-      shaped = steerShaper.apply(input.sample(), input.analogSteer, Math.hypot(state.vx, state.vz), dt, discipline),
-      control = input.analogSteer ? shaped : { ...shaped, steer: steerEase.apply(shaped.steer, pace.steerRate, dt) };
+    const dt = Math.min(raceDt, 0.1), pressed = input.sample(), analog = input.analogSteer;
     let alpha = 1;
     let frame = snapshot(race.time);
     if (playing && !paused) {
@@ -605,7 +602,8 @@ async function boot(discipline: Discipline = "SG") {
           showResults();
         }
       } else {
-        alpha = clock.advance(raceDt, (d) => fixed(d, control));
+        alpha = clock.advance(raceDt, (d) => fixed(d,
+          playerSteer.apply(pressed, analog, settings.edge ?? "racer", state, race.course, race.nextGate, d, discipline)));
         frame = snapshot(race.time);
         if (race.phase === "racing" || celebrationPending) {
           // Draw the state between the last two 120 Hz steps: position,

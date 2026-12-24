@@ -50,6 +50,9 @@ export function analogSteer(axis: number, speed: number): number {
   return Math.sign(x) * Math.abs(x) ** (1 + .7 * highSpeed(speed));
 }
 
+/** The axis that gives this steer: what a player used to the stick puts in. */
+export const analogAxis = (steer: number, speed: number) => Math.sign(steer) * Math.abs(steer) ** (1 / (1 + .7 * highSpeed(speed)));
+
 export class SteerShaper {
   private sign = 0;
   private held = 0;

@@ -163,7 +163,7 @@ function nearest(line: RacingLine, s: Pick<SkierState, "x" | "z">) {
   return nearestSample(line, s.x, s.z, indexAtZ(line, s.z - 15), indexAtZ(line, s.z + 15));
 }
 /** Height of the skis above the snow from which the racer is in the air (m). */
-const AIRBORNE_M = .05;
+export const AIRBORNE_M = .05;
 /** Half length over which a crest is measured (m), and the bend radius (m)
  * from which it fully counts: a straight run over it may fly. */
 const CREST_HALF_M = 6, CREST_BEND_M = 300;

@@ -9,6 +9,7 @@ import type { Progress } from "../game/storage";
 import type { Discipline, Quality, Weather, Result } from "../game/types";
 import { ASSIST_LEVELS, normalizeAssistLevel, assistLabel, type AssistLevel } from "../game/assist-level";
 import { GAME_PACES, normalizeGamePace, type GamePace } from "../game/game-pace";
+import type { EdgeControl } from "../game/player-steer";
 import rocketboxNotice from "../../docs/licenses/Rocketbox-MIT.txt?url&no-inline";
 import playcanvasNotice from "../../docs/licenses/PlayCanvas-MIT.txt?url&no-inline";
 import barlowNotice from "../../docs/licenses/Barlow-OFL.txt?url&no-inline";
@@ -55,10 +56,12 @@ export interface Settings {
   motionBlur?: boolean;
   suit: string;
   assist?: AssistLevel;
-  /** Race clock pace and calm feel (src/game/game-pace.ts); "calm" when absent. */
+  /** Race clock (src/game/game-pace.ts); real time when absent. */
   pace?: GamePace;
   /** Steering device: keys and pad, or the mouse's horizontal position. */
   steering?: "keys" | "mouse";
+  /** Who sets the edge under a pressed arrow (src/game/player-steer.ts). */
+  edge?: EdgeControl;
   /** Workshop setups per discipline (src/game/ski-setup.ts); stock ski when absent. */
   setups?: Partial<Record<Discipline, SkiSetup>>;
   /** Circuit raced per discipline, when the skier wants one below the highest open. */
@@ -407,7 +410,7 @@ export class UI {
     if (view === "settings") {
       this.panel(
         "Paramètres",
-        `<div class="settings-grid"><label>Qualité graphique<select id="quality">${(["low", "medium", "high", "ultra"] as Quality[]).map((q, i) => `<option value="${q}" ${q === this.settings.quality ? "selected" : ""}>${["Faible", "Moyenne", "Élevée", "Ultra"][i]}</option>`).join("")}</select></label><label>Conditions<select id="weather">${(["clear", "overcast", "snow"] as Weather[]).map((q) => `<option value="${q}" ${q === this.settings.weather ? "selected" : ""}>${WEATHER_LABEL[q]}</option>`).join("")}</select></label><label>Assistance au pilotage<select id="assist">${ASSIST_LEVELS.map((l) => `<option value="${l.id}" ${l.id === normalizeAssistLevel(this.settings.assist) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Rythme de jeu<select id="pace">${GAME_PACES.map((l) => `<option value="${l.id}" ${l.id === normalizeGamePace(this.settings.pace) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Direction<select id="steering"><option value="keys" ${this.settings.steering !== "mouse" ? "selected" : ""}>Clavier ou manette</option><option value="mouse" ${this.settings.steering === "mouse" ? "selected" : ""}>Souris (gauche-droite)</option></select></label></div><div class="toggles">${[
+        `<div class="settings-grid"><label>Qualité graphique<select id="quality">${(["low", "medium", "high", "ultra"] as Quality[]).map((q, i) => `<option value="${q}" ${q === this.settings.quality ? "selected" : ""}>${["Faible", "Moyenne", "Élevée", "Ultra"][i]}</option>`).join("")}</select></label><label>Conditions<select id="weather">${(["clear", "overcast", "snow"] as Weather[]).map((q) => `<option value="${q}" ${q === this.settings.weather ? "selected" : ""}>${WEATHER_LABEL[q]}</option>`).join("")}</select></label><label>Assistance au pilotage<select id="assist">${ASSIST_LEVELS.map((l) => `<option value="${l.id}" ${l.id === normalizeAssistLevel(this.settings.assist) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Rythme de jeu<select id="pace">${GAME_PACES.map((l) => `<option value="${l.id}" ${l.id === normalizeGamePace(this.settings.pace) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Direction<select id="steering"><option value="keys" ${this.settings.steering !== "mouse" ? "selected" : ""}>Clavier ou manette</option><option value="mouse" ${this.settings.steering === "mouse" ? "selected" : ""}>Souris (gauche-droite)</option></select></label><label>Prise de carre<select id="edge"><option value="racer" ${this.settings.edge !== "player" ? "selected" : ""}>Dosée par le skieur</option><option value="player" ${this.settings.edge === "player" ? "selected" : ""}>Directe : flèche = carre à fond</option></select></label></div><div class="toggles">${[
           ["sound", "Ambiance sonore"],
           ["ghost", "Fantôme du meilleur chrono"],
           ["edges", "Télémétrie (carres, FPS)"],
@@ -426,6 +429,7 @@ export class UI {
         this.settings.assist = normalizeAssistLevel((this.modal.querySelector("#assist") as HTMLSelectElement).value);
         this.settings.pace = normalizeGamePace((this.modal.querySelector("#pace") as HTMLSelectElement).value);
         this.settings.steering = (this.modal.querySelector("#steering") as HTMLSelectElement).value === "mouse" ? "mouse" : "keys";
+        this.settings.edge = (this.modal.querySelector("#edge") as HTMLSelectElement).value === "player" ? "player" : "racer";
         this.setSteeringHint(this.settings.steering);
         for (const k of ["sound", "ghost", "edges", "autoPerformance", "motionBlur"] as const)
           this.settings[k] = (this.modal.querySelector("#" + k) as HTMLInputElement).checked;
