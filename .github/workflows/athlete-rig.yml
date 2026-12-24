@@ -2,13 +2,15 @@ name: Athlete rig validation
 on:
   pull_request:
     paths:
-      - 'scripts/athlete/**'
+      - 'scripts/racer/**'
+      - 'scripts/check_skier.mjs'
       - 'src/game/athlete/**'
       - 'src/game/physics.ts'
-      - 'src/render/athlete.ts'
+      - 'src/render/racer/**'
       - 'src/render/race-ski.ts'
-      - 'public/assets/racer/competitor.glb'
+      - 'public/assets/racer/racer.glb'
       - 'tests/athlete-*.test.ts'
+      - 'tests/racer-*.ts'
       - '.github/workflows/athlete-rig.yml'
   workflow_dispatch:
 permissions:
@@ -25,5 +27,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/check_skier.mjs
-      - run: npx vitest run tests/athlete-dynamics.test.ts tests/force-contact.test.ts
+      - run: npx vitest run tests/athlete-dynamics.test.ts tests/force-contact.test.ts tests/racer-model.test.ts tests/racer-pole.test.ts
       - run: npx tsc --noEmit

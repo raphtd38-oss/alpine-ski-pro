@@ -3,29 +3,13 @@
 // neither lets the head show nor sinks into the suit.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readGlb } from "./read_glb.mjs";
 
-const bytes = readFileSync("public/assets/racer/racer.glb"), rig = JSON.parse(readFileSync("src/render/racer/skeleton.json", "utf8"));
-assert.equal(bytes.toString("ascii", 0, 4), "glTF");
-assert.equal(bytes.readUInt32LE(4), 2);
-assert.equal(bytes.readUInt32LE(8), bytes.length);
-assert.ok(bytes.length < 6_600_000, "file over its budget");
-const end = 20 + bytes.readUInt32LE(12), g = JSON.parse(bytes.toString("utf8", 20, end)), binary = bytes.subarray(end + 8);
-assert.equal(bytes.readUInt32LE(end + 4), 0x004e4942);
-assert.equal(bytes.readUInt32LE(end), binary.length);
+const { g, rows, size } = readGlb("public/assets/racer/racer.glb"), rig = JSON.parse(readFileSync("src/render/racer/skeleton.json", "utf8"));
+assert.ok(size < 6_600_000, "file over its budget");
 assert.equal(g.animations?.length ?? 0, 0, "no recorded movement: the posture is solved");
 assert.equal(g.skins.length, 1);
 assert.deepEqual([...g.extensionsRequired].sort(), ["EXT_texture_webp", "KHR_mesh_quantization"]);
-
-const TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
-/** Rows of an accessor. */
-function rows(id) {
-  const a = g.accessors[id], view = g.bufferViews[a.bufferView], Type = TYPES[a.componentType], n = SIZE[a.type], unit = Type.BYTES_PER_ELEMENT;
-  const stride = view.byteStride ?? n * unit, at = (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
-  assert.ok(stride % 4 === 0 || g.accessors[id].type === "SCALAR", "attributes start on 4 bytes");
-  assert.ok((a.byteOffset ?? 0) + stride * (a.count - 1) + n * unit <= view.byteLength && at + stride * (a.count - 1) + n * unit <= binary.length);
-  const raw = new Type(binary.buffer.slice(binary.byteOffset + at, binary.byteOffset + at + stride * (a.count - 1) + n * unit)), step = stride / unit;
-  return Array.from({ length: a.count }, (_, i) => Array.from(raw.subarray(i * step, i * step + n)));
-}
 
 // The skeleton: every bone hangs from the root, at the place the solver uses.
 const [root] = g.scenes[g.scene].nodes, skin = g.skins[0], bone = i => g.nodes[skin.joints[i]];
@@ -120,4 +104,4 @@ for (const side of ["L", "R"]) {
   guards[side] = +(1000 * least).toFixed(1);
   assert.ok(least > -.003, `shin guard ${side} sinks ${guards[side]} mm into the suit`);
 }
-console.log(JSON.stringify({ bytes: bytes.length, bones: rig.bones.length, triangles, vertices, materials: g.materials.length, images: g.images.length, clips: 0, headViews: views, shinGuardMm: guards }));
+console.log(JSON.stringify({ bytes: size, bones: rig.bones.length, triangles, vertices, materials: g.materials.length, images: g.images.length, clips: 0, headViews: views, shinGuardMm: guards }));

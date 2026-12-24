@@ -1032,7 +1032,7 @@ async function boot(discipline: Discipline = "SG") {
         getResult: () => lastResult,
         /** DEV ONLY: run the started race to its end with the race-line
          * driver, drawing the athlete every `stride` ticks and measuring the
-         * drawn posture (joint ranges, clearances; see athlete-audit.ts).
+         * drawn posture (joint ranges, clearances; see racer/audit.ts).
          * `forcePosture: false` draws the mechanical pelvis instead (before
          * milestone 4), for comparison. */
         auditDescent: (stride = 6, limit = 40000, forcePosture = true) => {

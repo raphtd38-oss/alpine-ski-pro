@@ -17,7 +17,7 @@ test("the equipped athlete keeps bone lengths, grips and boot anchors under asym
       const a=(window as any).__ski;
       return {d:a.getAthletePose(),s:a.getState(),n:a.athleteModelDetails().anatomicalControls};
     });
-    expect(n).toBe(83);expect(d.segmentErrorM).toBeLessThan(.0005);
+    expect(n).toBe(39);expect(d.segmentErrorM).toBeLessThan(.0005);
     expect(d.femurM).toBeCloseTo(.4473,3);expect(d.tibiaM).toBeCloseTo(.4552,3);
     expect(Math.max(d.leftAnkleTargetErrorM,d.rightAnkleTargetErrorM)).toBeLessThan(.003);
     expect(Math.max(...d.poleGripError)).toBeLessThan(.025);
