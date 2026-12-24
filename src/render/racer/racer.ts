@@ -7,18 +7,15 @@ import type { RaceEquipment } from "../../game/athlete/ski";
 import { RaceSki } from "../race-ski";
 import type { RacerAudit } from "./audit";
 import { Body, archivedStance, hasFallen, stageOf, type Stage } from "./body";
-import { bodyCapsules, shaftOf } from "./clear";
-import { BONES, SHIN_LENGTH, THIGH_LENGTH, ankleOf, bonesOf, type Figure } from "./figure";
-import { add, distance, dot, quaternion, sub, turned, unturned, type Place, type V3 } from "./space";
+import { BONES, SHIN_LENGTH, THIGH_LENGTH, ankleOf, bonesOf, shaftOf, type Figure } from "./figure";
+import { distance, dot, quaternion, sub, unturned, type Place, type V3 } from "./space";
+import { edgesOf, partsOf } from "./touch";
 import { bibTexture, setAccent, takeAccent } from "./wardrobe";
 
 type Track = Course<PhysicsDiscipline>;
 export const RACER_URL = "assets/racer/racer.glb";
 /** Top of the boot above the ankle, in the frame of the cuff (m). */
 const CUFF_TOP = .15;
-/** What lies lower than this over the snow (m) slides on it: a fall keeps its
- * parts a centimetre off. */
-const ON_SNOW = .025;
 /** Names the rest of the game gives to the joints. */
 const JOINT_BONES = { Pelvis: "pelvis", Spine: "spine2", Chest: "chest", Neck: "neck", Head: "head" } as const;
 const SIDE_BONES = { Hip: "thigh", Knee: "shin", Ankle: "cuff", Foot: "mount", Shoulder: "clavicle", UpperArm: "arm", Elbow: "fore", Wrist: "hand" } as const;
@@ -132,23 +129,9 @@ export class Racer {
     return { left, right };
   }
   /** Running edge of each ski as drawn, tail then tip, in the world: right then left. */
-  skiEdges(): [pc.Vec3, pc.Vec3][] {
-    const half = .5 * this.equipment.length;
-    return ["R", "L"].map(side => {
-      const matrix = this.bones["mount" + side].getWorldTransform(), at = (x: number, share: number) => matrix.transformPoint(new pc.Vec3(x, 0, share * half));
-      const x = at(-.032, 0).y < at(.032, 0).y ? -.032 : .032;
-      return [at(x, -.94), at(x, .86)];
-    });
-  }
-  /** Parts of a fallen racer, in the same order at every drawing: lowest point in
-   * the world, width, and whether it is on the snow. */
-  onSnow(): { at: V3; width: number; touches: boolean }[] {
-    const { figure, stage } = this;
-    if (!figure || !stage) return [];
-    const half = .5 * this.equipment.length, ball = (p: V3, r: number, width = 1.6 * r) => { const low: V3 = [p[0], p[1] - r, p[2]]; return { at: stage.toWorld(low), width, touches: low[1] - stage.ground(p[0], p[2]) < ON_SNOW }; };
-    return [...bodyCapsules(figure).flatMap(c => [ball(c.a, c.ra), ball(c.b, c.rb)]),
-      ...figure.mounts.flatMap(m => [-.9, 0, .8].map(share => ball(add(m.at, turned(m.turn, [0, .01, share * half])), .01, .10)))];
-  }
+  skiEdges() { return this.figure && this.stage ? edgesOf(this.figure, this.stage, this.equipment) : []; }
+  /** Parts of a fallen racer that may slide on the snow. */
+  onSnow() { return this.figure && this.stage ? partsOf(this.figure, this.stage, this.equipment) : []; }
   /** Shaft of each pole as drawn, grip first, right then left, in the world. */
   poleShafts() {
     return [0, 1].map(i => {

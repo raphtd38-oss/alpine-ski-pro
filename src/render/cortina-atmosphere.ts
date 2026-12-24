@@ -147,6 +147,12 @@ export function selectFloodlightStations(
     .map(item => item.index);
 }
 
+/** Floodlights lit around a racer at `z`. By day they are off: next to the sun a
+ * floodlight adds a few hundredths of the light. Left on, they doubled that of
+ * the snow and washed its shadows out (docs/NEIGE_PROJETEE.md). */
+export const litStations = (mode: CortinaLightMode, z: number, budget: number, radius = 165): number[] =>
+  mode === "daylight" ? [] : selectFloodlightStations(z, budget, radius);
+
 /** Returns registered materials and a fast position-dependent light update. */
 export function createCortinaAtmosphere(
   app: pc.Application, root: pc.Entity, course: Course, quality: Quality, weather: Weather = "clear",
@@ -163,10 +169,13 @@ export function createCortinaAtmosphere(
   const sky = olympicSky(app, root, course, lightingMode, quality, weather);
   const steel = material("Floodlight steel lattice", "#6f757c", 0.48, 0.40);
   const joint = material("Floodlight electrical box", "#4a515b", 0.14, 0.27);
-  const white = material("Floodlight illuminated LED front", "#fff4da", 0.02, 0.12);
-  white.emissive = color("#ffead0");
-  white.emissiveIntensity = 4.3;
-  white.useFog = false;
+  // By day the glass of the lamps is only pale: nothing glows behind it.
+  const lit = lightingMode !== "daylight", white = material("Floodlight illuminated LED front", lit ? "#fff4da" : "#b4bdc6", 0.02, lit ? 0.12 : 0.7);
+  if (lit) {
+    white.emissive = color("#ffead0");
+    white.emissiveIntensity = 4.3;
+    white.useFog = false;
+  }
   white.update();
   const insulation = material("Floodlight protective orange padding", "#d95522", 0, 0.18);
   const lamps: FloodLamp[] = [];
@@ -251,9 +260,7 @@ export function createCortinaAtmosphere(
     const sector = Math.round(skierZ / 8);
     if (sector === lastSector) return;
     lastSector = sector;
-    // By day they are off: next to the sun a floodlight adds a few hundredths of
-    // the light. Left on, they doubled that of the snow and washed its shadows out.
-    const nearestIds = lightingMode === "daylight" ? [] : selectFloodlightStations(skierZ/stationScale,budget,165/stationScale);
+    const nearestIds = litStations(lightingMode,skierZ/stationScale,budget,165/stationScale);
     const nearest = new Set(nearestIds);
     // Gradual switch-on: intensities rise as the run descends into dusk.
     // Sunset remains artistic (not a simulated astronomical clock).

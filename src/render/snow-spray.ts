@@ -78,6 +78,8 @@ export class SnowSpray {
   /** Share of the sun that the mountains leave where the racer is. */
   light = 1;
   private eye?: pc.Vec3;
+  /** Speed of the camera at the last drawing: a pause holds the picture. */
+  private pan: readonly [number, number, number] = [0, 0, 0];
   /** Seconds of flight since the last drawing. */
   private flown = 0;
 
@@ -118,18 +120,21 @@ export class SnowSpray {
     app.on("prerender", this.draw, this);
   }
   step(dt: number) { this.cloud.step(dt); this.flown += dt; }
-  reset() { this.cloud.clear(); this.eye = undefined; }
+  reset() { this.cloud.clear(); this.eye = undefined; this.pan = [0, 0, 0]; }
 
   /** Places the pictures for the camera of this image. */
   private draw() {
     const { cloud, data, camera } = this, count = cloud.count, eye = camera.getPosition(), flown = this.flown;
     this.entity.enabled = count > 0; this.flown = 0;
     // Speed of the camera: what it follows leaves no trace on the picture.
-    const last = this.eye ?? eye, still = !(flown > 0) || last.distance(eye) > 80 * flown, cx = still ? 0 : (eye.x - last.x) / flown, cy = still ? 0 : (eye.y - last.y) / flown, cz = still ? 0 : (eye.z - last.z) / flown;
-    if (flown > 0 || !this.eye) this.eye = eye.clone();
+    if (flown > 0) {
+      const last = this.eye ?? eye;
+      this.pan = last.distance(eye) > 80 * flown ? [0, 0, 0] : [(eye.x - last.x) / flown, (eye.y - last.y) / flown, (eye.z - last.z) / flown];
+      this.eye = eye.clone();
+    }
     this.caster.visible = false;
     if (!count) return;
-    const { x: rx, y: ry, z: rz } = camera.right, { x: ux, y: uy, z: uz } = camera.up, { x: fx, y: fy, z: fz } = camera.forward, { at, speed, plane, seed, kind: kinds, age, life } = cloud, sun = this.sun;
+    const { x: rx, y: ry, z: rz } = camera.right, { x: ux, y: uy, z: uz } = camera.up, { x: fx, y: fy, z: fz } = camera.forward, { at, speed, plane, seed, kind: kinds, age, life } = cloud, sun = this.sun, [cx, cy, cz] = this.pan;
     const sunX = sun.x * rx + sun.y * ry + sun.z * rz, sunY = sun.x * ux + sun.y * uy + sun.z * uz, low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
     const dimmed = SHADED.map(v => v + (1 - v) * this.light), bright = LIT.map((v, k) => v * dimmed[k]), dark = SHADE.map((v, k) => (v + (.8 * LIT[k] - v) * (1 - this.direct)) * dimmed[k]);
     let o = 0, solid = 0;

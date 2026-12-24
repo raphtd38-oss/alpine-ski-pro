@@ -10,13 +10,13 @@ import type { Racer } from "./racer/racer";
 import { SkiTracks } from "./ski-tracks";
 import { CROWD, SnowSpray } from "./snow-spray";
 
-/** Depth (m) at which what slides on its side digs into the piste. */
-const DIGS = .02;
 /** Outlets of snow: both skis, then the parts of a fallen racer. */
 const PARTS = 40;
 const SEED = 20261116;
 /** What is left of the direct light of the sun behind the clouds. */
 const COVERED = .12;
+/** What of the racer is on the snow. */
+export type OnSnow = Pick<Racer, "skiEdges" | "onSnow">;
 
 /** What the racer does to the snow: the snow he throws, live or in a replay, and
  * the tracks he leaves (docs/NEIGE_PROJETEE.md). */
@@ -40,7 +40,7 @@ export class SnowEffects {
 
   /** Goes on by `dt` seconds of the race: none while it is paused. `underway`:
    * the racer is on his way, live or in a replay. */
-  update(s: SkierState, dt: number, underway: boolean, racer: Racer) {
+  update(s: SkierState, dt: number, underway: boolean, racer: OnSnow) {
     if (!(dt > 0)) return;
     dt = Math.min(.25, dt);
     if (!underway || s.height > .005) { for (const o of this.outlets) o.stop(); for (const lane of this.tracks.lanes) lane.stop(); }
@@ -56,7 +56,7 @@ export class SnowEffects {
     return { x, z, height, slopeX: (this.heightAt(x + step, z) - height) / step, slopeZ: (this.heightAt(x, z + step) - height) / step };
   }
 
-  private ski(s: SkierState, dt: number, racer: Racer) {
+  private ski(s: SkierState, dt: number, racer: OnSnow) {
     const snow = sampleSnowSurface(s.x, s.z, this.c, this.weather), light = this.light(s), { lanes } = this.tracks;
     racer.skiEdges().forEach(([tail, tip], i) => {
       const ski = i as 0 | 1, cut = cutOf(s, ski, snow);
@@ -67,15 +67,15 @@ export class SnowEffects {
     lanes[2].stop();
   }
   /** A fallen racer slides on what of him is on the snow. */
-  private slide(s: SkierState, dt: number, racer: Racer) {
+  private slide(s: SkierState, dt: number, racer: OnSnow) {
     const on = this.patch(s.x, s.z), light = this.light(s), { lanes } = this.tracks, pace = Math.hypot(s.vx, s.vz), sin = s.vx / (pace || 1), cos = s.vz / (pace || 1);
     let left = -Infinity, right = Infinity;
     for (const i of [0, 1]) { this.outlets[i].stop(); lanes[i].stop(); }
-    racer.onSnow().forEach(({ at: [x, y, z], width, touches }, k) => {
+    racer.onSnow().forEach((part, k) => {
       const outlet = this.outlets[k + 2];
-      if (!touches) { outlet.stop(); return; }
-      outlet.throwFromBody({ x, y, z }, width, DIGS, on, dt);
-      const aside = (x - s.x) * cos - (z - s.z) * sin; left = Math.max(left, aside + .5 * width); right = Math.min(right, aside - .5 * width);
+      if (!part.touches) { outlet.stop(); return; }
+      outlet.throwFromBody(part, part.width, part.digs, on, dt);
+      const aside = (part.x - s.x) * cos - (part.z - s.z) * sin; left = Math.max(left, aside + .5 * part.width); right = Math.min(right, aside - .5 * part.width);
     });
     if (pace < .7 || left <= right) { lanes[2].stop(); return; }
     const middle = .5 * (left + right); lanes[2].go({ x: s.x + middle * cos, z: s.z - middle * sin }, 1, false, slideRow(left - right), this.heightAt, light, 0);

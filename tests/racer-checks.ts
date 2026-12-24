@@ -5,6 +5,7 @@ import { FIXED_DT, stepPhysics } from "../src/game/physics";
 import type { Course, Discipline, Frame, SkierState } from "../src/game/types";
 import { RacerAudit } from "../src/render/racer/audit";
 import { Body, stageOf } from "../src/render/racer/body";
+import { skiBuried } from "../src/render/racer/clear";
 import { bonesOf, type Figure } from "../src/render/racer/figure";
 import { mul, size, sub, type V3 } from "../src/render/racer/space";
 import { dice, drawnRun, frameOf, loadCourse, type Player } from "./drawn-run";
@@ -71,6 +72,15 @@ export function checkRacer(id: Discipline) {
       const rnd = dice(5), { audit } = audited(id, { stride: () => 1 + Math.floor(rnd() * 8) });
       expect(audit.samples).toBeGreaterThan(1200);
       expect(wrong(audit)).toEqual([]);
+    }, 120_000);
+
+    it("keeps his skis in sight on the snow that is drawn", () => {
+      const body = new Body(EQUIPMENT[id]); let deep = -Infinity;
+      drawnRun(id, (f, course, dt) => {
+        const stage = stageOf(f, course), { mounts } = body.pose(f, course, dt, stage);
+        mounts.forEach((m, i) => { deep = Math.max(deep, skiBuried(m, f.athlete!.legs[i].bend, stage.ground, EQUIPMENT[id])); });
+      }, { stride: 3 });
+      expect(deep).toBeLessThan(0);
     }, 120_000);
 
     it("holds it whatever keys are pressed", () => {

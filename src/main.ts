@@ -314,6 +314,8 @@ async function boot(discipline: Discipline = "SG") {
     if (!replaying || !lastFrames.length) return;
     replayTime = Math.max(0, Math.min(1, fraction)) *
       lastFrames[lastFrames.length - 1].t;
+    // The snow and the tracks of another moment of the run are not there yet.
+    renderer.effects.reset();
   };
   ui.settingsChanged = () => {
     input.mouseSteering = settings.steering === "mouse";
