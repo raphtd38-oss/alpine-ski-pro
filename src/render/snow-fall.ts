@@ -13,8 +13,10 @@ const SEEN = .4;
 /** Size of the box (m), and how far ahead and above the camera its centre is. */
 export const BOX = [12, 7, 12] as const;
 const AHEAD = 4.5, ABOVE = 1.5;
-/** Wind and fall (m/s), and the way (m) that a flake swings on both sides. */
-const WIND = [.55, -.3], FALL = 1.1, SWING = .07;
+/** Wind and fall (m/s), and the way (m) that a flake swings on both sides. Flakes
+ * measured in the field fall at 1.1 to 1.4 m/s, in air that stirs at 0.2 m/s
+ * (Li, Guala and Hong 2024, arXiv:2406.08737). */
+const WIND = [.55, -.3], FALL = 1.2, SWING = .07;
 /** Half the side of their pictures (m), about twice the radius of the flake on
  * it; the least that is drawn (pixels); the longest trace (m). */
 const SMALL = .006, LARGE = .018, LEAST = 1.3, TRACE = .10;

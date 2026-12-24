@@ -1,3 +1,15 @@
+## Neige en mouvement et vraie lumière du jour — 24 décembre 2026
+
+- Les skis lancent la neige qu'ils déplacent : une gerbe en dérapage, quelques éclats en virage coupé, rien en l'air. Le
+  ralenti montre la même neige que la course. [Avant et après](captures/neige/avant-apres.jpg)
+- Traces en relief derrière chaque ski : rainure, bourrelet et ombre. Un skieur qui tombe laisse une traînée.
+- En plein jour, trois projecteurs éclairaient la piste plus fort que le soleil et effaçaient son relief, surtout en
+  slalom. Ils sont éteints, et chaque piste a son exposition.
+- « Couvert » a un vrai plafond gris. « Neige / brume » a de la neige qui tombe.
+  [Avant et après](captures/neige/temps.jpg)
+- Les skis dessinés ne passent plus sous la neige. Les temps et les records ne changent pas.
+  [Détails, mesures et sources](NEIGE_PROJETEE.md)
+
 ## Un skieur refait de zéro — 24 décembre 2026
 
 - Corps, visage, combinaison, casque, chaussures, fixations, gants, bâtons et skis sont nouveaux.

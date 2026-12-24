@@ -74,6 +74,9 @@ membre au corps, à l'autre jambe, aux skis, aux bâtons et à la neige. Une dis
 
 Les distances comptent l'épaisseur du corps habillé, moins un centimètre que la chair cède.
 
+Un ski reste toujours visible sur la neige : s'il passait dessous entre ses appuis, il remonte d'autant et la jambe plie
+([détails](NEIGE_PROJETEE.md)).
+
 ## Mesures
 
 Une descente complète par discipline, pilotée par le joueur simulé des tests, dessinée à 60 images par seconde.

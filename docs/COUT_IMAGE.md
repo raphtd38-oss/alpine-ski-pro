@@ -63,3 +63,20 @@ de la même scène. Les vérifications et la limite de temps ne changent pas.
 - `tests/browser/draw-order.spec.ts` dessine la même image dans les deux ordres et compare les pixels.
 - Le rendu logiciel exagère le coût des pixels par rapport à une vraie carte graphique. Le gain en images par
   seconde reste à mesurer sur la machine du propriétaire.
+
+## Lumières du jour et neige en mouvement (24 décembre 2026)
+
+De jour, chaque pixel de la piste était éclairé par trois projecteurs en plus du soleil au réglage élevé, dont un avec sa
+carte d'ombres. Ils sont éteints : seul le soleil reste. Ce gain dépasse le coût de la neige en mouvement.
+
+Rendu logiciel, 1280 × 720, qualité élevée, au plus fort d'une gerbe. Médiane de sept dessins de la même image :
+
+| Instant | Avant, ms | Après, ms | Appels de dessin avant | Après |
+|---|---|---|---|---|
+| Slalom, 20,5 s | 2 286 | 2 003 | 437 | 366 |
+| Géant, 26,5 s | 2 329 | 1 559 | 645 | 587 |
+| Super-G, 44,5 s | 2 044 | 2 008 | 390 | 394 |
+| Descente, 65,5 s | 2 473 | 1 797 | 343 | 312 |
+
+Le calcul des flocons prend 0,1 à 0,8 ms de processeur par image. Le temps sur une vraie carte graphique n'est pas mesuré.
+[Détails](NEIGE_PROJETEE.md)

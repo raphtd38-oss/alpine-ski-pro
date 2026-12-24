@@ -1,3 +1,11 @@
+## Neige en mouvement et lumière du jour · 24 décembre 2026
+
+La neige des skis était une suite de taches au ras du sol, et la piste de slalom une page blanche : trois projecteurs
+l'éclairaient en plein jour. Les skis lancent maintenant la neige qu'ils déplacent et laissent des traces en relief. Le
+soleil éclaire seul la piste, et le mauvais temps montre un ciel gris et des flocons. La physique, les temps et les records
+n'ont pas changé. La fluidité sur une vraie carte graphique reste à mesurer par le propriétaire.
+[Mesures, sources et limites](NEIGE_PROJETEE.md)
+
 ## Un skieur refait de zéro · 24 décembre 2026
 
 L'ancien personnage avait un bassin figé, une combinaison lisse et des chutes par poses. Tout est refait : corps, matériel,

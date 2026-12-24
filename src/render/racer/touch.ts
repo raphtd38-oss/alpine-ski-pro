@@ -1,3 +1,4 @@
+import type { Point } from "../../game/snow-throw";
 import type { RaceEquipment } from "../../game/athlete/ski";
 import type { Stage } from "./body";
 import { bodyCapsules } from "./clear";
@@ -7,7 +8,6 @@ import { add, turned, type Place, type V3 } from "./space";
 /* What of the racer is on the snow: it is thrown and marked from there
  * (docs/NEIGE_PROJETEE.md). */
 
-export interface Point { x: number; y: number; z: number }
 /** A part of a fallen racer: its lowest point, its width, how deep it digs into
  * the piste (m) and whether it is on it. */
 export interface Part extends Point { width: number; digs: number; touches: boolean }

@@ -20,12 +20,16 @@ Cette version est une amélioration technique vérifiable, **pas** un jeu AAA te
 
 ### Projecteurs réels
 
+> Depuis le 24 décembre 2026, ces projecteurs ne s'allument qu'au coucher de soleil. Voir [NEIGE_PROJETEE.md](NEIGE_PROJETEE.md).
+
 - Les 15 mâts à LED emploient désormais des composants PlayCanvas de type spot orientés vers la piste selon l'axe local -Y, éclairant le véritable matériau PBR.
 - 1 spot actif en Low, 2 en Medium, 3 en High et 4 en Ultra, sélectionnés par distance ; les autres ampoules restent visuellement allumées.
 - Un maximum d'une carte d'ombres locale (256/512 px) en High/Ultra ; aucune en Low/Medium. Les intensités montent au fur et à mesure de la descente, simulant un coucher de soleil progressif (pas d'horloge astronomique).
 - Les spots réels remplacent les omni décoratifs, sans superposition de 15 lumières coûteuses.
 
 ### Neige et micro-relief PBR
+
+> La gerbe décrite ici a été remplacée le 24 décembre 2026. Voir [NEIGE_PROJETEE.md](NEIGE_PROJETEE.md).
 
 - Correction de l'appui du ski extérieur lors des virages à droite : la charge state.load de la physique est celle du ski GAUCHE ; la charge du ski droit est 1 - state.load.
 - Gerbe dominante sur le ski chargé, pression et glissement modulent les cristaux, vitesse, réception, chute et qualité du manteau neigeux. Maintien des budgets Low/Medium/High/Ultra.

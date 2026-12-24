@@ -1,4 +1,4 @@
-import { CRUMB, DUST, GRAIN, KINDS, type Kind, type Patch, type SnowCloud } from "./snow-cloud";
+import { CRUMB, DUST, KINDS, type Kind, type Patch, type SnowCloud } from "./snow-cloud";
 import type { SnowSurface } from "./surface";
 import { clamp, type SkierState } from "./types";
 
@@ -102,9 +102,9 @@ export class Outlet {
     const leave = (kind: Kind, side: number, speed: number, rise: number, drawn: number) => {
       const u = r(), s = .1 + .68 * (.5 * r() + .5 * r()), at = (a: number, b: number, c: number, d: number) => (a + (b - a) * s) * u + (c + (d - c) * s) * (1 - u);
       const x = at(from[0].x, from[1].x, tail.x, tip.x), z = at(from[0].z, from[1].z, tail.z, tip.z), pace = speed * (.3 + 1.2 * r() ** 2), up = rise * (.5 + r());
-      const out = side * pace * Math.cos(up) * w, off = pace * Math.sin(up) * steep, on1 = run * drawn * r() * l;
+      const out = side * pace * Math.cos(up) * w, off = pace * Math.sin(up) * steep, drawnOn = run * drawn * r() * l;
       this.cloud.add(kind, x, on.height + gx * (x - on.x) + gz * (z - on.z) + .01 + .02 * r(), z,
-        out * cos + on1 * sin - off * gx, out * rises + on1 * climb + off, -out * sin + on1 * cos - off * gz, on, vx, vz, u * dt);
+        out * cos + drawnOn * sin - off * gx, out * rises + drawnOn * climb + off, -out * sin + drawnOn * cos - off * gz, on, vx, vz, u * dt);
     };
     for (const kind of KINDS) {
       for (let n = this.many(kind, t.mass, dt); n > 0; n--) leave(kind, t.side, kind === CRUMB ? .85 * t.speed : t.speed, t.rise, .14);
@@ -118,7 +118,7 @@ export class Outlet {
     if (!from || !(dt > 0)) return;
     const vx = (p.x - from.x) / dt, vz = (p.z - from.z) / dt, pace = Math.hypot(vx, vz), mass = thrownByBody(width, deep, pace);
     if (!mass || pace > 60) return;
-    for (const kind of [CRUMB, GRAIN, DUST] as const) for (let n = this.many(kind, mass, dt); n > 0; n--) {
+    for (const kind of KINDS) for (let n = this.many(kind, mass, dt); n > 0; n--) {
       const u = r(), way = .2 + .55 * r(), aside = (r() + r() - 1) * .35, x = from.x * u + p.x * (1 - u) + (r() - .5) * width, z = from.z * u + p.z * (1 - u) + (r() - .5) * width;
       const off = Math.min(4, pace * (.06 + .26 * r() ** 2)), ox = vx * way - vz * aside, oz = vz * way + vx * aside;
       this.cloud.add(kind, x, on.height + on.slopeX * (x - on.x) + on.slopeZ * (z - on.z) + .02, z, ox, on.slopeX * ox + on.slopeZ * oz + off, oz, on, vx, vz, u * dt);
