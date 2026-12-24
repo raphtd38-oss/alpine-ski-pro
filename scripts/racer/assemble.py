@@ -24,14 +24,30 @@ def gear(n,s=None):
     return V,F,uv,N,T
 def place(q,fr): M,o=fr; V,F,uv,N,T=q; return V@M.T+o,F,uv,N@M.T,np.c_[T[:,:3]@M.T,T[:,3]]
 def ramp(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
+_M=[]
+def few(X,W,n=4,most=9):
+    """weights of at most n bones that carry the points X as the weights W do, over some forty postures (least squares)"""
+    from itertools import combinations
+    if not _M:
+        S=np.concatenate([np.load('keyposes.npz')['S'],np.load('samples.npz')['S'][1::7]]).astype(float); ps=[pose(S,p) for p in range(len(S))]
+        _M.extend([np.stack([[RR[b] for b in BONES] for RR,_ in ps]),np.stack([[PP[b]-RR[b]@FR[b][1] for b in BONES] for RR,PP in ps])])
+    M,O=_M; W=W/W.sum(1,keepdims=True); r=np.flatnonzero((W>1e-5).sum(1)>n); out=W.copy(); m=min(most,int((W>1e-5).sum(1).max()))
+    for at in np.array_split(r,max(1,len(r)//1500)):
+        if not len(at): continue
+        o=np.argsort(-W[at],1)[:,:m]; w=np.take_along_axis(W[at],o,1); D=np.einsum('krmij,rj->krmi',M[:,o],X[at])+O[:,o]; full=np.einsum('rb,kbij,rj->kri',W[at],M,X[at],optimize=True)+np.einsum('rb,kbi->kri',W[at],O); D=D-full[:,:,None]; G=np.einsum('krai,krbi->rab',D,D)/len(M)+1e-4*np.eye(m); G[:,np.arange(m),np.arange(m)]+=np.where(w>1e-5,0,1e6)
+        best=np.full(len(at),np.inf); keep=np.zeros((len(at),n),int); val=np.zeros((len(at),n))
+        for c in combinations(range(m),n):
+            g=G[:,c][:,:,c]; q=np.linalg.solve(g,np.ones((len(at),n,1)))[...,0]; q=np.maximum(q/q.sum(1,keepdims=True),0); q/=q.sum(1,keepdims=True); e=np.einsum('ra,rab,rb->r',q,g,q); b=e<best; best[b]=e[b]; keep[b]=c; val[b]=q[b]
+        new=np.zeros_like(W[at]); np.put_along_axis(new,np.take_along_axis(o,keep,1),val,1); out[at]=new; few.error=np.sqrt(best)
+    return out
 def parts():
     out={}
     q=np.load('suit_uv.npz'); weld,first=q['weld'],q['first']; X,W,F=q['X'],q['W'],q['F']; Nw=vn(X[first],weld[F])[weld]; T,B=frame(X,q['uv'],F); T=unit(T-(T*Nw).sum(1,keepdims=True)*Nw); w=np.sign((np.cross(Nw,T)*-B).sum(1)); w[w==0]=1; Wb=np.hstack([W,np.zeros((len(W),6))]); out['suit']=piece(X,F,q['uv'],Nw,np.c_[T,w],Wb)
     # bib: over the suit, from the hips to the shoulders
-    x,y,z=X.T; ax=np.abs(x); ne=J0['neck']; tor=np.array([str(n)[0]=='t' for n in q['names']])[q['isl']]; hole=np.where(y>124,14.3+.035*np.maximum(141-y,0)**1.5*.6-ax,np.maximum(14.3+.6*np.maximum(141-y,0)**1.5*.035-ax,(126.5-y)*1.0)); collar=(ne[1]+7.4-.30*(z-ne[2]))-y-3.6-1.2*np.clip(z/8,0,1); keep=np.where(tor,np.minimum.reduce([y-(97.5+.012*x*x),hole,collar]),-9.)
-    zs=-1.2; UV2=np.zeros((len(X),2)); Fb,(Xb,Wx,ub,Nb,Tb)=clip(F,keep,[X,Wb,q['uv'],Nw,np.c_[T,w]]); o=np.argsort(-Wx,1)[:,4:]; np.put_along_axis(Wx,o,0,1); Wx/=Wx.sum(1,keepdims=True); L=[]
+    x,y,z=X.T; ax=np.abs(x); ne=J0['neck']; smax=lambda a,b,k: np.maximum(a,b)+np.maximum(k-np.abs(a-b),0)**2/(4*k); hole=np.minimum(smax(14.3+.021*np.maximum(141-y,0)**1.5-ax,126.5-y,4.),21.-ax); collar=(ne[1]+7.4-.30*(z-ne[2]))-y-3.6-1.2*np.clip(z/8,0,1); keep=np.minimum.reduce([y-(97.5+.012*x*x),hole,collar])
+    zs=-1.2; UV2=np.zeros((len(X),2)); Fb,(Xb,Wx,ub,Nb,Tb)=clip(F,keep,[X,Wb,q['uv'],Nw,np.c_[T,w]]); Wx=few(Xb,Wx); L=[]
     for front in (1,-1):
-        f,(xx,ww,uu,nn,tt)=clip(Fb,(Xb[:,2]-zs)*front,[Xb,Wx,ub,Nb,Tb]); a=np.arctan2(xx[:,0],np.abs(xx[:,2]-zs)*1.25+2.); u=(.25-front*0+a/np.pi*.5*1.0*(-1 if front>0 else 1)*-1) ; u=.25+a/np.pi*.5*(1 if front>0 else -1); u=u+(0 if front>0 else .5); v=(150.-xx[:,1])/53.; o=np.argsort(-ww,1)[:,4:]; np.put_along_axis(ww,o,0,1); ww/=ww.sum(1,keepdims=True); p=piece(xx+unit(nn)*.30,f,uu,unit(nn),np.c_[unit(tt[:,:3]),np.sign(tt[:,3])],ww); p['uv2']=np.c_[u,v]; L.append(p)
+        f,(xx,ww,uu,nn,tt)=clip(Fb,(Xb[:,2]-zs)*front,[Xb,Wx,ub,Nb,Tb]); a=np.arctan2(xx[:,0],np.abs(xx[:,2]-zs)*1.25+2.); u=(.25-front*0+a/np.pi*.5*1.0*(-1 if front>0 else 1)*-1) ; u=.25+a/np.pi*.5*(1 if front>0 else -1); u=u+(0 if front>0 else .5); v=(150.-xx[:,1])/53.; ww=few(xx,ww); p=piece(xx+unit(nn)*.30,f,uu,unit(nn),np.c_[unit(tt[:,:3]),np.sign(tt[:,3])],ww); p['uv2']=np.c_[u,v]; L.append(p)
     b=join(L); b['uv']=np.concatenate([p['uv2'] for p in L]); T,B=frame(b['V'],b['uv'],b['F']); T=unit(T-(T*b['N']).sum(1,keepdims=True)*b['N']); w=np.sign((np.cross(b['N'],T)*-B).sum(1)); w[w==0]=1; b['T']=np.c_[T,w]; out['bib']=b
     p=out['suit']; f=p['F'][~(keep[p['F']]>.9).all(1)]; u,i=np.unique(f,return_inverse=True); out['suit']=piece(*[p[k][u] if k!='F' else i.reshape(-1,3) for k in ('V','F','uv','N','T','W')])
     # rigid and half-rigid gear

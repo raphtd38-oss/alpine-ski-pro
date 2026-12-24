@@ -59,7 +59,9 @@ export function takeAccent(material: pc.StandardMaterial, device: pc.GraphicsDev
   }
   material.shaderChunksVersion = pc.version.split(".").slice(0, 2).join(".");
 }
+/** A red keeps no more blue than green: in the sun, the tone curve of the
+ * picture would turn it pink. */
 export function setAccent(material: pc.StandardMaterial, colour: string) {
-  const c = new pc.Color().fromString(colour).linear();
-  material.setParameter("material_accent", [c.r, c.g, c.b]);
+  const c = new pc.Color().fromString(colour).linear(), red = c.r > 4 * Math.max(c.g, c.b);
+  material.setParameter("material_accent", [c.r, c.g, red ? Math.min(c.b, 1.1 * c.g) : c.b]);
 }

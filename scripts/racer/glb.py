@@ -1,7 +1,27 @@
 """glb.py out.glb : the finished racer, one skin of 39 flat bones, metres, the axes of the game (Y up, +Z ahead, left hand at +X)."""
 import sys,io,json,struct; sys.path.insert(0,'.'); import numpy as np
 from PIL import Image; from assemble import *
-out=sys.argv[1]; P_=parts(); blob=bytearray(); views=[]; acc=[]; imgs=[]; tex=[]; mats=[]
+def finer(p,limit):
+    """Long edges of a cloth split, their middle set on the curve that the normals tell: two cloths worn one over the other then bend alike."""
+    p=dict(p)
+    for _ in range(3):
+        V,F,N=p['V'].astype(float),p['F'],unit(p['N'].astype(float)); _,first,weld=np.unique(np.round(V,3),axis=0,return_index=True,return_inverse=True); weld=weld.reshape(-1); wn=np.zeros((len(first),3)); np.add.at(wn,weld,N); wn=unit(wn); X=V[first]
+        E=np.stack([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]],1); a,b=X[weld[E[...,0]]],X[weld[E[...,1]]]; mark=np.linalg.norm(a-b,axis=2)>limit
+        if not mark.any(): break
+        k,inv=np.unique(np.sort(E[mark],1),axis=0,return_inverse=True); inv=inv.reshape(-1); i,j=k.T; A,B=X[weld[i]],X[weld[j]]; na,nb=wn[weld[i]],wn[weld[j]]; m=(A+B)/2; up=.375*(((A-m)*na).sum(1,keepdims=True)*na+((B-m)*nb).sum(1,keepdims=True)*nb)
+        new=np.full(mark.shape,-1); new[mark]=len(V)+inv; half=lambda q: (q[i]+q[j])/2
+        T=[]
+        for f,e,q in zip(F,new,mark):
+            c=q.sum()
+            if c==0: T.append(f)
+            elif c==3: T+=[[f[0],e[0],e[2]],[f[1],e[1],e[0]],[f[2],e[2],e[1]],list(e)]
+            elif c==1: r=int(np.argmax(q)); T+=[[f[r],e[r],f[(r+2)%3]],[e[r],f[(r+1)%3],f[(r+2)%3]]]
+            else:
+                r=int(np.argmin(q)); u,v,w=f[r],f[(r+1)%3],f[(r+2)%3]; g,h=e[(r+1)%3],e[(r+2)%3]; T.append([g,w,h])
+                pos=lambda t: V[t] if t<len(V) else m[t-len(V)]; T+=[[u,v,g],[u,g,h]] if np.linalg.norm(pos(u)-pos(g))<np.linalg.norm(pos(v)-pos(h)) else [[u,v,h],[v,g,h]]
+        t=half(p['T']); t[:,3]=p['T'][i,3]; p.update(V=np.concatenate([V,m+up]),F=np.array(T),N=np.concatenate([N,unit(half(N))]),T=np.concatenate([p['T'],t]),W=np.concatenate([p['W'],half(p['W'])]),uv=np.concatenate([p['uv'],half(p['uv'])]))
+    p['W']=few(p['V'],p['W']); return p
+out=sys.argv[1]; P_=parts(); P_['suit']=finer(P_['suit'],2.3); P_['bib']=finer(P_['bib'],2.3); blob=bytearray(); views=[]; acc=[]; imgs=[]; tex=[]; mats=[]
 def view(b,stride=None,target=None):
     while len(blob)%4: blob.append(0)
     v=dict(buffer=0,byteOffset=len(blob),byteLength=len(b)); 

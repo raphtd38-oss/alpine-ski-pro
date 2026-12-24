@@ -69,7 +69,7 @@ def compose(P):
         # wear: dull and a little darker in the hollows, dry snow caught on the feet
         cav=np.clip((.80-ao)/.6,0,1); c*=(1-.38*cav)[:,None]; r+=.10*cav; r+=.03*noise(p,1.7,11)
         if n in('bootlow','bootcuff','binding'):
-            sn=np.clip((ao*-1+.62)*2.4,0,1)*np.clip(.55+.9*noise(p,1.3,7),0,1)*np.clip(nn[:,1]*1.4+.35,0,1)+np.clip(nn[:,1]-.72,0,1)*3.2*np.clip(noise(p,2.1,2)*1.6-.62,0,1)*(l!=3); sn=np.clip(sn*1.5,0,1)*(1-.0*z); put(sn*.92,lin('#eef3f8'),.72,0.); h+=.05*sn*np.clip(.6+noise(p,.35,1),0,1)
+            g_=.5*noise(p,2.4,2)+.3*noise(p,.9,7)+.2*noise(p,.3,9); up=np.clip(nn[:,1]*1.4+.35,0,1); deep=np.clip((.66-ao)*2.2,0,1); sn=np.clip((g_-(.60-.34*deep+.12*(l==3)))/.16,0,1)*up*(.55+.35*deep); put(sn,lin('#dfe7ee'),.78,0.); h+=.03*sn
         C[m]=c; R[m]=np.clip(r,.08,.95); M[m]=mt; H[m]=h
     return C,R,M,H
 idx=nd.distance_transform_edt(~okg,return_distances=False,return_indices=True); spread=lambda a: a.reshape(N,N,*a.shape[1:])[idx[0],idx[1]]
