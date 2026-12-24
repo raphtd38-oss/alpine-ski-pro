@@ -40,6 +40,8 @@ export interface Mechanics {
   fall?: { angle:number; rate:number; legReach:number };
   /** Seconds without snow contact, and the edge intention admitted (0 flat .. 1). */
   airTime?:number; edgeReady?:number; compression?:number;
+  /** Vertical acceleration of the body (m/s²). */
+  heave?:number;
   /** Pivoted-turn intensity (0 carving .. 1 skidded turn), see PIVOT_SLIP. */
   pivot?:number;
   /** Skid angle (heading to travel) of the last sub-step and its filtered rate. */
@@ -52,7 +54,7 @@ export interface Mechanics {
   /** Drawn posture solved from the forces (posture.ts). */
   pose?:PoseState;
 }
-const TOTAL_MASS = ATHLETE_MASS + 2*SKI_SYSTEM_MASS;
+export const TOTAL_MASS = ATHLETE_MASS + 2*SKI_SYSTEM_MASS;
 const stanceSign = (index:number) => index === 0 ? -1 : 1;
 const twistJoint = { ...JOINT.edge, min:-.13, max:.13, inertia:.065, stiffness:78, damping:3.3, maxTorque:13 };
 // Edge/snow platform (see docs/STABILISATION_JALON1.md). The supporting reaction of
@@ -161,7 +163,7 @@ const INSIDE_LEAN=.1;
 /** Slide angle (rad) toward the new edge where the athlete
  * starts to hold it back, and the further angle over which it stays flat. */
 export const CATCH_SLIDE_ANGLE=[.06,.26] as const;
-const airDensity = 1.05;
+export const AIR_DENSITY = 1.05;
 const edgeDrive=Object.fromEntries(Object.entries(DISCIPLINE_PHYSICS).map(([id,p])=>[id,{
   ...JOINT.edge,stiffness:JOINT.edge.stiffness*p.edgeResponse**2,
   damping:JOINT.edge.damping*p.edgeResponse,maxTorque:JOINT.edge.maxTorque*p.edgeResponse*p.edgeRate,
@@ -285,10 +287,15 @@ const FLESH_LOSS=.85;
 /** Share of his weight the athlete takes off the push to end an extension. */
 const EXTENSION_BRAKE=.3;
 
+/** Time (s) the leg muscles take to follow a command now. */
+const muscleLag=(m:Mechanics)=>MUSCLE_LAG_S+(TENSED_LAG_S-MUSCLE_LAG_S)*(1-(m.edgeReady??1));
+
 /** Bounds (m/s²) of the body's vertical acceleration that keep it within the
- * legs' reach over the snow ahead: for each moment, the constant acceleration
- * that would bring it just there. The nearest moments come first: once two
- * bounds exclude each other, the later one yields. */
+ * legs' reach over the snow ahead: for each moment, the constant command that
+ * would bring it just there, given that the muscles come to it with a lag. An
+ * athlete knows how late his legs answer: without it the body swung up and down
+ * at 4 Hz in a long hard turn. The nearest moments come first: once two bounds
+ * exclude each other, the later one yields. */
 function absorb(m:Mechanics,heading:number,ahead:readonly number[],here:number):[number,number] {
   let top=-Infinity,bottom=-Infinity,outside=-1;
   for(const [i,ski] of m.skis.entries()) {
@@ -299,9 +306,11 @@ function absorb(m:Mechanics,heading:number,ahead:readonly number[],here:number):
     bottom=Math.max(bottom,at(ABSORB_SHORT));
   }
   let least=ABSORB_LEAST,most=ABSORB_MOST;
+  const lag=muscleLag(m);
   for(const [k,snow] of ahead.entries()) {
-    const t=ABSORB_AHEAD_S*(k+1)/ahead.length, free=m.pelvisY+m.vy*t;
-    const over=Math.min(ABSORB_MOST,2*(snow+bottom-free)/(t*t)), under=2*(snow+top-free)/(t*t);
+    const t=ABSORB_AHEAD_S*(k+1)/ahead.length, late=lag*t-lag*lag*(1-Math.exp(-t/lag)), set=.5*t*t-late;
+    const free=m.pelvisY+m.vy*t+(m.heave??0)*late;
+    const over=Math.min(ABSORB_MOST,(snow+bottom-free)/set), under=(snow+top-free)/set;
     if(over>most) return [most,most];
     if(under<least) return [least,least];
     least=Math.max(least,over); most=Math.min(most,under);
@@ -358,8 +367,7 @@ function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:num
   // snow. Internal tendon tension can rise without net extension torque.
   const tonic=Math.min(14,ski.load*.018);
   // He sees the snow come up under a jump and tenses his legs beforehand.
-  const tensed=1-(m.edgeReady??1);
-  const activation=1-Math.exp(-dt/(MUSCLE_LAG_S+(TENSED_LAG_S-MUSCLE_LAG_S)*tensed));
+  const activation=1-Math.exp(-dt/muscleLag(m));
   ski.quadricepsMoment+=(Math.max(0,requested)+tonic-ski.quadricepsMoment)*activation;
   ski.hamstringMoment+=(Math.max(0,-requested)+tonic-ski.hamstringMoment)*activation;
   const patellarArm=.036+.012*Math.sin(knee);
@@ -790,11 +798,12 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const compact=clamp((m.trunk.angle-.39)/.70,0,1);
     const cda=profile.dragUprightM2+(profile.dragTuckM2-profile.dragUprightM2)*compact;
     const speed=Math.hypot(s.vx,s.vz);
-    const drag=.5*airDensity*cda*speed;
+    const drag=.5*AIR_DENSITY*cda*speed;
     s.vx+=(fx-drag*s.vx)*h/TOTAL_MASS;
     s.vz+=(fz-drag*s.vz)*h/TOTAL_MASS;
     s.x+=s.vx*h; s.z+=s.vz*h;
-    m.vy+=(bodySupport/ATHLETE_MASS-GRAVITY)*h;
+    m.heave=bodySupport/ATHLETE_MASS-GRAVITY;
+    m.vy+=m.heave*h;
     // Predictive unilateral joint limits. Apply equal and opposite impulses
     // before integration, conserving vertical momentum of athlete and ski.
     constrainLegs(m,s.heading,h);

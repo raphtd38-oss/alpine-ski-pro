@@ -3,6 +3,8 @@ import { PODIUM, type Field } from "./rivals";
 import { stepPhysics } from "./physics";
 import { finishRunoutControls } from "./finish-timing";
 import { finishCompound } from "./finish-compound";
+import { AIR_DENSITY, TOTAL_MASS } from "./athlete/dynamics";
+import { DISCIPLINE_PHYSICS } from "./discipline-physics";
 import { angleDiff, clamp, type Course, type Equipment, type Result, type SkierState } from "./types";
 export type FinishMood = "leader" | "satisfied" | "disappointed" | "training";
 /** Rank of a run and how the skier takes it: among the racers to beat, where a
@@ -43,6 +45,15 @@ export function finishLowSpeedBrake(vx:number,vz:number,gx:number,gz:number,dt:n
   const scale=1-reduction/speed;
   return {vx:vx*scale,vz:vz*scale};
 }
+/** Behind the line the racer stands up with his arms apart and lets the air
+ * brake him: his front area is then .75 m², measured on the 3D racer standing,
+ * against .34 to .45 in his racing stance. Time (s) he takes to rise. */
+const STANDING_M2=.75, RISE_S=.5;
+/** Speed kept over one tick against the air he now also holds back. */
+function standingDrag(speed:number,c:Course,dt:number,elapsed:number){
+  const more=(STANDING_M2-DISCIPLINE_PHYSICS[c.id].dragUprightM2)*clamp(elapsed/RISE_S,0,1);
+  return 1/(1+.5*AIR_DENSITY*more*speed*dt/TOTAL_MASS);
+}
 export function stepFinishRunout(s:SkierState,c:Course,e:Equipment,dt:number,elapsed:number,grip=1,ice=0,depth=0){
   if(elapsed>=.18 && s.height<=.005 && Math.hypot(s.vx,s.vz)<1.15 && s.fallen<=0){
     const [gx,gz]=gradient(s.x,s.z,c);
@@ -52,6 +63,8 @@ export function stepFinishRunout(s:SkierState,c:Course,e:Equipment,dt:number,ela
     }
   }
   stepPhysics(s,finishRunoutControls(s,c,elapsed),e,c,dt,grip,ice,depth);
+  const kept=s.fallen>0 ? 1 : standingDrag(Math.hypot(s.vx,s.vz),c,dt,elapsed);
+  s.vx*=kept;s.vz*=kept;
   if(elapsed>=.18 && s.height<=.005 && s.fallen<=0){
     const [gx,gz]=gradient(s.x,s.z,c);
     const v=finishLowSpeedBrake(s.vx,s.vz,gx,gz,dt,grip,ice);

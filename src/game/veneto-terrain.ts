@@ -1,4 +1,4 @@
-import { coverUnderpasses, groomV4Raster } from "./course-v4";
+import { coverUnderpasses, groomV4Raster, smoothPiste } from "./course-v4";
 /** Measured race sites. Each one is a 5 m elevation raster plus the piste
  * axis, exported by tools/terrain (Cortina: export-cortina-veneto.py; the
  * others: export-site.py). The expected elevations are the documented start
@@ -41,9 +41,13 @@ export interface TerrainPatch {
   column: number; row: number; columns: number; rows: number; split: number;
   data: Float32Array; // elevations, (columns*split+1) x (rows*split+1)
 }
+/** The groomed piste: a smooth surface through the raster, on cells cut into
+ * `split` steps. `cell` gives the block of each raster cell, -1 where the raster
+ * keeps its two flat triangles; a block holds (split+1)² elevations. */
+export interface SmoothPiste { split: number; cell: Int32Array; data: Float32Array }
 type Field = (x: number, z: number) => number;
 /** Affine fields whose whole-number level sets are the edges of the terrain
- * triangles; `finer` gives those of the patch around a point inside it. */
+ * triangles; `finer` gives those of the finer snow around a point on it. */
 export type CreaseFields = Field[] & { finer?: (x: number, z: number) => Field[] | undefined };
 
 export class VenetoTerrain {
@@ -51,7 +55,7 @@ export class VenetoTerrain {
    * The raw asset must match to 0.1 m; the prepared surface carries the
    * start deck, dug up to ~2 m into the slope (see startDeck). */
   constructor(public readonly meta: VenetoMeta, private readonly data: Float32Array, startToleranceM = .1,
-    private readonly patch?: TerrainPatch) {
+    private readonly patch?: TerrainPatch, private readonly piste?: SmoothPiste) {
     const m = meta, site = m.site ?? "cortina";
     if (!isMeasuredSite(site)) throw new Error(`Unknown measured site ${String(site)}`);
     const expected = MEASURED_SITES[site];
@@ -117,29 +121,47 @@ export class VenetoTerrain {
     const [u,v] = this.grid(x,z);
     return u >= 0 && v >= 0 && u <= this.meta.columns-1 && v <= this.meta.rows-1;
   }
+  /** Block of the smooth piste under raster coordinates, or -1. */
+  private block(u: number,v: number): number {
+    const m=this.meta;
+    return this.piste&&u>=0&&v>=0&&u<m.columns-1&&v<m.rows-1 ? this.piste.cell[Math.floor(v)*m.columns+Math.floor(u)] : -1;
+  }
   /** Index of the B–C triangle under a contact. An affine ground plane can
    * be reused while the moving ski stays inside this triangle. */
   triangleId(x:number,z:number) {
     const [u,v]=this.grid(x,z),m=this.meta,p=this.patch;
-    if(p&&this.onPatch(u,v)) {
-      const w=p.columns*p.split,fu=(u-p.column)*p.split,fv=(v-p.row)*p.split;
-      const fi=Math.min(w-1,Math.floor(fu)),fj=Math.min(p.rows*p.split-1,Math.floor(fv));
-      return 2*(m.columns*m.rows+fj*w+fi)+(fu-fi+fv-fj>1?1:0);
+    let first=m.columns*m.rows;
+    if(p) {
+      const w=p.columns*p.split;
+      if(this.onPatch(u,v)) {
+        const fu=(u-p.column)*p.split,fv=(v-p.row)*p.split;
+        const fi=Math.min(w-1,Math.floor(fu)),fj=Math.min(p.rows*p.split-1,Math.floor(fv));
+        return 2*(first+fj*w+fi)+(fu-fi+fv-fj>1?1:0);
+      }
+      first+=w*p.rows*p.split;
     }
     const i=Math.min(m.columns-2,Math.max(0,Math.floor(u)));
-    const j=Math.min(m.rows-2,Math.max(0,Math.floor(v)));
+    const j=Math.min(m.rows-2,Math.max(0,Math.floor(v))), block=this.block(u,v);
+    if(block>=0) {
+      const n=this.piste!.split,fu=(u-i)*n,fv=(v-j)*n,fi=Math.floor(fu),fj=Math.floor(fv);
+      return 2*(first+(block*n+fj)*n+fi)+(fu-fi+fv-fj>1?1:0);
+    }
     return 2*(j*m.columns+i)+(u-i+v-j>1?1:0);
   }
   height(x: number,z: number): number {
-    const [u,v] = this.grid(x,z), p = this.patch;
-    if(p&&this.onPatch(u,v)) {
-      let fu=(u-p.column)*p.split,fv=(v-p.row)*p.split;
-      const w=p.columns*p.split+1,i=Math.min(w-2,Math.floor(fu)),j=Math.min(p.rows*p.split-1,Math.floor(fv));
-      fu-=i; fv-=j;
-      const k=j*w+i,a=p.data[k],b=p.data[k+1],c=p.data[k+w],d=p.data[k+w+1];
-      return (fu+fv<=1 ? a+fu*(b-a)+fv*(c-a) : d+(1-fu)*(c-d)+(1-fv)*(b-d))-this.meta.startElevation;
-    }
-    return this.coarse(u,v)-this.meta.startElevation;
+    const [u,v] = this.grid(x,z), p = this.patch, block = p&&this.onPatch(u,v) ? -1 : this.block(u,v);
+    let fu=u,fv=v,w=0,first=0,last=0,data=this.data;
+    if(block>=0) {
+      const s=this.piste!; last=s.split-1; w=s.split+1; first=block*w*w; data=s.data;
+      fu=(u-Math.floor(u))*s.split; fv=(v-Math.floor(v))*s.split;
+    } else if(p&&this.onPatch(u,v)) {
+      last=p.columns*p.split-1; w=last+2; data=p.data;
+      fu=(u-p.column)*p.split; fv=(v-p.row)*p.split;
+    } else return this.coarse(u,v)-this.meta.startElevation;
+    const i=Math.min(last,Math.floor(fu)),j=Math.min((block>=0?last:p!.rows*p!.split-1),Math.floor(fv));
+    fu-=i; fv-=j;
+    const k=first+j*w+i,a=data[k],b=data[k+1],c=data[k+w],d=data[k+w+1];
+    return (fu+fv<=1 ? a+fu*(b-a)+fv*(c-a) : d+(1-fu)*(c-d)+(1-fv)*(b-d))-this.meta.startElevation;
   }
   /** Elevation of the 5 m raster at raster coordinates. */
   private coarse(u: number,v: number): number {
@@ -160,21 +182,31 @@ export class VenetoTerrain {
   creaseFields(): CreaseFields {
     const fields=(k:number):Field[]=>[(x,z)=>k*this.grid(x,z)[0],(x,z)=>k*this.grid(x,z)[1],
       (x,z)=>{const [u,v]=this.grid(x,z);return k*(u+v);}];
-    const all:CreaseFields=fields(1),p=this.patch;
-    if(p) { const fine=fields(p.split); all.finer=(x,z)=>this.onPatch(...this.grid(x,z))?fine:undefined; }
+    const all:CreaseFields=fields(1),p=this.patch,s=this.piste;
+    const patch=p&&fields(p.split), piste=s&&fields(s.split);
+    if(p||s) all.finer=(x,z)=>{
+      const [u,v]=this.grid(x,z);
+      return this.onPatch(u,v) ? patch : this.block(u,v)>=0 ? piste : undefined;
+    };
     return all;
   }
   /** Exact gradient of the rendered B-C triangle in game X/Z coordinates. */
   slope(x:number,z:number): [number,number] {
     const m=this.meta,p=this.patch;
-    let [u,v]=this.grid(x,z), data=this.data, w=m.columns, rows=m.rows, spacing:number=m.spacing;
+    let [u,v]=this.grid(x,z), data=this.data, w=m.columns, rows=m.rows, spacing:number=m.spacing, first=0;
     if(p&&this.onPatch(u,v)) {
       u=(u-p.column)*p.split; v=(v-p.row)*p.split;
       data=p.data; w=p.columns*p.split+1; rows=p.rows*p.split+1; spacing/=p.split;
+    } else {
+      const block=this.block(u,v),s=this.piste!;
+      if(block>=0) {
+        u=(u-Math.floor(u))*s.split; v=(v-Math.floor(v))*s.split;
+        data=s.data; w=rows=s.split+1; spacing/=s.split; first=block*w*w;
+      }
     }
     const i=Math.min(w-2,Math.max(0,Math.floor(u)));
     const j=Math.min(rows-2,Math.max(0,Math.floor(v)));
-    const k=j*w+i, far=u-i+v-j>1;
+    const k=first+j*w+i, far=u-i+v-j>1;
     const du=far ? data[k+w+1]-data[k+w] : data[k+1]-data[k];
     const dv=far ? data[k+w+1]-data[k+1] : data[k+w]-data[k];
     const [de,dn]=m.direction;
@@ -187,6 +219,28 @@ export class VenetoTerrain {
     while (hi-lo > 1) { const mid = (lo+hi)>>1; if(axis[mid][0] <= z) lo=mid; else hi=mid; }
     const [a,x] = axis[lo], [b,y] = axis[hi];
     return x+(y-x)*(z-a)/(b-a);
+  }
+  /** Add one cell of the smooth piste to a chunk. Cells next to each other
+   * share their vertices (`known`, by position on the fine grid). */
+  private drawPiste(column:number,row:number,positions:number[],indices:number[],uvs:number[],reach:number[],known:Map<number,number>) {
+    const m=this.meta,s=this.piste!,n=s.split,w=n+1,first=s.cell[row*m.columns+column]*w*w;
+    while(reach.length<positions.length/3) reach.push(m.spacing);
+    const at=(i:number,j:number)=>{
+      const key=(row*n+j)*(m.columns*n+1)+column*n+i;
+      let k=known.get(key);
+      if(k===undefined) {
+        k=positions.length/3; known.set(key,k);
+        const u=column+i/n,v=row+j/n,[x,z]=this.project(m.east+5*u,m.north-5*v);
+        positions.push(x,s.data[first+j*w+i]-m.startElevation,z);
+        uvs.push(x/2,z/3);
+        reach.push(m.spacing/2);
+      }
+      return k;
+    };
+    for(let j=0;j<n;j++) for(let i=0;i<n;i++) {
+      const a=at(i,j),b=at(i+1,j),c=at(i,j+1),d=at(i+1,j+1);
+      indices.push(a,b,c,b,d,c);
+    }
   }
   /** Render chunks. `extent` crops the outer strips to [lastColumn, lastRow]
    * so that they end on whole cells of the regional relief (50 m). */
@@ -216,8 +270,8 @@ export class VenetoTerrain {
     ];
     for(const {xs,ys,native} of areas)
       for(let j=0;j<ys.length-1;j+=size) for(let i=0;i<xs.length-1;i+=size) {
-        const w=Math.min(size,xs.length-1-i),h=Math.min(size,ys.length-1-j);
-        const positions:number[]=[],indices:number[]=[],uvs:number[]=[];
+        const w=Math.min(size,xs.length-1-i),h=Math.min(size,ys.length-1-j),fine=new Map<number,number>();
+        const positions:number[]=[],indices:number[]=[],uvs:number[]=[],reach:number[]=[];
         for(let v=0;v<=h;v++) for(let u=0;u<=w;u++) {
           const col=xs[i+u],row=ys[j+v];
           const [x,z]=this.project(m.east+5*col,m.north-5*row);
@@ -226,10 +280,11 @@ export class VenetoTerrain {
         }
         for(let v=0;v<h;v++) for(let u=0;u<w;u++) {
           if(native&&p&&this.onPatch(xs[i+u]+.5,ys[j+v]+.5)) continue; // drawn finer below
+          if(native&&this.block(xs[i+u],ys[j+v])>=0) { this.drawPiste(xs[i+u],ys[j+v],positions,indices,uvs,reach,fine); continue; }
           const a=v*(w+1)+u,b=a+1,c=a+w+1,d=c+1;
           indices.push(a,b,c,b,d,c);
         }
-        yield {positions,indices,uvs,native};
+        yield {positions,indices,uvs,native,reach:reach.length?reach:undefined};
       }
     if(!p) return;
     const w=p.columns*p.split, h=p.rows*p.split, step=m.spacing/p.split;
@@ -273,8 +328,8 @@ export async function loadVenetoTerrain(base: URL, site: MeasuredSite = "cortina
   const raw = new VenetoTerrain(metadata, values);
   const prepared = groomV4Raster(raw, values), under = UNDERPASSES[site];
   const groomed = under ? coverUnderpasses(new VenetoTerrain(metadata, prepared), prepared, under) : prepared;
-  const candidate = new VenetoTerrain(metadata, groomed, START_PLATFORM.maxCutM,
-    startDeck(new VenetoTerrain(metadata, groomed)));
+  const prepped = new VenetoTerrain(metadata, groomed), deck = startDeck(prepped);
+  const candidate = new VenetoTerrain(metadata, groomed, START_PLATFORM.maxCutM, deck, smoothPiste(prepped, groomed, deck));
   // Never start the measured experiment with a truncated racing corridor.
   for(let z=-90;z<=candidate.finishZ+130;z+=5) for(const offset of [-70,70])
     if(!candidate.contains(candidate.center(z)+offset,z)) throw new Error(`MNT ${site} : couverture insuffisante du corridor`);

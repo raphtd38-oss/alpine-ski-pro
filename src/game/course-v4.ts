@@ -1,5 +1,5 @@
 import type { Gate } from "./types";
-import type { VenetoTerrain } from "./veneto-terrain";
+import type { SmoothPiste, TerrainPatch, VenetoTerrain } from "./veneto-terrain";
 import { turningPole } from "./gate-geometry";
 
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
@@ -53,6 +53,44 @@ export function coverUnderpasses(terrain:VenetoTerrain, original:Float32Array, s
     output[j*columns+i]=original[j*columns+i]+weight*Math.min(fill,COVER_DEPTH);
   }
   return output;
+}
+/** Steps of the smooth piste in a 5 m cell, and how far it goes behind the
+ * finish line (m). */
+const PISTE_SPLIT=4, RUNOUT_M=125;
+/** Groomed snow has no creases. On the 5 m raster, two flat triangles a cell,
+ * a racer who crossed the piste at 80 km/h was shaken by up to 3.6 g where the
+ * ground is even: his skis left the snow and a held key got no answer. The
+ * piste is cut into 1.25 m cells on a cubic B-spline through the raster, whose
+ * slope turns evenly, and joins the raster at the edges, at the start deck and
+ * at the end of the run-out (docs/VITESSE_REELLE.md). */
+export function smoothPiste(terrain:VenetoTerrain, raster:Float32Array, deck?:TerrainPatch):SmoothPiste {
+  const {columns,rows,east,north}=terrain.meta, n=PISTE_SPLIT, end=terrain.finishZ+RUNOUT_M;
+  const share=(u:number,v:number)=>{
+    const [x,z]=terrain.project(east+5*u,north-5*v);
+    const apart=deck ? 5*Math.hypot(Math.max(0,deck.column-u,u-deck.column-deck.columns),Math.max(0,deck.row-v,v-deck.row-deck.rows)) : Infinity;
+    return smooth((39-Math.abs(x-terrain.center(z)))/13)*smooth(z/25)*smooth((end-z)/25)*smooth(apart/15);
+  };
+  const spline=(t:number)=>[(1-t)**3/6,(3*t**3-6*t*t+4)/6,(-3*t**3+3*t*t+3*t+1)/6,t**3/6];
+  const weights=Array.from({length:n+1},(_,k)=>spline(k/n));
+  const cell=new Int32Array(columns*rows).fill(-1), seen=new Set<number>(), blocks:number[][]=[];
+  for(let z=0;z<=end;z+=2.5) for(let a=-42;a<=42;a+=2.5) {
+    const [e,g]=terrain.unproject(terrain.center(z)+a,z), i=Math.floor((e-east)/5), j=Math.floor((north-g)/5), k=j*columns+i;
+    if(seen.has(k)||i<1||j<1||i>columns-3||j>rows-3) continue;
+    seen.add(k);
+    const block:number[]=[]; let any=false;
+    for(let q=0;q<=n;q++) for(let p=0;p<=n;p++) {
+      const w=share(i+p/n,j+q/n), fu=p/n, fv=q/n;
+      const A=raster[k],B=raster[k+1],C=raster[k+columns],D=raster[k+columns+1];
+      const flat=fu+fv<=1 ? A+fu*(B-A)+fv*(C-A) : D+(1-fu)*(C-D)+(1-fv)*(B-D);
+      let round=0;
+      if(w>0) { any=true; for(let r=0;r<4;r++) for(let s=0;s<4;s++) round+=weights[q][r]*weights[p][s]*raster[k+(r-1)*columns+s-1]; }
+      block.push(flat+w*(round-flat));
+    }
+    if(any) { cell[k]=blocks.length; blocks.push(block); }
+  }
+  const data=new Float32Array(blocks.length*(n+1)**2);
+  blocks.forEach((b,i)=>data.set(b,i*(n+1)**2));
+  return {split:n,cell,data};
 }
 export { turningPole } from "./gate-geometry";
 export function gateSpacing(gates:readonly Gate[]) {
