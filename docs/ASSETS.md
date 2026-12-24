@@ -17,20 +17,20 @@ de skis (`src/render/race-tracks.ts`).
 
 Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale. Les six archives DTM LiDAR 5 m, leur mosaïque GeoTIFF et la grille Float32 sont redistribuées sous IODL 2.0. Les deux géométries XML et leur axe dérivé proviennent d’OpenStreetMap, © les contributeurs d’OpenStreetMap, ODbL 1.0. [Sources, empreintes et reproduction](CORTINA_TERRAIN_REFERENCE.md) · [Notice livrée avec le terrain](../public/terrain/NOTICE.txt)
 
-## Athlète de compétition partagé
+## Skieur
 
-Le jeu charge `public/assets/racer/competitor.glb` pour les quatre disciplines. L’archive hors ligne `artwork/athlete/HM08-race-sources.zip` permet de reproduire le corps et ses poids à partir des fichiers ci-dessous. Le générateur utilise Python, NumPy et Pillow. Le joueur reçoit un seul GLB 2.0 avec textures intégrées et quatre influences de peau au maximum par sommet.
+Le jeu charge `public/assets/racer/racer.glb` pour les quatre disciplines, avec ses textures. Il est fabriqué par
+`scripts/racer/`. [Comment, mesures et limites](SKIEUR.md)
 
-Révision du 19 décembre 2026 : le casque à oreillettes rigides, la jugulaire, les lunettes, la plaque, les boîtiers de fixation, les freins, les semelles et le strap sont modélisés dans `scripts/athlete/race_hardware.py`. Ce sont des créations originales, sans marque. Voir `docs/EQUIPEMENT_3D.md`.
-
-Révision du 19 décembre 2026 (postures) : les protège-tibias et les protège-mains de slalom sont des créations originales sans marque, générées par `shin_guards` et `pole_guards` dans `scripts/athlete/race_hardware.py`. Voir `docs/POSTURES_COURSE.md`.
-
-| Ressource | Prix et droits | Formats et adaptation |
+| Ressource | Prix et droits | Usage et adaptation |
 |---|---|---|
-| MakeHuman HM08, Data Collection AB, Joel Palmius et Jonas Hauquier | Gratuit, CC0 1.0 | Corps et enveloppe textile OBJ, squelette et poids MakeHuman. Mise à l’échelle à 1,82 m, morphologie masculine, sélection des régions visibles, regroupement des influences, correctifs de rotule et UV du textile. [OBJ](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj) · [Rig](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/rigs/default.mhskel) · [Poids](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/rigs/default_weights.mhw) · [Droits](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md) |
-| Deux cibles morphologiques HM08 | Gratuites, CC0 1.0 | Déplacements de sommets `.target` appliqués dans la topologie de repos avant le calcul des pivots. [Cible masculine](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/caucasian-male-young.target) · [Cible musculaire](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/universal-male-young-maxmuscle-averageweight.target) |
-| MakeHuman System Assets, peau `young_caucasian_male/young_lightskinned_male_diffuse.png` | Gratuite, pack CC0 | Atlas de peau conservé sur les UV du visage et du cou, converti en JPEG 2048 px. Notice et matériau source inclus dans l’archive. [Catalogue](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) · [Pack CC0](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) |
-| Matériel de course, casque, masque et graphisme textile Alpine Ski Pro | Créations du projet, aucune acquisition | Géométries d’équipement et textile assemblés par les scripts du dépôt. Les plans de fabrication des marques et leurs logos ne sont pas distribués. [Références dimensionnelles et fabricants](athlete/RECONSTRUCTION.md#matériel-de-référence) |
+| MHR (Momentum Human Rig), Meta | Gratuit, Apache 2.0 | Corps, visage, squelette et déformations du corps selon la posture. Ajusté à la carrure du skieur, réduit à 39 os. `scripts/racer/body.npz` garde les réglages de cet ajustement. [Dépôt](https://github.com/facebookresearch/MHR) · [Licence](licenses/MHR-Apache-2.0.txt) |
+| Human Base Meshes v1.4.0, Blender Studio | Gratuit, CC0 1.0 | Corps masculin réaliste sur lequel MHR est ajusté. Aucun de ses points n'est distribué tel quel. [Page de Blender](https://www.blender.org/download/demo-files/#assets) · [Copie utilisée et empreinte](SKIEUR.md#sources-et-licences) |
+| Combinaison, dossard, casque, lunettes, gants, chaussures, fixations, bâtons, protections, skis | Créations du projet, aucune acquisition | Modélisés et peints par les scripts du dépôt, sans marque |
+| Barlow Condensed | SIL OFL 1.1 | Lettres du dossard, de la combinaison et des skis. [Licence](licenses/BarlowCondensed-OFL.txt) |
+
+L'ancien skieur (corps MakeHuman HM08, `competitor.glb`) et ses sources ont quitté le dépôt le 24 décembre 2026. Ils
+restent dans l'historique Git.
 
 ## Soigneur dans la cabine de Cortina
 
@@ -40,7 +40,7 @@ Le soigneur réutilise le modèle Ethan et sa marche `Walk`, déjà distribués 
 
 | Ressource | Origine, licence et adaptations |
 |---|---|
-| `artwork/athlete/Anatomie-de-reference.blend` | **BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International**. Géométrie officielle `isa_BP3D_4.0_obj_99.zip` et identifiants `isa_element_parts.txt`. Conversion des millimètres en mètres, dédoublonnage des identités de surface, organisation en cinq collections Blender, attribution conservée dans la scène. [Source et droit de réutilisation](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/README_e.html) · [Licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `artwork/athlete/Anatomie-de-reference.blend` (retiré du dépôt le 24 décembre 2026, reste dans l'historique Git) | **BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International**. Géométrie officielle `isa_BP3D_4.0_obj_99.zip` et identifiants `isa_element_parts.txt`. Conversion des millimètres en mètres, dédoublonnage des identités de surface, organisation en cinq collections Blender, attribution conservée dans la scène. [Source et droit de réutilisation](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/README_e.html) · [Licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Tête et visage des deux `public/assets/racer/athlete-*.glb` et de `artwork/athlete/Skieur-Super-G.blend` | Maillage HM08 MakeHuman, CC0 1.0. Crédit de la base HM08 d’après l’en-tête OBJ : Data Collection AB, Joel Palmius et Jonas Hauquier. Extraction de la région tête et cou, adaptation anatomique au casque, matériau, clignement et mâchoire créés pour le jeu. SHA-256 de `base.obj` `8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c`. [Révision exacte](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj) · [Licence des assets](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md) |
 | Corps, matériel et textiles équipés | Adaptations des deux `seamless-*.glb` du projet, sous les droits précédemment consignés pour le rig fourni. Dossard ajusté et lettrage, casque, masque, col, montage des colliers et corrections musculaires créés dans ce dépôt. Les droits d’origine du reste de l’équipement sont conservés. |
 | `artwork/athlete/mouvements.json.gz` et douze actions supplémentaires intégrées aux GLB | Poses et poids de déformation échantillonnés dans la simulation Alpine Ski Pro. Les neuf actions héritées ont la provenance du modèle fourni. |

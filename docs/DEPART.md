@@ -1,5 +1,7 @@
 # Départ : rampe, appui sur les bâtons, poussées et caméras
 
+> Le dessin des poussées a été refait avec le skieur le 24 décembre 2026 : [SKIEUR.md](SKIEUR.md). La physique du départ n'a pas changé.
+
 23 décembre 2026. Le propriétaire, vidéo à l'appui : « là le départ, il n'y a rien de réaliste ». En super-G, le skieur
 allait à 4 km/h trois secondes après le signal. Il est maintenant à 33.
 

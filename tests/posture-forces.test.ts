@@ -1,7 +1,7 @@
 // Milestone 4: the drawn posture comes from the forces (docs/JALON4_BIOMECANIQUE.md).
 import { readFileSync } from "fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { COURSES, EQUIPMENT, configureMeasuredCourse } from "../src/game/course";
+import { COURSES, EQUIPMENT, configureMeasuredCourse, terrainHeight } from "../src/game/course";
 import { initialState, FIXED_DT, stepPhysics } from "../src/game/physics";
 import { Race } from "../src/game/race";
 import { raceLineControls } from "../src/game/race-line-driver";
@@ -87,7 +87,7 @@ describe("posture solved from the forces", () => {
   });
 
   describe("over the Cortina Super-G", () => {
-    interface Row { force: number; incline: number; shift: number; hip: number; knees: number[]; grounded: boolean }
+    interface Row { force: number; incline: number; shift: number; hip: number; world: number; knees: number[]; grounded: boolean }
     const rows: Row[] = [];
     let valid = false;
     beforeAll(async () => {
@@ -111,8 +111,8 @@ describe("posture solved from the forces", () => {
             { side: i === 0 ? -1 : 1, heave: a.legs[i].heave, roll: a.legs[i].roll ?? 0, pitch: a.legs[i].pitch, yaw: angleDiff(k.yaw, s.heading) });
           return kneeAngle(Math.hypot(d.dx, d.dy, d.dz));
         });
-        rows.push({ force: Math.atan2(s.lateralAcceleration * 88, Math.max(load, 1)), incline: pose.incline, shift: pose.shift, hip: pose.hip,
-          knees, grounded: load > 100 && Math.hypot(s.vx, s.vz) > 8 });
+        rows.push({ force: Math.atan2(s.lateralAcceleration * 88, Math.max(load, 1)), incline: pose.incline, shift: pose.shift,
+          hip: pose.hip - .5 * (a.legs[0].heave + a.legs[1].heave), world: terrainHeight(s.x, s.z, course) + pose.hip, knees, grounded: load > 100 && Math.hypot(s.vx, s.vz) > 8 });
       }
       valid = race.result?.valid === true;
     }, 300000);
@@ -144,10 +144,12 @@ describe("posture solved from the forces", () => {
     });
 
     it("moves the pelvis like a body of finite mass", () => {
-      // Pelvis acceleration relative to the feet, 99th percentile (m/s²).
-      const accel = (key: "shift" | "hip") => rows.slice(2).map((r, i) =>
+      // Pelvis acceleration, 99th percentile (m/s²): across and up relative to
+      // the feet, and up in the world. `pose.hip` is counted from the snow
+      // right under the racer, which jumps at a crease that his skis bridge.
+      const accel = (key: "shift" | "hip" | "world") => rows.slice(2).map((r, i) =>
         Math.abs(r[key] - 2 * rows[i + 1][key] + rows[i][key]) / FIXED_DT ** 2).sort((a, b) => a - b);
-      for (const key of ["shift", "hip"] as const) expect(accel(key)[Math.floor(.99 * (rows.length - 2))]).toBeLessThan(30);
+      for (const key of ["shift", "hip", "world"] as const) expect(accel(key)[Math.floor(.99 * (rows.length - 2))]).toBeLessThan(30);
     });
   });
 });

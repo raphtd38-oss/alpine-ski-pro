@@ -2,7 +2,8 @@ import { START_HOUSE_DIMENSIONS } from "./worldcup-start-compound";
 import * as pc from "playcanvas";
 import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import { loadAmmoPhysics, AmmoGateSensors } from "./ammo-physics";
-import { Athlete, RACER_URL } from "./athlete";
+import { Racer, RACER_URL, bibPlace } from "./racer/racer";
+import { PLAYER_BIB } from "../game/bib";
 import { World, configureWeather } from "./world";
 import { installFarRelief, type FarRelief } from "./far-relief";
 import { AlpineAssets } from "./alpine-assets";
@@ -30,7 +31,7 @@ import { planStartBroadcast } from "./worldcup-start-broadcast";
 import { fromStartFrame, hasStartHouse, toStartFrame } from "../game/start-gate";
 import { HUMAN_START_ASSETS } from "./start-human-actors";
 export const CAMERAS = ["Poursuite", "Rapprochée", "Subjective", "Télévision"];
-/** Super-G chase on the schematic Cortina track. The HM08 racer holds a low,
+/** Super-G chase on the schematic Cortina track. The racer holds a low,
  * compact tuck (helmet about 0.85 m above the boots), so the lens is closer
  * and longer than for the former upright rig: the racer fills about a quarter
  * of the screen height while the next gate stays in view. */
@@ -44,13 +45,13 @@ export class Renderer {
   farRelief!: FarRelief;
   world!: World;
   alpineAssets!: AlpineAssets;
-  athlete!: Athlete;
-  ghost!: Athlete;
+  athlete!: Racer;
+  ghost!: Racer;
   effects!: SnowEffects;
   asset!: pc.Asset;
   realCoachAsset: pc.Asset | null = null;
   assetSmithWaitingSkierAsset: pc.Asset | null = null;
-  readonly racerVariant = "HM08";
+  readonly racerVariant = "MHR";
   course!: Course;
   cameraMode = 0;
   /** Calm game pace (src/game/game-pace.ts): the slalom chase keeps the
@@ -241,8 +242,8 @@ export class Renderer {
       this.realCoachAsset,this.assetSmithWaitingSkierAsset);
     this.farRelief.setEnabled(this.world.farRelief);
     if (this.ammoEnabled) this.physics = new AmmoGateSensors(this.app, c);
-    this.athlete = new Athlete(this.app, this.asset, e);
-    this.ghost = new Athlete(this.app, this.asset, e, true);
+    this.athlete = new Racer(this.app, this.asset, e, { bib: PLAYER_BIB, place: bibPlace(c) });
+    this.ghost = new Racer(this.app, this.asset, e, { ghost: true });
     this.ghost.root.enabled = false;
     this.effects = new SnowEffects(this.app, c, quality);
     configureWeather(this.app, this.camera, weather);

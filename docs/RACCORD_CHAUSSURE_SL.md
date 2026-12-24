@@ -1,5 +1,7 @@
 # Raccord tibia / chaussure en slalom
 
+> Le dessin du skieur a été refait le 24 décembre 2026 : [SKIEUR.md](SKIEUR.md). Le test `boot-fit-motion` et ses limites n'ont pas changé.
+
 Défaut : en slalom, quand le skieur prend beaucoup d'angle, le bas de la jambe semble sortir du collier de la chaussure (case en bas à droite de `references/postures/sl-avant-apres.jpg`).
 
 ## Mesures de diagnostic

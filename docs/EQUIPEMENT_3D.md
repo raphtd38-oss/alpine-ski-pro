@@ -1,5 +1,7 @@
 # Réalisme de l'équipement 3D
 
+> Matériel de l'ancien skieur, refait le 24 décembre 2026 : [SKIEUR.md](SKIEUR.md). Les observations et les références restent utiles.
+
 19 décembre 2026. Le casque, les lunettes, les chaussures et les fixations du skieur (`public/assets/racer/competitor.glb`) sont reconstruits par `scripts/athlete/race_hardware.py`. Tout est modélisé ici, sans marque ni logo. Les photos de course et de matériel fournies par le joueur ont servi de référence de forme uniquement.
 
 ## Changements

@@ -1,3 +1,11 @@
+## Un skieur refait de zéro · 24 décembre 2026
+
+L'ancien personnage avait un bassin figé, une combinaison lisse et des chutes par poses. Tout est refait : corps, matériel,
+gestes et chutes. Dans les quatre descentes complètes, aucune posture dessinée ne sort des amplitudes humaines ni ne
+traverse quoi que ce soit. La physique, les temps et les records n'ont pas changé. Il manque des doigts mobiles et un ski
+qui se détache en chute. La fluidité sur une vraie carte graphique reste à mesurer par le propriétaire.
+[Mesures, sources et limites](SKIEUR.md)
+
 ## Des adversaires à battre · 23 décembre 2026
 
 Une course ne se comparait qu'à ses propres temps. Elle se court maintenant contre 26 coureurs inventés, avec un rang à

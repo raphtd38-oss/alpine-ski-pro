@@ -5,7 +5,7 @@ Alpine Ski Pro simule le ski alpin dans le navigateur avec PlayCanvas et TypeScr
 ## Athlète et parcours
 
 - Le joueur agit sur le transfert d’appui, la prise de carre, la flexion et l’extension. Le solveur intègre les forces de chaque ski à 120 Hz, avec trois sous-pas mécaniques par pas de course.
-- Le corps HM08 utilise 83 os de rig. Le maillage habillé, les chaussures à collier articulé, les fixations, les bâtons et les deux skis déformables ont des fonctions distinctes. Les matériaux et les sources éditables sont documentés. [Provenance](docs/ASSETS.md)
+- Le skieur est un seul modèle de 39 os pour les quatre disciplines. Aucun geste n'est enregistré à l'avance : virages, sauts et chutes viennent des forces. [Skieur](docs/SKIEUR.md) · [Provenance](docs/ASSETS.md)
 - Cortina dispose du relief préparé Veneto et de ses portes estimées, ainsi que du profil schématique à 42 portes. Le terrain Veneto se charge avec `?terrain=veneto`, le profil avec `?terrain=profile`. Le départ conserve sa cabane, son portillon et son chronométrage. La partie inclut météo, caméras, entraînement, records, fantôme et replays.
 - Le Super-G s’ouvre par défaut. Les autres épreuves sont accessibles avec `?discipline=SL`, `?discipline=GS` et `?discipline=DH`. Pour examiner les appuis et les articulations en Super-G, ouvrir `?anatomie=1` et cocher **Squelette et appuis**.
 

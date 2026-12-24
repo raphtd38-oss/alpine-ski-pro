@@ -2,7 +2,7 @@ import { test,expect } from "@playwright/test";
 
 // Milestone 4 criterion (CLAUDE.md): no joint outside its anatomical range,
 // no limb through the body, the skis or the snow, over a whole Cortina
-// Super-G descent drawn by the real rig (src/render/athlete-audit.ts).
+// Super-G descent drawn by the real rig (src/render/racer/audit.ts).
 test("the drawn athlete stays within anatomical ranges and clear of body, skis and snow over a full Super-G", async({page})=>{
   test.setTimeout(300000);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));

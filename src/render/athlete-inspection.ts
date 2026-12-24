@@ -4,6 +4,14 @@ import { terrainHeight } from "../game/course";
 import type { Renderer } from "./engine";
 import { JOINT,RAD } from "../game/athlete/anatomy";
 import { FIXED_DT } from "../game/physics";
+import { ELBOW,KNEE,REST } from "./racer/figure";
+import { about,turned,X,type V3 } from "./racer/space";
+
+/** Joints from one to the next: in the rig the bones lie side by side. */
+const CHAINS:readonly (readonly string[])[]=[["pelvis","spine1","spine2","spine3","chest","neck","head"],
+  ...["L","R"].flatMap(s=>[["pelvis","thigh"+s,"shin"+s,"cuff"+s,"mount"+s],["chest","clavicle"+s,"arm"+s,"fore"+s,"hand"+s,"pole"+s]])];
+/** The shell of the boot leans this much when its ankle is at rest. */
+const CUFF_LEAN=15*RAD;
 
 /** Lift the observer on an uphill orbit until the sight line clears the snow. */
 export function inspectionCamera(focus:Vec3,x:number,y:number,z:number,course:Course) {
@@ -104,27 +112,26 @@ export class AthleteInspection {
       athlete.root.enabled = true;
     }
     if (this.skeleton.checked) {
-      for (const bone of Object.values(athlete.bones)) {
-        if (bone.parent && bone !== j.Pelvis) renderer.app.drawLine(bone.getPosition(), bone.parent.getPosition(), this.boneColor, false);
-      }
-      const line=(a:Vec3,b:Vec3,color:Color)=>renderer.app.drawLine(a,b,color,false);
+      const line=(a:Vec3,b:Vec3,color:Color)=>renderer.app.drawLine(a,b,color,false),b=athlete.bones;
+      for(const chain of CHAINS)for(let k=1;k<chain.length;k++)line(b[chain[k-1]].getPosition(),b[chain[k]].getPosition(),this.boneColor);
       for(const [i,ski] of (state?.mechanics?.skis??[]).entries()) {
         for(const p of ski.contacts) {
           const base=new Vec3(p.x,p.y,p.z);
           line(base.clone().add(new Vec3(-.025,0,0)),base.clone().add(new Vec3(.025,0,0)),this.centerColor);
           line(base,base.clone().add(new Vec3(p.fx,p.fy,p.fz).mulScalar(.001)),this.forceColor);
         }
+        // Range of a joint: where the lower segment can point, seen from the upper one.
         const side=i===0?"R":"L";
-        for(const [key,limits,torque] of [[side+"Knee",JOINT.knee,ski.kneeTorque],
-          [side+"Elbow",JOINT.elbow,ski.elbow.torque],[side+"Ankle",JOINT.cuff,ski.cuff.torque]] as const) {
-          const joint=j[key],o=joint.getPosition(),q=joint.getRotation();
-          const axis=q.transformVector(new Vec3(1,0,0));
-          line(o,o.clone().add(axis.clone().mulScalar(.08)),this.boneColor);
-          line(o,o.clone().add(axis.mulScalar(torque*.0012)),this.centerColor);
+        const ranges:[string,string,V3,V3,{min:number;max:number},number][]=[
+          ["thigh","shin",KNEE[i],REST.thigh[i],JOINT.knee,ski.kneeTorque],["arm","fore",ELBOW[i],REST.arm[i],JOINT.elbow,ski.elbow.torque],
+          ["mount","cuff",X,[0,Math.cos(CUFF_LEAN),Math.sin(CUFF_LEAN)],JOINT.cuff,ski.cuff.torque]];
+        for(const [upper,joint,axis,straight,limits,torque] of ranges) {
+          const o=b[joint+side].getPosition(),q=b[upper+side].getRotation();
+          const seen=(v:V3,size:number)=>q.transformVector(new Vec3(...v)).mulScalar(size).add(o);
+          line(o,seen(axis,.08),this.boneColor);line(o,seen(axis,torque*.0012),this.centerColor);
           let previous:Vec3|undefined;
           for(let k=0;k<=12;k++) {
-            const a=limits.min+(limits.max-limits.min)*k/12;
-            const p=q.transformVector(new Vec3(0,-.085*Math.cos(a),.085*Math.sin(a))).add(o);
+            const p=seen(turned(about(axis,limits.min+(limits.max-limits.min)*k/12),straight),.085);
             if(previous)line(previous,p,this.forceColor);
             previous=p;
           }

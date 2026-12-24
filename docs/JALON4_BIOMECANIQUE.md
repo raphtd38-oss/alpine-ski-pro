@@ -1,5 +1,7 @@
 # Jalon 4 : biomécanique procédurale
 
+> Le dessin du skieur a été refait le 24 décembre 2026 : [SKIEUR.md](SKIEUR.md). Les forces, la posture et les amplitudes décrites ici servent toujours. `capture-jalon4.mjs` a été retiré.
+
 Branche `claude/jalon4-biomecanique`, empilée sur `claude/jalon3-virage-pivote` (PR 99).
 Ce document décrit ce qui a changé dans la posture dessinée du skieur, pourquoi, et comment le
 vérifier, pour qu'une autre session reprenne sans contexte.

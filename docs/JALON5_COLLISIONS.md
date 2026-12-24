@@ -1,5 +1,7 @@
 # Jalon 5 : collisions et chutes
 
+> Le corps au sol (partie 4) est simulé autrement depuis le 24 décembre 2026 : [SKIEUR.md](SKIEUR.md). Les causes de chute, la glissade et les filets n'ont pas changé.
+
 Branche `claude/jalon5-collisions`, empilée sur `claude/jalon4-biomecanique` (PR 100).
 Ce document décrit ce qui a changé dans les contacts avec les portes, les chutes et le corps au
 sol, pourquoi, et comment le vérifier, pour qu'une autre session reprenne sans contexte.

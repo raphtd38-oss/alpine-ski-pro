@@ -12,10 +12,10 @@ const pack = JSON.parse(readFileSync(new URL("./alpine-pack.json", import.meta.u
 const requirePack = process.argv.includes("--require-pack");
 const JSON_MODE = process.argv.includes("--json");
 const manifest = new Map();
-manifest.set("public/assets/racer/competitor.glb", {
-  source: "MakeHuman HM08 CC0 + original race equipment (scripts/athlete/build_competitor.py)",
-  license: "CC0 1.0 body, original adaptations and hardware; docs/ASSETS.md",
-  max: 4_000_000,
+manifest.set("public/assets/racer/racer.glb", {
+  source: "Momentum Human Rig (Meta) + Blender Human Base Meshes + original race equipment (scripts/racer)",
+  license: "Apache 2.0 body (docs/licenses/MHR-Apache-2.0.txt), CC0 1.0 face, original equipment; docs/ASSETS.md",
+  max: 6_600_000,
 });
 // Owner-approved real-human World Cup start cast.
 manifest.set("public/assets/start/coach-ethan.glb", {

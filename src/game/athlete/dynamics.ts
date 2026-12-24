@@ -220,8 +220,9 @@ function writeSample(s:SkierState,m:Mechanics,pose:Pose,ground:number) {
       ...(k.tip&&{tip:[...k.tip]})})) as AthleteSample["legs"]};
 }
 
-// HM08 hip centres relative to its root, and the ankle relative to the boot sole.
-// The same offsets and Euler order are used for the rendered closed leg chain.
+// Hip centres relative to the pelvis origin, and the ankle relative to the boot
+// sole, in the leg chain of the forces. The drawn racer has his own skeleton
+// (render/racer/skeleton.json), on the same skis.
 function legOffsets(m:Mechanics, ski:Runner, side:number, heading:number,
   b=.71*m.bank.angle, shift=.50*Math.sin(m.bank.angle), roll=ski.roll.angle) {
   const rel=ski.yaw-heading;

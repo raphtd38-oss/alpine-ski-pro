@@ -16,8 +16,8 @@ test("World-Cup-style Super-G start house, four-pole flags and terrain crest", a
   expect(setup.startHouse).toBe(true);
   expect(setup.blueBorderDye).toBe(true);
   expect(setup.sprayedBlueDye).toBe(true);
-  expect(setup.athleteBones).toBe(83);
-  expect(setup.athleteVariant).toBe("HM08");
+  expect(setup.athleteBones).toBe(39);
+  expect(setup.athleteVariant).toBe("MHR");
   expect(setup.athleteHasAttachedSkis).toBe(true);
   expect(setup.athleteTexturedSurfaces).toBeGreaterThanOrEqual(2);
   const model=await page.evaluate(()=>(window as any).__ski.athleteModelDetails());
