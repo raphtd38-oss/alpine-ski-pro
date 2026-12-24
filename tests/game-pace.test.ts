@@ -1,23 +1,35 @@
-// Calm game pace (docs/RYTHME_CALME.md): slower race clock and eased
-// keyboard steering, physics untouched.
+// Game pace (docs/RYTHME_CALME.md, docs/VITESSE_REELLE.md): the race clock runs
+// in real time, or slower if the player chooses to, physics untouched.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GAME_PACES, SteerEase, gamePace, normalizeGamePace, paceSeconds } from "../src/game/game-pace";
+import { gamePace, normalizeGamePace, paceSeconds } from "../src/game/game-pace";
 import { FixedClock } from "../src/game/physics";
-import { readSettings } from "../src/game/settings";
+import { readSettings, writeSettings } from "../src/game/settings";
 
 const TICK = 1 / 120;
 
 describe("Game pace preference", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("defaults to the calm pace and keeps a stored choice", () => {
-    expect(normalizeGamePace(undefined)).toBe("calm");
-    expect(normalizeGamePace("turbo")).toBe("calm");
-    expect(normalizeGamePace("race")).toBe("race");
+  it("runs in real time by default and keeps a choice", () => {
+    expect(normalizeGamePace(undefined)).toBe("race");
+    expect(normalizeGamePace("turbo")).toBe("race");
+    expect(normalizeGamePace("calm")).toBe("calm");
     vi.stubGlobal("localStorage", { getItem: () => null });
-    expect(readSettings().pace).toBe("calm");
+    expect(readSettings().pace).toBe("race");
     vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ pace: "relaxed" }) });
     expect(readSettings().pace).toBe("relaxed");
+  });
+
+  it("does not take the default of the settings before for a choice", () => {
+    const stored = (value: object) => { vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(value) }); return readSettings(); };
+    // « Calme » was written with any other preference: nobody had picked it.
+    expect(stored({ pace: "calm", sound: false }).pace).toBe("race");
+    expect(stored({ pace: "calm", sound: false }).sound).toBe(false);
+    let written = "";
+    vi.stubGlobal("localStorage", { getItem: () => written || null, setItem: (_: string, v: string) => { written = v; } });
+    expect(writeSettings({ ...readSettings(), pace: "calm", edge: "player" })).toBe(true);
+    expect([readSettings().pace, readSettings().edge]).toEqual(["calm", "player"]);
+    expect([stored({ edge: "player" }).edge, stored({ edge: "?" }).edge, stored({}).edge]).toEqual(["player", "racer", "racer"]);
   });
 
   it("runs fewer physics steps per real second, each of the same length", () => {
@@ -35,37 +47,8 @@ describe("Game pace preference", () => {
     expect(new Set([...steps("race"), ...steps("calm")])).toEqual(new Set([TICK]));
   });
 
-  it("keeps the race pace exactly as before", () => {
-    const race = gamePace("race");
-    expect(race.timeScale).toBe(1);
-    expect(race.calmCamera).toBe(false);
-    const ease = new SteerEase();
-    expect(ease.apply(.72, race.steerRate, TICK)).toBe(.72);
-    expect(ease.apply(-1, race.steerRate, TICK)).toBe(-1);
-  });
-});
-
-describe("Eased keyboard steering (no assistance)", () => {
-  const ticksTo = (ease: SteerEase, target: number, rate: number, reach: number) => {
-    let n = 0, v = 0;
-    while (Math.abs(v - reach) > 1e-9 && n < 1000) { v = ease.apply(target, rate, TICK); n++; }
-    return n;
-  };
-
-  it("builds full lock over about 0.17 race seconds and reverses in about a third of a second", () => {
-    const rate = gamePace("calm").steerRate, ease = new SteerEase();
-    expect(ticksTo(ease, 1, rate, 1)).toBe(20);
-    expect(ticksTo(ease, -1, rate, -1)).toBe(40);
-  });
-
-  it("always reaches the command the player holds and stops on release", () => {
-    for (const p of GAME_PACES) {
-      const ease = new SteerEase();
-      let v = 0;
-      for (let i = 0; i < 120; i++) v = ease.apply(-1, p.steerRate, TICK);
-      expect(v).toBe(-1);
-      for (let i = 0; i < 120; i++) v = ease.apply(0, p.steerRate, TICK);
-      expect(v).toBe(0);
-    }
+  it("keeps the calm camera for the slower paces", () => {
+    expect([gamePace("race").timeScale, gamePace("race").calmCamera]).toEqual([1, false]);
+    expect([gamePace("calm").calmCamera, gamePace("relaxed").calmCamera]).toEqual([true, true]);
   });
 });

@@ -52,6 +52,21 @@ export const initialState = (): SkierState => ({
   jumpHeld: false,
   distance: 0,
 });
+
+/** Speed (m/s) into a safety net from which the skier falls. Slower, he brushes
+ * it and skis on. He had to run into it at more than 12 m/s before. */
+export const NET_FALL_MS = 5;
+
+/** Changes the travel of the skier along the slope: a net stands square to the
+ * snow and pushes that way. Left to the level speed alone, the push let him go
+ * on sinking at the speed of a slope he was no longer going down: he hit the
+ * snow at up to 5 m/s. */
+export function pushAlongSlope(s: SkierState, dvx: number, dvz: number, c: Course<"SG" | "SL" | "GS" | "DH">) {
+  const [gx, gz] = gradient(s.x, s.z, c), up = gx * dvx + gz * dvz, m = s.mechanics;
+  s.vx += dvx; s.vz += dvz; s.verticalSpeed += up;
+  if (m) { m.vy += up; for (const ski of m.skis) ski.vy += up; }
+}
+
 /** Fixed-step rider, equipment contact and race collision dispatch. */
 export function stepPhysics(
   s: SkierState,
@@ -153,10 +168,9 @@ export function stepPhysics(
     // Finish the fraction AFTER impact at the outgoing velocity.
     s.x -= impulse * nx * remaining;
     s.z -= impulse * nz * remaining;
-    s.vx -= impulse * nx;
-    s.vz -= impulse * nz;
+    pushAlongSlope(s, -impulse * nx, -impulse * nz, c);
     if (into > 0) s.fallen = Math.max(s.fallen, .3);
-    if (into > 12 && speed > 18) beginMajorCrash(s, "boundary", side, Math.min(1, speed / 36));
+    if (into > NET_FALL_MS) beginMajorCrash(s, "boundary", side, Math.min(1, speed / 36));
   }
   if (s.crashCause) {
     s.edge = s.edgeLeft = s.edgeRight = 0;

@@ -24,6 +24,8 @@ export interface Player {
   error: number;
   /** Error on the moment an arrow goes down or up, standard deviation (s). */
   timing?: number;
+  /** Habit of pressing sooner (above 0) or later than the turn asks for (s). */
+  early?: number;
   seed: number;
   /** « Prise de carre » : the racer sets the edge the turn needs and the player
    * holds the arrow through it ("racer", the game's default), or the arrow is
@@ -127,14 +129,14 @@ export class SimulatedRun {
 
   step() {
     const { state: s, race, course, discipline, pending } = this;
-    const { device, reaction, error, timing = 0, assist: level = "simulation", pace = 1, brakesInTurns = false, noBrake = false } = this.player;
+    const { device, reaction, error, timing = 0, early = 0, assist: level = "simulation", pace = 1, brakesInTurns = false, noBrake = false } = this.player;
     const v = Math.hypot(s.vx, s.vz), t = this.t, keys = device === "keys", edge = this.player.edge ?? "racer";
     this.top = Math.max(this.top, v);
     if (this.tick % 12 === 0) this.speeds.push(v * 3.6);
     if (this.tick % LOOK_TICKS === 0 && device !== "racer") {
       // Where the skier will be when this input takes effect, at the present turn rate.
       const psi = v > 1.5 ? Math.atan2(s.vx, s.vz) : s.heading, was = this.heading;
-      const rate = Math.atan2(Math.sin(psi - was), Math.cos(psi - was)) / (LOOK_TICKS * FIXED_DT), ahead = reaction * ANTICIPATION;
+      const rate = Math.atan2(Math.sin(psi - was), Math.cos(psi - was)) / (LOOK_TICKS * FIXED_DT), ahead = reaction * ANTICIPATION + early;
       this.heading = psi;
       const end = psi + rate * ahead, mean = psi + rate * ahead / 2;
       const seen = v > 3 ? { ...s, x: s.x + v * Math.sin(mean) * ahead, z: s.z + v * Math.cos(mean) * ahead,

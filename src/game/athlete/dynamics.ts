@@ -74,6 +74,11 @@ const CRUSH=[.02,.015] as const;
 /** Speed (m/s) of a runner coming back up at which crushed snow no longer
  * pushes it, and how long (s) the snow under it counts as crushed. */
 const CRUSH_RELEASE=.5, CRUSH_MEMORY=.1;
+/** Most a contact of a runner gets from the snow (N): five of them to a ski,
+ * some thirty-five times the weight of the skier on both. No landing of a run
+ * comes near it; beyond, the 4 kg ski would answer faster than the solver's
+ * step, and be shot back up. */
+const SNOW_STRENGTH=3000;
 /** Time constant (s) of the travel direction the pelvis faces. */
 const COURSE_LAG:Record<PhysicsDiscipline,number>={SL:.8,GS:1.4,SG:2.5,DH:2.5};
 /** Pivoted (skidded) turn, commanded by braking while steering: the athlete
@@ -641,8 +646,10 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         // back. The spring alone returned the skier at 80 to 90 % of the
         // speed of the landing.
         const release=approach<0 ? 1-crushed*Math.min(1,-approach/CRUSH_RELEASE) : 1;
-        const normal=penetration>0 ? Math.max(0,((23500-8500*depth)*penetration
-          +2_100_000*compacted*compacted)*release+(96+2100*compacted)*approach) : 0;
+        // Past what it can bear it gives way: a skier thrown on it with his
+        // legs at their stop sinks in, he is not shot back up.
+        const normal=penetration>0 ? clamp(((23500-8500*depth)*penetration
+          +2_100_000*compacted*compacted)*release+(96+2100*compacted)*approach,0,SNOW_STRENGTH) : 0;
         // Orthonormal tangent basis on this triangle. Both friction components
         // oppose the actual 3D point velocity, including pitch and yaw.
         const rollSlope=2*Math.sign(along)*ski.twist.angle/e.length;
