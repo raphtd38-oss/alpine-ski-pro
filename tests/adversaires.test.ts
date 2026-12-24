@@ -20,15 +20,17 @@ import type { Discipline, Result } from "../src/game/types";
 const DISCIPLINES: Discipline[] = ["SL", "GS", "SG", "DH"];
 const load = (d: Discipline) => configureMeasuredCourse(new URL("../public/terrain/", import.meta.url), d);
 
-/** How much of the speed margin the weakest racer leaves unused, and how fast
- * it grows down the list. Set so that simulated keyboard players of three
- * levels (see below) find racers of their own pace in each circuit. */
-const CAUTION = { SL: [.6, 1.6], GS: [.45, 2], SG: [.42, 2.8], DH: [.5, 1.4] } as const;
-/** From the best racer, close to the reference racer, to a skier who leaves a
- * wide margin before each turn. The first ones are close to each other. */
+/** Pace of the best racer and of the last one: where a racer brakes before a
+ * bend (`pace` of simulated-player.ts). At 1.5 he hardly ever brakes and skis
+ * as fast as a very good player who never does; at .55 he leaves a wide margin
+ * before each turn. In between, simulated keyboard players of three levels (see
+ * below) find racers of their own pace in each circuit. */
+const PACE = [1.5, .55] as const;
+/** The first ones are close to each other, and precise; the last ones react
+ * later and waver. */
 function skier(index: number, d: Discipline): Player {
-  const k = strength(index, d) / (ROSTER_SIZE - 1), [most, growth] = CAUTION[d];
-  return { device: "mouse", pace: 1 - most * k ** growth, reaction: .04 + .18 * k, error: .02 + .07 * k,
+  const k = strength(index, d) / (ROSTER_SIZE - 1);
+  return { device: "mouse", pace: PACE[0] + (PACE[1] - PACE[0]) * k, reaction: .04 + .18 * k, error: .02 + .07 * k,
     seed: 4 * index + DISCIPLINES.indexOf(d) + 1 };
 }
 /** Times at the gates, then at the finish; cut short where the run ended. */

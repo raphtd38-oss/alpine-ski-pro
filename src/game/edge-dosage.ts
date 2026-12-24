@@ -11,7 +11,9 @@ import { clamp, type Controls, type Course, type SkierState } from "./types";
  * gives. The player keeps what makes the run: which side, when to start the
  * turn, when to let go of it, and the speed. Pressed early, the turn cuts
  * inside; pressed late, it runs wide. Nothing turns without the player, and no
- * edge is ever set against him. */
+ * edge is ever set against him. It is the same with the brake held: full lock
+ * then threw a careful player inside the gates, and he fell more often than one
+ * who never brakes. */
 
 /** Edge a pressed arrow always gives, even where the course asks for none
  * (share of full lock). */
@@ -28,8 +30,7 @@ export class EdgeDosage {
   apply(input: Controls, s: SkierState, course: Course, nextGate: number, dt: number): Controls {
     const side = Math.sign(input.steer);
     if (side !== this.side) { this.side = side; this.alone = 0; }
-    // The brake with a turn asks for a skid: the player's own edge.
-    if (!side || input.brake || s.crashCause) return input;
+    if (!side || s.crashCause) return input;
     const asked = side * raceLineControls(s, course, nextGate).steer;
     if (asked > LEAST_EDGE) this.alone = Math.max(0, this.alone - dt);
     else if (s.height <= AIRBORNE_M) this.alone += dt;

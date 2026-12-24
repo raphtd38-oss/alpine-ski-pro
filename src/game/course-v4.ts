@@ -57,14 +57,46 @@ export function coverUnderpasses(terrain:VenetoTerrain, original:Float32Array, s
 /** Steps of the smooth piste in a 5 m cell, and how far it goes behind the
  * finish line (m). */
 const PISTE_SPLIT=4, RUNOUT_M=125;
+/** Ground this steep beside the piste is rock (about 50 degrees; the steepest
+ * bank inside the nets has 46 to 49). */
+const ROCK_SLOPE=1.2;
+const AROUND=[[1,0],[0,1],[1,1],[1,-1],[-1,0],[0,-1],[-1,-1],[-1,1]] as const;
+/** The raster of the snow alone. Where a rock wall stands beside the piste,
+ * the snow in front of it is carried on in a straight line, node by node away
+ * from the axis, so that the wall does not lift the snow at its foot. `kept`
+ * marks the nodes of the wall, foot included: it stays as it was measured. */
+function snowRaster(terrain:VenetoTerrain, raster:Float32Array) {
+  const {columns,rows,east,north}=terrain.meta, snow=raster.slice(), kept=new Uint8Array(raster.length);
+  const apart=new Float32Array(raster.length).fill(Infinity), nodes:number[]=[];
+  for(let j=2;j<rows-2;j++) for(let i=2;i<columns-2;i++) {
+    const [x,z]=terrain.project(east+5*i,north-5*j);
+    if(z<-20||z>terrain.finishZ+RUNOUT_M+20) continue;
+    const a=Math.abs(x-terrain.center(z));
+    if(a<55) { apart[j*columns+i]=a; nodes.push(j*columns+i); }
+  }
+  for(const k of nodes.sort((a,b)=>apart[a]-apart[b])) {
+    let steep=false, sum=0, count=0;
+    for(const [di,dj] of AROUND) {
+      const step=dj*columns+di, near=k+step, next=near+step;
+      if(!(apart[near]<apart[k])) continue;
+      steep||=Math.abs(raster[k]-snow[near])>ROCK_SLOPE*5*Math.hypot(di,dj);
+      if(apart[next]<apart[near]) { sum+=2*snow[near]-snow[next]; count++; }
+    }
+    if(!steep||!count) continue;
+    snow[k]=sum/count; kept[k]=1;
+    for(const [di,dj] of AROUND) kept[k+dj*columns+di]=1;
+  }
+  return {snow,kept};
+}
 /** Groomed snow has no creases. On the 5 m raster, two flat triangles a cell,
  * a racer who crossed the piste at 80 km/h was shaken by up to 3.6 g where the
  * ground is even: his skis left the snow and a held key got no answer. The
  * piste is cut into 1.25 m cells on a cubic B-spline through the raster, whose
- * slope turns evenly, and joins the raster at the edges, at the start deck and
- * at the end of the run-out (docs/VITESSE_REELLE.md). */
+ * slope turns evenly, and joins the raster at the edges, at the start deck, at
+ * the rock and at the end of the run-out (docs/VITESSE_REELLE.md). */
 export function smoothPiste(terrain:VenetoTerrain, raster:Float32Array, deck?:TerrainPatch):SmoothPiste {
   const {columns,rows,east,north}=terrain.meta, n=PISTE_SPLIT, end=terrain.finishZ+RUNOUT_M;
+  const {snow,kept}=snowRaster(terrain,raster);
   const share=(u:number,v:number)=>{
     const [x,z]=terrain.project(east+5*u,north-5*v);
     const apart=deck ? 5*Math.hypot(Math.max(0,deck.column-u,u-deck.column-deck.columns),Math.max(0,deck.row-v,v-deck.row-deck.rows)) : Infinity;
@@ -79,11 +111,12 @@ export function smoothPiste(terrain:VenetoTerrain, raster:Float32Array, deck?:Te
     seen.add(k);
     const block:number[]=[]; let any=false;
     for(let q=0;q<=n;q++) for(let p=0;p<=n;p++) {
-      const w=share(i+p/n,j+q/n), fu=p/n, fv=q/n;
+      const fu=p/n, fv=q/n, wall=(1-fu)*((1-fv)*kept[k]+fv*kept[k+columns])+fu*((1-fv)*kept[k+1]+fv*kept[k+columns+1]);
+      const w=(1-wall)*share(i+fu,j+fv);
       const A=raster[k],B=raster[k+1],C=raster[k+columns],D=raster[k+columns+1];
       const flat=fu+fv<=1 ? A+fu*(B-A)+fv*(C-A) : D+(1-fu)*(C-D)+(1-fv)*(B-D);
       let round=0;
-      if(w>0) { any=true; for(let r=0;r<4;r++) for(let s=0;s<4;s++) round+=weights[q][r]*weights[p][s]*raster[k+(r-1)*columns+s-1]; }
+      if(w>0) { any=true; for(let r=0;r<4;r++) for(let s=0;s<4;s++) round+=weights[q][r]*weights[p][s]*snow[k+(r-1)*columns+s-1]; }
       block.push(flat+w*(round-flat));
     }
     if(any) { cell[k]=blocks.length; blocks.push(block); }

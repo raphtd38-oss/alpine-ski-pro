@@ -34,7 +34,7 @@ export class PlayerSteer {
     let c = this.shaper.apply(input, analog, Math.hypot(s.vx, s.vz), dt, discipline);
     // The shaping starts an arrow below full lock: there is nothing to soften
     // when the racer doses it.
-    if (edge === "racer") c = this.dosage.apply(analog || input.brake ? c : input, s, course, nextGate, dt);
+    if (edge === "racer") c = this.dosage.apply(analog ? c : input, s, course, nextGate, dt);
     return analog ? c : { ...c, steer: this.ease.apply(c.steer, ARROW_RATE, dt) };
   }
 }

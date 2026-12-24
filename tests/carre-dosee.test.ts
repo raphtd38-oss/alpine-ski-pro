@@ -73,17 +73,31 @@ describe("the player has the last word", () => {
     expect(dosage.apply(arrow(away), s, COURSES.GS, run.race.nextGate, FIXED_DT).steer * away).toBeCloseTo(LEAST_EDGE, 6);
   });
 
-  it("leaves him his own edge with the brake, and with « Directe »", async () => {
+  it("leaves him his own edge with « Directe »", async () => {
     await loadCourse("SL");
     const run = new SimulatedRun("SL", { device: "racer", reaction: 0, error: 0, seed: 1 });
     while (run.race.time < 8) run.step();
     const s = run.state, gate = run.race.nextGate;
-    for (const side of [-1, 1]) expect(new EdgeDosage().apply(arrow(side, { brake: true }), s, COURSES.SL, gate, FIXED_DT).steer).toBe(side);
     const direct = new PlayerSteer();
     let steer = 0;
     for (let i = 0; i < 60; i++) steer = direct.apply(arrow(1), false, "player", s, COURSES.SL, gate, FIXED_DT, "SL").steer;
     expect(steer).toBe(1);
   });
+});
+
+// Full lock with the brake threw them inside the gates: of 16 who skied well
+// below the pace of the race, 7 passed every gate of the slalom and of the
+// super-G, against 16 with the edge set by the racer.
+describe.each(DISCIPLINES)("a careful player who brakes (%s)", d => {
+  it("stays on his line and passes every gate", async () => {
+    await loadCourse(d);
+    for (const seed of [1, 2, 3, 4]) {
+      const run = new SimulatedRun(d, { device: "keys", reaction: .28, error: .05, timing: .08, pace: .6, seed });
+      while (run.running) run.step();
+      expect(run.race.phase, `seed ${seed}: ${run.state.crashCause}`).toBe("finished");
+      expect(run.race.gateStatus.filter(g => g === "missed"), `seed ${seed}`).toHaveLength(0);
+    }
+  }, 60000);
 });
 
 describe("arrows", () => {
