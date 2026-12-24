@@ -57,6 +57,8 @@ export class World {
   startWands: pc.Entity[] = [];
   startBooth: pc.Entity | null = null;
   worldCupStart: WorldCupStartCompound | null = null;
+  /** Share of the sun that the mountains leave at a point of the measured terrain. */
+  sunlight: (x: number, z: number) => number = () => 1;
   trainingGuide: pc.Entity | null = null;
   resources: pc.Texture[] = [];
   materials: pc.StandardMaterial[] = [];
@@ -329,6 +331,7 @@ export class World {
         height:(x:number,z:number)=>measured.contains(x,z)?measured.height(x,z):
           env.elevation(...measured.unproject(x,z))-m.startElevation,
       }:measured;
+      this.sunlight=(x,z)=>mountainSunVisibility(lightSurface,x,lightSurface.height(x,z),z,sun);
       const reach=ENVIRONMENT_PROFILES[this.quality].forestReach;
       const native=m.nativeWindow??[0,0,m.columns-1,m.rows-1];
       // Cache shared edge vertices so adjacent chunks use identical shadows.

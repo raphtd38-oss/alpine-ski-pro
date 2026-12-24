@@ -245,7 +245,8 @@ export class Renderer {
     this.athlete = new Racer(this.app, this.asset, e, { bib: PLAYER_BIB, place: bibPlace(c) });
     this.ghost = new Racer(this.app, this.asset, e, { ghost: true });
     this.ghost.root.enabled = false;
-    this.effects = new SnowEffects(this.app, c, quality);
+    const sun = measuredSun(cortinaLightingMode(window.location.search, !!activeVenetoTerrain()));
+    this.effects = new SnowEffects(this.app, c, quality, this.camera, new pc.Vec3(sun.x, sun.rise, sun.z).normalize(), weather, this.world.sunlight);
     configureWeather(this.app, this.camera, weather);
     this.cameraReady = false;
     this.lastBroadcastShotId = -1;
@@ -261,6 +262,11 @@ export class Renderer {
     dt: number,
     active: boolean,
     ghostFrame: Frame | null,
+    /** Seconds of race gone since the last drawing: none while it is paused,
+     * fewer in slow motion. */
+    raced = dt,
+    /** Is the racer on his way, live or in a replay? */
+    underway = active,
   ) {
     this.fps += (1 / Math.max(0.001, dt) - this.fps) * Math.min(1, dt * 2);
     const update = this.adaptiveQuality?.sample(
@@ -291,7 +297,7 @@ export class Renderer {
       this.world.startArch.enabled = this.menu || f.z < 7;
     this.ghost.root.enabled = ghostFrame !== null;
     if (ghostFrame) this.ghost.update(ghostFrame, this.course, dt);
-    this.effects.update(s, dt, active, this.camera.getPosition(), this.athlete.getSkiContacts());
+    this.effects.update(s, raced, underway, this.athlete);
     const y = terrainHeight(f.x, f.z, this.course) + f.height;
     const speed = Math.hypot(s.vx, s.vz);
     const forward = new pc.Vec3(

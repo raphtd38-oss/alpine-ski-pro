@@ -292,6 +292,7 @@ async function boot(discipline: Discipline = "SG") {
   ui.replay = () => {
     if (!lastFrames.length) return;
     replaying = true;
+    renderer.effects.reset();
     replayTime = 0;
     replaySpeed = 1;
     paused = false;
@@ -674,6 +675,8 @@ async function boot(discipline: Discipline = "SG") {
       realDt,
       playing && !paused && !replaying && (race.phase === "racing" || celebrationPending),
       ghost,
+      paused ? 0 : !playing ? realDt : replaying ? dt * replaySpeed : raceDt,
+      playing && !paused && (replaying || race.phase === "racing" || celebrationPending),
     );
     renderer.world.updateGates(race.gateStatus, poles.poles, realDt, state.z);
     if (playing) anatomy?.update(renderer, frame,replaying?undefined:state);
@@ -892,7 +895,7 @@ async function boot(discipline: Discipline = "SG") {
             sum + renderer.app.stats.vram[key as "tex" | "vb" | "ib" | "ub" | "sb"], 0),
           renderScale: renderer.renderScale,
           lights: renderer.world.getCortinaLightDiagnostics(),
-          particles: renderer.effects.particles.length,
+          flakes: renderer.effects.spray.cloud.count,
           renderer: renderer.app.graphicsDevice.deviceType,
         }),
         getState: () => ({
