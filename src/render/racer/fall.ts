@@ -72,8 +72,8 @@ const TONE = { back: [170, 9], neck: [34, 9], hip: [75, 6], knee: [48, 6], boot:
 /** He holds his last posture for about this long (s), this much stiffer. */
 const HELD = .16, STIFF = 7;
 /** No part goes faster than this in the tumble, over the run (rad/s, m/s), nor
- * the end of a limb seen from the pelvis. */
-const FASTEST = { turn: 40, move: 13, end: 7.5 } as const;
+ * the end of a limb seen from the pelvis, nor his centre of mass off the snow. */
+const FASTEST = { turn: 40, move: 13, end: 7.5, leap: 3 } as const;
 const atMost = (v: V3, most: number) => { const n = size(v); return n > most ? mul(v, most / n) : v; };
 /** Fastest turn of a hand on its forearm (rad/s), and share by which a wrist at
  * the end of its range gives way to a pole that is caught. */
@@ -126,7 +126,7 @@ export class Fall {
   private readonly mass: number;
   private age = 0;
 
-  constructor(last: Drawn, now: Slide, readonly equipment: RaceEquipment, private readonly snow: Snow, before?: Drawn, since = 0) {
+  constructor(last: Drawn, now: Slide, readonly equipment: RaceEquipment, private readonly snow: Snow, before?: Drawn) {
     this.slide = { ...now };
     const shaft = both(i => (equipment.id === "SL" ? STRAIGHT : BENT).map(([x, y, z]): V3 => [i === 0 ? -x : x, y, z])), poleAt = both(i => mul(shaft[i].reduce(add, ZERO), 1 / shaft[i].length));
     this.shaft = both(i => shaft[i].map(p => sub(p, poleAt[i]))); this.grip = both(i => mul(poleAt[i], -1));
@@ -148,15 +148,16 @@ export class Fall {
     this.palms = both(i => after(inverse(last.figure.arms[i].fore), last.figure.arms[i].hand));
     this.ways = both(i => { const a = last.figure.arms[i], c = last.figure.chest; return unturned(c.turn, sub(a.grip, add(c.at, turned(c.turn, sub(JOINTS.arm[i], TRUNK.chest))))); });
 
-    // He goes on as he moved, and tips over the way the physics says.
-    const run: V3 = [now.vx, 0, now.vz], [gx, gz] = snow.slope(now.x, now.z), pace: V3 = [now.vx, gx * now.vx + gz * now.vz, now.vz], was = before && since > 1e-4 ? places(before) : undefined;
-    const centre = this.centre(), feet = mix(this.boots[0].c, this.boots[1].c, .5), ahead = size(run) > .5 ? unit(run) : turned(yaw(last.stage.heading), Z);
+    // He goes on as he moved, and tips over the way the physics says. The way
+    // between the last two drawings tells the time between them.
+    const run: V3 = [now.vx, 0, now.vz], rate = size(run), way = before ? sub(last.stage.toWorld(ZERO), before.stage.toWorld(ZERO)) : ZERO, far = Math.hypot(way[0], way[2]), was = before && rate > 1 && far > .005 ? places(before) : undefined;
+    const [gx, gz] = snow.slope(now.x, now.z), pace: V3 = [now.vx, was ? way[1] / far * rate : gx * now.vx + gz * now.vz, now.vz], perSecond = was ? rate / far : 0;
+    const centre = this.centre(), feet = mix(this.boots[0].c, this.boots[1].c, .5), ahead = rate > .5 ? unit(run) : turned(yaw(last.stage.heading), Z);
     const spin = mul(Y, now.side * (1.2 + 2 * now.severity)), tip = mul(ahead, -now.side * (1.6 + 2.1 * now.severity));
     this.solids.forEach((s, k) => {
-      const own = was ? sub(mul(sub(s.c, was[k][1]), 1 / since), pace) : ZERO, turn = was ? mul(vector(after(s.t, inverse(was[k][2]))), 1 / since) : ZERO;
-      const v = mul(own, Math.min(1, 4 / (size(own) || 1))), w = mul(turn, Math.min(1, 9 / (size(turn) || 1)));
-      s.v = add(add(pace, v), add(cross(spin, sub(s.c, centre)), cross(tip, sub(s.c, feet))));
-      s.w = add(w, add(spin, tip));
+      const own = was ? mul(sub(sub(s.c, was[k][1]), way), perSecond) : ZERO, turn = was ? mul(vector(after(s.t, inverse(was[k][2]))), perSecond) : ZERO;
+      s.v = add(add(pace, atMost(own, 4)), add(cross(spin, sub(s.c, centre)), cross(tip, sub(s.c, feet))));
+      s.w = add(atMost(turn, 9), add(spin, tip));
     });
     this.offset = sub(centre, [now.x, centre[1], now.z]);
 
@@ -215,12 +216,11 @@ export class Fall {
   /** Goes on to where the physics has him, `slide.time` seconds after the fall
    * began. */
   advance(slide: Slide) {
-    const from = this.slide, ticks = Math.round((slide.time - from.time) / TICK), span = ticks * TICK;
+    const from = this.slide, ticks = Math.round((slide.time - from.time) / TICK);
     if (ticks < 1) return;
-    const pace: V3 = [(slide.x - from.x) / span, 0, (slide.z - from.z) / span];
-    for (let n = 1; n <= ticks && this.calm < SETTLED; n++) {
+    for (let n = 0; n < ticks && this.calm < SETTLED; n++) {
       this.age += TICK; this.look(APART * TICK); this.brace();
-      for (let k = 1; k <= STEPS; k++) { const t = (n - 1) * TICK + k * STEP; this.step(STEP, from.x + pace[0] * t, from.z + pace[2] * t, pace); }
+      for (let k = 1; k <= STEPS; k++) { const t = (n + k / STEPS) / ticks, at = (a: number, b: number) => a + (b - a) * t; this.step(STEP, at(from.x, slide.x), at(from.z, slide.z), [at(from.vx, slide.vx), 0, at(from.vz, slide.vz)]); }
       this.calm = this.solids.every(s => size(s.v) < .06 && size(s.w) < .35) ? this.calm + TICK : 0;
     }
     this.slide = { ...slide };
@@ -247,7 +247,8 @@ export class Fall {
     // His centre of mass goes where the physics slides him.
     const c = this.centre(), v = mul(this.solids.reduce((sum, s) => along(sum, s.v, s.mass), ZERO), 1 / this.mass), fade = Math.exp(-this.age / .8), [gx, gz] = this.fall;
     const dx = pace[0] - this.offset[0] * fade / .8 + 9 * (x + this.offset[0] * fade - c[0]) - v[0], dz = pace[2] - this.offset[2] * fade / .8 + 9 * (z + this.offset[2] * fade - c[2]) - v[2];
-    const pull: V3 = [dx, this.touching ? gx * dx + gz * dz : 0, dz];
+    // It leaves the snow, but no faster than a body thrown by a bump.
+    const rise = this.touching ? gx * dx + gz * dz : 0, leap = v[1] + rise - gx * pace[0] - gz * pace[2], pull: V3 = [dx, rise - Math.max(0, leap - FASTEST.leap), dz];
     for (const s of this.solids) s.v = add(s.v, pull);
   }
   /** Slows a limb whose end whips: its joints go no faster than `FASTEST.end`

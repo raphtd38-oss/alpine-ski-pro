@@ -65,9 +65,8 @@ export class Body {
   private look = 0;
   private slope?: number;
   private clock = 0;
-  /** The last two postures drawn, the last one first, and the time between. */
+  /** The last two postures drawn, the last one first. */
   private drawn: Drawn[] = [];
-  private since = 0;
   private tape?: Tape;
   /** Share of the tuck drawn (0 to 1), and how much the back rose (rad). */
   tuck = 0; rise = 0;
@@ -80,7 +79,7 @@ export class Body {
     // Back on his skis: a replay was sought back, or a new run begins.
     if (this.fell) { this.fell = false; this.reset(); }
     const figure = this.upright(f, c, dt, stage);
-    this.drawn = [{ figure, stage }, ...this.drawn.slice(0, 1)]; this.since = dt;
+    this.drawn = [{ figure, stage }, ...this.drawn.slice(0, 1)];
     return figure;
   }
   private fell = false;
@@ -91,9 +90,9 @@ export class Body {
       let [last, before] = this.drawn;
       // No drawing just before: a fall opened in its middle starts there.
       if (!last || Math.hypot(last.stage.x - f.x, last.stage.z - f.z) > 2 + 45 * dt) {
-        this.reset(); dt = 0; last = { stage, figure: this.upright({ ...f, athlete: archivedStance(f, c) }, c, dt, stage) }; before = undefined!;
+        this.reset(); last = { stage, figure: this.upright({ ...f, athlete: archivedStance(f, c) }, c, 0, stage) }; before = undefined!;
       }
-      this.tape = new Tape(f, dt, last, this.equipment, { height: (x, z) => terrainHeight(x, z, c), slope: (x, z) => gradient(x, z, c) }, before, this.since);
+      this.tape = new Tape(f, last, this.equipment, { height: (x, z) => terrainHeight(x, z, c), slope: (x, z) => gradient(x, z, c) }, before);
     }
     this.fell = true; this.tuck = this.rise = 0;
     return this.tape.figure(f, stage);

@@ -36,11 +36,11 @@ function onStage(p: Turns, stage: Stage): Figure {
 export class Tape {
   private readonly fall: Fall;
   private readonly shots: Shot[];
-  /** Begins at frame `f`, `dt` seconds after `last` was drawn, itself `since`
-   * seconds after `before`. */
-  constructor(f: Frame, dt: number, last: Drawn, equipment: RaceEquipment, snow: Snow, before?: Drawn, since = 0) {
-    const slide = { ...slideOf(f), x: last.stage.x, z: last.stage.z, time: f.gateCrashElapsed! - dt };
-    this.fall = new Fall(last, slide, equipment, snow, before, since);
+  /** The fall of frame `f`, from the place of the drawing before it on. */
+  constructor(f: Frame, last: Drawn, equipment: RaceEquipment, snow: Snow, before?: Drawn) {
+    const now = slideOf(f), { x, z } = last.stage, rate = Math.hypot(now.vx, now.vz);
+    const slide = { ...now, x, z, time: now.time - (rate > 1 ? Math.hypot(now.x - x, now.z - z) / rate : 0) };
+    this.fall = new Fall(last, slide, equipment, snow, before);
     this.shots = [{ slide, posture: this.fall.posture() }];
   }
   /** Shots around a time: how far it is from the first to the second. */
