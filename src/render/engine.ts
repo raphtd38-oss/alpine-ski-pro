@@ -3,6 +3,7 @@ import * as pc from "playcanvas";
 import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import { loadAmmoPhysics, AmmoGateSensors } from "./ammo-physics";
 import { Racer, RACER_URL, bibPlace } from "./racer/racer";
+import { FOREST_URL } from "./forest/forest";
 import { PLAYER_BIB } from "../game/bib";
 import { World, configureWeather } from "./world";
 import { installFarRelief, type FarRelief } from "./far-relief";
@@ -51,6 +52,7 @@ export class Renderer {
   asset!: pc.Asset;
   realCoachAsset: pc.Asset | null = null;
   assetSmithWaitingSkierAsset: pc.Asset | null = null;
+  forestAsset: pc.Asset | null = null;
   readonly racerVariant = "MHR";
   course!: Course;
   cameraMode = 0;
@@ -184,11 +186,12 @@ export class Renderer {
     // Keep an explicit opt-in for asset inspection / future rigging.
     const inspectAssetSmith = import.meta.env.DEV && new URLSearchParams(
       window.location.search).has("debug-assetsmith");
-    [this.realCoachAsset,this.assetSmithWaitingSkierAsset] = await Promise.all([
+    [this.realCoachAsset,this.assetSmithWaitingSkierAsset,this.forestAsset] = await Promise.all([
       loadStartActor("Ethan 80-bone Rocketbox coach",HUMAN_START_ASSETS.coach),
       inspectAssetSmith
         ? loadStartActor("Owner AssetSmith static waiting skier",HUMAN_START_ASSETS.skier)
         : Promise.resolve<pc.Asset|null>(null),
+      loadStartActor("Conifers of the Alps", FOREST_URL),
     ]);
   }
   /** How the piste faces the sun, on average between its gates (1: straight on). */
@@ -252,7 +255,8 @@ export class Renderer {
       ? (day ? "#fff3db" : "#ffd5ad") : "#dce4f5");
     this.world = new World(this.app, c, quality, this.alpineAssets,
       this.asset,
-      this.realCoachAsset,this.assetSmithWaitingSkierAsset,weather);
+      this.realCoachAsset,this.assetSmithWaitingSkierAsset,weather,this.forestAsset);
+    this.world.woods?.follow(this.camera);
     this.farRelief.setEnabled(this.world.farRelief);
     if (this.ammoEnabled) this.physics = new AmmoGateSensors(this.app, c);
     this.athlete = new Racer(this.app, this.asset, e, { bib: PLAYER_BIB, place: bibPlace(c) });

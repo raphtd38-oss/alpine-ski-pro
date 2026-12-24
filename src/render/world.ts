@@ -10,12 +10,13 @@ import { terrainHeight, courseCenterX, courseSite, courseEdgeDistance, courseHal
 import { activeCortinaSurroundings } from "../game/cortina-surroundings";
 import { buildCortinaRelief, reliefBareness } from "./cortina-relief";
 import { activeFarRelief } from "./far-relief";
-import { appendConiferBoughs, appendConiferCards, cardMesh, coniferAtlas, coniferMaterial, emptyCardBatch, type CardBatch } from "./conifer-cards";
+import { Forest, forestFile } from "./forest/forest";
+import { plantForest } from "./forest/plan";
 import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
 import { snowTexel } from "./snow-texture";
-import { ENVIRONMENT_PROFILES, TERRAIN_MAP_ANISOTROPY, winterSurface, forestEcology, limestoneTint, rockExposure, forestBatchDistance, forestHighDetail } from "./environment-profile";
+import { ENVIRONMENT_PROFILES, TERRAIN_MAP_ANISOTROPY, winterSurface, limestoneTint, rockExposure } from "./environment-profile";
 import { graniteTexel } from "./studio-rock-texel";
 import { gatePoleCanvas, gateBannerCanvas } from "./gate-textures";
 import { gateFlagFlutter } from "../game/gates-visual";
@@ -81,8 +82,8 @@ export class World {
     closestDistanceM: number; spotlights: boolean;
   }) | null = null;
   /** Real boughs of the trees beside the piste, drawn only near the racer. */
-  private nearBoughs: { fine:pc.Entity; bounds:[number,number,number,number] }[]=[];
-  private forestLastZ=Infinity;
+  /** The trees of a measured course. */
+  woods: Forest | null = null;
   blueBorderDye = false;
   /** True when the measured regional relief is drawn by the far camera. */
   farRelief = false;
@@ -97,6 +98,7 @@ export class World {
     public startCoachAsset: pc.Asset | null = null,
     public startStaticSkierAsset: pc.Asset | null = null,
     public weather: Weather = "clear",
+    public forestAsset: pc.Asset | null = null,
   ) {
     app.root.addChild(this.root);
     this.snow = this.mat("Crystalline snow", "#e8f1f5", 0.03, 0.32);
@@ -607,82 +609,12 @@ export class World {
     }
   }
   forest() {
-    const measured=activeVenetoTerrain();
-    if(measured) {
-      // Measured forest: ESA WorldCover 10 m tree cover decides where trees
-      // stand (no invented stands); species and size follow altitude bands.
-      // Trees stand on the exact 5 m surface (native window), outside the nets.
-      const env=activeCortinaSurroundings();
-      const atlas=coniferAtlas(this.app.graphicsDevice);
-      this.resources.push(atlas);
-      const mat=coniferMaterial(atlas);
-      this.materials.push(mat);
-      const random=rng(406);
-      const spacing={low:11,medium:9,high:7.5,ultra:6.5}[this.quality];
-      const reach=ENVIRONMENT_PROFILES[this.quality].forestReach;
-      const m=measured.meta,nw=m.nativeWindow??[0,0,m.columns-1,m.rows-1];
-      // Trees within BOUGH_BAND metres of the nets get real boughs, shown
-      // only around the camera (updateForestLod); the others are cards.
-      const tile=240,tiles=new Map<string,CardBatch>();
-      const BOUGH_BAND=42,nearTile=80,nearTiles=new Map<string,{cards:CardBatch;boughs:CardBatch;bounds:[number,number,number,number]}>();
-      const boughs=this.quality!=="low";
-      let count=0;
-      for(let zz=-200;zz<this.course.length+260;zz+=spacing)
-        for(let off=-reach;off<=reach;off+=spacing){
-          const z=zz+(random()-.5)*spacing*.9;
-          const x=measured.center(z)+off+(random()-.5)*spacing*.9;
-          const roll=random(),pick=random(),grow=random(),seed=random();
-          if(!measured.contains(x,z)||courseEdgeDistance(x,z,this.course)<3)continue;
-          // Clear the start and finish compounds.
-          if((z<30||z>this.course.length-55)&&Math.abs(x-measured.center(z))<90)continue;
-          const [east,north]=measured.unproject(x,z);
-          const u=(east-m.east)/5,v=(m.north-north)/5;
-          if(u<nw[0]+1||u>nw[2]-1||v<nw[1]+1||v>nw[3]-1)continue;
-          const y=measured.height(x,z);
-          const slope=Math.hypot((measured.height(x+3,z)-measured.height(x-3,z))/6,
-            (measured.height(x,z+3)-measured.height(x,z-3))/6);
-          if(slope>.95)continue;
-          const elevation=y+m.startElevation;
-          const eco=forestEcology(elevation,slope,.6);
-          const cover=env?env.forest(east,north):eco.density;
-          if(roll>=cover*.94)continue;
-          const kind=pick<eco.larch?"larch":pick<eco.larch+eco.pine?"pine":pick<.62?"spruce":"snowySpruce";
-          // Norway spruce in the Ampezzo forests: 18-32 m, shorter near the tree line.
-          const height=(kind==="pine"?9:kind==="larch"?14:16)*(1+grow*.75)*(.55+.45*eco.treeline);
-          const treeSeed=Math.floor(seed*4294967296);
-          count++;
-          if(boughs&&courseEdgeDistance(x,z,this.course)<BOUGH_BAND){
-            const key=Math.floor(x/nearTile)+":"+Math.floor(z/nearTile);
-            let near=nearTiles.get(key);
-            if(!near)nearTiles.set(key,near={cards:emptyCardBatch(),boughs:emptyCardBatch(),bounds:[x,z,x,z]});
-            near.bounds=[Math.min(near.bounds[0],x),Math.min(near.bounds[1],z),Math.max(near.bounds[2],x),Math.max(near.bounds[3],z)];
-            appendConiferCards(near.cards,x,y,z,height,kind,rng(treeSeed));
-            appendConiferBoughs(near.boughs,x,y,z,height,kind,rng(treeSeed+1));
-            continue;
-          }
-          const key=Math.floor(x/tile)+":"+Math.floor(z/tile);
-          let batch=tiles.get(key);
-          if(!batch){batch=emptyCardBatch();tiles.set(key,batch);}
-          appendConiferCards(batch,x,y,z,height,kind,rng(treeSeed));
-        }
-      const stand=(name:string,batch:CardBatch)=>{
-        const entity=new pc.Entity(name);
-        entity.addComponent("render",{meshInstances:[new pc.MeshInstance(cardMesh(this.app.graphicsDevice,batch),mat)]});
-        entity.render!.castShadows=this.quality!=="low";
-        entity.render!.receiveShadows=true;
-        this.root.addChild(entity);
-        return entity;
-      };
-      for(const batch of tiles.values()) stand("Batched spruce forest",batch);
-      for(const {cards,boughs:branches,bounds} of nearTiles.values()){
-        stand("Piste-side forest",cards);
-        if(!branches.i.length)continue;
-        const fine=stand("Piste-side boughs",branches);
-        fine.enabled=false;
-        this.nearBoughs.push({fine,bounds});
-      }
-      this.forestTreeCount=count;
-      this.updateForestLod(0);
+    if (activeVenetoTerrain()) {
+      const file = forestFile(this.forestAsset);
+      if (!file) return;
+      const trees = plantForest(this.course, this.quality), sun = measuredSun(cortinaLightingMode(typeof window === "undefined" ? "" : window.location.search, true)), l = Math.hypot(sun.x, sun.z);
+      this.woods = new Forest(this.app, trees, this.quality, file.meshes, file.skin, [sun.x / l, sun.z / l], z => [courseCenterX(z, this.course), z]);
+      this.forestTreeCount = trees.length;
       return;
     }
     const random = rng(406);
@@ -1400,15 +1332,7 @@ export class World {
       if (status[i] === "passed") g.tags.add("passed");
     });
   }
-  private updateForestLod(z:number) {
-    if(Math.abs(z-this.forestLastZ)<8)return;
-    this.forestLastZ=z;
-    const x=courseCenterX(z,this.course);
-    for(const {fine,bounds} of this.nearBoughs)
-      fine.enabled=forestHighDetail(fine.enabled,forestBatchDistance(x,z,bounds),this.quality);
-  }
   updateCortinaLights(skierZ: number) {
-    this.updateForestLod(skierZ);
     this.cortinaLightUpdate?.(skierZ);
   }
   getCortinaLightDiagnostics() {
@@ -1419,7 +1343,8 @@ export class World {
     this.propBatches = null;
     this.cortinaLightUpdate = null;
     this.cortinaLightDiagnostics = null;
-    this.nearBoughs.length=0;
+    this.woods?.destroy();
+    this.woods = null;
     this.realGateRigs.forEach((rig) => rig.destroy());
     this.root.destroy();
     this.resources.forEach((t) => t.destroy());

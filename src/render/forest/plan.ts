@@ -1,0 +1,40 @@
+import type { Course, Quality } from "../../game/types";
+import { courseEdgeDistance } from "../../game/course";
+import { activeCortinaSurroundings } from "../../game/cortina-surroundings";
+import { activeVenetoTerrain } from "../../game/veneto-terrain";
+import { ENVIRONMENT_PROFILES, forestEcology } from "../environment-profile";
+import { rng } from "../geometry";
+import type { ConiferKind } from "./looks";
+
+/** One tree of a measured course: its foot on the snow, its species, its size. */
+export interface Tree { x: number; y: number; z: number; kind: ConiferKind; height: number; seed: number }
+
+const SPACING: Record<Quality, number> = { low: 11, medium: 9, high: 7.5, ultra: 6.5 };
+
+/** Where the trees stand: the measured tree cover (ESA WorldCover, 10 m) says
+ * where there is forest, no stand is invented; species and size follow the
+ * altitude. They stand on the exact 5 m surface, outside the nets. */
+export function plantForest(course: Course, quality: Quality): Tree[] {
+  const measured = activeVenetoTerrain();
+  if (!measured) return [];
+  const trees: Tree[] = [], land = activeCortinaSurroundings(), random = rng(406), spacing = SPACING[quality];
+  const reach = ENVIRONMENT_PROFILES[quality].forestReach, m = measured.meta, w = m.nativeWindow ?? [0, 0, m.columns - 1, m.rows - 1];
+  for (let zz = -200; zz < course.length + 260; zz += spacing) for (let off = -reach; off <= reach; off += spacing) {
+    const z = zz + (random() - .5) * spacing * .9, x = measured.center(z) + off + (random() - .5) * spacing * .9;
+    const roll = random(), pick = random(), grow = random(), seed = random();
+    if (!measured.contains(x, z) || courseEdgeDistance(x, z, course) < 3) continue;
+    // Clear the start and finish compounds.
+    if ((z < 30 || z > course.length - 55) && Math.abs(x - measured.center(z)) < 90) continue;
+    const [east, north] = measured.unproject(x, z), u = (east - m.east) / 5, v = (m.north - north) / 5;
+    if (u < w[0] + 1 || u > w[2] - 1 || v < w[1] + 1 || v > w[3] - 1) continue;
+    const slope = Math.hypot((measured.height(x + 3, z) - measured.height(x - 3, z)) / 6, (measured.height(x, z + 3) - measured.height(x, z - 3)) / 6);
+    if (slope > .95) continue;
+    const y = measured.height(x, z), life = forestEcology(y + m.startElevation, slope, .6);
+    if (roll >= (land ? land.forest(east, north) : life.density) * .94) continue;
+    const kind: ConiferKind = pick < life.larch ? "larch" : pick < life.larch + life.pine ? "pine" : pick < .62 ? "spruce" : "snowySpruce";
+    // Norway spruce in the Ampezzo forests: 18-32 m, shorter near the tree line.
+    const height = (kind === "pine" ? 9 : kind === "larch" ? 14 : 16) * (1 + grow * .75) * (.55 + .45 * life.treeline);
+    trees.push({ x, y, z, kind, height, seed });
+  }
+  return trees;
+}
