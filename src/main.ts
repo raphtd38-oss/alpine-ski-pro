@@ -871,7 +871,7 @@ async function boot(discipline: Discipline = "SG") {
             referee:subject("REAL Rocketbox human referee 0"),
             physio:subject("REAL Rocketbox human physio 0"),
             nextRacer:subject(reserveName),waitingSkis,
-            waitingPelvisY:reserve?.findByName("root")?.getPosition().y,
+            waitingPelvisY:reserve?.findByName("pelvis")?.getPosition().y,
           };
         },
         getAthletePose: () => renderer.athlete.getCompetitionDiagnostics(),

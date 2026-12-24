@@ -2,7 +2,7 @@ import data from "./skeleton.json";
 import { RAD } from "../../game/athlete/anatomy";
 import { ANKLE_ABOVE_BASE } from "../../game/athlete/ski";
 import { X, about, add, after, along, axes, between, cross, distance, dot, inverse, mirror, mul, onto, pitch, roll,
-  shortest, square, sub, turned, unit, unturned, vector, byVector, yaw, type Place, type Turn, type V3 } from "./space";
+  shortest, solveSmall, square, sub, turned, unit, unturned, vector, byVector, yaw, type Place, type Turn, type V3 } from "./space";
 
 /* The racer as joints and segments (docs/SKIEUR.md). Everything is in the
  * heading frame: x to his left, y up from the snow under him, z ahead. Index 0
@@ -42,8 +42,9 @@ export interface Leg { hip: V3; knee: V3; ankle: V3; thigh: Turn; shin: Turn; fl
 export interface Arm { clavicle: Place; shoulder: V3; elbow: V3; wrist: V3; grip: V3; arm: Turn; fore: Turn; hand: Turn; pole: Turn; flex: number;
   /** Angle (rad) by which the pole asked for is out of reach of the wrist;
    * turn of the forearm from thumb up toward palm down, tilt of the wrist
-   * toward the thumb and bend toward the palm (rad). */
-  strain: number; turn: number; tilt: number; bend: number }
+   * toward the thumb and bend toward the palm (rad). Angle between the forearm
+   * and the shaft, on the skis. */
+  strain: number; turn: number; tilt: number; bend: number; angle?: number }
 export interface Trunk { hips: V3; pelvis: Place; spine: [Place, Place, Place]; chest: Place; neck: Place; head: Place }
 export interface Figure extends Trunk { mounts: [Place, Place]; legs: [Leg, Leg]; arms: [Arm, Arm] }
 
@@ -143,24 +144,24 @@ function bent(from: V3, to: V3, a: number, b: number, ahead: V3, least: number) 
   const reach = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - reach * reach)), out = unit(square(ahead, u));
   return { u, d, reach, h, out, joint: along(along(from, u, reach), out, h), end: along(from, u, d), flex: Math.acos(Math.max(-1, Math.min(1, (d * d - a * a - b * b) / (2 * a * b)))) };
 }
-/** Knee of a leg. The shin stays in the sagittal plane of its boot (normal
- * `plane` through the ankle), as the cuff holds it: the knee swivels about
- * the hip-ankle line into that plane, on its front side, or as close to it as
- * the leg reaches; `share` of that. */
-export function kneeOf(hip: V3, ankle: V3, ahead: V3, plane?: V3, share = 1) {
-  const l = bent(hip, ankle, THIGH_LENGTH, SHIN_LENGTH, ahead, FOLDED);
-  let out = l.out;
-  if (plane && share > 0) {
-    const over = cross(l.u, out), p = dot(out, plane) * l.h, q = dot(over, plane) * l.h, r = Math.hypot(p, q);
-    if (r > 1e-9) {
-      const centre = dot(sub(along(hip, l.u, l.reach), l.end), plane), psi = Math.atan2(q, p), open = Math.acos(Math.max(-1, Math.min(1, -centre / r)));
-      const at = (a: number) => add(mul(out, Math.cos(a)), mul(over, Math.sin(a)));
-      const up = sub(hip, l.end), front = Math.sign(dot(cross(up, ahead), plane)), lead = (a: number) => front * dot(cross(up, at(a)), plane);
-      const [a, b] = [psi + open, psi - open].map(v => Math.atan2(Math.sin(v), Math.cos(v)));
-      out = at(share * (lead(a) >= lead(b) ? a : b));
-    }
-  }
+/** Knee of a leg, swivelled by `turn` (rad) about the line from hip to ankle
+ * from its natural bend. */
+export function kneeAt(hip: V3, ankle: V3, ahead: V3, turn = 0) {
+  const l = bent(hip, ankle, THIGH_LENGTH, SHIN_LENGTH, ahead, FOLDED), out = turn ? add(mul(l.out, Math.cos(turn)), mul(cross(l.u, l.out), Math.sin(turn))) : l.out;
   return { knee: along(along(hip, l.u, l.reach), out, l.h), ankle: l.end, out, flex: l.flex };
+}
+/** The turn that brings the shin into the sagittal plane of its boot (normal
+ * `plane` through the ankle), where the cuff holds it, on its front side, or
+ * as close to it as the leg reaches. */
+export function kneeTurn(hip: V3, ankle: V3, ahead: V3, plane: V3) {
+  const l = bent(hip, ankle, THIGH_LENGTH, SHIN_LENGTH, ahead, FOLDED), out = l.out;
+  const over = cross(l.u, out), p = dot(out, plane) * l.h, q = dot(over, plane) * l.h, r = Math.hypot(p, q);
+  if (r <= 1e-9) return 0;
+  const centre = dot(sub(along(hip, l.u, l.reach), l.end), plane), psi = Math.atan2(q, p), open = Math.acos(Math.max(-1, Math.min(1, -centre / r)));
+  const at = (a: number) => add(mul(out, Math.cos(a)), mul(over, Math.sin(a)));
+  const up = sub(hip, l.end), front = Math.sign(dot(cross(up, ahead), plane)), lead = (a: number) => front * dot(cross(up, at(a)), plane);
+  const [a, b] = [psi + open, psi - open].map(v => Math.atan2(Math.sin(v), Math.cos(v)));
+  return lead(a) >= lead(b) ? a : b;
 }
 export function buildLeg(i: number, hip: V3, k: { knee: V3; ankle: V3; out: V3; flex: number }): Leg {
   const axis = cross(k.out, unit(sub(k.ankle, hip)));
@@ -187,13 +188,16 @@ const GRIP = [0, 1].map(i => sub(POLE_AT[i], JOINTS.hand[i]));
 /** From the wrist to the middle of the grip (m). */
 export const HAND_LENGTH = Math.hypot(...GRIP[1]);
 const clip = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-/** What a degree of forearm turned away from the way wanted is worth, in
- * degrees of shaft off its direction. */
-const TURN_COST = .10;
+/** What a degree of forearm turned away from the way wanted, of wrist bent and
+ * of shaft turned away from its place in a relaxed fist is worth, in degrees of
+ * shaft off its direction, and rate (1/s) at which the hand drifts back. */
+const HAND_COST = [.10, .08, .03] as const, HAND_DRIFT = 10;
+/** Fastest turn of the forearm, bend of the wrist and turn of the shaft in the
+ * fist (rad/s), and how far off its way (rad) a shaft makes the hand turn over
+ * to hold it better. */
+const HAND_FASTEST = [14, 30, 60] as const, TURN_OVER = 12 * RAD;
 /** Middle of the grip from the wrist of a hand. */
 export const gripOf = (i: number, hand: Turn) => turned(hand, GRIP[i]);
-/** Thumb and palm of a forearm along `f` with the thumb up. */
-function thumbUp(i: number, f: V3, arm: V3) { const thumb = unit(square(add(mul(arm, -1), [0, .12, .02]), f)); return [thumb, mul(cross(f, thumb), i === 0 ? -1 : 1)] as const; }
 /** Hand and pole for a turn of the forearm, a bend of the wrist and an angle
  * between forearm and shaft (rad). */
 function handAt(i: number, f: V3, [thumb0, palm0]: readonly [V3, V3], turn: number, bend: number, angle: number) {
@@ -211,33 +215,62 @@ export function handOn(i: number, fore: Turn, up: V3) {
   const way = turned(fore, REST.fore[i]), thumb = turned(fore, THUMB[i]), palm = mul(cross(way, thumb), i === 0 ? -1 : 1);
   return { ...handAt(i, way, [thumb, palm], clip(Math.atan2(dot(up, palm), dot(up, thumb)), -WRIST.supination, WRIST.pronation), 0, Math.acos(clip(dot(up, way), -1, 1))), thumb, palm, way };
 }
-/** Hand and pole for a forearm along f, an upper arm along `arm` and a pole
- * wanted upright along `up`, the forearm turned by about `palmDown` (rad) from
- * thumb up; `loose` more degrees (rad) in the fist. */
-export function holdPole(i: number, f: V3, arm: V3, up: V3, palmDown = 0, loose = 0, last?: readonly [number, number]) {
-  const [thumb0, palm0] = thumbUp(i, f, arm), h = HOLD[i];
-  const least = h.angle - WRIST.little - WRIST.fistLittle - loose, most = h.angle + WRIST.thumb + WRIST.fistThumb + loose, af = dot(up, f), a0 = dot(up, thumb0), b0 = dot(up, palm0);
-  // Bend of the wrist and angle of the shaft for a turn of the forearm, and
-  // how far from its direction the shaft then stays.
-  const at = (turn: number) => {
-    const c = Math.cos(turn), n = Math.sin(turn), t = a0 * c + b0 * n, p = b0 * c - a0 * n;
-    let bend = Math.atan2(p, af), open = Math.asin(clip(t, -1, 1));
-    if (Math.abs(bend) > Math.PI / 2) { bend -= Math.sign(bend) * Math.PI; open = Math.PI - open; if (open > Math.PI) open -= 2 * Math.PI; }
-    const w = clip(bend, -WRIST.back, WRIST.palm), o = clip(open, least, most);
-    const [x, y, z] = [Math.cos(o) * Math.cos(w), Math.cos(o) * Math.sin(w), Math.sin(o)];
-    return { turn, w, o, strain: Math.acos(clip(x * af + y * p + z * t, -1, 1)) };
-  };
-  const cost = (k: ReturnType<typeof at>) => k.strain ** 2 + (TURN_COST * (k.turn - palmDown)) ** 2;
-  const lo = -WRIST.supination, hi = WRIST.pronation, tryAt = (turn: number) => { const k = at(clip(turn, lo, hi)); if (cost(k) < cost(best)) best = k; };
-  let best = at(clip(palmDown, lo, hi));
-  if (best.strain > 1e-4) {
-    for (let n = 0; n <= 6; n++) tryAt(lo + (hi - lo) * n / 6);
-    for (let width = 14 * RAD; width > .4 * RAD; width *= .5) for (const turn of [best.turn - width, best.turn + width]) tryAt(turn);
+/** Turn of the forearm, bend of the wrist and angle of the shaft in the fist
+ * drawn last (rad), and the time since (s). */
+export interface LastHand { turn: number; bend: number; angle: number; dt: number }
+/** Hand and pole for a forearm along f under an elbow with this hinge and a
+ * pole wanted upright along `up`, the forearm turned by about `palmDown` (rad)
+ * from thumb up; `loose` more degrees (rad) in the fist. It goes on from the
+ * last hand: one pole can be held in many ways. */
+export function holdPole(i: number, f: V3, hinge: V3, up: V3, palmDown = 0, loose = 0, last?: LastHand) {
+  const thumb0 = unit(cross(hinge, f)), palm0 = mul(cross(f, thumb0), i === 0 ? -1 : 1), h = HOLD[i], goal: V3 = [dot(up, f), dot(up, palm0), dot(up, thumb0)];
+  const low = [-WRIST.supination, -WRIST.back, h.angle - WRIST.little - WRIST.fistLittle - loose], high = [WRIST.pronation, WRIST.palm, h.angle + WRIST.thumb + WRIST.fistThumb + loose];
+  const rest = [palmDown, 0, h.angle], strainOf = (v: readonly number[]) => Math.acos(clip(dot(shaftIn(v).way, goal), -1, 1));
+  const least = [...low], most = [...high];
+  let v = last && [last.turn, last.bend, last.angle], strain: number = Math.PI;
+  if (v && last) {
+    const was = v, stay = 1 / (1 - Math.exp(-HAND_DRIFT * last.dt)) - 1;
+    for (const [k, rate] of HAND_FASTEST.entries()) { const far = rate * last.dt, x = was[k]; [low[k], high[k]] = [Math.min(Math.max(low[k], x - far), x + far), Math.max(Math.min(high[k], x + far), x - far)]; }
+    v = was.map((x, k) => clip(x, low[k], high[k]));
+    for (let n = 0, moved = 1; n < 12 && moved > 1e-6; n++) {
+      // Gauss-Newton on the way of the shaft, on what is not at its end.
+      const { way, by } = shaftIn(v), off = sub(goal, way), pull = v.map((x, k) => dot(by[k], off) + HAND_COST[k] ** 2 * (rest[k] - x + stay * (was[k] - x)));
+      const free = [0, 1, 2].filter(k => !(v![k] <= low[k] && pull[k] < 0 || v![k] >= high[k] && pull[k] > 0));
+      const d = solveSmall(free.map(a => free.map(b => dot(by[a], by[b]) + (a === b ? HAND_COST[a] ** 2 * (1 + stay) : 0))), free.map(k => pull[k]));
+      moved = 0; free.forEach((k, m) => { const x = clip(v![k] + clip(d[m], -.5, .5), low[k], high[k]); moved = Math.max(moved, Math.abs(x - v![k])); v![k] = x; });
+    }
+    strain = strainOf(v);
   }
-  // A forearm turns no faster than it can: its last turn, and how far on.
-  if (last && Math.abs(best.turn - last[0]) > last[1]) best = at(clip(best.turn, last[0] - last[1], last[0] + last[1]));
-  const held = handAt(i, f, [thumb0, palm0], best.turn, best.w, best.o);
-  return { ...held, grip: gripOf(i, held.hand), strain: best.strain };
+  if (strain > TURN_OVER) {
+    // Of every turn of the forearm the one that suits best, or the way to it.
+    const at = (turn: number, low: readonly number[], high: readonly number[]) => {
+      const c = Math.cos(turn), n = Math.sin(turn), t = goal[2] * c + goal[1] * n, p = goal[1] * c - goal[2] * n;
+      let bend = Math.atan2(p, goal[0]), open = Math.asin(clip(t, -1, 1));
+      if (Math.abs(bend) > Math.PI / 2) { bend -= Math.sign(bend) * Math.PI; open = Math.PI - open; }
+      // A pole that trails in line with the forearm is on neither side of it.
+      if (open - 2 * Math.PI > low[2] - (open - high[2])) open -= 2 * Math.PI;
+      const v = [turn, clip(bend, low[1], high[1]), clip(open, low[2], high[2])], strain = strainOf(v);
+      return { v, strain, cost: strain ** 2 + (HAND_COST[0] * (turn - palmDown)) ** 2 };
+    };
+    const from = -WRIST.supination, to = WRIST.pronation;
+    let best = at(clip(palmDown, from, to), least, most);
+    const tryAt = (turn: number) => { const k = at(clip(turn, from, to), least, most); if (k.cost < best.cost) best = k; };
+    if (best.strain > 1e-4) {
+      for (let n = 0; n <= 6; n++) tryAt(from + (to - from) * n / 6);
+      for (let width = 14 * RAD; width > .4 * RAD; width *= .5) for (const turn of [best.v[0] - width, best.v[0] + width]) tryAt(turn);
+    }
+    if (!v) v = best.v; else if (best.strain < .5 * strain) v = at(clip(best.v[0], low[0], high[0]), low, high).v;
+    strain = strainOf(v);
+  }
+  const [turn, bend, angle] = v!, held = handAt(i, f, [thumb0, palm0], turn, bend, angle);
+  return { ...held, angle, grip: gripOf(i, held.hand), strain };
+}
+/** Way of the shaft up the grip (along the forearm, toward the palm and toward
+ * the thumb of a forearm turned neither way) for a turn of the forearm, a bend
+ * of the wrist and an angle of the shaft, and how it changes with each. */
+function shaftIn([turn, bend, angle]: readonly number[]) {
+  const c = Math.cos(turn), n = Math.sin(turn), cb = Math.cos(bend), sb = Math.sin(bend), ca = Math.cos(angle), z = Math.sin(angle), x = ca * cb, y = ca * sb, p = y * c + z * n, t = z * c - y * n;
+  return { way: [x, p, t] as V3, by: [[0, t, -p], [-y, x * c, -x * n], [-z * cb, ca * n - z * sb * c, ca * c + z * sb * n]] as [V3, V3, V3] };
 }
 /** The collarbone brings the shoulder ahead and up with the arm. */
 export function clavicleOf(chest: Place, i: number, toHand: V3): Place {
@@ -250,22 +283,22 @@ export const shoulderOf = (c: Place, i: number) => add(c.at, turned(c.turn, sub(
 export const ELBOW_MAX = 145 * RAD;
 const CLOSED = Math.sqrt(ARM_LENGTH ** 2 + FOREARM_LENGTH ** 2 + 2 * ARM_LENGTH * FOREARM_LENGTH * Math.cos(ELBOW_MAX));
 const FULL = ARM_LENGTH + FOREARM_LENGTH - .003;
-export function buildArm(chest: Place, i: number, g: Reach, loose = 0, last?: readonly [number, number]): Arm {
+export function buildArm(chest: Place, i: number, g: Reach, loose = 0, last?: LastHand): Arm {
   const base = add(chest.at, turned(chest.turn, sub(JOINTS.arm[i], TRUNK.chest))), clavicle = clavicleOf(chest, i, sub(g.grip, base)), shoulder = shoulderOf(clavicle, i);
   const up = unit(mul(g.shaft, -1)), solve = (to: V3) => {
     const l = bent(shoulder, to, ARM_LENGTH, FOREARM_LENGTH, g.elbow, CLOSED);
     return l.d > FULL ? bent(shoulder, along(shoulder, l.u, FULL), ARM_LENGTH, FOREARM_LENGTH, g.elbow, CLOSED) : l;
   };
-  let l = solve(along(g.grip, unit(sub(g.grip, shoulder)), -HAND_LENGTH)), held = holdPole(i, unit(sub(l.end, l.joint)), unit(sub(l.joint, shoulder)), up, g.palmDown, loose, last);
+  const hold = () => holdPole(i, unit(sub(l.end, l.joint)), cross(l.out, l.u), up, g.palmDown, loose, last);
+  let l = solve(along(g.grip, unit(sub(g.grip, shoulder)), -HAND_LENGTH)), held = hold();
   for (let k = 0; k < 6; k++) {
     // The wrist sits where the hand puts the grip in its place.
-    l = solve(sub(g.grip, held.grip));
-    held = holdPole(i, unit(sub(l.end, l.joint)), unit(sub(l.joint, shoulder)), up, g.palmDown, loose, last);
+    l = solve(sub(g.grip, held.grip)); held = hold();
     if (distance(add(l.end, held.grip), g.grip) < .0005) break;
   }
   const axis = cross(l.out, l.u);
   return { clavicle, shoulder, elbow: l.joint, wrist: l.end, grip: add(l.end, held.grip), arm: onto(REST.arm[i], ELBOW[i], sub(l.joint, shoulder), axis), fore: onto(REST.fore[i], ELBOW[i], sub(l.end, l.joint), axis),
-    hand: held.hand, pole: held.pole, flex: l.flex, strain: held.strain, turn: held.turn, tilt: held.tilt, bend: held.bend };
+    hand: held.hand, pole: held.pole, flex: l.flex, strain: held.strain, turn: held.turn, tilt: held.tilt, bend: held.bend, angle: held.angle };
 }
 
 /* --------------------------------------------------------- any posture */

@@ -95,3 +95,16 @@ export function quaternion(t: Turn): [number, number, number, number] {
   if (e > i) { const k = .5 / Math.sqrt(1 + e - a - i); return [(b + d) * k, .25 / k, (f + h) * k, (g - c) * k]; }
   const k = .5 / Math.sqrt(1 + i - a - e); return [(g + c) * k, (f + h) * k, .25 / k, (b - d) * k];
 }
+/** Solves a small symmetric system. */
+export function solveSmall(A: readonly (readonly number[])[], b: readonly number[]) {
+  const n = b.length, m = A.map((r, i) => [...r, b[i]]), x = new Array<number>(n).fill(0);
+  for (let c = 0; c < n; c++) for (let r = c + 1; r < n; r++) { const f = m[r][c] / m[c][c]; for (let k = c; k <= n; k++) m[r][k] -= f * m[c][k]; }
+  for (let r = n - 1; r >= 0; r--) { let v = m[r][n]; for (let k = r + 1; k < n; k++) v -= m[r][k] * x[k]; x[r] = v / m[r][r]; }
+  return x;
+}
+/** A critically damped pull of `at`, moving at `pace`, toward a goal, exact
+ * whatever the time between two pictures. */
+export function follow(at: number[], pace: number[], goal: readonly number[], rate: number, dt: number) {
+  const e = Math.exp(-rate * dt);
+  for (let k = 0; k < at.length; k++) { const y = at[k] - goal[k], j = pace[k] + rate * y; at[k] = goal[k] + (y + j * dt) * e; pace[k] = (pace[k] - rate * j * dt) * e; }
+}

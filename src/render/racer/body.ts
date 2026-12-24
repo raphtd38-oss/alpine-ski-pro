@@ -11,7 +11,7 @@ import { headOf, legCapsules, shoulderRoom, skiHeight, trunkOf, type Ground } fr
 import type { Drawn } from "./fall";
 import { buildTrunk, thighFlex, type Figure } from "./figure";
 import { HIP_FLEX, legState, settleLegs } from "./legs";
-import { about, add, after, mix, pitch, roll, sub, turned, unit, yaw, type Place, type V3 } from "./space";
+import { about, add, after, follow, mix, pitch, roll, sub, turned, unit, yaw, type Place, type V3 } from "./space";
 import { Tape } from "./tape";
 
 /* The racer of a frame (docs/SKIEUR.md): pelvis, legs and trunk from the
@@ -23,9 +23,10 @@ type Track = Course<PhysicsDiscipline>;
 /** Most of the turn of the shoulders over the pelvis (rad), a little inside
  * the 30 degrees of thoracolumbar rotation (Norkin and White). */
 const TRUNK_TURN = 27 * RAD;
-/** Room (m) the shoulders keep over the legs, and the most the back rises for
- * it (rad). */
-const SHOULDER_ROOM = .03, MOST_RISE = 25 * RAD;
+/** Room (m) the shoulders keep over the legs and what they like to have more,
+ * the most the back rises for it (rad) and the natural frequency with which it
+ * does (rad/s). */
+const SHOULDER_ROOM = .03, SPARE_ROOM = .03, MOST_RISE = 25 * RAD, RISE_RATE = 20;
 /** Rates (1/s) at which the head turns to what it looks at, and at which the
  * slope under the skis is felt by the arms and the head. */
 const LOOK_RATE = 7, SLOPE_RATE = 9;
@@ -64,14 +65,17 @@ export class Body {
   private arms = armsState();
   private look = 0;
   private slope?: number;
+  /** Height of the snow under him in the last picture (m). */
+  private level = 0;
   private clock = 0;
   /** The last two postures drawn, the last one first. */
   private drawn: Drawn[] = [];
   private tape?: Tape;
   /** Share of the tuck drawn (0 to 1), and how much the back rose (rad). */
   tuck = 0; rise = 0;
+  private rising = [0];
   constructor(readonly equipment: RaceEquipment) {}
-  reset() { this.legs = legState(); this.arms = armsState(); this.look = 0; this.slope = undefined; this.clock = 0; this.drawn = []; }
+  reset() { this.legs = legState(); this.arms = armsState(); this.look = 0; this.slope = undefined; this.rise = 0; this.rising = [0]; this.clock = 0; this.drawn = []; }
 
   /** The racer of frame `f`, `dt` seconds after the previous one. */
   pose(f: Frame, c: Track, dt: number, stage = stageOf(f, c)): Figure {
@@ -130,18 +134,26 @@ export class Body {
       level: .35 * (lean + bend),
     });
     // The arms need room between the shoulders and the knees: the back rises
-    // over them in the deepest crouch.
-    const legs = legCapsules(settled.legs); let trunk = trunkAt(flex), rise = 0;
-    for (let n = 0; n < 10; n++) {
-      const lack = SHOULDER_ROOM - Math.min(...legs.map(l => shoulderRoom(trunk, l)));
-      if (lack < .0005 || rise >= MOST_RISE) break;
-      rise = Math.min(MOST_RISE, rise + lack / .5); trunk = trunkAt(flex - rise);
-    }
-    this.rise = rise;
+    // over them in the deepest crouch, as fast as a back does or as it must.
+    const legs = legCapsules(settled.legs), kept = (rise: number, room: number) => {
+      for (let n = 0; n < 10 && rise < MOST_RISE; n++) {
+        const trunk = trunkAt(flex - rise), lack = room - Math.min(...legs.map(l => shoulderRoom(trunk, l)));
+        if (lack < .0005) break;
+        rise = Math.min(MOST_RISE, rise + lack / .5);
+      }
+      return rise;
+    };
+    const wanted = kept(0, SHOULDER_ROOM + SPARE_ROOM), rise = [first ? wanted : this.rise];
+    if (!first) follow(rise, this.rising, [wanted], RISE_RATE, dt);
+    const least = kept(Math.max(0, rise[0]), SHOULDER_ROOM);
+    if (least > rise[0] && dt > 0 && !first) this.rising[0] = (least - this.rise) / dt;
+    this.rise = least;
+    const trunk = trunkAt(flex - least);
     const body = [...trunkOf(trunk), headOf(trunk), ...legs];
     const swung = sample.legs.map(l => ({ shoulder: l.shoulder, elbow: l.elbow, out: .34, fore: .22, pole: l.pole })) as [ArmGesture, ArmGesture];
-    const arms = buildArms(this.arms, { trunk, body, mounts, ground: stage.ground, tuck, incline, lean: lean + bend, axial, slope, gate,
+    const arms = buildArms(this.arms, { trunk, body, mounts, ground: stage.ground, climb: first ? 0 : stage.y - this.level, tuck, incline, lean: lean + bend, axial, slope, gate,
       poling: !!sample.poling, angles: swung, tips: sample.legs.map(l => l.tip && stage.toBody(l.tip)) as [V3?, V3?] as [V3 | undefined, V3 | undefined], gesture }, id, this.equipment, dt);
+    this.level = stage.y;
     return { ...trunk, mounts, legs: settled.legs, arms };
   }
   /** Turning pole of the closest gate, and the time to it. */

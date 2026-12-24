@@ -204,6 +204,8 @@ export interface PoseState {
   tilt?: number;
   /** Pelvis origin (m) and its velocity (m/s), lateral and vertical. */
   shift?: number; shiftRate: number; root?: number; rootRate: number;
+  /** Heights of the two boots at the last tick (m). */
+  heave?: [number, number];
   pose?: Pose;
   /** Low-passed snow forces along the heading and up (N), sagittal lean of
    * the reaction, pelvis swing and drawn trunk flexion, with their rates. */
@@ -287,7 +289,12 @@ export function updatePose(st: PoseState, input: PoseInput): Pose {
   // then each leg is kept within its length so the boot stays on its ski.
   const rootGoal = goal.hip - .01;
   [st.shift, st.shiftRate] = st.shift === undefined ? [goal.shift, 0] : follow(st.shift, st.shiftRate, goal.shift, T.pelvisRate, p.dt);
-  [st.root, st.rootRate] = st.root === undefined ? [rootGoal, 0] : follow(st.root, st.rootRate, rootGoal, T.pelvisRate, p.dt);
+  // It rides on the skis. All heights are counted from the snow right under
+  // the racer: a crease there, which his skis bridge, moves the count only.
+  const heave = p.boots.map(b => b.heave) as [number, number], last = st.heave ?? heave;
+  const ride = st.share * (heave[0] - last[0]) + (1 - st.share) * (heave[1] - last[1]);
+  st.heave = heave;
+  [st.root, st.rootRate] = st.root === undefined ? [rootGoal, 0] : follow(st.root + ride, st.rootRate, rootGoal, T.pelvisRate, p.dt);
   const reach = reachRoot(st.shift, st.root, goal.roll, p);
   if (reach !== st.root) { st.rootRate = (reach - st.root) / p.dt * .5 + st.rootRate * .5; st.root = reach; }
   st.pose = { ...goal, shift: st.shift, hip: st.root + .01 };
