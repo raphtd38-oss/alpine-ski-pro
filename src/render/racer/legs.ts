@@ -9,12 +9,12 @@ import { cross, dot, follow, mix, square, sub, unit, Z, type Place, type V3 } fr
  * or a leg through the other or a ski, it makes the smallest move that does
  * not. */
 
-/** Active ranges of the healthy adult (degrees), docs/JALON4_BIOMECANIQUE.md:
- * knee 0-135, hip extension 20, abduction 40, adduction 20 (AAOS), hip
- * rotation 42 (Sports Health, 2020). Hip flexion is measured on the pelvis
- * itself, which now tilts with the trunk: 121 +/- 6 (Boone and Azen, 1979)
- * and 120 +/- 8 (Roaas and Andersson, 1982) in men who bend the free leg, a
- * little more here with the trunk pressed on the thighs. */
+/** Ranges of the healthy adult (degrees), docs/JALON4_BIOMECANIQUE.md: knee
+ * 0-135, hip extension 20, abduction 40, adduction 20 (AAOS), hip rotation 42
+ * (Sports Health, 2020). Hip flexion is measured on the pelvis itself, which
+ * now tilts with the trunk: 130 is the mean of men of 20 to 44 in the CDC study
+ * (Soucie et al., 2011); 121 +/- 6 (Boone and Azen, 1979) and 120 +/- 8 (Roaas
+ * and Andersson, 1982) were measured on others. docs/SKIEUR.md. */
 export const LEG_RANGES = { kneeFlexion: [0, 135], hipFlexion: [-20, 130], hipAbduction: [-20, 40], hipRotation: [-42, 42] } as const;
 /** Most the pelvis tilts over the thighs (rad), a little inside the range. */
 export const HIP_FLEX = 128 * RAD;

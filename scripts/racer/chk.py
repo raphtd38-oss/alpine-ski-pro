@@ -1,3 +1,4 @@
+"""chk.py : check of the faces of the suit that turn over in the key postures, and what they are bound to."""
 import sys; sys.path.insert(0,'.'); from assemble import *
 P_=parts(); s=P_['suit']; S=np.load('keyposes.npz')['S'].astype(float)
 for p in (1,2,3):

@@ -24,7 +24,7 @@ def tube(bent):
 def outward(V,F): return F if (V[F[:,0]]*np.cross(V[F[:,1]],V[F[:,2]])).sum()>0 else F[:,::-1].copy()
 def load(f): d=np.load(f); return dict(V=d['V'].astype(float),F=outward(d['V'].astype(float),d['F']),lab=d['lab'] if 'lab' in d.files else np.zeros(len(d['V']),np.uint8),extra={k:d[k] for k in d.files if d[k].ndim==1 and len(d[k])==len(d['V']) and k!='lab'})
 face=np.load('face.npz')
-PARTS=dict(helmet=(load('helmet_hi.npz'),6800,same),face=(dict(V=face['Vd'].astype(float),F=face['Fd'],lab=face['labd'],extra={}),None,same),glove=(load('glove_hi.npz'),5200,same),bootlow=(load('bootlow_hi.npz'),6200,fromboot),bootcuff=(load('bootcuff_hi.npz'),9000,fromboot),binding=(load("binding_hi.npz"),5000,fromboot),grip=(load('grip_hi.npz'),1100,frompole),guard=(load('guard_hi.npz'),1100,frompole),shin=(load('shin_hi.npz'),2600,same),chin=(load('chin_hi.npz'),900,same))
+PARTS=dict(helmet=(load('helmet_hi.npz'),6800,same),face=(dict(V=face['Vd'].astype(float),F=face['Fd'],lab=face['labd'],extra={}),None,same),glove=(load('glove_hi.npz'),5200,same),bootlow=(load('bootlow_hi.npz'),6200,fromboot),bootcuff=(load('bootcuff_hi.npz'),9000,fromboot),binding=(load("binding_hi.npz"),4100,fromboot),grip=(load('grip_hi.npz'),1100,frompole),guard=(load('guard_hi.npz'),1400,frompole),shin=(load('shin_hi.npz'),2600,same),chin=(load('chin_hi.npz'),900,same))
 for n,b in (('shaftbent',True),('shaft',False)): V,F=tube(b); PARTS[n]=(dict(V=V,F=F,lab=np.zeros(len(V),np.uint8),extra={}),0,frompole)
 lens=np.load('lens.npz')
 # neighbours that hide or shade a part, in the standing place
@@ -50,7 +50,9 @@ for n,(d,target,_) in PARTS.items():
     else:
         v,f=reduce(d['V'],d['F'],target*(1.6 if n in('helmet','bootcuff') else 1.15)); 
     s=seen(n,v,f) if n not in('shaft','shaftbent') else np.full(len(f),9); keep=s>=(3 if n!='bootcuff' else 2)
-    if n=='bootcuff': c_=v[f].mean(1); la=np.radians(15); keep&=((c_[:,1]-11.9)*np.cos(la)+(c_[:,2]+4.8)*np.sin(la))<8.2
+    if n=='bootcuff':       # its outside goes up under the hem of the suit, without a hole
+        c_=v[f].mean(1); la=np.radians(15); up_=(c_[:,1]-11.9)*np.cos(la)+(c_[:,2]+4.8)*np.sin(la); fw_=(c_[:,2]+4.8)*np.cos(la)-(c_[:,1]-11.9)*np.sin(la); g_=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); keep=(keep|((up_>3.5)&(g_[:,0]*c_[:,0]+(g_[:,2]*np.cos(la)-g_[:,1]*np.sin(la))*fw_>0)))&(up_<np.where(d['lab'][cKDTree(d['V']).query(c_)[1]]==1,10.5,8.2))
+    if n=='bootlow': c_=v[f].mean(1); r_=c_[:,1]-4.4-np.interp(c_[:,2],[-13,-9,-5,-1,3,6],[8.2,8.0,7.6,9.0,12.0,13.6]); keep|=(c_[:,1]>10.)&(r_>-4)&(r_<3.4)       # bared when the cuff bends
     f=f[keep]; u,i=np.unique(f,return_inverse=True); v,f=v[u],i.reshape(-1,3); LOW[n]=(v,f); say(n,'faces',len(f),'hidden',int((~keep).sum()))
 # one sheet, one scale; the plain back of things gets the same scale as the rest
 def pack(scale):

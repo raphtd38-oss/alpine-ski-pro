@@ -1,3 +1,4 @@
+"""skipaint.py : colours of the skis, front and sole (invented design). Writes tex/ski_*.png."""
 import os
 """Sheet of the race skis: u runs from the tail to the tip; top sheet (rows 0-255), sidewall (256-319, base edge first), base (320-511)."""
 import sys; sys.path.insert(0,'.'); import numpy as np

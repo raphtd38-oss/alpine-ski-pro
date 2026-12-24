@@ -1,6 +1,7 @@
+"""rest.py : the fitted body standing, arms away from the sides. Writes rest.npz."""
 import sys; sys.path.insert(0,'.'); from lib import *
 d=np.load('fit2.npz'); P=torch.as_tensor(d['P']); I=torch.as_tensor(d['I']); D=torch.as_tensor(d['D'])
-V,st,_=body(P,I); print('check',float((V[0]-torch.as_tensor(d['V0'])).abs().max()))
+V,st,_=body(P,I)
 Dr=torch.linalg.solve(linear(st),D[...,None])[...,0]
 V2,_,_=body(P,I,Dr); print('offset kept',float((V2[0]-V[0]-D).abs().max()))
 sc=torch.zeros(1,204); sc[0,68:]=P[0,68:]; sc[0,68:122]=0; sc[0,122:130]=0

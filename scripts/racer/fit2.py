@@ -1,3 +1,4 @@
+"""fit2.py : the same fit, point by point: what the body model lacks is kept as a displacement. Writes fit2.npz."""
 # Second stage: free smooth offset on top of the fitted body, brought back to the rest pose, bones set to the lengths of the game.
 import numpy as np, torch, time
 from scipy.spatial import cKDTree

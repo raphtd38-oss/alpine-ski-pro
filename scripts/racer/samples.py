@@ -1,3 +1,4 @@
+"""samples.py : 261 postures drawn at random in the ranges of the joints, that the suit is made to follow. Writes samples.npz."""
 import sys; sys.path.insert(0,'.'); from lib import *
 """Postures of a ski racer sampled with the body model and its correctives: vertices and bone turns, for the skin of the game rig."""
 r=np.load('sculpt.npz'); I=torch.as_tensor(r['I']); D=torch.as_tensor(r['D']); sc=torch.as_tensor(r['sc']); rad=np.radians

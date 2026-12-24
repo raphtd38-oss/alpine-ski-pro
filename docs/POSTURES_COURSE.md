@@ -1,5 +1,7 @@
 # Postures de course et protections de slalom — 19 décembre 2026
 
+> Le dessin du skieur a été refait le 24 décembre 2026 : [SKIEUR.md](SKIEUR.md). `src/game/athlete/posture.ts` sert toujours. `src/render/athlete.ts`, `athlete-audit.ts` et `race_hardware.py` ont été retirés.
+
 Références visuelles : photos de courses fournies par le propriétaire (GS en appui, DH en
 recherche de vitesse et en saut, SL avec protège-tibias et protège-mains). Elles servent
 seulement de référence de technique. Le skieur reste un personnage inventé, sans marque.

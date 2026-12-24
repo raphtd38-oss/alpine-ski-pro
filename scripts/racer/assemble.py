@@ -24,12 +24,21 @@ def gear(n,s=None):
     return V,F,uv,N,T
 def place(q,fr): M,o=fr; V,F,uv,N,T=q; return V@M.T+o,F,uv,N@M.T,np.c_[T[:,:3]@M.T,T[:,3]]
 def ramp(x,a,b): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
+def cuffed(X,W):
+    """The knee may point a little beside the boot: what lies on the cuff is one with it, and the turn is spread over the calf."""
+    W=W.copy()
+    for s in 'LR':
+        a,k=J0['foot'+s],J0['shin'+s]; h=(X-a)@unit(k-a); w=(1-ramp(h,19.,35.))*W[:,BI['shin'+s]]; W[:,BI['cuff'+s]]+=w; W[:,BI['shin'+s]]-=w
+        r=(1-ramp(h,9.,19.))*(w>.3); W*=(1-r)[:,None]; W[:,BI['cuff'+s]]+=r
+    return W
 _M=[]
 def few(X,W,n=4,most=9):
     """weights of at most n bones that carry the points X as the weights W do, over some forty postures (least squares)"""
     from itertools import combinations
     if not _M:
         S=np.concatenate([np.load('keyposes.npz')['S'],np.load('samples.npz')['S'][1::7]]).astype(float); ps=[pose(S,p) for p in range(len(S))]
+        for p,(RR,PP) in enumerate(ps):
+            for s in 'LR': u=unit(PP['shin'+s]-PP['cuff'+s]); K=np.cross(np.eye(3),u); t=np.radians((0,16,-16,28,-28)[p%5]); RR['cuff'+s]=(np.eye(3)+np.sin(t)*K+(1-np.cos(t))*K@K)@RR['cuff'+s]
         _M.extend([np.stack([[RR[b] for b in BONES] for RR,_ in ps]),np.stack([[PP[b]-RR[b]@FR[b][1] for b in BONES] for RR,PP in ps])])
     M,O=_M; W=W/W.sum(1,keepdims=True); r=np.flatnonzero((W>1e-5).sum(1)>n); out=W.copy(); m=min(most,int((W>1e-5).sum(1).max()))
     for at in np.array_split(r,max(1,len(r)//1500)):
@@ -41,8 +50,13 @@ def few(X,W,n=4,most=9):
         new=np.zeros_like(W[at]); np.put_along_axis(new,np.take_along_axis(o,keep,1),val,1); out[at]=new; few.error=np.sqrt(best)
     return out
 def parts():
+    from scipy.spatial import cKDTree
     out={}
-    q=np.load('suit_uv.npz'); weld,first=q['weld'],q['first']; X,W,F=q['X'],q['W'],q['F']; Nw=vn(X[first],weld[F])[weld]; T,B=frame(X,q['uv'],F); T=unit(T-(T*Nw).sum(1,keepdims=True)*Nw); w=np.sign((np.cross(Nw,T)*-B).sum(1)); w[w==0]=1; Wb=np.hstack([W,np.zeros((len(W),6))]); out['suit']=piece(X,F,q['uv'],Nw,np.c_[T,w],Wb)
+    def guard(s):
+        """shin guard: a shell that lies along the front of the shin as the cloth does, straps that follow the cloth under them"""
+        q_=gear('shin',s); h=np.load('shin_hi.npz'); lab=h['lab'][cKDTree(h['V']).query(gear('shin')[0])[1]]; k,a=J0['shin'+s],J0['foot'+s]; u=unit(a-k); f=np.array([0,0,1.]); f=unit(f-(f@u)*u); o=np.cross(f,u)
+        d=X-k; t=d@u; front=(d@f>0)&(np.abs(d@o)<2.6)&(np.abs(d@f)<14)&(t>1)&(t<34); g=np.exp(-.5*(((q_[0]-k)@u)[:,None]-t[front])**2/1.6**2)+1e-12; w=g/g.sum(1,keepdims=True)@Wb[front]; b=lab>=2; w[b]=Wb[cKDTree(X).query(q_[0][b])[1]]; return piece(*q_,few(q_[0],w))
+    q=np.load('suit_uv.npz'); weld,first=q['weld'],q['first']; X,W,F=q['X'],q['W'],q['F']; Nw=vn(X[first],weld[F])[weld]; T,B=frame(X,q['uv'],F); T=unit(T-(T*Nw).sum(1,keepdims=True)*Nw); w=np.sign((np.cross(Nw,T)*-B).sum(1)); w[w==0]=1; Wb=cuffed(X,np.hstack([W,np.zeros((len(W),6))])); out['suit']=piece(X,F,q['uv'],Nw,np.c_[T,w],Wb)
     # bib: over the suit, from the hips to the shoulders
     x,y,z=X.T; ax=np.abs(x); ne=J0['neck']; smax=lambda a,b,k: np.maximum(a,b)+np.maximum(k-np.abs(a-b),0)**2/(4*k); hole=np.minimum(smax(14.3+.021*np.maximum(141-y,0)**1.5-ax,126.5-y,4.),21.-ax); collar=(ne[1]+7.4-.30*(z-ne[2]))-y-3.6-1.2*np.clip(z/8,0,1); keep=np.minimum.reduce([y-(97.5+.012*x*x),hole,collar])
     zs=-1.2; UV2=np.zeros((len(X),2)); Fb,(Xb,Wx,ub,Nb,Tb)=clip(F,keep,[X,Wb,q['uv'],Nw,np.c_[T,w]]); Wx=few(Xb,Wx); L=[]
@@ -56,12 +70,14 @@ def parts():
     f=gear('face'); y,z=f[0][:,1],f[0][:,2]; t=ramp(y+.30*np.clip(8.5-z,0,17)*-1+0*z,144.5,151.); nk=ramp(y,140.,146.); w=one(len(y),'head'); w[:,BI['head']]=t; w[:,BI['neck']]=(1-t)*nk; w[:,BI['chest']]=(1-t)*(1-nk); ps.append(piece(*f,w))
     for s in 'LR':
         q_=gear('glove',s); sg=1 if s=='L' else -1; t=((q_[0]*[sg,1,1]-gl['W'])@gl['fore']); k=ramp(t,-1.2,3.2); w=one(len(t),'hand'+s); w[:,BI['hand'+s]]=1-k; w[:,BI['fore1'+s]]=k; ps.append(piece(*q_,w))
-        for n,b in (('bootlow','mount'),('binding','mount')): q_=place(gear(n,s),FR['mount'+s]); ps.append(piece(*q_,one(len(q_[0]),b+s)))
+        q_=place(gear('binding',s),FR['mount'+s]); ps.append(piece(*q_,one(len(q_[0]),'mount'+s)))
+        # the shell bends with the cuff where the cuff covers it (lower edge of the cuff: boot.py)
+        q_=gear('bootlow',s); k=ramp(q_[0][:,1]-4.4-np.interp(q_[0][:,2],[-13,-9,-5,-1,3,6],[8.2,8.0,7.6,9.0,12.0,13.6]),.1,2.6); w=one(len(k),'mount'+s); w[:,BI['mount'+s]]=1-k; w[:,BI['cuff'+s]]=k; ps.append(piece(*place(q_,FR['mount'+s]),w))
         q_=gear('bootcuff',s); q_=place(q_,FR['mount'+s]); ps.append(piece(*q_,one(len(q_[0]),'cuff'+s))); q_=place(gear('grip',s),FR['pole'+s]); ps.append(piece(*q_,one(len(q_[0]),'pole'+s)))
     out['gear']=join(ps)
     for n,k in (('shaftbent','shaft-bent'),('shaft','shaft-straight')): out[k]=join([piece(*(lambda q_: (*q_,one(len(q_[0]),'pole'+s)))(place(gear(n,s),FR['pole'+s]))) for s in 'LR'])
     gs=[]
-    for s in 'LR': q_=place(gear('guard',s),FR['pole'+s]); gs.append(piece(*q_,one(len(q_[0]),'pole'+s))); q_=gear('shin',s); gs.append(piece(*q_,one(len(q_[0]),'shin'+s)))
+    for s in 'LR': q_=place(gear('guard',s),FR['pole'+s]); gs.append(piece(*q_,one(len(q_[0]),'pole'+s))); gs.append(guard(s))
     c=gear('chin'); gs.append(piece(*c,one(len(c[0]),'head'))); out['slalom']=join(gs)
     l=np.load('lens.npz'); V,F=l['V'].astype(float),l['F']; nl=vn(V,F); nl*=np.sign((nl[:,2]).mean()); lo,hi=V.min(0),V.max(0); uv=np.c_[(V[:,0]-lo[0])/(hi-lo)[0],(hi[1]-V[:,1])/(hi-lo)[1]]; T=unit(np.c_[nl[:,2],0*nl[:,0],-nl[:,0]]); 
     if (np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]])*nl[F[:,0]]).sum()<0: F=F[:,::-1]

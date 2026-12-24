@@ -1,3 +1,4 @@
+"""fit.py : first fit of the body model (MHR) to the free male body: size, build and posture. Writes fit1.npz."""
 # Fit the open body model to the CC0 athletic male: identity + bone lengths + pose, then a smooth free offset.
 import numpy as np, torch, time, sys
 from scipy.spatial import cKDTree

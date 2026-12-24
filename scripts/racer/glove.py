@@ -1,3 +1,4 @@
+"""glove.py : padded race glove over the closed hand, with its cuff. Writes glove_hi.npz."""
 import sys,time; sys.path.insert(0,'.'); from vox import *; from rigdef import *
 t0=time.time(); d=np.load('fist.npz'); V,F,S_=d['V'],d['F'],d['S']; at=lambda n: S_[JI['l_'+n],:3].astype(float); W,E,a,c=d['wrist'].astype(float),d['elbow'].astype(float),d['axis'],d['centre']
 fore=(E-W)/np.linalg.norm(E-W); keep=(np.linalg.norm(V-W,axis=1)<27)&(V[:,0]>30); f=F[keep[F].all(1)]

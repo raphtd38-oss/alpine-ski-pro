@@ -1,0 +1,201 @@
+# Skieur : un personnage refait de zéro
+
+24 décembre 2026. Le propriétaire : « tu ferais mieux de refaire tout le personnage de A à Z en repartant à 0 ». Corps,
+visage, combinaison, casque, chaussures, fixations, gants, bâtons, skis, gestes et chutes sont nouveaux. Le même skieur
+sert aux quatre disciplines, au départ, à l'arrivée, au ralenti, au fantôme et aux chutes.
+
+La physique de la descente n'a pas changé : mêmes temps, mêmes records.
+
+![Le même instant avec l'ancien skieur et avec le nouveau](captures/skieur/avant-apres.jpg)
+
+## Ce qui n'allait pas
+
+- **Le bassin ne basculait jamais.** Le dos se pliait seul, jusqu'à 79°, et le skieur avait l'air cassé à la taille.
+- **Le bassin sautait.** Sa hauteur était comptée depuis la neige juste sous le skieur. À chaque cassure du terrain, que
+  les skis franchissent sans la suivre, il montait ou descendait d'un coup.
+- **Le corps était lisse.** Combinaison sans plis ni coutures, visage et matériel sommaires de près.
+- **Les chutes suivaient des poses.** Le corps passait d'une posture calculée à une autre.
+
+## Comment il est dessiné
+
+La physique calcule les forces sous chaque ski. Les forces donnent la posture, et la posture donne les os. Aucun geste
+n'est enregistré à l'avance : ni virage, ni freinage, ni saut, ni chute. Le fichier 3D ne contient aucune animation.
+
+| Étape | Fichier | Rôle |
+|---|---|---|
+| Posture | `src/game/athlete/posture.ts` | Bassin, tronc et appuis, calculés 120 fois par seconde à partir des forces |
+| Squelette | `src/render/racer/figure.ts` | Longueurs et articulations, dos réparti sur cinq segments, cou, poignets |
+| Jambes | `src/render/racer/legs.ts` | Hanches, genoux et tibias entre le bassin et les chaussures |
+| Bras et bâtons | `src/render/racer/arms.ts` | Où sont portées les mains, poussée au départ, tout ce qu'un bras contourne |
+| Distances | `src/render/racer/clear.ts` | Épaisseur des membres, distance au corps, aux skis, aux bâtons et à la neige |
+| Une image | `src/render/racer/body.ts` | Assemble le tout et choisit où regarde le skieur |
+| Chute | `src/render/racer/fall.ts`, `solid.ts`, `tape.ts` | Simulation du corps, gardée pour le ralenti |
+| Contrôle | `src/render/racer/audit.ts` | Mesure les angles et les distances d'une posture dessinée |
+| Modèle | `src/render/racer/racer.ts`, `wardrobe.ts` | Place les 39 os et habille le skieur |
+
+Ces fichiers ne dépendent pas du moteur 3D, sauf les deux derniers. Une course entière se dessine et se mesure donc dans
+un test, sans navigateur.
+
+## Les gestes
+
+![Les quatre disciplines](captures/skieur/disciplines.jpg)
+
+- **Bassin.** Il bascule avec le tronc et suit les skis. Une cassure du terrain ne le fait plus sauter.
+- **Jambes.** Les os gardent leur longueur et le tibia reste dans le collier de la chaussure. Quand les forces demandent
+  une position impossible, le bassin fait le plus petit écart qui la rend possible.
+- **Bras.** Chaque discipline a sa façon de porter les mains. Dans un virage, la main extérieure descend vers l'avant et
+  la main intérieure reste haute. En slalom, la main extérieure croise pour écarter le piquet. Un bras qui rencontre le
+  corps, un ski ou la neige fait le plus petit détour possible.
+- **Recherche de vitesse.** Poings devant le menton, avant-bras devant les genoux, bâtons autour des hanches.
+- **Départ.** Les bâtons sont plantés, les mains les tiennent jusqu'au bout de la poussée, puis suivent leur élan.
+- **Tête.** Elle regarde la piste que le skieur atteindra dans une seconde environ.
+
+## Règles tenues à chaque image
+
+Chaque posture dessinée doit rester possible. `audit.ts` mesure les angles comme en clinique, et la distance de chaque
+membre au corps, à l'autre jambe, aux skis, aux bâtons et à la neige. Une distance négative est une traversée.
+
+| Articulation | Amplitude permise (°) | Mesuré dans les quatre descentes (°) |
+|---|---|---|
+| Genou, flexion | 0 à 135 | 8 à 134 |
+| Hanche, flexion | −20 à 130 | 11 à 128 |
+| Hanche, écart vers le dehors | −20 à 40 | −18 à 36 |
+| Hanche, rotation | −42 à 42 | −41 à 38 |
+| Dos, flexion | −25 à 80 | 14 à 78 |
+| Dos, inclinaison de côté | −35 à 35 | −15 à 15 |
+| Dos, rotation | −30 à 30 | −18 à 16 |
+| Cou, flexion | −70 à 45 | −68 à 5 |
+| Cou, inclinaison de côté | −45 à 45 | −44 à 29 |
+| Cou, rotation | −70 à 70 | −36 à 49 |
+| Coude, flexion | 0 à 150 | 12 à 143 |
+| Avant-bras, rotation | −90 à 90 | −42 à 88 |
+| Poignet, vers le pouce ou le petit doigt | −35 à 20 | −32 à 18 |
+| Poignet, flexion | −70 à 80 | −45 à 56 |
+
+Les distances comptent l'épaisseur du corps habillé, moins un centimètre que la chair cède.
+
+## Mesures
+
+Une descente complète par discipline, pilotée par le joueur simulé des tests, dessinée à 60 images par seconde.
+[Fichier de mesures](captures/skieur/mesures.json)
+
+| | Slalom | Géant | Super-G | Descente |
+|---|---:|---:|---:|---:|
+| Temps de la course | 53,67 s | 79,74 s | 98,21 s | 79,84 s |
+| Images dessinées | 3 251 | 4 816 | 5 925 | 4 822 |
+| Postures impossibles | 0 | 0 | 0 | 0 |
+| Écart le plus faible au corps ou à l'autre jambe | 0,2 cm | 0,1 cm | 0,1 cm | 2,6 cm |
+| Écart le plus faible à un ski | 9,1 cm | 0,1 cm | 0,1 cm | 13,8 cm |
+| Écart le plus faible à un bâton | 0,3 cm | 0,4 cm | 0,3 cm | 0,7 cm |
+| Écart le plus faible à la neige | 10,9 cm | 7,1 cm | 8,5 cm | 12,4 cm |
+| Tibia hors de l'axe de la chaussure, médiane | 8,0 mm | 5,3 mm | 4,2 mm | 1,6 mm |
+| Le même, ski très incliné | 26,5 mm | 10,3 mm | 18,5 mm | 7,5 mm |
+| Vitesse maximale d'un membre autour du bassin | 7,5 m/s | 7,0 m/s | 7,5 m/s | 6,1 m/s |
+
+@@AUTRES@@
+
+## Chutes
+
+![Quatre chutes](captures/skieur/chutes.jpg)
+
+Quand les skis ne le tiennent plus, le skieur devient quinze solides reliés par ses articulations : bassin, thorax, tête,
+cuisses, tibias, bras, avant-bras, skis et bâtons. La gravité, la neige et ses propres muscles les font bouger, à partir
+de la dernière posture dessinée et à sa vitesse. Il garde sa posture un instant, puis se met en boule, les bras devant.
+Aucun solide ne sort des amplitudes ni ne traverse un autre.
+
+Ce que la chute coûte, sa glissade et le filet touché restent ceux de la physique (`src/game/crash-slide.ts`). La
+simulation ne va que vers l'avant : ses images sont gardées, et le ralenti rejoue exactement la même chute.
+
+## Le fichier 3D
+
+![Détails](captures/skieur/details.jpg)
+
+`public/assets/racer/racer.glb` : 6,4 Mo, 88 706 triangles, 39 os, 8 matériaux, 12 images. L'ancien fichier avait
+51 444 triangles et pesait 3,6 Mo.
+
+| Pièce | Triangles | Contenu |
+|---|---:|---|
+| Matériel | 51 268 | Casque, lunettes, visage, gants, chaussures à collier articulé, plaques et fixations |
+| Combinaison | 16 666 | Peau tendue sur le corps, plis, coutures et panneaux |
+| Matériel de slalom | 8 996 | Protège-mains, protège-tibias, mentonnière |
+| Dossard | 4 928 | Tissu plus lâche, plis propres |
+| Écran des lunettes | 3 456 | Verre à part |
+| Bâtons | 2 × 1 696 | Courbés en vitesse, droits en slalom. Un seul type est affiché |
+
+Les skis sont calculés dans `src/render/race-ski.ts`, avec la même ligne de cotes et la même flexion que la physique.
+
+- **Taille** : 1,85 m. Cuisse 44,7 cm et jambe 45,5 cm, les longueurs avec lesquelles la physique calcule. Bras 29,0 cm,
+  avant-bras 27,0 cm.
+- **Plis** : la combinaison est coupée pour un homme debout, puis posée par une simulation de tissu sur un homme accroupi.
+- **Doigts** : modélisés fermés sur la poignée.
+
+## Refaire le fichier 3D
+
+Les scripts sont dans `scripts/racer/`, un par pièce. Chacun commence par une phrase qui dit ce qu'il fabrique. Ils ne
+tournent pas dans la CI.
+
+1. Créer un dossier de travail avec Python 3.13 et ces paquets : `bpy` 5.3.1, `numpy`, `scipy`, `numba`, `open3d`,
+   `scikit-image`, `trimesh`, `xatlas`, `pillow`. Il faut aussi `mhr` 1.2.2 et `torch`, au besoin dans un second Python.
+2. Y placer `mhr/assets/rig.npz` et `mhr/assets/lod1.npz` : commande `mhr-download-assets --lod 1` du paquet `mhr`.
+3. Lancer `scripts/racer/build.sh <dossier> <python> <python avec mhr>`. Il produit `racer.glb` et `skeleton.json` en
+   une dizaine de minutes.
+4. Copier `racer.glb` dans `public/assets/racer/` et `skeleton.json` dans `src/render/racer/`, puis lancer `npm test`.
+
+Le corps ajusté est gardé dans `scripts/racer/body.npz`, parce que cette recherche ne retombe jamais deux fois sur les
+mêmes chiffres. `FIT=1` en lance une nouvelle ; il faut alors aussi `src/human_male.oxb`, le corps masculin des Human Base
+Meshes ([adresse](#sources-et-licences)).
+
+Essai du 24 décembre 2026, dossier vide : combinaison, dossard et verre identiques, matériel à 0,7 mm près, bâtons à
+4 mm près, os à 0,3 mm près. L'écart vient du poing, refermé lui aussi par une recherche.
+
+## Tests
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `racer-sl`, `racer-gs`, `racer-sg`, `racer-dh` | Une descente complète, des images irrégulières, six joueurs qui appuient au hasard, trois sortes de chutes et leur ralenti |
+| `racer-pole` | Les deux bâtons, leur longueur, de quel côté du corps ils passent |
+| `racer-model` | Le fichier 3D et le squelette des gestes sont les mêmes |
+| `scripts/check_skier.mjs` | Le fichier 3D : os, poids, textures, casque fermé sous 288 angles |
+| `athlete-anatomy`, `athlete-biomechanics`, `boot-fit-motion`, `depart-portillon`, `collision-v4` (navigateur) | Le skieur affiché dans le jeu |
+
+## Sources et licences
+
+**Corps.** Deux bases gratuites, ajustées l'une à l'autre. La carrure et les longueurs sont celles d'un coureur inventé.
+
+- [MHR](https://github.com/facebookresearch/MHR) (Momentum Human Rig, Meta), licence Apache 2.0. [Texte](licenses/MHR-Apache-2.0.txt)
+- Corps masculin réaliste des [Human Base Meshes](https://www.blender.org/download/demo-files/#assets) v1.4.0 (Blender Studio), CC0 1.0. L'archive
+  d'origine n'était pas accessible d'ici. Le fichier vient de la copie du projet
+  [OxyBrush](https://raw.githubusercontent.com/crisprintsstuff/OxyBrush/main/crates/oxy-app/assets/base_meshes/human_male.oxb), qui indique cette origine et cette licence. SHA-256 `eb14e9b7cded61ddb6e310354f46235906f77b3199753423cd4267227e14020a`.
+
+**Matériel, textile, skis, peinture.** Créations du projet, sans marque. Lettres : Barlow Condensed, SIL OFL.
+[Licence](licenses/BarlowCondensed-OFL.txt)
+
+**Simulation des chutes.** M. Müller et al., [Detailed Rigid Body Simulation with Extended Position Based Dynamics](https://raw.githubusercontent.com/matthias-research/pages/master/publications/PBDBodies.pdf),
+SCA 2020. M. Macklin et al., [Small Steps in Physics Simulation](https://diglib.eg.org/handle/10.1145/3309486-3340247), SCA 2019 (résumé seulement).
+Masses et centres des segments : [table de Dempster adaptée par Winter](https://raw.githubusercontent.com/BMClab/BMC/master/data/BSP_DempsterWinter.txt).
+
+**Amplitudes des articulations.** Genou, hanche, dos et cou : [tableau du jalon 4](JALON4_BIOMECANIQUE.md#amplitudes-retenues). La flexion de hanche se mesure
+maintenant sur le bassin, qui bascule. Sa limite est de 130°, la moyenne des hommes de 20 à 44 ans de l'étude du CDC
+(Soucie et al., 2011). D'autres mesures donnent moins : 121 ± 6° (Boone et Azen, 1979) et 120 ± 8° (Roaas et Andersson,
+1982). Dos 90/30/30/30° et cou 45/45/45/80° : 38 CFR 4.71a, note 2. Ces quatre sources n'étaient pas accessibles d'ici. Elles ont été lues
+dans un [relevé tiers](https://github.com/IronAdamant/Specula/blob/main/docs/research/library/A5-joint-rom.md) qui cite chaque original.
+
+**Références de course consultées en résumé.** [Vent et position des bras](https://link.springer.com/article/10.1007/s12283-022-00385-2) ·
+[Genou intérieur en géant](https://ojs.ub.uni-konstanz.de/cpa/article/view/6526/5890).
+
+## Retiré du dépôt
+
+L'ancien skieur et ce qui ne servait qu'à lui. Tout reste dans l'historique Git.
+
+- `public/assets/racer/competitor.glb`, `src/render/athlete.ts`, `src/render/athlete-audit.ts`, `src/render/held-pole.ts`.
+- `scripts/athlete/` et `artwork/athlete/` : générateur, sources MakeHuman et atlas BodyParts3D.
+- `scripts/capture-biomechanics.mjs`, `capture-competitor.mjs`, `capture-jalon4.mjs`, `profile-competitor.mjs`.
+- `tests/held-pole.test.ts`, remplacé par `tests/racer-pole.test.ts`.
+
+## Limites
+
+- Les doigts ne bougent pas séparément.
+- Les cheveux et les oreilles sont cachés par le casque, donc absents.
+- Un ski ne se détache pas pendant une chute.
+- Le skieur qui attend son tour au départ a peu de gestes.
+- Images prises avec un rendu logiciel. La fluidité sur une vraie carte graphique reste à mesurer par le propriétaire.

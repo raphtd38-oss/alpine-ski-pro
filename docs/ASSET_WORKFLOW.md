@@ -1,5 +1,7 @@
 # Pipeline d'import 3D / textures PBR / animations dans Alpine Ski Pro
 
+> Document de novembre. Le skieur suit maintenant une autre règle, sans aucun clip : [SKIEUR.md](SKIEUR.md).
+
 Destiné à un développeur ou agent IA qui reprend le dépôt. Voir docs/RESOURCE_CATALOG.md pour toutes les sources vérifiées et docs/ASSETS.md pour les droits des fichiers livrés.
 
 ## 1. Rechercher, sélectionner, consigner la licence
@@ -14,7 +16,7 @@ Destiné à un développeur ou agent IA qui reprend le dépôt. Voir docs/RESOUR
 
 - Préparer un modèle original (combinaison, dossard, casque, chaussures, protections, skis, bâtons).
 - Appliquer une bonne topologie au niveau des articulations, UV unwrap puis bake albedo, metallic, roughness et normals OpenGL.
-- Garder les noms des articulations manipulées par src/render/athlete.ts ou coder un retarget explicite ; ne jamais se contenter d'importer une animation générique qui briserait les poses d'appuis.
+- Garder les noms des articulations manipulées par src/render/racer/racer.ts ou coder un retarget explicite ; ne jamais se contenter d'importer une animation générique qui briserait les poses d'appuis.
 - Créer plusieurs clips utilisables : race_start, carve_left, carve_right, tuck, pole_contact, jump, land, finish. Les clips génériques de marche ne sont pas des animations professionnelles de ski.
 - Exporter avec Blender localement : blender --background --python scripts/blender/export_glb.py -- --input artwork/skier.blend --output artwork/skier-candidate.glb
 - Vérifier le GLB : node scripts/asset_tools.mjs inspect artwork/skier-candidate.glb (glTF Transform requis) et https://github.khronos.org/glTF-Validator/
@@ -29,7 +31,7 @@ Installer la CLI optionnelle : npm install --global @gltf-transform/cli
 - Optimiser en WebP : node scripts/asset_tools.mjs webp artwork/rocher.glb artwork/rocher-optimise.glb
 - Revalider l'asset optimisé avec le validateur glTF et des tests de chargement PlayCanvas.
 
-Les conversions de formats et les simplifications de mesh peuvent modifier des matériaux, le skinning, les animations ou des extensions : toujours tester. Ne jamais remplacer le GLB de l'athlète sans une version compatible des tests scripts/check_skier.mjs et src/render/athlete.ts.
+Les conversions de formats et les simplifications de mesh peuvent modifier des matériaux, le skinning, les animations ou des extensions : toujours tester. Ne jamais remplacer le GLB de l'athlète sans une version compatible des tests scripts/check_skier.mjs et src/render/racer/racer.ts.
 
 ## 4. Couleurs, maps PBR et compression
 

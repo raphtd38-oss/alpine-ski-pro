@@ -1,3 +1,4 @@
+"""cytex.py : the finished materials of the racer in Blender, for the pictures of the workshop only."""
 import bpy, numpy as np, cy
 def texmat(name,color,normal=None,orm=None,rough=.5,metal=0.,coat=0.,sheen=0.):
     m=bpy.data.materials.new(name); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=rough; b.inputs['Metallic'].default_value=metal

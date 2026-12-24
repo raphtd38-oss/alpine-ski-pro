@@ -1,5 +1,7 @@
 # Observer le skieur de Super-G à Cortina
 
+> Archive. Ce modèle a été retiré du jeu. Le skieur actuel : [SKIEUR.md](SKIEUR.md).
+
 Le dossard 27 dispute le Super-G de Cortina sur le tracé de 42 portes, depuis le départ télévisé jusqu’à la cellule d’arrivée. Les deux fichiers Blender restent dans le dépôt et seuls les assets de jeu entrent dans la compilation web.
 
 ## Jouer et inspecter

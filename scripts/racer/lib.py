@@ -1,3 +1,4 @@
+"""lib.py : the body model (MHR) with the build of the racer, for any posture."""
 import os
 import numpy as np, torch
 from mhr import MHR

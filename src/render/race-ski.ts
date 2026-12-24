@@ -4,13 +4,15 @@ import { sectionHeight, sectionRoll, skiWidth, type RaceEquipment } from "../gam
 /** Places along the ski (-1 tail, 1 tip), closer to one another at the ends. */
 const STATIONS = [-1, -.996, -.985, ...Array.from({ length: 41 }, (_, k) => -.96 + k * .046), .9, .925, .945, .96, .972, .982, .99, .995, .998, 1];
 /** The section: half widths, height (share of the thickness), row of the sheet
- * (scripts/racer/skipaint.py) and normal of each corner, face by face. */
-const SECTION: { x: number; y: number; v: number; n: readonly [number, number] }[] = [
+ * (scripts/racer/skipaint.py) and normal of each corner, face by face. The
+ * sheet reads from the tail to the tip, its upper rows on the left of the ski
+ * seen from above, and on its right seen from below. */
+export const SECTION: readonly { x: number; y: number; v: number; n: readonly [number, number] }[] = [
   { x: -1, y: 0, v: .628, n: [0, -1] }, { x: 1, y: 0, v: .997, n: [0, -1] },
   { x: 1, y: 0, v: .502, n: [1, 0] }, { x: 1, y: .62, v: .606, n: [1, 0] },
-  { x: 1, y: .62, v: .606, n: [.83, .56] }, { x: .9, y: 1, v: .494, n: [.4, .92] },
-  { x: .9, y: 1, v: .494, n: [.1, 1] }, { x: -.9, y: 1, v: .006, n: [-.1, 1] },
-  { x: -.9, y: 1, v: .006, n: [-.4, .92] }, { x: -1, y: .62, v: .606, n: [-.83, .56] },
+  { x: 1, y: .62, v: .606, n: [.83, .56] }, { x: .9, y: 1, v: .618, n: [.4, .92] },
+  { x: .9, y: 1, v: .006, n: [.1, 1] }, { x: -.9, y: 1, v: .494, n: [-.1, 1] },
+  { x: -.9, y: 1, v: .618, n: [-.4, .92] }, { x: -1, y: .62, v: .606, n: [-.83, .56] },
   { x: -1, y: .62, v: .606, n: [-1, 0] }, { x: -1, y: 0, v: .502, n: [-1, 0] },
 ];
 /** Drawn half width: the sidecut of the physics, with a round tip and a square

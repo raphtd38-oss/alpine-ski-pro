@@ -61,6 +61,6 @@ def out(name,parts,ids,carve=None):
     parts=f32(*parts); sol=np.minimum.reduce(parts); lb=np.array(ids)[np.argmin(np.stack(parts),0)].astype(np.float32); sol=sol if carve is None else smax(sol,-carve,.15)
     global v
     v,f=surface(g,sol.astype(np.float32)); v,f=pieces(v,f,1500); np.savez(name,V=v,F=f,lab=np.rint(nd.map_coordinates(lb,((v-g.lo)/g.h).T,order=0)).astype(np.uint8),side=q1(side),low=q1(np.nan_to_num(low,nan=5.)),cuf=q1(cuf),q=q1(q),s=q1(s)); print(name,len(v),len(f))
-out('bootlow_hi.npz',[low,PL[0],PL[1],WL[0],WL[1],LL[0],LL[1],bolt],[0,3,3,4,4,5,5,6])
-out('bootcuff_hi.npz',[cuf,lin,strap,PL[2],PL[3],WL[2],WL[3],LL[2],LL[3]],[1,2,7,3,3,4,4,5,5],inner)
+out('bootlow_hi.npz',[low,PL[0],PL[1],WL[0],WL[1],LL[0],LL[1]],[0,3,3,4,4,5,5])
+out('bootcuff_hi.npz',[cuf,lin,strap,PL[2],PL[3],WL[2],WL[3],LL[2],LL[3],bolt],[1,2,7,3,3,4,4,5,5,6],inner)
 np.savez('cuff_sdf.npz',d=np.nan_to_num(np.minimum(np.minimum(cuf,lin),np.minimum(np.minimum(lev,lad),strap)),nan=5.).astype(np.float32),lo=g.lo,h=g.h)

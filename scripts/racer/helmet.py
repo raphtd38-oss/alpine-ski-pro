@@ -1,3 +1,4 @@
+"""helmet.py : helmet, goggles and strap over the head. Writes helmet_hi.npz and lens.npz."""
 import sys,time; sys.path.insert(0,'.'); from vox import *
 t0=time.time(); d=np.load('head.npz'); g=Grid((-13,146,-13),(13,181,25),.13); x,y,z=g.x,g.y,g.z; ax=np.abs(x)
 head=mesh_sdf(g,d['V'],d['F'],3)

@@ -1,5 +1,7 @@
 # Bâtons du skieur
 
+> Le dessin du skieur a été refait le 24 décembre 2026 : [SKIEUR.md](SKIEUR.md). `src/render/held-pole.ts` et son test sont remplacés par `src/render/racer/arms.ts`, `clear.ts` et `tests/racer-pole.test.ts`.
+
 Les bâtons ne traversent plus le skieur, ses skis ni la neige, en course comme après une chute en super-G. En slalom, ils sont
 droits et pendent le long des chaussures.
 

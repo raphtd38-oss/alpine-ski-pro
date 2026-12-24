@@ -1,3 +1,15 @@
+## Un skieur refait de zéro — 24 décembre 2026
+
+- Corps, visage, combinaison, casque, chaussures, fixations, gants, bâtons et skis sont nouveaux.
+  [Avant et après](captures/skieur/avant-apres.jpg)
+- Tous les gestes sont réécrits. Le bassin bascule avec le tronc, les mains sont portées comme dans chaque discipline, et
+  le bassin ne saute plus sur les cassures du terrain.
+- Les chutes sont simulées : quinze solides reliés par les articulations. Le ralenti rejoue la même chute.
+- Chaque image est contrôlée : aucune articulation hors de ses amplitudes, aucun membre à travers le corps, les skis, les
+  bâtons ou la neige.
+- La physique de la descente n'a pas changé : mêmes temps, mêmes records.
+- L'ancien skieur et ses outils quittent le dépôt. [Détails, mesures et sources](SKIEUR.md)
+
 ## 26 adversaires et trois circuits — 23 décembre 2026
 
 - Chaque course chronométrée se court contre 26 adversaires inventés : un temps à battre, un rang à chaque porte, un

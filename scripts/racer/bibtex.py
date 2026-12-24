@@ -1,3 +1,4 @@
+"""bibtex.py : colours of the race bib: number, place and name of the game (Barlow Condensed, SIL OFL). Writes tex/bib.png."""
 import os
 from PIL import Image,ImageDraw,ImageFont
 F=os.path.join(os.environ.get('RACER_FONTS') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../node_modules/@fontsource/barlow-condensed/files'),'barlow-condensed-latin-%s.woff')

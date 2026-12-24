@@ -1,5 +1,7 @@
 # Athlete V4 — visual model / animation interface
 
+> Archive. Ce modèle a été retiré du jeu. Le skieur actuel : [SKIEUR.md](SKIEUR.md).
+
 Reference: bb2b99aece0a04ada6061936576d29871734adb8. This independent model branch never writes the legacy GLBs or physics. This is a sculpt and equipment candidate, NOT a new scan, new topology, validated photorealism or a finished AAA asset.
 
 ## Outputs and rollback

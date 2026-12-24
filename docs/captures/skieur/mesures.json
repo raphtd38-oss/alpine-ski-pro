@@ -1,0 +1,333 @@
+{
+ "note": "Une descente complète par discipline, joueur simulé, 60 images par seconde (tests/racer-checks.ts). Angles : minimum et maximum. Écarts : minimum, corps habillé.",
+ "mesures": [
+  {
+   "discipline": "SL",
+   "temps_s": 53.67,
+   "arrivee": true,
+   "images": 3251,
+   "hors_limites": 0,
+   "angles_deg": {
+    "kneeFlexion": [
+     32.8,
+     134.5
+    ],
+    "hipFlexion": [
+     52.9,
+     128
+    ],
+    "hipAbduction": [
+     -15.7,
+     36.4
+    ],
+    "hipRotation": [
+     -24.1,
+     34.5
+    ],
+    "backFlexion": [
+     15.7,
+     68.5
+    ],
+    "backLateral": [
+     -7.5,
+     7.1
+    ],
+    "backRotation": [
+     -18.2,
+     15.8
+    ],
+    "neckFlexion": [
+     -65.3,
+     -0.4
+    ],
+    "neckLateral": [
+     -26.5,
+     29.3
+    ],
+    "neckRotation": [
+     -35.5,
+     42.1
+    ],
+    "elbowFlexion": [
+     30.4,
+     115.7
+    ],
+    "forearmRotation": [
+     -40.7,
+     84
+    ],
+    "wristDeviation": [
+     -32,
+     18
+    ],
+    "wristFlexion": [
+     -33.4,
+     46.6
+    ]
+   },
+   "ecart_mini_cm": {
+    "snowClearance": 10.95,
+    "skiClearance": 9.07,
+    "bodyClearance": 0.17,
+    "poleClearance": 0.32,
+    "poleHeight": 1.46
+   },
+   "tibia_hors_axe_mm": {
+    "mediane": 8,
+    "mediane_en_appui": 26.5,
+    "part_au_dela_de_30_mm": 7.9
+   },
+   "membres": {
+    "vitesse_max_ms": 7.5,
+    "acceleration_max_ms2": 268,
+    "part_des_images_au_dela_de_110_ms2": 0.55
+   }
+  },
+  {
+   "discipline": "GS",
+   "temps_s": 79.74,
+   "arrivee": true,
+   "images": 4816,
+   "hors_limites": 0,
+   "angles_deg": {
+    "kneeFlexion": [
+     10.9,
+     134.5
+    ],
+    "hipFlexion": [
+     43.5,
+     128
+    ],
+    "hipAbduction": [
+     -16.1,
+     36.3
+    ],
+    "hipRotation": [
+     -37,
+     36.9
+    ],
+    "backFlexion": [
+     14.6,
+     78
+    ],
+    "backLateral": [
+     -11.5,
+     10.2
+    ],
+    "backRotation": [
+     -10.9,
+     9.7
+    ],
+    "neckFlexion": [
+     -67.8,
+     -3.2
+    ],
+    "neckLateral": [
+     -44,
+     25.5
+    ],
+    "neckRotation": [
+     -33,
+     48.8
+    ],
+    "elbowFlexion": [
+     42.6,
+     142.8
+    ],
+    "forearmRotation": [
+     -41.6,
+     88
+    ],
+    "wristDeviation": [
+     -32,
+     18
+    ],
+    "wristFlexion": [
+     -45,
+     56.5
+    ]
+   },
+   "ecart_mini_cm": {
+    "snowClearance": 7.1,
+    "skiClearance": 0.1,
+    "bodyClearance": 0.13,
+    "poleClearance": 0.36,
+    "poleHeight": 0.31
+   },
+   "tibia_hors_axe_mm": {
+    "mediane": 5.3,
+    "mediane_en_appui": 10.3,
+    "part_au_dela_de_30_mm": 5.6
+   },
+   "membres": {
+    "vitesse_max_ms": 7,
+    "acceleration_max_ms2": 207,
+    "part_des_images_au_dela_de_110_ms2": 0.6
+   }
+  },
+  {
+   "discipline": "SG",
+   "temps_s": 98.21,
+   "arrivee": true,
+   "images": 5925,
+   "hors_limites": 0,
+   "angles_deg": {
+    "kneeFlexion": [
+     18.7,
+     134.5
+    ],
+    "hipFlexion": [
+     11,
+     128
+    ],
+    "hipAbduction": [
+     -18,
+     36.5
+    ],
+    "hipRotation": [
+     -39,
+     38.4
+    ],
+    "backFlexion": [
+     13.6,
+     78
+    ],
+    "backLateral": [
+     -14.6,
+     14.9
+    ],
+    "backRotation": [
+     -11.3,
+     12.1
+    ],
+    "neckFlexion": [
+     -67.6,
+     5.4
+    ],
+    "neckLateral": [
+     -19.8,
+     19.1
+    ],
+    "neckRotation": [
+     -34.5,
+     37.6
+    ],
+    "elbowFlexion": [
+     11.9,
+     115.7
+    ],
+    "forearmRotation": [
+     -33.3,
+     88
+    ],
+    "wristDeviation": [
+     -32,
+     18
+    ],
+    "wristFlexion": [
+     -45,
+     49.7
+    ]
+   },
+   "ecart_mini_cm": {
+    "snowClearance": 8.47,
+    "skiClearance": 0.1,
+    "bodyClearance": 0.11,
+    "poleClearance": 0.34,
+    "poleHeight": 2.22
+   },
+   "tibia_hors_axe_mm": {
+    "mediane": 4.2,
+    "mediane_en_appui": 18.5,
+    "part_au_dela_de_30_mm": 9.1
+   },
+   "membres": {
+    "vitesse_max_ms": 7.5,
+    "acceleration_max_ms2": 281,
+    "part_des_images_au_dela_de_110_ms2": 0.24
+   }
+  },
+  {
+   "discipline": "DH",
+   "temps_s": 79.84,
+   "arrivee": true,
+   "images": 4822,
+   "hors_limites": 0,
+   "angles_deg": {
+    "kneeFlexion": [
+     7.8,
+     134.2
+    ],
+    "hipFlexion": [
+     21.5,
+     128
+    ],
+    "hipAbduction": [
+     -15.4,
+     35.9
+    ],
+    "hipRotation": [
+     -41.1,
+     37.4
+    ],
+    "backFlexion": [
+     13.6,
+     78
+    ],
+    "backLateral": [
+     -10.1,
+     6.3
+    ],
+    "backRotation": [
+     -8.7,
+     7
+    ],
+    "neckFlexion": [
+     -65.5,
+     -5.3
+    ],
+    "neckLateral": [
+     -17.5,
+     16.1
+    ],
+    "neckRotation": [
+     -22.4,
+     23.5
+    ],
+    "elbowFlexion": [
+     37.3,
+     111.4
+    ],
+    "forearmRotation": [
+     -29.7,
+     88
+    ],
+    "wristDeviation": [
+     -32,
+     18
+    ],
+    "wristFlexion": [
+     -33.9,
+     49.5
+    ]
+   },
+   "ecart_mini_cm": {
+    "snowClearance": 12.38,
+    "skiClearance": 13.8,
+    "bodyClearance": 2.56,
+    "poleClearance": 0.69,
+    "poleHeight": 2.56
+   },
+   "tibia_hors_axe_mm": {
+    "mediane": 1.6,
+    "mediane_en_appui": 7.5,
+    "part_au_dela_de_30_mm": 0.4
+   },
+   "membres": {
+    "vitesse_max_ms": 6.1,
+    "acceleration_max_ms2": 180,
+    "part_des_images_au_dela_de_110_ms2": 0.21
+   }
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-"""Skeleton of the racer: joints of the body model, plus half-way and twist helpers (same rules as src/render/racer/skeleton.ts)."""
+"""Skeleton of the racer: joints of the body model, plus half-way and twist helpers (same rules as src/render/racer/figure.ts)."""
 import numpy as np
 from scipy.spatial.transform import Rotation as Ro
 A="mhr/assets"; J=[str(x) for x in np.load(A+"/rig.npz")['joint_names']]; JI={n:i for i,n in enumerate(J)}

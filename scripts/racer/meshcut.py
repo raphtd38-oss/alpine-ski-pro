@@ -1,3 +1,4 @@
+"""meshcut.py : cuts, smoothing and simplification of meshes."""
 import numpy as np
 def clip(F,phi,attrs):
     """cut the faces where phi < 0, new points on the edges; attrs: per-vertex arrays, interpolated"""

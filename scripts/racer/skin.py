@@ -1,3 +1,4 @@
+"""skin.py : weights of the body on the 39 bones of the game, fitted to the sampled postures. Writes skin.npz."""
 import sys; sys.path.insert(0,'.'); import numpy as np, time
 from rigdef import *; from scipy.optimize import nnls
 d=np.load('samples.npz'); V=d['V'].astype(float); S=d['S'].astype(float); F=d['F']; n=len(V)

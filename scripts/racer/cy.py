@@ -1,3 +1,4 @@
+"""cy.py : small helpers to draw meshes with Blender (Cycles), for the pictures of the workshop only."""
 # cy.py : quick Cycles pictures of numpy meshes. cy.shoot(list of (verts m, faces, x offset, color), out, W, H, views)
 import bpy, numpy as np, math
 from mathutils import Vector

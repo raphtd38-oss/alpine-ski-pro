@@ -1,3 +1,4 @@
+"""sculpt.py : the build of a racer on the fitted body: thighs, buttocks, back, neck. Writes sculpt.npz."""
 import sys; sys.path.insert(0,'.'); from lib import *
 """Racer's build: offsets (cm) added to the fitted body in its rest frame."""
 r=np.load('rest.npz'); I=torch.as_tensor(r['I']); D=torch.as_tensor(r['D']).clone(); sc=torch.as_tensor(np.load('dims.npz')['sc'])

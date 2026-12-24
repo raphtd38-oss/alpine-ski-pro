@@ -1,3 +1,4 @@
+"""keyposes.py : key postures (rest, crouch, tuck, standing) the suit and its folds are made for. Writes keyposes.npz."""
 import sys; sys.path.insert(0,'.'); from lib import *
 r=np.load('sculpt.npz'); I=torch.as_tensor(r['I']); D=torch.as_tensor(r['D']); sc=torch.as_tensor(r['sc']); rad=np.radians
 both=lambda **k:{f'{s}_{n}':v for n,v in k.items() for s in 'lr'}

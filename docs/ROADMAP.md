@@ -1,3 +1,11 @@
+## Skieur — suites possibles (24 décembre 2026)
+
+- [x] Corps, matériel, gestes et chutes refaits de zéro. [SKIEUR.md](SKIEUR.md)
+- [ ] Mesurer la fluidité en 1080p sur la machine du propriétaire.
+- [ ] Chute : un ski qui se détache quand la fixation dépasse son réglage.
+- [ ] Départ : plus de gestes pour le coureur qui attend son tour.
+- [ ] Doigts qui s'ouvrent à l'arrivée et dans les chutes.
+
 ## Départ — suites possibles (23 décembre 2026)
 
 - [ ] Essai par le propriétaire du nouveau départ dans les quatre disciplines.

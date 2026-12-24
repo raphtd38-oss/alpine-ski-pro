@@ -1,3 +1,4 @@
+"""fist.py : hand closed on the grip of a pole. Writes fist.npz."""
 import sys; sys.path.insert(0,'.'); from lib import *
 from scipy.optimize import least_squares
 r=np.load('sculpt.npz'); I=torch.as_tensor(r['I']); D=torch.as_tensor(r['D']); sc=torch.as_tensor(r['sc']); ch=model().character_torch

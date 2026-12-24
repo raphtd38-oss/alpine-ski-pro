@@ -1,5 +1,7 @@
 # Cahier de reconstruction de l’athlète
 
+> Le skieur décrit ici a été remplacé le 24 décembre 2026 : [SKIEUR.md](../SKIEUR.md). L'audit et les données d'étude sont un historique. Le contrat permanent de production, en fin de page, reste valable.
+
 Référence de restauration : `baseline/athlete-2026-12-10` (main, 61e46f0). La catégorie de matériel choisie pour le premier essai est le Super-G masculin senior de Coupe du monde. La piste de Cortina et son chronométrage ont une provenance distincte.
 
 ## Audit au point de restauration

@@ -1,3 +1,4 @@
+"""suitpaint.py : colours, sheen and relief of the two suits. Writes tex/suit_*.png."""
 import os
 """Cut and colours of the suit, drawn from the standing shape so that every line runs across the seams of the texture."""
 import sys; sys.path.insert(0,'.'); import numpy as np

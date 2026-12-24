@@ -44,8 +44,8 @@ def material(name,a,n=None,o=None,rough=1.,metal=1.,color=None):
     if o is not None: p['metallicRoughnessTexture']=dict(index=o); m['occlusionTexture']=dict(index=o)
     if n is not None: m['normalTexture']=dict(index=n)
     mats.append(m); return len(mats)-1
-M=dict(suit=material('suit',texture('suit_a',88),n_['suit'],o_['suit']),gear=material('gear',texture('gear_a',88),n_['gear'],o_['gear']),bib=material('bib',None,n_['bib'],rough=.62,metal=0.),lens=material('lens',None,rough=.05,color=[.95,.42,.08,1.]))
-material('suit other',texture('suit_b',86),n_['suit'],o_['suit']); material('gear other',texture('gear_b',86),n_['gear'],o_['gear']); material('ski',texture('ski_a',88),None,o_['ski']); material('ski other',texture('ski_b',86),None,o_['ski'])
+M=dict(suit=material('suit',texture('suit_a',88),n_['suit'],o_['suit']),gear=material('gear',texture('gear_a',87),n_['gear'],o_['gear']),bib=material('bib',None,n_['bib'],rough=.62,metal=0.),lens=material('lens',None,rough=.05,color=[.95,.42,.08,1.]))
+material('suit other',texture('suit_b',86),n_['suit'],o_['suit']); material('gear other',texture('gear_b',84),n_['gear'],o_['gear']); material('ski',texture('ski_a',88),None,o_['ski']); material('ski other',texture('ski_b',86),None,o_['ski'])
 def quat(R):
     from scipy.spatial.transform import Rotation as Ro
     return Ro.from_matrix(R).as_quat().tolist()

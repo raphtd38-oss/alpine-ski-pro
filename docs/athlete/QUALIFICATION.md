@@ -1,5 +1,7 @@
 # Qualification de l’athlète · Super-G
 
+> Rapport du 12 décembre 2026 sur l'ancien skieur (corps HM08), remplacé le 24 décembre 2026 : [SKIEUR.md](../SKIEUR.md). La mécanique des skis n'a pas changé. `capture-competitor.mjs` a été retiré.
+
 **Branche de développement, 12 décembre 2026. La qualification Super-G reste ouverte.** Le pilote a terminé le profil schématique de Cortina en 102,40 s avec 42 portes sur 42. Sur le relief Veneto utilisé en production, il a validé 4 portes sur 32 avant son abandon sur bannière. Dans les deux essais, le pilote passe par les commandes du joueur, le chronométrage et les collisions du jeu. La géométrie des portes Veneto est une reconstruction. [Essai schématique](evidence/course-profile.json) · [Essai Veneto](evidence/course-veneto.json) · [PR de développement nº 93](https://github.com/raphtd38-oss/alpine-ski-pro/pull/93)
 
 ## Corps, rig et mécanique
