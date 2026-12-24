@@ -7,9 +7,9 @@ import type { RaceEquipment } from "../../game/athlete/ski";
 import { RaceSki } from "../race-ski";
 import type { RacerAudit } from "./audit";
 import { Body, archivedStance, hasFallen, stageOf, type Stage } from "./body";
-import { shaftOf } from "./clear";
-import { BONES, SHIN_LENGTH, THIGH_LENGTH, ankleOf, bonesOf, type Figure } from "./figure";
+import { BONES, SHIN_LENGTH, THIGH_LENGTH, ankleOf, bonesOf, shaftOf, type Figure } from "./figure";
 import { distance, dot, quaternion, sub, unturned, type Place, type V3 } from "./space";
+import { edgesOf, partsOf } from "./touch";
 import { bibTexture, setAccent, takeAccent } from "./wardrobe";
 
 type Track = Course<PhysicsDiscipline>;
@@ -128,6 +128,10 @@ export class Racer {
     });
     return { left, right };
   }
+  /** Running edge of each ski as drawn, tail then tip, in the world: right then left. */
+  skiEdges() { return this.figure && this.stage ? edgesOf(this.figure, this.stage, this.equipment) : []; }
+  /** Parts of a fallen racer that may slide on the snow. */
+  onSnow() { return this.figure && this.stage ? partsOf(this.figure, this.stage, this.equipment) : []; }
   /** Shaft of each pole as drawn, grip first, right then left, in the world. */
   poleShafts() {
     return [0, 1].map(i => {

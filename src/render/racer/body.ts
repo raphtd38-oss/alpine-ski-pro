@@ -7,7 +7,7 @@ import { finishGesture, type ArmGesture } from "../../game/athlete/finish-gestur
 import { HIP_FORWARD, HIP_RISE, pelvisSwing, type Boot } from "../../game/athlete/posture";
 import type { RaceEquipment } from "../../game/athlete/ski";
 import { armsState, buildArms } from "./arms";
-import { headOf, legCapsules, shoulderRoom, skiHeight, trunkOf, type Ground } from "./clear";
+import { headOf, legCapsules, shoulderRoom, skiBuried, skiHeight, trunkOf, type Ground } from "./clear";
 import type { Drawn } from "./fall";
 import { buildTrunk, thighFlex, type Figure } from "./figure";
 import { HIP_FLEX, legState, settleLegs } from "./legs";
@@ -60,6 +60,9 @@ export const bootsOf = (f: Frame, sample: AthleteSample) => sample.legs.map((leg
   roll: leg.roll ?? (i === 0 ? f.edgeLeft : f.edgeRight) ?? f.edge, yaw: angleDiff((i === 0 ? f.skiYawLeft : f.skiYawRight) ?? f.heading, f.heading) })) as [Boot, Boot];
 export const mountOf = (b: Boot): Place => ({ at: [b.side * STANCE_HALF, b.heave, 0], turn: after(yaw(b.yaw), after(pitch(-b.pitch), roll(-b.roll))) });
 
+/** Height (m) of the top sheet of a ski over the snow, at the least. */
+const SHOWS = .003;
+
 export class Body {
   private legs = legState();
   private arms = armsState();
@@ -109,7 +112,12 @@ export class Body {
   }
   private upright(f: Frame, c: Track, dt: number, stage: Stage): Figure {
     const sample = f.athlete ?? archivedStance(f, c), pose = sample.pose, id = this.equipment.id, first = this.slope === undefined;
-    const boots = bootsOf(f, sample), skis = boots.map(mountOf) as [Place, Place];
+    const boots = bootsOf(f, sample), skis = boots.map((b, i): Place => {
+      // The snow is not drawn giving way under a ski: on a bump taken hard, the
+      // ski is raised until its top sheet shows, and the leg gives by as much.
+      const m = mountOf(b), deep = skiBuried(m, sample.legs[i].bend, stage.ground, this.equipment) + SHOWS;
+      return deep > 0 ? { ...m, at: [m.at[0], m.at[1] + deep, m.at[2]] } : m;
+    }) as [Place, Place];
     // In slalom the drawn tuck comes from the posture (on nearly flat skis
     // only); elsewhere it is the mechanical one.
     const tuck = this.tuck = pose?.compact ?? clamp((sample.trunk - .39) / .70, 0, 1);

@@ -33,7 +33,8 @@ vue aérienne), qualité haute, sans les textures photo de la CI.
   plus de vraies branches en volume, affichées seulement près du coureur.
 - **Lumière des ombres** (`cortina-environment-light.ts`). De jour, l'ambiance compte la neige au sol,
   les pentes ensoleillées et les nuages. L'exposition baisse de 0,92 à 0,84 : la neige au soleil reste
-  sous le blanc et garde son relief.
+  sous le blanc et garde son relief. Depuis le 24 décembre 2026, chaque piste a son exposition et les projecteurs sont
+  éteints de jour ([détails](NEIGE_PROJETEE.md)).
 - **Traces des coureurs précédents** (`race-tracks.ts`). Vingt-six paires de skis suivent la ligne de
   course de référence, légères en ligne droite et marquées dans les virages. Elles montrent aussi au
   joueur où passe le tracé. L'adhérence ne change pas.

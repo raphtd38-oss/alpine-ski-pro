@@ -27,8 +27,12 @@
 - Son du public et annonces du speaker qui suivent le résultat.
 - Cérémonie : passage au coin du leader après un meilleur temps.
 
-## Jalon 6 · Graphismes — suites possibles (21 décembre 2026)
+## Jalon 6 · Graphismes — suites possibles (24 décembre 2026)
 
+- [x] Neige lancée par les skis, traces en relief, lumière du jour, temps couvert et neige qui tombe.
+  [NEIGE_PROJETEE.md](NEIGE_PROJETEE.md)
+- [ ] Mélèzes d'hiver : de près, leurs branches trop régulières font un cône.
+- [ ] Pied des rochers : la texture s'étire là où la roche touche la neige.
 - [ ] Mesurer les images/s en 1080p sur la machine du propriétaire, en WebGPU et en WebGL2.
 - [ ] Voir l'image WebGPU sur une vraie carte graphique (le shader compile, l'image n'a pas été vue).
 - Relief régional plus fin que 50 m pour les sommets.

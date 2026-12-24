@@ -39,7 +39,7 @@ import { FUNNEL_M } from "../game/finish-compound";
 import { PropBatches } from "./prop-batches";
 import { applyTerrainShading, encodeCover, encodeEdge, terrainTextures, type TerrainTextures } from "./terrain-shading";
 import { material, meshEntity, shape, beam, rng, color } from "./geometry";
-import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
+import { cortinaLightingMode, cortinaHorizonHex, mistHex } from "./cortina-sky-profile";
 import { measuredSun, mountainSunVisibility, terrainLightTint } from "./measured-light";
 /** Snow stays on steeper ground at the 5 m grid than at the 50 m one (tangent):
  * bare rock from about 52 deg instead of 43. */
@@ -57,6 +57,8 @@ export class World {
   startWands: pc.Entity[] = [];
   startBooth: pc.Entity | null = null;
   worldCupStart: WorldCupStartCompound | null = null;
+  /** Share of the sun that the mountains leave at a point of the measured terrain. */
+  sunlight: (x: number, z: number) => number = () => 1;
   trainingGuide: pc.Entity | null = null;
   resources: pc.Texture[] = [];
   materials: pc.StandardMaterial[] = [];
@@ -94,6 +96,7 @@ export class World {
     public waitingRacerAsset: pc.Asset | null = null,
     public startCoachAsset: pc.Asset | null = null,
     public startStaticSkierAsset: pc.Asset | null = null,
+    public weather: Weather = "clear",
   ) {
     app.root.addChild(this.root);
     this.snow = this.mat("Crystalline snow", "#e8f1f5", 0.03, 0.32);
@@ -138,7 +141,7 @@ export class World {
       // Keep race objects on the real surface until surveyed placements exist.
       this.buildTrainingGuide();
       this.forest();
-      const atmosphere=createCortinaAtmosphere(this.app,this.root,this.course,this.quality);
+      const atmosphere=createCortinaAtmosphere(this.app,this.root,this.course,this.quality,this.weather);
       this.materials.push(...atmosphere.materials);
     this.resources.push(...atmosphere.textures);
       this.cortinaLightUpdate=atmosphere.update;
@@ -329,6 +332,7 @@ export class World {
         height:(x:number,z:number)=>measured.contains(x,z)?measured.height(x,z):
           env.elevation(...measured.unproject(x,z))-m.startElevation,
       }:measured;
+      this.sunlight=(x,z)=>mountainSunVisibility(lightSurface,x,lightSurface.height(x,z),z,sun);
       const reach=ENVIRONMENT_PROFILES[this.quality].forestReach;
       const native=m.nativeWindow??[0,0,m.columns-1,m.rows-1];
       // Cache shared edge vertices so adjacent chunks use identical shadows.
@@ -1431,8 +1435,7 @@ export function configureWeather(
   const lightingMode = cortinaLightingMode(
     typeof window === "undefined" ? "" : window.location.search,!!activeVenetoTerrain()
   );
-  const sky = clear ? cortinaHorizonHex(lightingMode) :
-    weather === "snow" ? "#bcccd6" : "#a8bbc9";
+  const sky = clear ? cortinaHorizonHex(lightingMode) : mistHex(weather);
   camera.camera!.clearColor = color(sky);
   app.scene.fog.color = color(sky);
   const measured=!!activeVenetoTerrain();
@@ -1442,6 +1445,13 @@ export function configureWeather(
     // Dolomites stay legible like on a race broadcast.
     app.scene.fog.type = pc.FOG_EXP;
     app.scene.fog.density = 2.6e-5;
+    return;
+  }
+  if (weather === "overcast" && measured) {
+    // Damp winter air: 30 % of haze at 3 km, 70 % at 10 km. The mountains fade
+    // into the cloud, the piste stays readable from the start to the finish.
+    app.scene.fog.type = pc.FOG_EXP;
+    app.scene.fog.density = 1.2e-4;
     return;
   }
   app.scene.fog.type = pc.FOG_LINEAR;

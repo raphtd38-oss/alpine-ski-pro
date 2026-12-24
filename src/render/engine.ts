@@ -22,7 +22,7 @@ import type {
 import { color } from "./geometry";
 import { createCortinaEnvironment } from "./cortina-environment-light";
 import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
-import { measuredSun } from "./measured-light";
+import { facingSun, measuredSun, snowExposure } from "./measured-light";
 import { AdaptiveQuality } from "../game/performance";
 import { cameraShake, speedFov, SLALOM_FOV } from "../game/camera-rig";
 import { trainingLineX } from "../game/guide";
@@ -81,6 +81,8 @@ export class Renderer {
   renderScale = 1;
   baseShadowResolution = 2048;
   private readonly environmentAtlas: pc.Texture;
+  /** The same for a covered sky, made the first time it is needed. */
+  private coveredAtlas?: pc.Texture;
   constructor(
     public canvas: HTMLCanvasElement,
     device: pc.GraphicsDevice,
@@ -189,6 +191,12 @@ export class Renderer {
         : Promise.resolve<pc.Asset|null>(null),
     ]);
   }
+  /** How the piste faces the sun, on average between its gates (1: straight on). */
+  private facing(c: Course) {
+    const sun = measuredSun("daylight"), at = (x: number, z: number) => terrainHeight(x, z, c), step = 3;
+    const each = c.gates.map(({ x, z }) => facingSun(sun, (at(x + step, z) - at(x - step, z)) / (2 * step), (at(x, z + step) - at(x, z - step)) / (2 * step)));
+    return each.length ? each.reduce((a, b) => a + b) / each.length : .65;
+  }
   build(c: Course, e: Equipment, quality: Quality, weather: Weather, adaptive = true) {
     this.physics?.destroy();
     this.physics = null;
@@ -199,7 +207,9 @@ export class Renderer {
     this.quality = quality;
     // Per-pixel environment sampling is reserved for Medium and above.
     // Low retains photo-PBR maps, cool ambient fill and actual direct lights.
-    this.app.scene.envAtlas = quality === "low" ? null : this.environmentAtlas;
+    const measuredCourse = !!activeVenetoTerrain();
+    this.app.scene.envAtlas = quality === "low" ? null : weather === "clear" || !measuredCourse ? this.environmentAtlas :
+      this.coveredAtlas ??= createCortinaEnvironment(this.app, cortinaLightingMode(window.location.search, true), true);
     this.weather = weather;
     this.course = c;
     const place = { cortina: "Cortina", planai: "Schladming", adelboden: "Adelboden", wengen: "Wengen" }[courseSite(c) ?? "cortina"];
@@ -228,24 +238,29 @@ export class Renderer {
     const measured=!!activeVenetoTerrain();
     const day = cortinaLightingMode(window.location.search,measured) === "daylight";
     this.sun.light!.intensity = weather === "clear"
-      ? (measured ? (day ? 1.32 : 1.55) : (day ? 1.54 : 1.70)) : 0.8;
+      ? (measured ? (day ? 1.32 : 1.55) : (day ? 1.54 : 1.70)) : measured ? .35 : .8;
+    this.sun.light!.shadowIntensity = weather === "clear" || !measured ? 1 : .6;
     if(measured) {
-      this.app.scene.ambientLight=color(day ? "#8298ae" : "#65798f");
-      this.app.scene.skyboxIntensity=day?.74:.85;
+      // Behind the clouds the sun is hardly a direction: all the sky gives light.
+      const covered=weather!=="clear";
+      this.app.scene.ambientLight=color(covered?"#a9b2ba":day ? "#8298ae" : "#65798f");
+      this.app.scene.skyboxIntensity=covered?1.6:day?.74:.85;
       // Sunlit snow must stay below white, or the relief of the piste disappears.
-      this.app.scene.exposure=weather==="clear"?(day?.84:.92):1.02;
+      this.app.scene.exposure=covered?.9:day?snowExposure(this.facing(c)):.92;
     }
     this.sun.light!.color = color(weather === "clear"
       ? (day ? "#fff3db" : "#ffd5ad") : "#dce4f5");
     this.world = new World(this.app, c, quality, this.alpineAssets,
       this.asset,
-      this.realCoachAsset,this.assetSmithWaitingSkierAsset);
+      this.realCoachAsset,this.assetSmithWaitingSkierAsset,weather);
     this.farRelief.setEnabled(this.world.farRelief);
     if (this.ammoEnabled) this.physics = new AmmoGateSensors(this.app, c);
     this.athlete = new Racer(this.app, this.asset, e, { bib: PLAYER_BIB, place: bibPlace(c) });
     this.ghost = new Racer(this.app, this.asset, e, { ghost: true });
     this.ghost.root.enabled = false;
-    this.effects = new SnowEffects(this.app, c, quality);
+    const sun = measuredSun(cortinaLightingMode(window.location.search, !!activeVenetoTerrain()));
+    this.effects = new SnowEffects(this.app, c, quality, this.camera, new pc.Vec3(sun.x, sun.rise, sun.z).normalize(), weather, this.world.sunlight,
+      eye => this.world.worldCupStart?.roof(eye));
     configureWeather(this.app, this.camera, weather);
     this.cameraReady = false;
     this.lastBroadcastShotId = -1;
@@ -261,6 +276,11 @@ export class Renderer {
     dt: number,
     active: boolean,
     ghostFrame: Frame | null,
+    /** Seconds of race gone since the last drawing: none while it is paused,
+     * fewer in slow motion. */
+    raced = dt,
+    /** Is the racer on his way, live or in a replay? */
+    underway = active,
   ) {
     this.fps += (1 / Math.max(0.001, dt) - this.fps) * Math.min(1, dt * 2);
     const update = this.adaptiveQuality?.sample(
@@ -291,7 +311,7 @@ export class Renderer {
       this.world.startArch.enabled = this.menu || f.z < 7;
     this.ghost.root.enabled = ghostFrame !== null;
     if (ghostFrame) this.ghost.update(ghostFrame, this.course, dt);
-    this.effects.update(s, dt, active, this.camera.getPosition(), this.athlete.getSkiContacts());
+    this.effects.update(s, raced, underway, this.athlete);
     const y = terrainHeight(f.x, f.z, this.course) + f.height;
     const speed = Math.hypot(s.vx, s.vz);
     const forward = new pc.Vec3(

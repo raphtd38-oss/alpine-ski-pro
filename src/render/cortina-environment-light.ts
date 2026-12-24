@@ -12,10 +12,15 @@ export function daylightRadiance(elevation: number): number[] {
   return mix(slopes, sky, Math.min(1, elevation / .22));
 }
 
+/** The same under a covered sky: grey, and brighter overhead than on the horizon. */
+export function coveredRadiance(elevation: number): number[] {
+  return elevation < 0 ? [.74, .76, .78] : mix([.70, .73, .76], [.90, .915, .93], Math.min(1, elevation / .8));
+}
+
 /** Original sky/ground radiance, prefiltered once for PBR reflections and fill.
  * The atlas lights materials; the existing visible sky remains the background.
  * This is an artistic environment, not a captured Cortina HDR panorama. */
-export function createCortinaEnvironment(app: pc.Application, mode: CortinaLightMode): pc.Texture {
+export function createCortinaEnvironment(app: pc.Application, mode: CortinaLightMode, covered = false): pc.Texture {
   const width = 128, height = 64, data = new Uint8Array(width * height * 4);
   for (let y = 0; y < height; y++) {
     const elevation = Math.cos(Math.PI * (y + .5) / height);
@@ -24,7 +29,7 @@ export function createCortinaEnvironment(app: pc.Application, mode: CortinaLight
       const sun = mode === "sunset" ? Math.pow(Math.max(0,
         Math.cos((x / width - .18) * Math.PI * 2)), 24) *
         Math.exp(-Math.pow((elevation - .23) / .11, 2)) : 0;
-      const rgb = mode === "daylight" ? daylightRadiance(elevation) : elevation < 0 ? [.48,.56,.64] :
+      const rgb = covered ? coveredRadiance(elevation) : mode === "daylight" ? daylightRadiance(elevation) : elevation < 0 ? [.48,.56,.64] :
         [sky[0] * .78 + sun * .16, sky[1] * .90 + .04 + sun * .10,
           sky[2] * .95 + .10 + sun * .04];
       const i = (y * width + x) * 4;

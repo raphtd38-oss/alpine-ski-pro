@@ -14,6 +14,21 @@ export function measuredSun(mode:CortinaLightMode) {
   return {pitch,yaw,x:Math.sin(a),z:Math.cos(a),
     rise:Math.cos(p)/Math.sin(p)};
 }
+/** Part of the sunlight that a slope receives (1 when it faces the sun): `gx` and
+ * `gz` are its climb towards +X and +Z. */
+export function facingSun(sun:ReturnType<typeof measuredSun>,gx:number,gz:number):number {
+  return Math.max(0,(sun.rise-gx*sun.x-gz*sun.z)/Math.hypot(sun.x,sun.rise,sun.z)/Math.hypot(1,gx,gz));
+}
+/** Light of the snow at an exposure of 1, from the sky then from the sun: read on
+ * 16 pictures of the four pistes, to .05 (docs/NEIGE_PROJETEE.md). */
+const SKYLIGHT=.19, SUNLIGHT=.80;
+/** Light at which sunlit snow is shown: just under white, its relief stays visible. */
+const SNOW=.70;
+/** Exposure for a piste of which the slopes face the sun by `facing` on average,
+ * as a cameraman sets it before the race. */
+export function snowExposure(facing:number):number {
+  return Math.max(.8,Math.min(1.25,SNOW/(SKYLIGHT+SUNLIGHT*facing)));
+}
 /** Precomputed soft mountain shadows from the actual heightfield.
  * A fixed, logarithmically spaced horizon search runs only at mesh creation.
  * It remains independent of the physics surface and costs no extra draw calls.

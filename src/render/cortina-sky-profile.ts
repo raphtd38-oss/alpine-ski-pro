@@ -2,6 +2,7 @@
  * not an astronomical or meteorological reconstruction of 12 February 2026.
  * Sunset is default per the current mission; daylight remains via ?lighting=daylight.
  */
+import type { Weather } from "../game/types";
 export type CortinaLightMode = "daylight" | "sunset";
 export const cortinaLightingMode = (query: string,preferDaylight=false): CortinaLightMode => {
   const fallback=preferDaylight?"daylight":"sunset";
@@ -43,6 +44,15 @@ export function cortinaSkyRGB(height: number, mode: CortinaLightMode): [number,n
     }
   }
   return [...ramp[ramp.length-1].rgb];
+}
+/** Colour of the mist, and of the sky down on the horizon, when the sun is hidden. */
+export const mistHex = (weather: Exclude<Weather, "clear">): string => weather === "snow" ? "#c2ccd4" : "#b3c0ca";
+/** Sky covered from side to side (sRGB): the colour of the mist on the horizon,
+ * darker overhead, where the cloud is seen from below. */
+export function coveredSkyRGB(height: number, weather: Exclude<Weather, "clear">): [number,number,number] {
+  const mist = [1,3,5].map(k => parseInt(mistHex(weather).slice(k,k+2),16)/255);
+  const t = Math.max(0,Math.min(1,(Number.isFinite(height) ? height : 0)/.7)), dim = weather === "snow" ? .05 : .13;
+  return [mist[0]-dim*t,mist[1]-dim*t,mist[2]-.9*dim*t];
 }
 export const cortinaHorizonHex = (mode: CortinaLightMode): string =>
   mode === "sunset" ? "#dfadbb" : "#8cb9d9";
