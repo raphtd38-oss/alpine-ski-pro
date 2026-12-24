@@ -444,9 +444,11 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   // the turn. The athlete sees it coming and eases the edges, or sets them more
   // over a crest, so that a command keeps giving the turn it gives elsewhere.
   const lookS=ABSORB_AHEAD_S/ABSORB_LOOKS, rise=ahead.length ? (ahead[COMPRESSION_LOOK]-ahead[COMPRESSION_LOOK-2])/(2*lookS) : 0;
-  // Tipping into a turn lowers the hips too, and presses nothing.
-  const tipping=-(m.pelvisY-(m.skis[0].y+m.skis[1].y)*.5)*Math.tan(m.bank.angle)*m.bank.speed;
-  const pressed=oldAir || !ahead.length ? 1 : clamp(1+(rise-m.vy+tipping)/(lookS*COMPRESSION_LOOK*GRAVITY),COMPRESSION[0],COMPRESSION[1]);
+  // Tipping into a turn lowers the hips too, and presses nothing: that part of
+  // the reading is left out, never turned into its opposite.
+  const read=rise-m.vy, tipping=-(m.pelvisY-(m.skis[0].y+m.skis[1].y)*.5)*Math.tan(m.bank.angle)*m.bank.speed;
+  const felt=read*tipping<0 ? Math.sign(read)*Math.max(0,Math.abs(read)-Math.abs(tipping)) : read;
+  const pressed=oldAir || !ahead.length ? 1 : clamp(1+felt/(lookS*COMPRESSION_LOOK*GRAVITY),COMPRESSION[0],COMPRESSION[1]);
   m.compression=(m.compression??1)+(pressed-(m.compression??1))*(1-Math.exp(-dt/COMPRESSION_LAG));
   if (input.jump && !s.jumpHeld && !oldAir && oldSpeed>3 && m.extension<=0) m.extension=.18;
   s.jumpHeld=input.jump;

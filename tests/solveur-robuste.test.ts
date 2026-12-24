@@ -57,6 +57,7 @@ describe.each(DISCIPLINES)("a blow in full run (%s)", d => {
 describe("the safety net", () => {
   it.each(DISCIPLINES)("makes a skier who runs into it fall, and holds one who brushes it on the snow (%s)", async d => {
     const { c, kept } = await states(d);
+    let reached = 0;
     for (const [normal, falls] of [[1.5, false], [NET_FALL_MS - 1, false], [NET_FALL_MS + 2, true], [14, true]] as const) for (const from of kept.slice(2, 12)) {
       const s = structuredClone(from), way = Math.sign(courseNet(s.x, s.z, c).nx || 1);
       // Just inside the net, along it, going into it at this speed.
@@ -65,14 +66,18 @@ describe("the safety net", () => {
       s.vx = net.nx * normal - net.nz * along * way; s.vz = net.nz * normal + Math.abs(net.nx) * along;
       s.heading = Math.atan2(s.vx, s.vz); s.mechanics = undefined; s.height = 0;
       const [gx, gz] = gradient(s.x, s.z, c); s.verticalSpeed = gx * s.vx + gz * s.vz;
-      let peak = 0, up = 0;
+      let peak = 0, up = 0, touched = false;
       for (let i = 0; i < 36; i++) {
         stepPhysics(s, { steer: 0, tuck: false, brake: false, jump: false }, EQUIPMENT[d], c, FIXED_DT, 1, .3, 0, d);
-        peak = Math.max(peak, (s.normalForceLeft! + s.normalForceRight!) / BODY); up = Math.max(up, s.height);
+        peak = Math.max(peak, (s.normalForceLeft! + s.normalForceRight!) / BODY); up = Math.max(up, s.height); touched ||= s.fallen > 0;
       }
+      // Where the piste widens faster than the skier drifts, he never gets there.
+      if (!touched) continue;
+      reached++;
       expect(s.crashCause === "boundary", `${normal} m/s into the net`).toBe(falls);
       expect(courseNet(s.x, s.z, c).edge).toBeLessThan(0);
       if (!falls) { expect(up).toBeLessThan(.3); expect(peak).toBeLessThan(12); }
     }
+    expect(reached).toBeGreaterThanOrEqual(30);
   }, 120000);
 });

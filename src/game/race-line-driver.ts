@@ -155,6 +155,8 @@ interface Ground {
   brake: Float64Array;
   /** Share of the weight a crest takes off the skis, per (m/s)². */
   crest: Float64Array;
+  /** Speed at which the racer holds the bend (`bendSpeed`), m/s, by calmness. */
+  hold: Map<number, Float64Array>;
 }
 const grounds = new WeakMap<RacingLine, Ground>();
 /** The slope under each sample of the racing line. */
@@ -170,31 +172,48 @@ function ground(line: RacingLine, course: Course): Ground {
     brake[i] = Math.max(BRAKE_LEAST, BRAKE_FORCE + 9.81 * (gx * sin + gz * cos) / Math.hypot(1, gx * sin + gz * cos));
     crest[i] = Math.max(0, (2 * height(0) - height(CREST_HALF_M) - height(-CREST_HALF_M)) / CREST_HALF_M ** 2) * press[i] ** 2 / 9.81;
   });
-  const made = { pull, press, brake, crest };
+  const made = { pull, press, brake, crest, hold: new Map() };
   grounds.set(line, made);
   return made;
 }
-/** Speed the racer can carry now and still hold every bend ahead: in a bend
- * of curvature c the skis give v²·c plus, uphill, the pull of the slope, and
- * they grip in proportion to what presses them on the snow. */
+/** Speeds tried for a bend: from, to and step (m/s). */
+const BEND_SPEEDS = [4, 45, .5] as const;
+/** Highest speed (m/s) at which the racer holds the bend at sample `i` with
+ * its margin: the skis give v²·c plus, uphill, the pull of the slope, and
+ * they grip in proportion to what presses them on the snow. A carved arc has
+ * a smallest radius at any speed, so a tight bend may leave that margin at no
+ * speed: the racer then takes the speed that leaves the most. Slowing further
+ * would only weaken the edges (docs/VITESSE_REELLE.md). */
+function bendSpeed(course: Course, line: RacingLine, i: number, calm: number) {
+  const slope = ground(line, course);
+  let hold = slope.hold.get(calm);
+  if (!hold) slope.hold.set(calm, hold = new Float64Array(line.samples.length));
+  if (hold[i]) return hold[i];
+  const bend = line.samples[i].curvature, c = Math.max(1e-4, Math.abs(bend)), pivot = pivotEnvelope(course.id);
+  const uphill = -Math.sign(bend) * slope.pull[i], share = RACER[course.id].margin * calm * slope.press[i];
+  // A bend tighter than the carve's arc is pivoted, below the pivot's top speed.
+  if (c > pivot.carveCurvature && c < PIVOT_MARGIN * pivot.curvature)
+    return hold[i] = Math.min(pivot.top, Math.sqrt(Math.max(1, share * pivot.lateral - uphill) / c));
+  const light = slope.crest[i] * Math.min(1, c * CREST_BEND_M), [from, to, step] = BEND_SPEEDS;
+  let most = -Infinity, best: number = from;
+  for (let u = to; u >= from; u -= step) {
+    const need = u * u * c + uphill;
+    if (need <= 0) return hold[i] = u;
+    const reserve = share * (1 - light * u * u) * fullSteerAcceleration(course.id, u) / need;
+    if (reserve >= 1) return hold[i] = u;
+    if (reserve > most) { most = reserve; best = u; }
+  }
+  return hold[i] = best;
+}
+/** Speed the racer can carry now and still hold every bend ahead. */
 export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx" | "vz">, calm = 1) {
   const line = measuredRacingLine(course.gates, course.length), k = nearest(line, s);
-  const v = Math.hypot(s.vx, s.vz), from = line.samples[k].s, pivot = pivotEnvelope(course.id), margin = RACER[course.id].margin * calm, slope = ground(line, course);
+  const v = Math.hypot(s.vx, s.vz), from = line.samples[k].s, slope = ground(line, course);
   let allowed = Infinity, i = k, shed = 0;
   for (let d = 2; d <= Math.max(30, v * 3); d += 2) {
     while (i + 1 < line.samples.length && line.samples[i + 1].s <= from + d) i++;
     shed += 2 * 2 * slope.brake[i];
-    const bend = line.samples[i].curvature, c = Math.max(1e-4, Math.abs(bend));
-    const uphill = -Math.sign(bend) * slope.pull[i], share = margin * slope.press[i];
-    const light = margin * slope.crest[i] * Math.min(1, c * CREST_BEND_M);
-    let u = 25;
-    // A bend tighter than the carve's arc is pivoted, below the pivot's top speed.
-    if (c > pivot.carveCurvature && c < PIVOT_MARGIN * pivot.curvature) u = Math.min(pivot.top, Math.sqrt(Math.max(1, share * pivot.lateral - uphill) / c));
-    else for (let it = 0; it < 5; it++) {
-      const full = fullSteerAcceleration(course.id, u);
-      u = Math.sqrt(Math.max(1, share * full - uphill) / (c + light * full));
-    }
-    allowed = Math.min(allowed, Math.sqrt(u * u + shed));
+    allowed = Math.min(allowed, Math.sqrt(bendSpeed(course, line, i, calm) ** 2 + shed));
   }
   return allowed;
 }
