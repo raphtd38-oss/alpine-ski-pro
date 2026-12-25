@@ -1,9 +1,9 @@
 ## Un coureur qui s'échauffe et de vrais matelas · 25 décembre 2026
 
-Le coureur qui attend derrière le joueur ne bougeait plus depuis que le skieur a été refait. Il s'échauffe maintenant sur ses
-skis, avec le même calcul du corps que le joueur. Les barrières du départ et de l'arrivée, qui étaient des boudins lisses, sont de
-vrais matelas à housse simulée. Tous les imprimés de la course ont la même écriture. Il reste à refaire les tentes, le coin du
-meilleur temps et la cabine de chronométrage de l'arrivée, encore trop simples.
+Le coureur qui attend derrière le joueur ne faisait plus que plier les genoux depuis que le skieur a été refait. Il s'échauffe
+maintenant sur ses skis, avec le même calcul du corps que le joueur. Les barrières du départ et de l'arrivée, qui étaient des
+boudins lisses, sont de vrais matelas à housse simulée. Tous les imprimés de la course ont la même écriture. Il reste à refaire
+les tentes, le coin du meilleur temps et la cabine de chronométrage de l'arrivée, encore trop simples.
 [L'échauffement](ECHAUFFEMENT.md) · [Les matelas](MATELAS.md)
 
 ## Un départ avec de vrais objets · 25 décembre 2026

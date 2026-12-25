@@ -4,7 +4,7 @@ import type { FinishCompound } from "../game/finish-compound";
 import type { Course } from "../game/types";
 import { rng } from "./geometry";
 import type { V3 } from "./mesh-batch";
-import { EVENT_TITLES, type Paint, printed, SITE_TITLES, skyline, write } from "./print";
+import { EVENT_TITLES, lettering, type Paint, printed, SITE_TITLES, skyline, write } from "./print";
 
 /**
  * Safety mats along the start ramp and round the finish: blocks of foam in
@@ -247,12 +247,14 @@ function paint(g: Paint, site: string, event: string) {
     g.fillStyle = colour; g.beginPath(); g.moveTo(x + h * .42, 0); g.lineTo(x + h * .42 + width, 0); g.lineTo(x + width, h); g.lineTo(x, h); g.fill();
   };
   const text = (s: string, x: number, size: number, colour: string, width: number) => write(g, s, x, h * .54, size, colour, "center", width);
+  /** Room for a name in the middle of four mats: two of them if it nearly fits there, for no letter to end just past a joint. */
+  const room = (s: string, size: number) => { g.font = lettering(size); return g.measureText(s).width < 2.3 * w ? 2 * w - 70 : 4 * w - 250; };
   g.fillStyle = NAVY; g.fillRect(0, 0, PRINT.width, PRINT.height);
   band(0, 0, 3, BLUE, width => { text("ALPINE SKI PRO", width / 2 + 10, 262, WHITE, width - 90); });
   band(0, 3, 4, NAVY, () => { slash(60, 150, LIME); slash(236, 44, ICE); });
   band(1, 0, 4, WHITE, width => {
     skyline(g, width, h * .80, 150, "#d3e4f0", 23); skyline(g, width, h * .97, 105, "#b3d0e6", 9);
-    slash(-190, 130, ICE); slash(width - 96, 150, ICE); text(site, width / 2 + 10, 236, NAVY, width - 250);
+    slash(-190, 130, ICE); slash(width - 96, 150, ICE); text(site, width / 2, 236, NAVY, room(site, 236));
   });
   band(2, 0, 2, BLUE, width => { text(event, width / 2 + 6, 262, WHITE, width - 90); });
   band(2, 2, 4, NAVY, width => { slash(70, 150, LIME); slash(246, 44, ICE); text("ALPINE SKI PRO", width * .66, 128, WHITE, 520); });

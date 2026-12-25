@@ -7,8 +7,10 @@ et que l'on voit dans le film de départ. La physique, les temps et les records 
 
 ## Ce qui n'allait pas
 
-Le dossard 41 était une statue. Son ancien geste était écrit pour les os d'un modèle qui n'existe plus : depuis que le skieur a été
-refait, il ne commandait plus rien. Sa combinaison avait aussi des panneaux noirs que l'on prenait pour des taches.
+Le dossard 41 attendait en posture de course, les bâtons tenus en l'air, et ne faisait que plier un peu les genoux. Son ancien
+geste réglait une vingtaine d'angles d'un modèle qui n'existe plus : depuis que le skieur a été refait, seules la hauteur du
+bassin et l'inclinaison du buste étaient encore lues. Sa combinaison avait aussi des panneaux noirs que l'on prenait pour des
+taches.
 
 ## Le geste
 

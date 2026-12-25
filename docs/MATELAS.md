@@ -9,9 +9,9 @@ la neige tassée à leur pied et l'écriture des imprimés de la course. La phys
 
 | Défaut de la version publiée | Cause |
 | --- | --- |
-| Les barrières étaient des boudins lisses et gonflés, sans couture ni pli. | Une surface arrondie calculée au chargement, la même tous les 3 m. |
+| Les barrières étaient des boudins lisses et gonflés, sans couture ni pli. | Une surface arrondie, la même tous les 2 m. |
 | Elles semblaient posées sur la neige comme un ruban. | Rien ne cachait leur pied. |
-| Les mots étaient petits et flous. | Une bande de 85 points de haut pour toute la face. Il y en a maintenant 314. |
+| Les mots étaient petits et flous. | Une bande de 70 à 85 points de haut par face. Il y en a maintenant 314. |
 | Les imprimés n'avaient pas la même écriture que le jeu. | Une police d'ordinateur ordinaire, Arial. |
 
 ## Un matelas
@@ -47,7 +47,19 @@ Les anciens boudins sont retirés du code (`MeshBatch.cushions`), avec leurs ima
 
 ## Coût d'une image
 
-COUT
+Images de 1280 × 720 en qualité haute, dessinées par le processeur (pas de carte graphique ici), moyennes de trois moments du
+film de départ et de deux moments de l'arrivée.
+
+| | Film : appels de dessin | Film : temps d'une image | Arrivée : appels de dessin | Arrivée : temps d'une image |
+| --- | --- | --- | --- | --- |
+| Slalom | 254 → 255 | 1,35 → 1,34 s | 316 → 320 | 1,80 → 1,82 s |
+| Géant | 230 → 231 | 1,55 → 1,47 s | 460 → 464 | 2,17 → 2,19 s |
+| Super-G | 221 → 222 | 1,22 → 1,25 s | 296 → 300 | 2,28 → 2,27 s |
+| Descente | 230 → 231 | 1,63 → 1,63 s | 284 → 288 | 2,61 → 2,74 s |
+
+Le film de départ coûte autant qu'avant et l'arrivée environ 2 % de plus. Une rangée entière est un seul objet à dessiner : à
+l'arrivée, 34 000 à 44 000 triangles pour les matelas et 22 000 à 27 000 pour la neige. Les mesures sur une vraie carte
+graphique restent à faire.
 
 ## Refaire les matelas
 
