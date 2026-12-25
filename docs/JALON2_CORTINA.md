@@ -150,7 +150,8 @@ donc l'arrêt pendant 12 s ; diagnostic dans `diag/finish-stop.test.ts`, local.
   pente, comme en fin de dérapage.
 
 Résultat : arrêt 4,6 s après la ligne, 49 m plus loin, skis à 45° de la ligne
-de pente.
+de pente. Depuis le 25 décembre 2026, le skieur arrive plus vite et se redresse
+derrière la ligne : 87 m depuis 130 km/h ([VITESSE_REELLE.md](VITESSE_REELLE.md)).
 
 ### 7. Suppressions (signalées)
 

@@ -83,6 +83,9 @@ Les tables de `docs/traces/` sont à jour. Le nombre de portes et de changements
 
 ## Pilote de référence (`race-line-driver.ts`)
 
+> **Depuis le 25 décembre 2026**, il connaît aussi sa vitesse dans un virage plus serré que le rayon de ses skis, et ses
+> marges ont changé : voir [VITESSE_REELLE.md](VITESSE_REELLE.md). Le tableau ci-dessous est l'ancien réglage.
+
 Dans un virage de courbure `c`, les skis doivent donner `v²·c` plus la pente latérale vers l'aval. Leur
 prise est proportionnelle à ce qui les presse sur la neige : cosinus de la pente, moins l'allègement
 `v²·courbure de la bosse / g`. La vitesse prévue est la plus haute qui respecte ce bilan, avec freinage

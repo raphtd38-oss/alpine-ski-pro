@@ -157,6 +157,9 @@ contacts. Les forces, les temps et les tests du jalon 3 restent inchangés.
 
 ## Ce qui n'est pas retenu : les jambes en vol
 
+> **Depuis le 25 décembre 2026**, c'est fait, avec l'absorption des bosses et une piste sans cassures : voir [VITESSE_REELLE.md](VITESSE_REELLE.md). Le texte
+> ci-dessous raconte le premier essai.
+
 En vol, la mécanique du jalon 3 étend les jambes jusqu'à la butée (genou à 5°). La
 pré-commande du poids du corps continue alors que la neige ne porte plus rien. Au contact, la
 jambe est donc tendue. Sur le DH de Wengen, 6 des 14 vols touchent la neige avec au moins une
