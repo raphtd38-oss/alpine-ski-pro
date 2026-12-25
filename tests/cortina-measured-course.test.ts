@@ -143,7 +143,8 @@ describe("Measured Cortina Super-G (milestone 2)", () => {
     // The measured axis leaves the start 41.6 deg off the start-finish chord.
     const axis = Math.atan2(t.center(20) - t.center(0), 20);
     expect(Math.abs(startHeading("SG") - axis) * deg).toBeLessThan(1);
-    expect(startHeading("SG") * deg).toBeLessThan(-35);
+    // Toward the racer's left, +x (docs/ENDROIT.md).
+    expect(startHeading("SG") * deg).toBeGreaterThan(35);
     const [x, z] = fromStartFrame("SG", 1.5, 4);
     const [lateral, along] = toStartFrame("SG", x, z);
     expect(lateral).toBeCloseTo(1.5, 9);

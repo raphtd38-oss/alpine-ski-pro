@@ -23,15 +23,15 @@ export const BROADCAST_STATIONS = [
   0, 225, 455, 680, 915, 1165, 1420, 1660, 1915, 2105,
 ] as const;
 const PRESETS = [
-  { side: -1, lateral: 22, trailing: 23, height: 10, fov: 39 },
-  { side:  1, lateral: 27, trailing: 29, height: 14, fov: 37 },
-  { side: -1, lateral: 37, trailing: 12, height: 18, fov: 41 },
-  { side:  1, lateral: 21, trailing: 35, height: 12, fov: 34 },
-  { side: -1, lateral: 30, trailing: 20, height: 14, fov: 37 },
-  { side:  1, lateral: 36, trailing: 10, height: 19, fov: 40 },
-  { side: -1, lateral: 26, trailing: 32, height: 13, fov: 36 },
-  { side:  1, lateral: 41, trailing: 15, height: 19, fov: 43 },
-  { side: -1, lateral: 27, trailing: 34, height: 14, fov: 40 },
+  { side:  1, lateral: 22, trailing: 23, height: 10, fov: 39 },
+  { side: -1, lateral: 27, trailing: 29, height: 14, fov: 37 },
+  { side:  1, lateral: 37, trailing: 12, height: 18, fov: 41 },
+  { side: -1, lateral: 21, trailing: 35, height: 12, fov: 34 },
+  { side:  1, lateral: 30, trailing: 20, height: 14, fov: 37 },
+  { side: -1, lateral: 36, trailing: 10, height: 19, fov: 40 },
+  { side:  1, lateral: 26, trailing: 32, height: 13, fov: 36 },
+  { side: -1, lateral: 41, trailing: 15, height: 19, fov: 43 },
+  { side:  1, lateral: 27, trailing: 34, height: 14, fov: 40 },
 ] as const;
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 

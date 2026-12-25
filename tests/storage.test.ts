@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
-import { Progress } from "../src/game/storage";
+import { Progress, RECORD_KEYS, useVenetoProgressNamespace, VENETO_TODAY } from "../src/game/storage";
 import { readSettings, writeSettings } from "../src/game/settings";
 import type { Result } from "../src/game/types";
 let map: Map<string, string>;
@@ -118,4 +118,21 @@ it('archives the old 34-gate Cortina times while carrying the career into 42 gat
   current.record(result(90),[]);
   expect(map.get(key)).toBe(old);
   expect(new Progress().data.records.SG?.[0].time).toBe(90);
+});
+
+it("reads the ghost of a race run before the mountains were turned on its other side", () => {
+  const frame = { t: 1, x: 4, z: 30, heading: .2, edge: -.5, height: 0, tuck: 0, fallen: 0, normalForceLeft: 900, normalForceRight: 300 };
+  const archive = (ghost: object) => JSON.stringify({ version: 1, name: "Racer", xp: 0, completed: 1, records: { SG: [result(81)] }, ghosts: { SG: ghost } });
+  useVenetoProgressNamespace(VENETO_TODAY as "v8");
+  map.set(RECORD_KEYS.SG, archive({ time: 81, frames: [frame] }));
+  const p = new Progress(), other = { ...frame, x: -4, heading: -.2, edge: .5, normalForceLeft: 300, normalForceRight: 900 };
+  // The time stands: it is the same race, left and right exchanged.
+  expect(p.data.records.SG?.[0].time).toBe(81);
+  expect(p.data.ghosts.SG).toEqual({ time: 81, frames: [other], turned: true });
+  // Only once, whatever the number of visits.
+  p.save();
+  expect(new Progress().data.ghosts.SG?.frames[0].x).toBe(-4);
+  // A race of today is kept as it was run.
+  p.record(result(70), [frame]);
+  expect(new Progress().data.ghosts.SG?.frames[0].x).toBe(4);
 });

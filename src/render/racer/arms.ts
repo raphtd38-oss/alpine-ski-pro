@@ -391,6 +391,8 @@ function clearArm(st: ArmState, want: Reach, i: number, p: ArmsInput, chest: Pla
       const slope = near.length ? q.map((_, k) => { const w = q.map((v, j) => (j === k ? v + step[k] : v)), r = left(w, near); return near.map((j, m) => (r[m] - rooms[j]) / step[k]); }) : q.map(() => []);
       const A = q.map((_, a) => q.map((_, b) => { let v = a === b ? (WEIGHT[a] / .1) ** 2 : 0; for (let j = 0; j < near.length; j++) v += PUSH / around[near[j]].over ** 2 * slope[a][j] * slope[b][j]; return v; }));
       const g = q.map((v, a) => { let r = -v * (WEIGHT[a] / .1) ** 2; for (let j = 0; j < near.length; j++) r += PUSH / around[near[j]].over ** 2 * (around[near[j]].easy - rooms[near[j]]) * slope[a][j]; return r; });
+      // What is at its limit stays there, and the rest of the move makes up for it.
+      q.forEach((v, a) => { if (g[a] < 0 ? v > MOST[a][0] + 1e-6 : v < MOST[a][1] - 1e-6) return; g[a] = 0; for (let b = 0; b < q.length; b++) A[a][b] = A[b][a] = a === b ? 1 : 0; });
       const d = solveSmall(A, g), long = size_(d);
       if (long < .0015) break;
       let k = long > .12 ? .12 / long : 1, better = false;

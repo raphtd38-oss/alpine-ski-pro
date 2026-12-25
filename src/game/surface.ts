@@ -1,5 +1,5 @@
 import { clamp, type Course, type Weather } from "./types";
-import { courseEdgeDistance } from "./course";
+import { courseEdgeDistance, measuredTerrain } from "./course";
 
 /**
  * Original deterministic piste surface. All tracks sample the same field:
@@ -21,13 +21,16 @@ export function sampleSnowSurface(
 ): SnowSurface {
   if (!Number.isFinite(x) || !Number.isFinite(z))
     return { ice: 0, packed: 0.5, grip: weather === "snow" ? 0.82 : 1, depth: 0 };
-  const large = Math.sin(z * 0.037 + x * 0.028 + Math.sin(z * 0.008) * 0.6);
-  const cross = Math.cos(z * 0.017 - x * 0.065 + 1.2);
+  // The snow of the measured courses was turned the right way round with them
+  // (docs/ENDROIT.md): the hard patches are still where they were.
+  const across = measuredTerrain(course) ? -x : x;
+  const large = Math.sin(z * 0.037 + across * 0.028 + Math.sin(z * 0.008) * 0.6);
+  const cross = Math.cos(z * 0.017 - across * 0.065 + 1.2);
   const patches = clamp((large * 0.6 + cross * 0.4 + 0.32) / 1.18, 0, 1);
   const ice = patches * patches;
   const packed = clamp(
-    0.5 + Math.sin(z * 0.014 + x * 0.022) * 0.28 +
-      Math.sin(z * 0.067 - x * 0.013) * 0.18,
+    0.5 + Math.sin(z * 0.014 + across * 0.022) * 0.28 +
+      Math.sin(z * 0.067 - across * 0.013) * 0.18,
     0,
     1,
   );
