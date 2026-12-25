@@ -1,8 +1,9 @@
 Microsoft Rocketbox Avatar Library (MIT)
 Source: https://github.com/microsoft/Microsoft-Rocketbox
-Converted human model: https://github.com/memoriesrohit/avatar-studio
-Original Ethan file: models/ethan_casual.glb
-Source attribution: Microsoft Rocketbox Avatar Library, 2020; Avatar Studio transformation.
+Revision: 0943055db6ec570bcef9f2c8b41c9e5467c808f9
+Used for: public/assets/people/people.glb and people-motion.bin (faces, bodies and recorded motions).
+Changes: heads and bodies cut and joined, winter clothes and equipment made for this game, lighter meshes,
+motions cut into loops at 15 images a second (scripts/people, docs/PERSONNES.md).
 
 MIT License
 

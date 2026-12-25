@@ -4,6 +4,8 @@ import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import { loadAmmoPhysics, AmmoGateSensors } from "./ammo-physics";
 import { Racer, RACER_URL, bibPlace } from "./racer/racer";
 import { FOREST_URL } from "./forest/forest";
+import { MOTIONS_URL, PEOPLE_URL, peopleFile, type PeopleFile } from "./people/people";
+import { readMotions } from "./people/motion";
 import { PLAYER_BIB } from "../game/bib";
 import { World, configureWeather } from "./world";
 import { installFarRelief, type FarRelief } from "./far-relief";
@@ -47,7 +49,10 @@ export class Renderer {
   ghost!: Racer;
   effects!: SnowEffects;
   asset!: pc.Asset;
-  realCoachAsset: pc.Asset | null = null;
+  /** Everybody around the piste, for each course. */
+  private folk: PeopleFile | null = null;
+  /** How much there is to cheer for, 0 to 1. */
+  private cheer = 0;
   assetSmithWaitingSkierAsset: pc.Asset | null = null;
   forestAsset: pc.Asset | null = null;
   readonly racerVariant = "MHR";
@@ -187,13 +192,23 @@ export class Renderer {
     // Keep an explicit opt-in for asset inspection / future rigging.
     const inspectAssetSmith = import.meta.env.DEV && new URLSearchParams(
       window.location.search).has("debug-assetsmith");
-    [this.realCoachAsset,this.assetSmithWaitingSkierAsset,this.forestAsset] = await Promise.all([
-      loadStartActor("Ethan 80-bone Rocketbox coach",HUMAN_START_ASSETS.coach),
+    const [people,motions,statue,forest] = await Promise.all([
+      loadStartActor("People around the piste",PEOPLE_URL),
+      fetch(import.meta.env.BASE_URL + MOTIONS_URL).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null),
       inspectAssetSmith
         ? loadStartActor("Owner AssetSmith static waiting skier",HUMAN_START_ASSETS.skier)
         : Promise.resolve<pc.Asset|null>(null),
       loadStartActor("Conifers of the Alps", FOREST_URL),
     ]);
+    this.assetSmithWaitingSkierAsset = statue;
+    this.forestAsset = forest;
+    this.folk = peopleFile(people, motions && readMotions(motions));
+  }
+  /** The public waits for the racer to leave, and quietens down once they have finished. */
+  private passing(f: Frame, dt: number) {
+    const to = this.menu || (f.startPhase ?? 1) < 0 ? 0 : f.finishMood ? .45 : 1;
+    this.cheer = to > this.cheer ? Math.min(to, this.cheer + dt) : to ? Math.max(to, this.cheer - dt / 14) : 0;
+    return this.cheer;
   }
   /** How the piste faces the sun, on average between its gates (1: straight on). */
   private facing(c: Course) {
@@ -257,8 +272,9 @@ export class Renderer {
       ? (day ? "#fff3db" : "#ffd5ad") : "#dce4f5");
     this.world = new World(this.app, c, quality, this.alpineAssets,
       this.asset,
-      this.realCoachAsset,this.assetSmithWaitingSkierAsset,weather,this.forestAsset);
+      this.folk,this.assetSmithWaitingSkierAsset,weather,this.forestAsset);
     this.world.woods?.follow(this.camera);
+    this.world.people?.follow(this.camera);
     this.farRelief.setEnabled(this.world.farRelief);
     if (this.ammoEnabled) this.physics = new AmmoGateSensors(this.app, c);
     this.athlete = new Racer(this.app, this.asset, e, { bib: PLAYER_BIB, place: bibPlace(c) });
@@ -308,6 +324,7 @@ export class Renderer {
     this.athlete.update(f, this.course, Math.min(.1, raced));
     this.world.updateCortinaLights(f.z);
     this.world.updateProps(this.camera.getPosition());
+    this.world.people?.update(raced, f.x, f.z, this.passing(f, raced));
     this.physics?.sync(f, this.course);
     if (hasStartHouse(this.course.id)) {
       this.world.updateStartWands(f.startGateAngle ?? 0, dt);

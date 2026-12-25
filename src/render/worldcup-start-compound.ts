@@ -8,12 +8,11 @@ import type {Course,Quality} from "../game/types";
 import {terrainHeight,EQUIPMENT} from "../game/course";
 import {material,shape,meshEntity,beam} from "./geometry";
 import {ALPINE_START_GATE,fromStartFrame,startHeading} from "../game/start-gate";
-import {waitingAthletePose,startStaffPose} from "./worldcup-start-motion";
-import {staffTVClip,type HumanTVClip,type StaffTVRole} from "./start-human-actors";
-import {addRealSkiWinterUniform} from "./winter-rig-outfit";
+import {waitingAthletePose} from "./worldcup-start-motion";
+import {physioPass,staffTVClip,START_STAFF,type HumanTVClip} from "./start-human-actors";
+import type {People,Person} from "./people/people";
 import {Racer, archivedStance, bibPlace} from "./racer/racer";
 import type {Frame} from "../game/types";
-import {createPhysioPass} from "./start-physio";
 import {MeshBatch} from "./mesh-batch";
 import {buildStartHouse,type StartHouse} from "./start-house";
 
@@ -22,29 +21,20 @@ const CAMERA_OCCLUDER=/sidewall|facade panel|doorway vertical jamb|entrance lint
 export const START_HOUSE_DIMENSIONS=Object.freeze({
   halfWidth:4.05,backZ:-1.12,frontZ:3.33,eaveHeight:3.18,ridgeHeight:3.26,
 });
-interface Staff {
-  head:pc.GraphNode|null; leftArm:pc.GraphNode|null;
-  rightArm:pc.GraphNode|null; phase:number; role:"racer"|"coach"|"referee"|"camera";
-  joints?:Record<string,pc.GraphNode|null>;
-
-}
 interface Board {canvas:HTMLCanvasElement;texture:pc.Texture}
-interface RiggedTVStaff {
-  rig:pc.Entity; role:StaffTVRole; phase:number;
-  active:HumanTVClip; available:Set<string>;
-}
+/** Somebody of the staff, and the cue they follow. */
+interface Worker {person:Person;job:typeof START_STAFF[number];clip:HumanTVClip}
 export class WorldCupStartCompound {
   readonly root=new pc.Entity("Cortina-style compact start-box · 8.10m × 4.45m");
   readonly materials:pc.StandardMaterial[]=[];
   readonly textures:pc.Texture[]=[];
   readonly wand:pc.Entity;
-  readonly extras:Staff[]=[];
   readonly boards:Board[];
   /** Building, equipment and people outside (start-house.ts). */
   private readonly house:StartHouse;
-  readonly realStaff:RiggedTVStaff[]=[];
+  private readonly workers:Worker[]=[];
+  private physio?:Person;
   readonly staticSkierModels:pc.Entity[]=[];
-  private updatePhysio?: (startPhase:number|undefined)=>void;
   private anim=0;
   private waiting?: {athlete:Racer; frame:Frame};
   waitingSkiClearances() { return this.waiting?.athlete.skiClearances(this.course)??[]; }
@@ -58,19 +48,19 @@ export class WorldCupStartCompound {
     readonly app:pc.Application,parent:pc.Entity,
     readonly course:Course,readonly quality:Quality,
     readonly racerAsset:pc.Asset|null,
-    readonly coachHumanAsset:pc.Asset|null=null,
+    private readonly folk:People|null=null,
     readonly userSkierAsset:pc.Asset|null=null,
   ){
     parent.addChild(this.root);
     // Authored in the start frame: the house faces down the start axis.
     this.root.setLocalEulerAngles(0,startHeading(course.id)*pc.math.RAD_TO_DEG,0);
     this.house=buildStartHouse(app,this.root,course,quality,START_HOUSE_DIMENSIONS,
-      (x,z)=>this.h(x,z),coachHumanAsset);
+      (x,z)=>this.h(x,z),folk);
     this.materials.push(...this.house.materials);
     this.textures.push(...this.house.textures);
     this.boards=this.house.boards;
     this.stats.liveClocks=this.boards.length;
-    this.people();
+    this.staff();
     this.wand=this.makeWand();
     this.cameraOccluders=this.root.children.filter(c=>CAMERA_OCCLUDER.test(c.name)) as pc.Entity[];
   }
@@ -112,32 +102,32 @@ export class WorldCupStartCompound {
     return beam(this.root,a,b,r,mat,name);
   }
 
-  private people(){
-    // Athlete with true skinning continues to warm up in the compact booth.
-    // AssetSmith owner's STATIC skiing pose adds authentic ski equipment,
-    // but cannot be bent or retargeted (no nodes, skin or animation in source).
-    this.racer(.38,.47,41,12,0);
-    // Owner AssetSmith file contains a single unrigged statue with no joints.
-    // It looks worse than our existing 25-bone racer, therefore hide it from
-    // the actual broadcast. Keep an opt-in forensic preview, never default.
+  /** The racer who waits, and the people who work around the portillon. */
+  private staff(){
+    this.racer(.38,.47,41,12);
     if (import.meta.env.DEV && this.userSkierAsset)
       this.userSuppliedSkier(-1.25,-.56);
-    const jobs=[
-      // Lead coach takes the clearly visible left-side position formerly
-      // occupied by the official. Camera can now frame his REAL face.
-      // The near-camera coach at (-2.22,.54) is visibly unobstructed
-      // in browser captures: assign him the LEAD mocap performance.
-      {x:-2.22,z:.54,role:"coach" as const,p:1},
-      {x:-2.82,z:2.20,role:"coach" as const,p:2},
-      {x:2.25,z:1.42,role:"referee" as const,p:0},
-      {x:4.65,z:4.36,role:"camera" as const,p:3},
-    ];
-    const count=this.quality==="low"?3:4;
-    for(const job of jobs.slice(0,count)){
-      if(!this.humanStaff(job.x,job.z,job.role,job.p))
-        this.crew(job.x,job.z,job.role,job.p);
-    }
-    this.humanStaff(0,0,"physio",0);
+    const folk=this.folk;
+    if(!folk)return;
+    const place=(x:number,z:number,facing:number)=>{
+      const [wx,wz]=fromStartFrame(this.course.id,x,z);
+      return {x:wx,y:this.h(x,z),z:wz,yaw:facing*pc.math.DEG_TO_RAD+startHeading(this.course.id)};
+    };
+    START_STAFF.forEach((job,k)=>{
+      const person=folk.add(job.who,place(job.x,job.z,job.facing),{watch:.6},.13+k*.21);
+      if(!person)return;
+      this.workers.push({person,job,clip:"Idle"});
+      this.stats.staffMocapClips+=person.gestures;this.stats.winterOutfits++;
+      if(job.role==="coach")this.stats.coaches++,this.stats.realCoaches++;
+      else this.stats.officials++,this.stats.realOfficials++;
+    });
+    this.physio=folk.add("physio",place(0,0,90),{watch:0},0)??undefined;
+    if(this.physio)this.physio.shown=false,this.stats.staffMocapClips+=this.physio.gestures,this.stats.winterOutfits++;
+  }
+  /** Where somebody of the staff is now, for the checks of the television shots. */
+  worker(who:string){
+    const person=who==="physio"?this.physio:this.workers.find(w=>w.job.who===who)?.person;
+    return person&&this.folk?{who,visible:person.shown,place:new pc.Vec3(person.x,person.y,person.z),head:this.folk.headOf(person),gesture:person.gesture}:null;
   }
 
   /** The actual owner-supplied AssetSmith statue is a phototextured,
@@ -159,130 +149,8 @@ export class WorldCupStartCompound {
     this.stats.waitingRacers++;
   }
 
-  /** Native 80-bone Rocketbox human and authentic motion capture. Swapping
-   * wardrobe nodes avoids rendering the 4 overlapping outfits packaged in
-   * Ethan's GLB. Face, hair and skin are the actual model, never primitives. */
-  private humanStaff(
-    x:number,z:number,role:StaffTVRole|"physio",phase:number,
-  ):boolean{
-    if(!this.coachHumanAsset)return false;
-    const resource=this.coachHumanAsset.resource as pc.ContainerResource;
-    const tracks=resource.animations;
-    if(!tracks?.length)return false;
-    const walk=tracks.find(t=>t.resource?.name==="Walk")?.resource as pc.AnimTrack|undefined;
-    if(role==="physio" && !walk)return false;
-    const parent=new pc.Entity("REAL Rocketbox human "+role+" "+phase);
-    // Attach imported glTF at IDENTITY before moving the parent.
-    // The earlier code moved the parent first. PlayCanvas preserved the
-    // imported skin's original world transform (0,0,0) when reparented:
-    // THREE separate coaches all rendered on top of each other at origin.
-    this.root.addChild(parent);
-    const rig=resource.instantiateRenderEntity();
-    parent.addChild(rig);
-    rig.setLocalPosition(0,0,0);
-    rig.setLocalEulerAngles(0,0,0);
-    rig.setLocalScale(1,1,1);
-    // Real source faces +Z; lead should face skier and TV camera.
-    const yaw=role==="coach"?(phase===1?125:x>0?-68:58):
-      role==="referee"?-68: -35;
-    const scale=role==="referee"?1.03:phase===2?.974:1;
-    parent.setLocalPosition(x,this.h(x,z),z);
-    parent.setLocalEulerAngles(0,yaw,0);
-    parent.setLocalScale(scale,scale,scale);
-    parent.syncHierarchy();
-    for(const garment of [
-      "Outfit_formal","Outfit_original","Skin_formal","Skin_original",
-      "Top_shirt","Top_tee","Skin_shirt","Skin_tee","Trousers","Shoes",
-    ]){
-      const part=rig.findByName(garment);
-      // No SUIT, TIE or FORMAL SHOES should ever render in a ski race.
-      // Real face, hair and exposed hands keep the character human.
-      if(part)part.enabled=garment==="Top_tee"||
-        garment==="Skin_tee"||garment==="Trousers"||garment==="Shoes";
-    }
-    // Keep the true skinned sleeves, legs, fabric folds and anatomy:
-    // the former rigid tubular ski arms looked like an inflated mannequin.
-    // Strip the source business-shirt/tie diffuse artwork and tint the suit
-    // base uniformly; a close-fitting exterior technical zip shell will
-    // cover the lapel and neck geometry completely.
-    // Formal suit GLB has separate torso and sleeve surfaces: the
-    // Skin_formal material was still visibly RED on the arms. Recolour BOTH
-    // skinned layers to the same dark technical outerwear, keeping face/hair.
-    for(const garment of ["Top_tee","Skin_tee","Trousers","Shoes"]){
-      const originalCoat=rig.findByName(garment) as pc.Entity|null;
-      if(!originalCoat)continue;
-      for(const renderer of originalCoat.findComponents("render"))
-        for(const mesh of (renderer as pc.RenderComponent).meshInstances){
-          if(!(mesh.material instanceof pc.StandardMaterial))continue;
-          const winterMaterial=mesh.material.clone();
-          winterMaterial.name="Muted ski-jacket base shell without tie "+
-            role+" "+phase;
-          winterMaterial.diffuseMap=null;
-          winterMaterial.emissiveMap=null;
-          // The business suit's gloss and specular maps made the ski
-          // trousers shine like chrome.
-          winterMaterial.glossMap=null;winterMaterial.specularMap=null;
-          winterMaterial.metalnessMap=null;winterMaterial.specular.set(.04,.04,.04);
-          if(role==="physio") winterMaterial.diffuse.set(.19,.38,.34);
-          else winterMaterial.diffuse.set(
-            role==="referee"?.45:phase===1?.23:.29,
-            role==="referee"?.23:phase===1?.34:.39,
-            role==="referee"?.27:phase===1?.40:.45);
-          if(garment==="Trousers" || garment==="Shoes")
-            winterMaterial.diffuse.set(.13,.15,.18);
-          winterMaterial.gloss=.09;
-          winterMaterial.useMetalness=false;
-          winterMaterial.update();
-          mesh.material=winterMaterial;
-          this.materials.push(winterMaterial);
-        }
-    }
-    // Formal outfit is disabled rather than merely recolored. The tee
-    // underlayer is covered by the fitted technical shell and gaiters.
-
-    const winter=addRealSkiWinterUniform(
-      this.app,rig,role,phase);
-    this.materials.push(...winter.materials);
-    if(winter.parts>0)this.stats.winterOutfits++;
-    if(role==="physio"){
-      const hips=rig.findByName("mixamorig:Hips");
-      if(!hips || !walk){parent.destroy();return false;}
-      this.updatePhysio=createPhysioPass(parent,rig,hips,walk,(x,z)=>this.h(x,z));
-      for(const renderer of rig.findComponents("render"))
-        (renderer as pc.RenderComponent).castShadows=this.quality==="ultra";
-      return true;
-    }
-    const idle=tracks.find(t=>t.resource?.name==="Idle");
-    const cheer=tracks.find(t=>t.resource?.name==="Cheer");
-    if(!idle?.resource||!cheer?.resource){
-      parent.destroy();return false;
-    }
-    rig.addComponent("anim",{activate:true});
-    const names=new Set<string>();
-    for(const track of tracks){
-      if(!track.resource)continue;
-      const name=track.resource.name;
-      rig.anim!.assignAnimation(name,track.resource);
-      names.add(name);
-    }
-    rig.anim?.baseLayer?.play("Idle");
-    // Deliberate live human movements, not a rapid-fire cheer/wave.
-    // Natural acting speed: the cinematic is LONGER, gestures are not slow-motion.
-    rig.anim!.speed=role==="coach"?.97:role==="referee"?.90:.95;
-    for(const c of rig.findComponents("render"))
-      (c as pc.RenderComponent).castShadows=this.quality==="ultra";
-    this.realStaff.push({rig,role,phase,active:"Idle",available:names});
-    this.stats.staffMocapClips=Math.max(
-      this.stats.staffMocapClips,names.size);
-    if(role==="coach")this.stats.coaches++,this.stats.realCoaches++;
-    else this.stats.officials++,this.stats.realOfficials++;
-    return true;
-  }
-  private racer(x:number,z:number,num:number,yaw:number,phase:number){
-    if(!this.racerAsset){
-      this.crew(x,z,"coach",phase);
-      this.stats.waitingRacers++;return;
-    }
+  private racer(x:number,z:number,num:number,yaw:number){
+    if(!this.racerAsset)return;
     const athlete=new Racer(this.app,this.racerAsset,EQUIPMENT[this.course.id],{bib:num,place:bibPlace(this.course),other:true});
     athlete.root.reparent(this.root);
     athlete.root.name="Waiting athlete number "+num;
@@ -295,190 +163,6 @@ export class WorldCupStartCompound {
     athlete.update(frame,this.course,0);
     this.root.once("destroy",()=>athlete.destroy());
     this.stats.waitingRacers++;
-  }
-  /**
-   * Original anatomical all-weather staff: layered slim ski parkas, realistic
-   * hood and ONE wraparound mirrored ski goggle, natural face and warm gaiter.
-   * 12 independent joints (2 hips, knees, shoulders, elbows and wrists,
-   * chest, head). NO toy googly eyes or bulbous coat boxes.
-   *
-   * All geometry is locally authored: no proprietary broadcast model used.
-   */
-  private crew(x:number,z:number,role:"coach"|"referee"|"camera",phase:number){
-    const root=new pc.Entity(
-      "Articulated technical snow staff: "+role+" "+phase);
-    root.setPosition(x,this.h(x,z),z);
-    const facing=role==="coach"?(x>0?105:-105):
-      role==="referee"?-105:28;
-    root.setLocalEulerAngles(0,facing,0);
-    this.root.addChild(root);
-    const colour=role==="coach"?(phase===1?"#333e42":"#465158"):
-      role==="referee"?"#8b3038":"#3f4d50";
-    const coat=this.mat("Staff charcoal ski parka shell "+role+" "+phase,
-      colour,0,.12);
-    const undercoat=this.mat("Matte parka hood lining "+phase,
-      role==="referee"?"#502630":"#202d36",0,.08);
-    const pants=this.mat("Insulated charcoal ski trousers "+phase,
-      "#222b34",0,.09);
-    const seams=this.mat("Subtle winter-jacket seams "+phase,
-      role==="referee"?"#b55d67":"#627780",0,.10);
-    const reflective=this.mat("Small reflective tape for staff "+phase,
-      "#a5afb2",.12,.28);
-    const skin=this.mat("Warm realistic face skin "+phase,
-      phase%2?"#a77d64":"#b48e77",0,.14);
-    const balaclava=this.mat("Fleece neck gaiter and gloves "+phase,
-      "#22292e",0,.10);
-    const beanie=this.mat("Knitted ribbed alpine beanie "+phase,
-      phase%2?"#263944":"#293039",0,.07);
-    const glasses=this.mat("Single smoked professional ski goggle "+phase,
-      phase%2?"#344f5c":"#242e39",.45,.66);
-    const glassesRim=this.mat("Slim rubber goggle frame "+phase,
-      "#161d25",0,.13);
-    const boot=this.mat("Winter boot technical rubber "+phase,
-      "#1c232b",.02,.12);
-    const metal=this.mat("Black radio & insulated stopwatch "+phase,
-      "#25353b",.24,.27);
-    const hips:pc.Entity[]=[],knees:pc.Entity[]=[];
-    const wrists:pc.Entity[]=[],elbows:pc.Entity[]=[];
-    const shoulder:pc.Entity[]=[];
-
-    // 87cm inseam and planted footwear; two true pivoted leg chains.
-    for(const side of [-1,1]){
-      const hip=new pc.Entity(side<0?"Left hip joint":"Right hip joint");
-      hip.setLocalPosition(side*.135,.83,0);root.addChild(hip);
-      shape(hip,"capsule","Tapered quilted ski-pant upper leg",
-        [0,-.20,0],[.167,.43,.175],pants);
-      const knee=new pc.Entity(side<0?"Left knee joint":"Right knee joint");
-      knee.setLocalPosition(0,-.41,.013);hip.addChild(knee);
-      shape(knee,"capsule","Anatomical lower leg and snow trousers",
-        [0,-.15,0],[.145,.34,.152],pants);
-      shape(knee,"box","Grounded alpine insulated shoe",
-        [0,-.315,-.052],[.246,.167,.339],boot);
-      this.box("Low-contrast soft boot buckle",
-        0,-.247,-.207,.12,.018,.012,seams,knee);
-      hips.push(hip);knees.push(knee);
-    }
-
-    const torso=new pc.Entity("Staff independently rotating upper body");
-    torso.setLocalPosition(0,.835,0);root.addChild(torso);
-    // Body contour: natural waist taper, broad shoulder, short collar.
-    const p:number[]=[],tri:number[]=[],sides=24;
-    const rings=[
-      [.77,.245,.168],[.87,.263,.185],[1.10,.282,.195],
-      [1.34,.296,.206],[1.46,.270,.186],[1.56,.205,.150],
-    ];
-    for(const [absoluteHeight,rx,rz] of rings)
-      for(let k=0;k<sides;k++){
-        const theta=k*Math.PI*2/sides;
-        p.push(Math.cos(theta)*rx,absoluteHeight-.835,
-          Math.sin(theta)*rz);
-      }
-    for(let i=0;i<rings.length-1;i++)
-      for(let k=0;k<sides;k++){
-        const a=i*sides+k,b=i*sides+(k+1)%sides;
-        const c=(i+1)*sides+k,d=(i+1)*sides+(k+1)%sides;
-        tri.push(a,c,b,b,c,d);
-      }
-    const coatShell=meshEntity(this.app.graphicsDevice,torso,
-      "Round-section anatomical technical snow parka",p,tri,coat);
-    coatShell.render!.castShadows=this.quality!=="low";
-
-    // No giant white patches. Weatherproof zipper, chest logo-free badge,
-    // stitched pocket lips and restrained bands at sleeve hems.
-    for(const y of [.14,.31,.49]){
-      this.box("Matte horizontal insulated baffle",
-        0,y,-.200,.39,.013,.010,undercoat,torso);
-    }
-    this.box("Fine concealed technical jacket zipper",
-      0,.38,-.214,.012,.62,.012,seams,torso);
-    for(const side of [-1,1]){
-      this.box("Weather-proof diagonal parka pocket",
-        side*.174,.16,-.172,.111,.014,.012,seams,torso);
-      this.box("Discreet reflective accreditation strip",
-        side*.170,.53,-.160,.13,.028,.015,reflective,torso);
-    }
-    shape(torso,"cylinder","Raised black protective parka collar",
-      [0,.72,0],[.222,.16,.23],undercoat);
-
-    const head=new pc.Entity("Hooded snow staff 3-axis head joint");
-    head.setLocalPosition(0,.82,0);torso.addChild(head);
-    // Slightly recessed insulated parka hood behind the face. At camera
-    // distance it reads as a real technical ski hood, not a round cartoon cap.
-    shape(head,"sphere","Parka hood volume around neck and ears",
-      [0,.057,.082],[.303,.334,.248],undercoat);
-    shape(head,"sphere","Anatomical cheekbone and forehead",
-      [0,.054,-.071],[.205,.244,.195],skin);
-    shape(head,"sphere","Natural jaw and chin taper",
-      [0,-.084,-.099],[.166,.112,.145],skin);
-    shape(head,"sphere","Textile neck gaiter over lower half of face",
-      [0,-.061,-.182],[.182,.103,.062],balaclava);
-    // A single continuous mirrored goggle rather than two oversized
-    // side-by-side circular bug eyes.
-    this.box("Fitted goggle frame",0,.106,-.239,
-      .376,.126,.037,glassesRim,head);
-    this.box("Smoked wraparound ski goggle visor",0,.106,-.262,
-      .348,.102,.018,glasses,head);
-    for(const side of [-1,1])
-      this.box("Short winter goggle retaining strap",side*.197,.10,-.084,
-        .014,.058,.184,glassesRim,head);
-    shape(head,"sphere","Snow beanie sloped crown",
-      [0,.241,-.025],[.240,.125,.217],beanie);
-    shape(head,"cylinder","Fitted beanie fabric brim",
-      [0,.207,-.034],[.247,.055,.224],beanie);
-    // Micro-ribbing: few thin dark grooves, not colored circles.
-    for(const dx of [-.150,-.077,0,.077,.150])
-      this.box("Subtle knitted vertical wool rib",
-        dx,.265,-.227,.009,.058,.007,undercoat,head);
-
-    // Separate pivot hierarchy shoulders > elbows > wrists. Slim sleeves
-    // taper toward gloves: the previous huge vertical capsule-arms
-    // looked like a rigid inflatable mascot.
-    for(const side of [-1,1]){
-      const arm=new pc.Entity(side<0?
-        "Left clavicle/shoulder rotation":"Right clavicle/shoulder rotation");
-      arm.setLocalPosition(side*.281,.525,0);torso.addChild(arm);
-      shape(arm,"capsule","Tapered technical snow-jacket upper sleeve",
-        [side*.008,-.176,0],[.157,.367,.164],coat);
-      const elbow=new pc.Entity(side<0?"Left elbow hinge":"Right elbow hinge");
-      elbow.setLocalPosition(side*.014,-.343,0);arm.addChild(elbow);
-      shape(elbow,"capsule","Tapered winter sleeve forearm",
-        [0,-.155,0],[.140,.323,.147],coat);
-      this.box("Dark elastic parka wrist gaiter",
-        0,-.285,0,.222,.07,.233,undercoat,elbow);
-      const wrist=new pc.Entity(side<0?
-        "Left gloved wrist articulation":"Right gloved wrist articulation");
-      wrist.setLocalPosition(0,-.321,0);elbow.addChild(wrist);
-      shape(wrist,"capsule","Snowproof five-finger mitten silhouette",
-        [0,-.057,-.017],[.117,.163,.113],balaclava);
-      shoulder.push(arm);elbows.push(elbow);wrists.push(wrist);
-    }
-
-    if(role==="coach"||role==="referee"){
-      // Small hand-held UHF/race-time instrument moves with wrist.
-      const holder=wrists[0];
-      this.box(role==="referee"?
-        "Race official electronic timer":"Coach radio and split-time remote",
-        0,-.076,-.135,.122,.172,.049,metal,holder);
-      this.box("Small luminous instrument strip",
-        0,-.066,-.167,.078,.061,.008,reflective,holder);
-      if(role==="coach")
-        this.box("Hand radio retractable antenna",
-          .047,.046,-.133,.010,.130,.010,metal,holder);
-    }
-    if(role==="camera"){
-      const holder=wrists[1];
-      this.box("Handheld producer comms",0,-.065,-.128,
-        .14,.11,.16,metal,holder);
-    }
-    this.extras.push({
-      head,leftArm:shoulder[0],rightArm:shoulder[1],phase,role,
-      joints:{torso,leftElbow:elbows[0],rightElbow:elbows[1],
-        leftWrist:wrists[0],rightWrist:wrists[1],
-        leftHip:hips[0],rightHip:hips[1],
-        leftKnee:knees[0],rightKnee:knees[1]},
-    });
-    if(role==="coach")this.stats.coaches++;
-    else this.stats.officials++;
   }
 
   private makeWand(){
@@ -508,7 +192,6 @@ export class WorldCupStartCompound {
     return hinge;
   }
   update(startPhase:number|undefined,elapsed:number,dt:number){
-    this.updatePhysio?.(startPhase);
     const phase=startPhase??-4;
     const clock=phase< -10?"READY":phase<0?
       "T - "+Math.max(0,Math.ceil(-phase)):
@@ -544,54 +227,30 @@ export class WorldCupStartCompound {
       athlete.update(frame,this.course,dt);
       this.stats.waitingBeat=pose.beat;animatedRacers++;
     }
-    for(const extra of this.extras){
-      const j=extra.joints;
-      {
-        const p=startStaffPose(this.anim,extra.phase,
-          extra.role==="racer"?"coach":extra.role,phase);
-        extra.head?.setLocalEulerAngles(
-          p.headPitch,p.headYaw,p.neckRoll);
-        extra.leftArm?.setLocalEulerAngles(
-          p.leftShoulder,0,p.leftShoulderRoll);
-        extra.rightArm?.setLocalEulerAngles(
-          p.rightShoulder,0,p.rightShoulderRoll+p.rightArmRaise);
-        j?.torso?.setLocalEulerAngles(
-          p.torsoPitch,p.torsoYaw,p.torsoRoll);
-        j?.leftElbow?.setLocalEulerAngles(p.leftElbow,0,0);
-        j?.rightElbow?.setLocalEulerAngles(p.rightElbow,0,0);
-        j?.leftWrist?.setLocalEulerAngles(p.leftWrist,0,-7);
-        j?.rightWrist?.setLocalEulerAngles(p.rightWrist,0,7);
-        j?.leftHip?.setLocalEulerAngles(p.leftHip,0,0);
-        j?.rightHip?.setLocalEulerAngles(p.rightHip,0,0);
-        j?.leftKnee?.setLocalEulerAngles(p.leftKnee,0,0);
-        j?.rightKnee?.setLocalEulerAngles(p.rightKnee,0,0);
-        if(extra.role==="coach"){
-          animatedCoaches++;
-          if(p.cue==="signal"||p.cue==="encourage"||
-            this.stats.coachCue==="observe")
-            this.stats.coachCue=p.cue;
-        }
-      }
-    }
-    // Real 80-bone humans play the actual supplied GLB motion capture.
-    // No handcrafted capsule or shoulder-angle animation is applied to them.
-    for(const real of this.realStaff){
-      const wanted=staffTVClip(real.role,real.phase,startPhase);
-      const next=real.available.has(wanted)?wanted:"Idle";
-      if(real.active!==next){
-        real.rig.anim?.baseLayer?.transition(next,.42);
-        real.active=next;
-      }
-      if(real.role==="coach"){
-        animatedCoaches++;
-        if(real.phase===1){
-          this.stats.coachClip=real.active;
-          this.stats.coachCue=real.active==="Cheer"?"encourage":
-            real.active==="Wave"?"signal":"observe";
-        }
-      }
-    }
+    this.direct(startPhase);
+    animatedCoaches=this.workers.filter(w=>w.job.role==="coach").length;
     this.stats.animatedRacers=animatedRacers;
     this.stats.animatedCoaches=animatedCoaches;
+  }
+  /** Each one plays the gesture of the moment, recorded from a person. */
+  private direct(startPhase:number|undefined){
+    const folk=this.folk;
+    if(!folk)return;
+    for(const w of this.workers){
+      const clip=staffTVClip(w.job.role,w.job.performer,startPhase),gesture=w.job.clips[clip];
+      if(gesture&&w.person.play(gesture,folk.now))w.clip=clip,folk.touch();
+      if(w.job.who!=="coach")continue;
+      this.stats.coachClip=w.clip;
+      this.stats.coachCue=w.clip==="Cheer"?"encourage":w.clip==="Wave"?"signal":"observe";
+    }
+    const pass=physioPass(startPhase),walk=folk.walk("physio"),physio=this.physio;
+    if(!physio||!walk)return;
+    if(pass){
+      const [x,z]=fromStartFrame(this.course.id,pass.x,pass.z);
+      physio.move({x,y:this.h(pass.x,pass.z),z,yaw:Math.PI/2+startHeading(this.course.id)});
+      physio.lead("walk",pass.walked/walk.stride*walk.rows,folk.now);
+    }
+    if(pass||physio.shown)folk.touch();
+    physio.shown=!!pass;
   }
 }

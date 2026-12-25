@@ -1,3 +1,10 @@
+## Ambiance de course — suites possibles (25 décembre 2026)
+
+- [x] Public, juges, équipe et jury : dix-huit vraies personnes. [PERSONNES.md](PERSONNES.md)
+- [ ] Mesurer la fluidité devant les tribunes, en 1080p, sur la machine du propriétaire.
+- [ ] Doigts qui bougent séparément pour l'équipe, filmée de près.
+- [ ] Le coureur salue le public après l'arrivée et l'équipe vient à sa rencontre.
+
 ## Mouvements et vitesse — suites possibles (25 décembre 2026)
 
 - [x] Vitesses des vraies courses, carre dosée par le skieur, jambes qui absorbent, piste lisse. [VITESSE_REELLE.md](VITESSE_REELLE.md)

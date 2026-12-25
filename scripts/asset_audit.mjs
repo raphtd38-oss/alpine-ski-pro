@@ -22,13 +22,10 @@ manifest.set("public/assets/forest/forest.glb", {
   license: "Original project work; docs/ASSETS.md, docs/FORET.md",
   max: 5_200_000,
 });
-// Owner-approved real-human World Cup start cast.
-manifest.set("public/assets/start/coach-ethan.glb", {
-  source: "https://github.com/memoriesrohit/avatar-studio/models/ethan_casual.glb (derived from Microsoft Rocketbox)",
-  license: "MIT (Microsoft Rocketbox; see docs/licenses/Rocketbox-MIT.txt)",
-  exact: 13_101_540,
-  max: 13_101_540,
-  sha256: "88b282a080bc1d35d17f9b428afdd14404abda84e0f651424db4fa7e1dbb6ce5",
+manifest.set("public/assets/people/people.glb", {
+  source: "https://github.com/microsoft/Microsoft-Rocketbox (faces, hands, bodies under the clothes, recorded motions) + clothes, hats and equipment made for this game (scripts/people)",
+  license: "MIT (c) 2020 Microsoft (docs/licenses/Rocketbox-MIT.txt), original clothes and equipment; docs/ASSETS.md, docs/PERSONNES.md",
+  max: 10_500_000,
 });
 manifest.set("artwork/references/waiting-skier-assetsmith.glb", {
   source: "User-provided AssetSmith static skier 22/11/2026; floor trimmed & texture reduced, no skeleton",

@@ -854,33 +854,32 @@ async function boot(discipline: Discipline = "SG") {
           const subject=(name:string)=>{
             const entity=cast?.findByName(name);
             if(!entity)return null;
-            const p=entity.getPosition().clone().add(new Vec3(0,1.45,0));
-            const image=cam.camera?.worldToScreen(p);
-            const rigRoot=entity.children[0];
-            const rigRootLocal=rigRoot?.getLocalPosition();
-            const rigRootWorld=rigRoot?.getPosition();
-            const actualHead=entity.findByName("mixamorig:Head")??entity.findByName("head");
-            const headWorld=actualHead?.getPosition().clone()??null;
-            const headScreen=headWorld?cam.camera?.worldToScreen(headWorld):null;
-            return {name,visible:entity.enabled,world:p.toArray(),
-              projected:image?.toArray()??null,
+            const headWorld=entity.findByName("head")?.getPosition().clone()??null;
+            return {name,visible:entity.enabled,world:entity.getPosition().toArray(),
               actualHead:headWorld?.toArray()??null,
-              actualHeadScreen:headScreen?.toArray()??null,
-              rigRootLocal:rigRootLocal?.toArray()??null,
-              rigRootWorld:rigRootWorld?.toArray()??null,
-              headParent:actualHead?.parent?.name??null};
+              actualHeadScreen:headWorld?cam.camera!.worldToScreen(headWorld).toArray():null};
+          };
+          const worker=(who:string)=>{
+            const found=renderer.world.worldCupStart?.worker(who);
+            return found?{name:who,visible:found.visible,gesture:found.gesture,world:found.place.toArray(),
+              actualHead:found.head.toArray(),actualHeadScreen:cam.camera!.worldToScreen(found.head).toArray()}:null;
           };
           return {
             camera:cam.getPosition().toArray(),
             look:renderer.smoothedLook?.toArray()??null,
             canvas:[renderer.canvas.clientWidth,renderer.canvas.clientHeight],
-            leadCoach:subject("REAL Rocketbox human coach 1"),
-            secondCoach:subject("REAL Rocketbox human coach 2"),
-            referee:subject("REAL Rocketbox human referee 0"),
-            physio:subject("REAL Rocketbox human physio 0"),
+            leadCoach:worker("coach"),
+            secondCoach:worker("assistant"),
+            referee:worker("starter"),
+            physio:worker("physio"),
             nextRacer:subject(reserveName),waitingSkis,
             waitingPelvisY:reserve?.findByName("pelvis")?.getPosition().y,
           };
+        },
+        /** Everybody around the piste: who, where, what they do, and how many are drawn at each distance. */
+        getPeople: () => {
+          const people = renderer.world.people;
+          return people && { ...people.detail, folk: people.folk.map(p => ({ who: p.who, x: p.x, y: p.y, z: p.z, yaw: p.data[3], shown: p.shown, gesture: p.gesture, head: people.headOf(p).toArray() })) };
         },
         getAthletePose: () => renderer.athlete.getCompetitionDiagnostics(),
         profilePhysics: (ticks = 12000) => {
