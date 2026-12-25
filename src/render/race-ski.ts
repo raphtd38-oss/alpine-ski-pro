@@ -23,32 +23,48 @@ export function drawnHalfWidth(t: number, e: RaceEquipment) {
   return .5 * skiWidth(Math.sign(t) * body * e.length / 2, e) * Math.sqrt(Math.max(t > 0 ? .012 : .3, 1 - end * end));
 }
 
+/** Places on the sheet and faces of a ski, the same for all. */
+export const SKI_UVS: readonly number[] = STATIONS.flatMap(t => SECTION.flatMap(c => [.5 * (t + 1), c.v]));
+export const SKI_FACES: readonly number[] = [
+  ...STATIONS.slice(1).flatMap((_, k) => Array.from({ length: SECTION.length / 2 }, (_, j) => {
+    const a = k * SECTION.length + 2 * j, b = a + SECTION.length;
+    return [a, a + 1, b, b, a + 1, b + 1];
+  }).flat()),
+  ...[[0, 1], [STATIONS.length - 1, -1]].flatMap(([k, way]) => [[0, 1, 5], [0, 5, 7], [1, 3, 5], [0, 7, 9]]
+    .flatMap(([p, q, r]) => [p, way > 0 ? r : q, way > 0 ? q : r].map(corner => k * SECTION.length + corner))),
+];
+export const SKI_CORNERS = STATIONS.length * SECTION.length;
+/** Surface of a ski bent and twisted about the boot plate as the physics does:
+ * base at y = 0 under the boot, tip towards +z. */
+export function skiSurface(e: RaceEquipment, bend: number, twist: number, positions: Float32Array, normals: Float32Array) {
+  const half = .5 * e.length;
+  let o = 0;
+  for (const t of STATIONS) {
+    const z = t * half, w = drawnHalfWidth(t, e), thick = skiThickness(t);
+    const turn = sectionRoll(z, e.length, 0, twist), c = Math.cos(turn), s = Math.sin(turn), h = sectionHeight(z, e.length, bend);
+    const slope = (sectionHeight(z + .01, e.length, bend) - sectionHeight(z - .01, e.length, bend)) / .02;
+    for (const q of SECTION) {
+      const x = q.x * w, y = q.y * thick + h, nz = -slope * q.n[1], size = 1 / Math.hypot(q.n[0], q.n[1], nz);
+      positions[o] = x * c + y * s; positions[o + 1] = y * c - x * s; positions[o + 2] = z;
+      normals[o] = (q.n[0] * c + q.n[1] * s) * size; normals[o + 1] = (q.n[1] * c - q.n[0] * s) * size; normals[o + 2] = nz * size;
+      o += 3;
+    }
+  }
+}
+
 /** A race ski: base, steel edges, sidewalls and top sheet in one mesh, bent
  * and twisted about the boot plate as the physics bends it. */
 export class RaceSki {
   readonly entity: pc.Entity;
-  private readonly positions: Float32Array;
-  private readonly normals: Float32Array;
+  private readonly positions = new Float32Array(3 * SKI_CORNERS);
+  private readonly normals = new Float32Array(3 * SKI_CORNERS);
   private readonly mesh: pc.Mesh;
   private lastBend = Infinity;
   private lastTwist = Infinity;
   constructor(app: pc.AppBase, mount: pc.Entity, material: pc.Material, private readonly equipment: RaceEquipment) {
-    const count = STATIONS.length * SECTION.length, uvs: number[] = [], indices: number[] = [];
-    this.positions = new Float32Array(3 * count); this.normals = new Float32Array(3 * count);
-    STATIONS.forEach((t, k) => {
-      for (const c of SECTION) uvs.push(.5 * (t + 1), c.v);
-      if (k) for (let j = 0; j < SECTION.length; j += 2) {
-        const a = (k - 1) * SECTION.length + j, b = a + SECTION.length;
-        indices.push(a, a + 1, b, b, a + 1, b + 1);
-      }
-    });
-    for (const [k, way] of [[0, 1], [STATIONS.length - 1, -1]]) {
-      const a = k * SECTION.length;
-      for (const [p, q, r] of [[0, 1, 5], [0, 5, 7], [1, 3, 5], [0, 7, 9]]) indices.push(a + p, a + (way > 0 ? r : q), a + (way > 0 ? q : r));
-    }
     this.mesh = new pc.Mesh(app.graphicsDevice);
     this.mesh.clear(true, false);
-    this.mesh.setUvs(0, uvs); this.mesh.setIndices(indices);
+    this.mesh.setUvs(0, [...SKI_UVS]); this.mesh.setIndices([...SKI_FACES]);
     this.deform(0, 0);
     this.entity = new pc.Entity("Race ski");
     this.entity.addComponent("render", { meshInstances: [new pc.MeshInstance(this.mesh, material)], castShadows: true, receiveShadows: true });
@@ -57,19 +73,7 @@ export class RaceSki {
   deform(bend: number, twist: number) {
     if (Math.abs(this.lastBend - bend) < .00015 && Math.abs(this.lastTwist - twist) < .003) return;
     this.lastBend = bend; this.lastTwist = twist;
-    const e = this.equipment, half = .5 * e.length;
-    let o = 0;
-    for (const t of STATIONS) {
-      const z = t * half, w = drawnHalfWidth(t, e), thick = skiThickness(t);
-      const turn = sectionRoll(z, e.length, 0, twist), c = Math.cos(turn), s = Math.sin(turn), h = sectionHeight(z, e.length, bend);
-      const slope = (sectionHeight(z + .01, e.length, bend) - sectionHeight(z - .01, e.length, bend)) / .02;
-      for (const q of SECTION) {
-        const x = q.x * w, y = q.y * thick + h, nz = -slope * q.n[1], size = 1 / Math.hypot(q.n[0], q.n[1], nz);
-        this.positions[o] = x * c + y * s; this.positions[o + 1] = y * c - x * s; this.positions[o + 2] = z;
-        this.normals[o] = (q.n[0] * c + q.n[1] * s) * size; this.normals[o + 1] = (q.n[1] * c - q.n[0] * s) * size; this.normals[o + 2] = nz * size;
-        o += 3;
-      }
-    }
+    skiSurface(this.equipment, bend, twist, this.positions, this.normals);
     this.mesh.setPositions(this.positions); this.mesh.setNormals(this.normals);
     this.mesh.update(pc.PRIMITIVE_TRIANGLES);
   }

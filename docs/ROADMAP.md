@@ -1,6 +1,7 @@
 ## Ambiance de course — suites possibles (25 décembre 2026)
 
 - [x] Public, juges, équipe et jury : dix-huit vraies personnes. [PERSONNES.md](PERSONNES.md)
+- [x] Cabane de départ : portillon, skis, vestes, sacs et table réalistes. [CABANE_DEPART.md](CABANE_DEPART.md)
 - [ ] Mesurer la fluidité devant les tribunes, en 1080p, sur la machine du propriétaire.
 - [ ] Doigts qui bougent séparément pour l'équipe, filmée de près.
 - [ ] Le coureur salue le public après l'arrivée et l'équipe vient à sa rencontre.

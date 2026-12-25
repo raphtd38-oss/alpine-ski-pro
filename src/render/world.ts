@@ -103,6 +103,7 @@ export class World {
     public startStaticSkierAsset: pc.Asset | null = null,
     public weather: Weather = "clear",
     public forestAsset: pc.Asset | null = null,
+    private readonly startObjectsAsset: pc.Asset | null = null,
   ) {
     app.root.addChild(this.root);
     this.people = peopleFile && new People(app, quality, peopleFile);
@@ -891,7 +892,7 @@ export class World {
   superGStartBooth() {
     const production = new WorldCupStartCompound(
       this.app, this.root, this.course, this.quality,
-      this.waitingRacerAsset,this.people,this.startStaticSkierAsset,
+      this.waitingRacerAsset,this.people,this.startStaticSkierAsset,this.startObjectsAsset,
     );
     this.worldCupStart = production;
     this.startBooth = production.root;

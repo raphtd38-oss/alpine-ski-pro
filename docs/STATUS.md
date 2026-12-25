@@ -1,3 +1,10 @@
+## Un départ avec de vrais objets · 25 décembre 2026
+
+Les meubles de la cabane de départ étaient des boîtes et des capsules. Ils sont remplacés par des objets modelés un par un :
+portillon, skis avec leurs fixations, bâtons, casque, table de chronométrage, banc, extincteur, caméra. Les vestes, les sacs et
+la housse sont en tissu simulé. Les règles du départ et les temps ne changent pas.
+[Mesures, sources et limites](CABANE_DEPART.md)
+
 ## De vraies personnes autour de la piste · 25 décembre 2026
 
 Tout le personnel était un seul mannequin en costume, et le public des cartes plates. Dix-huit personnes les remplacent :
