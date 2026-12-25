@@ -41,28 +41,30 @@ La moitié des coureurs d'un circuit se retrouve dans le suivant : le milieu de 
 
 | Temps en s | Régional : 1er / 3e / dernier | National | International |
 |---|---|---|---|
-| Slalom | 74,7 / 80,9 / 96,5 | 61,1 / 66,3 / 90,7 | 57,1 / 57,2 / 80,3 |
-| Géant | 86,3 / 90,2 / 153,3 | 82,9 / 83,4 / 120,8 | 82,4 / 82,5 / 88,1 |
-| Super-G | 107,5 / 109,8 / 159,7 | 103,9 / 104,4 / 125,3 | 103,5 / 103,6 / 107,3 |
-| Descente | 89,3 / 90,9 / 106,8 | 88,6 / 89,3 / 97,5 | 87,5 / 88,1 / 91,2 |
+| Slalom | 55,6 / 59,7 / 75,8 | 54,5 / 54,9 / 67,9 | 54,3 / 54,5 / 58,5 |
+| Géant | 74,5 / 75,8 / 99,9 | 72,8 / 72,9 / 83,4 | 72,4 / 72,5 / 75,0 |
+| Super-G | 84,9 / 85,7 / 104,6 | 82,1 / 82,5 / 91,2 | 81,2 / 81,2 / 84,5 |
+| Descente | 71,8 / 72,2 / 83,7 | 69,2 / 69,8 / 76,8 | 68,7 / 68,9 / 72,2 |
+
+Temps recalculés le 25 décembre 2026 avec les vitesses réelles ([VITESSE_REELLE.md](VITESSE_REELLE.md)).
 
 Les temps à chaque porte sont gardés dans `src/game/rival-times/`, deux caractères par porte. Quand il neige, la glisse
-est plus lente pour tout le monde : leurs temps sont allongés de 2,6 à 6,1 % selon la discipline, mesurés de la même façon.
+est plus lente pour tout le monde : leurs temps sont allongés de 3,2 à 8,4 % selon la discipline, mesurés de la même façon.
 
 ## Est-ce jouable ?
 
 Rang d'un joueur simulé au clavier, 0,18 s de réaction, sans aide, sur le circuit Régional. L'allure est la part de la
-vitesse possible qu'il ose garder.
+vitesse possible qu'il ose garder ; à 100 %, il freine là où le pilote de référence freine.
 
-| | Allure 100 % | 80 % | 60 % | 40 % |
+| | Ne freine jamais | Allure 100 % | 80 % | 60 % |
 |---|---|---|---|---|
-| Slalom | 2e | 11e | 18e | 24e |
-| Géant | 1er | 11e | 22e | 27e |
-| Super-G | 1er | 14e | 25e | manche non finie |
-| Descente | 4e | 10e | 20e | 27e |
+| Slalom | 1er | 2e | 11e | 25e |
+| Géant | 1er | 4e | 14e | 23e |
+| Super-G | 1er | 3e | 12e | 23e |
+| Descente | 1er | 4e | 12e | 23e |
 
-À pleine allure, ce même joueur est entre la 16e et la 26e place à l'International. Le pilote automatique du jeu y gagne le
-géant en 79,7 s : le dernier circuit reste gagnable.
+À l'International, celui qui ne freine jamais gagne le super-G et la descente, et finit 17e en slalom et en géant, à six
+dixièmes du premier. Les meilleurs adversaires ne freinent presque jamais non plus : le dernier circuit reste gagnable.
 
 ## Fichiers
 

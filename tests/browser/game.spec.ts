@@ -54,8 +54,10 @@ test("renders the Super-G, responds to keys, pauses, restarts and changes suit",
     {},
     { timeout: 15000 },
   );
-  await page.keyboard.up("KeyD");
+  // Read with the key held: once released, the edge is back to flat in 0.3 s,
+  // less than a slow machine takes to answer.
   const after = await page.evaluate(() => (window as any).__ski.getState());
+  await page.keyboard.up("KeyD");
   expect(after.heading).toBeLessThan(before.heading);
   expect(after.edge).toBeLessThan(0);
   await page.waitForFunction(

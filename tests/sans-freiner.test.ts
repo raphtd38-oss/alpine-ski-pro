@@ -10,6 +10,7 @@ import { checkGates } from "../src/game/course-setter";
 import { GATE_SETS } from "../src/game/measured-gate-sets";
 import { raceSet } from "../src/game/race-sets";
 import { measuredRacingTargets } from "../src/game/race-spline";
+import { crossings } from "./gate-crossings";
 import { play } from "./simulated-player";
 
 (globalThis as { fetch: unknown }).fetch = async (u: URL) => {
@@ -22,6 +23,10 @@ const base = new URL("../public/terrain/", import.meta.url);
  * the speed. The courses before had 12.5, 14.7, 16.7 and 8.3; the slalom lost
  * its hairpins and vertical combinations, the others turn more. */
 const TURN = { SL: 11, GS: 16, SG: 20, DH: 8.5 };
+/** Least distance (m) from the middle of a gate the racer turns round to where
+ * he crosses it, on the side of its pole. A search for easier gates had put
+ * fifteen gates of the super-G across the line, passed by the other end. */
+const OWN_SIDE_M = { SL: .3, GS: .5, SG: .8, DH: 1 };
 
 describe.each(["SL", "GS", "SG", "DH"] as const)("%s without braking", d => {
   it("lets players pass every gate, keys or mouse", async () => {
@@ -47,6 +52,14 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("%s without braking", d => {
     const mean = sum / c.gates.length * 180 / Math.PI;
     console.log(`${d} mean turn ${mean.toFixed(1)} deg`);
     expect(mean).toBeGreaterThan(TURN[d]);
+  });
+  it("is turned round its own poles, by gates that face the racer", async () => {
+    const c = await configureMeasuredCourse(base, d), at = crossings(c.gates, c.length);
+    const least = Math.min(...at.filter((_, i) => c.gates[i].turning).map(p => p.own)), askew = Math.max(...at.map(p => Math.abs(p.askew))) * 180 / Math.PI;
+    console.log(`${d} crossed ${least.toFixed(1)} m or more on the side of the pole, ${askew.toFixed(0)} deg or less from square`);
+    // The middle of an opening is 1.9 m from the pole in slalom, 5 m in downhill.
+    expect(least).toBeGreaterThan(OWN_SIDE_M[d]);
+    expect(askew).toBeLessThan(26);
   });
   it("keeps the setter's FIS rules on the terrain", async () => {
     const c = await configureMeasuredCourse(base, d);

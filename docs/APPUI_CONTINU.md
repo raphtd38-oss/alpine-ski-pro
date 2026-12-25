@@ -102,7 +102,8 @@ La table de réponse des virages établis (`steer-response-table.ts`) reste vala
 - Un joueur lent qui ne freine jamais finit moins souvent proprement en géant et en super-G : 19 fois sur 64, contre 30.
 - En slalom, une touche tenue répond avec 0,08 s de retard une à deux fois par manche, contre une fois toutes les deux
   manches avant.
-- Il reste deux envols par super-G, dont celui de la rupture de pente à 315 m du départ (de 5 à 20 % en 4 m).
+- Il reste deux envols par super-G, dont celui de la rupture de pente à 315 m du départ (de 5 à 20 % en 4 m). Il n'y en a
+  plus depuis le 25 décembre 2026 : les jambes absorbent ([VITESSE_REELLE.md](VITESSE_REELLE.md)).
 - La jambe extérieure s'ouvre encore plus que celle de vrais coureurs : 32 à 44° de flexion au premier décile, contre
   environ 50° au minimum dans les virages mesurés.
 - `EXTENSION_BRAKE` (30 % du poids) et la montée en 0,6 s sont des réglages du jeu, choisis avec des joueurs simulés. Ils

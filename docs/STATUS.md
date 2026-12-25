@@ -1,3 +1,11 @@
+## Vraie vitesse et flèches qu'on peut tenir · 25 décembre 2026
+
+Une flèche demandait la carre à fond : il fallait la tapoter. Le skieur dose maintenant sa carre, et on tient la flèche
+pendant le virage. L'air freinait deux fois trop : le super-G passe de 98 à 83 s, comme en vrai. Les jambes absorbent les
+bosses, la piste n'a plus de cassures, et les portes de slalom, de géant et de super-G sont refaites. Les temps
+enregistrés repartent de zéro. Les gestes du skieur et la caméra suivent.
+[Mesures, sources et limites](VITESSE_REELLE.md)
+
 ## Une vraie forêt · 24 décembre 2026
 
 Les mélèzes étaient des cônes orange et les épicéas portaient des boules de neige. Dix arbres modelés branche par branche

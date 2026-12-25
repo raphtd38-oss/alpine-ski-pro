@@ -1,3 +1,12 @@
+## Mouvements et vitesse — suites possibles (25 décembre 2026)
+
+- [x] Vitesses des vraies courses, carre dosée par le skieur, jambes qui absorbent, piste lisse. [VITESSE_REELLE.md](VITESSE_REELLE.md)
+- [ ] Gestes : jambes, buste et inclinaison comme les coureurs mesurés.
+- [ ] Caméra et sensation de vitesse.
+- [ ] Essai par le propriétaire des nouveaux tracés, au clavier et à la souris.
+- [ ] Descente : de plus longues courbes, comme dans une vraie course (16 % du temps en virage contre 55 %).
+- [ ] Pilote de référence et adversaires qui se mettent en boule entre les portes.
+
 ## Skieur — suites possibles (24 décembre 2026)
 
 - [x] Corps, matériel, gestes et chutes refaits de zéro. [SKIEUR.md](SKIEUR.md)

@@ -1,5 +1,9 @@
 # Skier sans freiner, sur des tracés qui tournent plus — 23 décembre 2026
 
+> **Depuis le 25 décembre 2026**, l'air freine comme sur les coureurs mesurés, le skieur dose sa carre, et le slalom, le géant et le super-G
+> sont retracés. La perte dans le virage est recalée avec eux : 68, 26, 17 et 15,5 % de la force latérale (facteur 25,4,
+> exposant 4/3). Les temps et les joueurs simulés de cette page datent d'avant : voir [VITESSE_REELLE.md](VITESSE_REELLE.md).
+
 Demande du propriétaire : « essaie de faire un slalom sans freiner et de tout passer, c'est impossible » ; en super-G et
 en géant, les portes « ne tournent pas assez » ; il autorise à supprimer des portes et à tout refaire.
 

@@ -1,5 +1,9 @@
 # Rythme de jeu calme
 
+> **Depuis le 25 décembre 2026**, « Course — temps réel » est le rythme par défaut, « Calme » et « Détente » restent au choix. Le skieur
+> dose sa carre, et la direction au clavier est la même dans les trois rythmes : les deux colonnes et les mesures de
+> direction ci-dessous ne valent plus. Voir [VITESSE_REELLE.md](VITESSE_REELLE.md).
+
 Retour joueur (19 décembre 2026) après la PR #109 (vitesse et réactivité du
 slalom) : « injouable, trop rapide ». Les points cités : vitesse du skieur,
 virages trop nerveux, caméra. Le joueur veut un jeu plus simple et plus calme.

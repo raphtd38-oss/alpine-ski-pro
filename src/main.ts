@@ -30,12 +30,12 @@ import { PoleSimulation } from "./game/poles";
 import { gateWorld } from "./game/gate-frame";
 import { Input } from "./game/input";
 import { readSettings, writeSettings } from "./game/settings";
-import { Progress, useMeasuredProgressNamespace, useVenetoProgressNamespace, useFinishTimingNamespace } from "./game/storage";
+import { Progress, useMeasuredProgressNamespace, useVenetoProgressNamespace, VENETO_TODAY, useFinishTimingNamespace } from "./game/storage";
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
 import { PilotAssist } from "./game/pilot-assist";
-import { SteerShaper } from "./game/steer-shaping";
-import { SteerEase, gamePace } from "./game/game-pace";
+import { gamePace } from "./game/game-pace";
+import { PlayerSteer } from "./game/player-steer";
 import { SpeedBlur } from "./render/speed-blur";
 import { normalizeAssistLevel, assistLabel } from "./game/assist-level";
 import { AthleteInspection, inspectionCamera } from "./render/athlete-inspection";
@@ -58,7 +58,7 @@ async function boot(discipline: Discipline = "SG") {
   }
   else if(terrainMode==="veneto" || (import.meta.env.PROD && terrainMode!=="profile")) {
     await configureVenetoCourse(terrainBase);
-    useVenetoProgressNamespace("v7");
+    useVenetoProgressNamespace(VENETO_TODAY);
   }
   useFinishTimingNamespace();
   let inspecting = false;
@@ -118,7 +118,7 @@ async function boot(discipline: Discipline = "SG") {
   let poles = new PoleSimulation(COURSES[settings.course]);
   const clock = new FixedClock();
   const pilotAssist = new PilotAssist();
-  const steerEase = new SteerEase();
+  const playerSteer = new PlayerSteer();
   let runAssist = normalizeAssistLevel(settings.assist);
   let lastFrames: Frame[] = [];
   let lastResult: ReturnType<typeof Object.assign> | null = null;
@@ -193,7 +193,7 @@ async function boot(discipline: Discipline = "SG") {
     liveGap.reset(progress.data.ghosts[settings.course]?.frames ?? []);
     referenceSplits = progress.data.records[settings.course]?.[0]?.splits;
     pilotAssist.reset();
-    steerEase.reset();
+    playerSteer.reset();
     runAssist = normalizeAssistLevel(settings.assist);
     state = initialState();
     if (hasStartHouse(settings.course)) Object.assign(state, startPose(settings.course));
@@ -546,7 +546,6 @@ async function boot(discipline: Discipline = "SG") {
   const anatomy = new URLSearchParams(location.search).has("anatomie") ? new AthleteInspection() : null;
   /** DEV: the race-line driver steers instead of the player (anatomical audit). */
   let autoDriver = false;
-  const steerShaper = new SteerShaper();
   renderer.app.on("update", (realDt: number) => {
     if (import.meta.env.DEV && inspecting) return;
     // Game pace (docs/RYTHME_CALME.md): fewer race seconds per real second,
@@ -554,9 +553,7 @@ async function boot(discipline: Discipline = "SG") {
     const pace = gamePace(settings.pace);
     renderer.calmCamera = pace.calmCamera;
     const raceDt = anatomy && playing && !paused ? anatomy.seconds(realDt) : realDt * pace.timeScale;
-    const dt = Math.min(raceDt, 0.1),
-      shaped = steerShaper.apply(input.sample(), input.analogSteer, Math.hypot(state.vx, state.vz), dt, discipline),
-      control = input.analogSteer ? shaped : { ...shaped, steer: steerEase.apply(shaped.steer, pace.steerRate, dt) };
+    const dt = Math.min(raceDt, 0.1), pressed = input.sample(), analog = input.analogSteer;
     let alpha = 1;
     let frame = snapshot(race.time);
     if (playing && !paused) {
@@ -605,7 +602,8 @@ async function boot(discipline: Discipline = "SG") {
           showResults();
         }
       } else {
-        alpha = clock.advance(raceDt, (d) => fixed(d, control));
+        alpha = clock.advance(raceDt, (d) => fixed(d,
+          playerSteer.apply(pressed, analog, settings.edge ?? "racer", state, race.course, race.nextGate, d, discipline)));
         frame = snapshot(race.time);
         if (race.phase === "racing" || celebrationPending) {
           // Draw the state between the last two 120 Hz steps: position,
@@ -1098,7 +1096,11 @@ async function boot(discipline: Discipline = "SG") {
           // As in a run, the athlete is on his skis in the drawing before.
           renderer.athlete.update(snapshot(race.time), race.course, 0);
           let before = renderer.athlete.dump(race.course), crashAt = -1;
-          if (glide > 0) state = { ...initialState(), x: courseCenterX(20, race.course), z: 20, vz: 15 };
+          if (glide > 0) {
+            // Along the piste: straight down, he runs into the nets of Wengen.
+            const x = courseCenterX(20, race.course), heading = Math.atan2(courseCenterX(40, race.course) - x, 20);
+            state = { ...initialState(), x, z: 20, heading, vx: 15 * Math.sin(heading), vz: 15 * Math.cos(heading) };
+          }
           for (let tick = 0; tick < ticks && race.phase === "racing"; tick++) {
             const slipped = tick - Math.round(glide / FIXED_DT);
             if (glide > 0 && slipped >= 0 && slipped < 60 && !state.crashCause) {

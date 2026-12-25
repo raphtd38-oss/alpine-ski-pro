@@ -1,3 +1,15 @@
+## Vraie vitesse et flèches qu'on peut tenir — 25 décembre 2026
+
+- La flèche se tient pendant tout le virage : le skieur met la carre qu'il faut. « Prise de carre : directe » rend
+  l'ancienne commande. [Avant et après](captures/vitesse-reelle/avant-apres.jpg)
+- Les vitesses sont celles des courses : 88 km/h de moyenne en super-G au lieu de 75, 103 en descente au lieu de 89.
+- La course se joue en temps réel. « Calme » et « Détente » restent dans les réglages.
+- Le skieur plie les jambes sur les bosses au lieu de s'envoler. Il reste un vrai saut, au tunnel de Wengen.
+- La piste est lisse, à l'image comme sous les skis. [Avant et après](captures/vitesse-reelle/piste-lisse.jpg)
+- Slalom, géant et super-G retracés : chaque porte fait tourner.
+- Les adversaires sont simulés de nouveau et les temps enregistrés repartent de zéro. Le niveau et les circuits ouverts
+  restent. [Détails, mesures et sources](VITESSE_REELLE.md)
+
 ## Une vraie forêt — 24 décembre 2026
 
 - Épicéas, épicéas enneigés, mélèzes d'hiver et pins cembro remplacent les arbres peints. Chaque branche est modelée, la

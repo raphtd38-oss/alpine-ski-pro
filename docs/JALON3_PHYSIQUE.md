@@ -4,6 +4,9 @@ Branche `claude/jalon3-physique`, empilée sur `claude/cartes-mesurees` (PR 97).
 Ce document décrit ce qui a changé dans le modèle ski-neige, pourquoi, et comment le vérifier,
 pour qu'une autre session reprenne sans contexte.
 
+> **Depuis le 25 décembre 2026**, l'air freine comme sur les coureurs mesurés, les jambes absorbent les bosses, les genoux
+> sont plus forts et la force de la neige a un maximum : voir [VITESSE_REELLE.md](VITESSE_REELLE.md).
+
 ## Résumé
 
 | Mesure (banc `tests/physique-jalon3.test.ts`) | Avant (jalon 2) | Après (jalon 3) |

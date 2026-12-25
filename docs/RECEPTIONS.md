@@ -1,5 +1,8 @@
 # Réceptions et neige écrasée
 
+> **Depuis le 25 décembre 2026**, le skieur garde ses skis au sol sur les bosses et prépare sa réception en l'air, genoux à 43°. Les mesures
+> de cette page datent d'avant : voir [VITESSE_REELLE.md](VITESSE_REELLE.md).
+
 23 décembre 2026. À Wengen, un joueur au clavier qui ne freinait jamais tombait une fois sur trois, le plus souvent au
 même endroit : vers 780 m de course. Il s'y envolait à plus de 2 m, touchait la neige, rebondissait et partait en travers.
 

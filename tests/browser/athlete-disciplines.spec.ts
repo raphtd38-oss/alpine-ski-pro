@@ -4,8 +4,9 @@ import { test,expect } from "@playwright/test";
 // in giant slalom, slalom and downhill, no joint outside its anatomical range
 // and no limb through the body, the skis or the snow. The Super-G has its own
 // test (athlete-biomechanics.spec.ts).
-// DH: the run is 1777 m long since its start moved (docs/DEPART_DESCENTE.md).
-const runs=[{code:"GS",samples:1400},{code:"SL",samples:1000},{code:"DH",samples:1500}];
+// DH: the run is 1777 m long since its start moved (docs/DEPART_DESCENTE.md),
+// and takes 70 s at its real speed (docs/VITESSE_REELLE.md).
+const runs=[{code:"GS",samples:1400},{code:"SL",samples:1000},{code:"DH",samples:1300}];
 for(const {code,samples} of runs)
   test(`the drawn athlete stays within anatomical ranges over a full ${code} run`,async({page})=>{
     test.setTimeout(300000);

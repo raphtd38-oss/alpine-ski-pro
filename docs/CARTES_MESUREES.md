@@ -97,6 +97,9 @@ points de rupture sont dans [TRACAGE_COUPE_DU_MONDE.md](TRACAGE_COUPE_DU_MONDE.m
 
 Le tracé n'a pas été adouci pour masquer cette limite : c'est l'objet du jalon 3.
 
+> **Depuis le 25 décembre 2026**, la neige damée est une surface courbe sans cassures sur ces mêmes altitudes : voir
+> [VITESSE_REELLE.md](VITESSE_REELLE.md).
+
 ## Limites connues (pour le jalon 3)
 
 1. **Capacité de virage.**

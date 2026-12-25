@@ -135,8 +135,8 @@ export const GATE_SETS: Readonly<Record<Discipline, SetterSpec>> = Object.freeze
  * game's skis and racers; the loads leave a player about half of what the
  * skis hold at full steer (steer-response-table.ts). */
 export const UNBRAKED: Readonly<Record<Discipline, NonNullable<SetterSpec["freeRun"]>>> = Object.freeze({
-  SL: { loss: turnLoss(1.65, 12.5), cda: .75, massKg: 88, loadG: 1, turnRad: .75, roundM: 12 },
-  GS: { loss: turnLoss(1.93, 30), cda: .78, massKg: 88, loadG: 1.1, turnRad: 1, roundM: 22 },
-  SG: { loss: turnLoss(2.12, 46), cda: .68, massKg: 88, loadG: 1.15, turnRad: 1.2, roundM: 34 },
-  DH: { loss: turnLoss(2.18, 50), cda: .65, massKg: 88, loadG: .6, turnRad: .45, roundM: 60 },
+  SL: { loss: turnLoss(1.65, 12.5), cda: .42, massKg: 88, loadG: 1, turnRad: .75, roundM: 12 },
+  GS: { loss: turnLoss(1.93, 30), cda: .37, massKg: 88, loadG: 1.1, turnRad: 1, roundM: 22 },
+  SG: { loss: turnLoss(2.12, 46), cda: .30, massKg: 88, loadG: 1.15, turnRad: 1.2, roundM: 34 },
+  DH: { loss: turnLoss(2.18, 50), cda: .28, massKg: 88, loadG: .6, turnRad: .45, roundM: 60 },
 });

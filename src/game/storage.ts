@@ -4,8 +4,11 @@ import type { Discipline, Frame, Result } from "./types";
 const PROFILE_KEY = "alpine-ski-pro:cortina-2026:profil-v1";
 const VENETO = "alpine-ski-pro:cortina-2026:veneto-lidar-";
 /** Layouts of the measured Super-G, latest first. V7 has the gates of V6, run
- * from the start ramp (docs/DEPART.md). */
-const VENETO_LAYOUTS = ["v7", "v6", "v5", "v4", "v2", "v1"] as const;
+ * from the start ramp (docs/DEPART.md); V8 has gates that all turn, on a smooth
+ * piste, at the speed of the real races (docs/VITESSE_REELLE.md). */
+const VENETO_LAYOUTS = ["v8", "v7", "v6", "v5", "v4", "v2", "v1"] as const;
+/** The one raced today. */
+export const VENETO_TODAY = VENETO_LAYOUTS[0];
 const venetoLayout = () => VENETO_LAYOUTS.findIndex(v => KEY === VENETO + v);
 let KEY = PROFILE_KEY;
 let priorTimingKey: string | null = null;
@@ -22,15 +25,16 @@ export function useFinishTimingNamespace() {
  * the gates before those set for a skier who never brakes
  * (docs/VIRAGES_SANS_FREIN.md), for the giant slalom before they were set again
  * (docs/APPUI_CONTINU.md) and, for the downhill, from the start at 1870 m
- * before it moved to 1814 m (docs/DEPART_DESCENTE.md). */
-const MEASURED_ARCHIVE = { SL: 3, GS: 4, DH: 4 } as const;
+ * before it moved to 1814 m (docs/DEPART_DESCENTE.md); then, for the three of
+ * them, at the speed the game had before docs/VITESSE_REELLE.md. */
+const MEASURED_ARCHIVE = { SL: 4, GS: 5, DH: 5 } as const;
 type MeasuredCourse = keyof typeof MEASURED_ARCHIVE;
 const measuredKey = (course: MeasuredCourse, archive: number = MEASURED_ARCHIVE[course]) =>
   `alpine-ski-pro:${course.toLowerCase()}-measured:v${archive}`;
 const earlierKeys = (course: MeasuredCourse) =>
   Array.from({ length: MEASURED_ARCHIVE[course] - 1 }, (_, i) => `${measuredKey(course, MEASURED_ARCHIVE[course] - 1 - i)}:finish-v4`);
 /** Where the published game keeps the times of each course. */
-export const RECORD_KEYS: Record<Discipline, string> = { SG: `${VENETO}${VENETO_LAYOUTS[0]}`,
+export const RECORD_KEYS: Record<Discipline, string> = { SG: `${VENETO}${VENETO_TODAY}`,
   SL: `${measuredKey("SL")}:finish-v4`, GS: `${measuredKey("GS")}:finish-v4`, DH: `${measuredKey("DH")}:finish-v4` };
 const saved = (keys: readonly string[]) => keys.map(k => localStorage.getItem(k)).find(save => save !== null) ?? null;
 /** Each measured course keeps its own times and ghost; career totals are
@@ -41,7 +45,7 @@ export function useMeasuredProgressNamespace(course: MeasuredCourse) {
   KEY = measuredKey(course);
 }
 /** Opt in only when the course of that layout is active, not for the historical one. */
-export function useVenetoProgressNamespace(layout: "v2" | "v4" | "v5" | "v6" | "v7" = "v2") {
+export function useVenetoProgressNamespace(layout: Exclude<(typeof VENETO_LAYOUTS)[number], "v1"> = "v2") {
   priorTimingKey=null;
   KEY = VENETO + layout;
 }

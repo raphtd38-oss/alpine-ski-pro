@@ -167,7 +167,7 @@ describe("times run before the start ramp", () => {
       const map = new Map([[`alpine-ski-pro:${key}`, JSON.stringify({ version: 1, name: "Léa", xp: 340, completed: 7, records: { [d]: [run] }, ghosts: {} })]]);
       vi.stubGlobal("localStorage", { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => map.set(k, v) });
       const storage = await import("../src/game/storage");
-      if (d === "SG") storage.useVenetoProgressNamespace("v7"); else storage.useMeasuredProgressNamespace(d);
+      if (d === "SG") storage.useVenetoProgressNamespace(storage.VENETO_TODAY); else storage.useMeasuredProgressNamespace(d);
       storage.useFinishTimingNamespace();
       const progress = new storage.Progress();
       expect([progress.data.name, progress.data.xp, progress.data.completed]).toEqual(["Léa", 340, 7]);

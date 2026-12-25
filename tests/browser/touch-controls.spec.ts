@@ -93,7 +93,10 @@ test("holding Schuss tucks the racer and matches keyboard speed on the same desc
   };
   const descend = () => page.evaluate(() => {
     const game = (window as any).__ski;
-    game.step(84, game.getControls());
+    // 1.5 s. Crouching costs 1 or 2 cm at first, and the air measured on racers
+    // slows them half as much as it did in the game: the tuck is worth 3 cm
+    // after .7 s and half a metre after 1.5 s (docs/VITESSE_REELLE.md).
+    game.step(180, game.getControls());
     const { vx, vz, z, missed, height } = game.getState();
     return { speedKmh: Math.hypot(vx, vz) * 3.6, distanceZ: z, missed, height };
   });

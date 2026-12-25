@@ -29,6 +29,8 @@ export interface Runner {
   contacts:Contact[];
   /** Deepest recent compaction of the snow under this ski (m). */
   crush?:number;
+  /** Push up this leg asks for by itself, before absorption (N). */
+  push?:number;
 }
 export interface Mechanics {
   pelvisY:number; vy:number; bank:Motor; trunk:Motor; counter:Motor; axial:Motor;
@@ -38,6 +40,8 @@ export interface Mechanics {
   fall?: { angle:number; rate:number; legReach:number };
   /** Seconds without snow contact, and the edge intention admitted (0 flat .. 1). */
   airTime?:number; edgeReady?:number; compression?:number;
+  /** Vertical acceleration of the body (m/s²). */
+  heave?:number;
   /** Pivoted-turn intensity (0 carving .. 1 skidded turn), see PIVOT_SLIP. */
   pivot?:number;
   /** Skid angle (heading to travel) of the last sub-step and its filtered rate. */
@@ -50,7 +54,7 @@ export interface Mechanics {
   /** Drawn posture solved from the forces (posture.ts). */
   pose?:PoseState;
 }
-const TOTAL_MASS = ATHLETE_MASS + 2*SKI_SYSTEM_MASS;
+export const TOTAL_MASS = ATHLETE_MASS + 2*SKI_SYSTEM_MASS;
 const stanceSign = (index:number) => index === 0 ? -1 : 1;
 const twistJoint = { ...JOINT.edge, min:-.13, max:.13, inertia:.065, stiffness:78, damping:3.3, maxTorque:13 };
 // Edge/snow platform (see docs/STABILISATION_JALON1.md). The supporting reaction of
@@ -74,6 +78,11 @@ const CRUSH=[.02,.015] as const;
 /** Speed (m/s) of a runner coming back up at which crushed snow no longer
  * pushes it, and how long (s) the snow under it counts as crushed. */
 const CRUSH_RELEASE=.5, CRUSH_MEMORY=.1;
+/** Most a contact of a runner gets from the snow (N): five of them to a ski,
+ * some thirty-five times the weight of the skier on both. No landing of a run
+ * comes near it; beyond, the 4 kg ski would answer faster than the solver's
+ * step, and be shot back up. */
+const SNOW_STRENGTH=3000;
 /** Time constant (s) of the travel direction the pelvis faces. */
 const COURSE_LAG:Record<PhysicsDiscipline,number>={SL:.8,GS:1.4,SG:2.5,DH:2.5};
 /** Pivoted (skidded) turn, commanded by braking while steering: the athlete
@@ -108,8 +117,9 @@ const PIVOT_LAG=.1;
  * after a plain one: the command did nothing (docs/CHANGEMENT_DE_CARRE.md,
  * docs/VIRAGES_SANS_FREIN.md). */
 const LEFTOVER_ANGLE=.03, PARALLEL_HOLD=6;
-/** Least and most compression the athlete corrects the edges for, and its lag (s). */
-const COMPRESSION=[.6,3] as const, COMPRESSION_LAG=.04;
+/** Least and most compression the athlete corrects the edges for, its lag (s),
+ * and the moment ahead (one of the ABSORB_LOOKS) he reads it at. */
+const COMPRESSION=[.6,3] as const, COMPRESSION_LAG=.04, COMPRESSION_LOOK=5;
 /** Skid angle (rad) of the old turn from which the athlete leans on the poles
  * to turn back, and the further angle to the full effort: a force of about
  * 130 N at 0.6 m from the body's axis (N·m), and its damping (N·m·s). */
@@ -153,8 +163,7 @@ const INSIDE_LEAN=.1;
 /** Slide angle (rad) toward the new edge where the athlete
  * starts to hold it back, and the further angle over which it stays flat. */
 export const CATCH_SLIDE_ANGLE=[.06,.26] as const;
-const airDensity = 1.05;
-const minimumLegLength=Math.sqrt(THIGH**2+SHANK**2+2*THIGH*SHANK*Math.cos(JOINT.knee.max));
+export const AIR_DENSITY = 1.05;
 const edgeDrive=Object.fromEntries(Object.entries(DISCIPLINE_PHYSICS).map(([id,p])=>[id,{
   ...JOINT.edge,stiffness:JOINT.edge.stiffness*p.edgeResponse**2,
   damping:JOINT.edge.damping*p.edgeResponse,maxTorque:JOINT.edge.maxTorque*p.edgeResponse*p.edgeRate,
@@ -253,10 +262,63 @@ function constrainLegs(m:Mechanics,heading:number,h:number,bank?:number,shift?:n
   }
 }
 
+/** Absorption. The racer sees the snow ahead: over a crest he folds his legs
+ * before it and lengthens them behind it, over a hollow the other way round, so
+ * that his body keeps a smoother path than his skis and the skis stay on the
+ * snow (docs/VITESSE_REELLE.md). He looks this far ahead (s), at this many
+ * moments. */
+const ABSORB_AHEAD_S=.5, ABSORB_LOOKS=8;
+/** Slower than this (m/s) no crest can lift him: he does not look. */
+const ABSORB_FROM_MS=4;
+/** Knee angles (rad) he keeps his legs between for it: at the longest, behind a
+ * crest, and at the shortest, on a bump. */
+const ABSORB_LONG=.35, ABSORB_SHORT=2.35;
+/** Vertical acceleration of his body he accepts for it (m/s²): from legs that
+ * give way under him to legs at their strongest. */
+const ABSORB_LEAST=-8, ABSORB_MOST=45;
+/** Knee angle (rad) he lands with, and time (s) his legs take to come to it. */
+const FLIGHT_KNEE=.75, FLIGHT_SET_S=.05;
+/** Time the leg muscles take to follow a command (s), and to answer in a landing
+ * they were tensed for beforehand. */
+const MUSCLE_LAG_S=.038, TENSED_LAG_S=.008;
+/** Share of the force lost when the legs, folded to the stop, open again. */
+const FLESH_LOSS=.85;
+
 /** Share of his weight the athlete takes off the push to end an extension. */
 const EXTENSION_BRAKE=.3;
 
-function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:number, dt:number,braking:number,closing:number,kneeFloor=0,retraction=0,crouch=0) {
+/** Time (s) the leg muscles take to follow a command now. */
+const muscleLag=(m:Mechanics)=>MUSCLE_LAG_S+(TENSED_LAG_S-MUSCLE_LAG_S)*(1-(m.edgeReady??1));
+
+/** Bounds (m/s²) of the body's vertical acceleration that keep it within the
+ * legs' reach over the snow ahead: for each moment, the constant command that
+ * would bring it just there, given that the muscles come to it with a lag. An
+ * athlete knows how late his legs answer: without it the body swung up and down
+ * at 4 Hz in a long hard turn. The nearest moments come first: once two bounds
+ * exclude each other, the later one yields. */
+function absorb(m:Mechanics,heading:number,ahead:readonly number[],here:number):[number,number] {
+  let top=-Infinity,bottom=-Infinity,outside=-1;
+  for(const [i,ski] of m.skis.entries()) {
+    const side=stanceSign(i),{dx,dz,dyOffset}=legOffsets(m,ski,side,heading);
+    const at=(knee:number)=>Math.sqrt(Math.max(0,THIGH**2+SHANK**2+2*THIGH*SHANK*Math.cos(knee)-dx*dx-dz*dz))-dyOffset+ski.y-here;
+    const lean=-side*m.bank.angle;
+    if(lean>outside) { outside=lean; top=at(ABSORB_LONG); }
+    bottom=Math.max(bottom,at(ABSORB_SHORT));
+  }
+  let least=ABSORB_LEAST,most=ABSORB_MOST;
+  const lag=muscleLag(m);
+  for(const [k,snow] of ahead.entries()) {
+    const t=ABSORB_AHEAD_S*(k+1)/ahead.length, late=lag*t-lag*lag*(1-Math.exp(-t/lag)), set=.5*t*t-late;
+    const free=m.pelvisY+m.vy*t+(m.heave??0)*late;
+    const over=Math.min(ABSORB_MOST,(snow+bottom-free)/set), under=(snow+top-free)/set;
+    if(over>most) return [most,most];
+    if(under<least) return [least,least];
+    least=Math.max(least,over); most=Math.min(most,under);
+  }
+  return [least,most];
+}
+
+function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:number, dt:number,braking:number,kneeFloor=0,retraction=0,crouch=0,reach?:readonly [number,number]) {
   // Coupled knee coordinate. Virtual work: F_axial * dL = -tau_knee * dtheta.
   const {dx:lateral,dz:foreAft,dyOffset}=legOffsets(m,ski,side,heading);
   const dy=m.pelvisY-ski.y+dyOffset;
@@ -271,14 +333,11 @@ function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:num
   const reducedMass = 1/(1/SKI_SYSTEM_MASS + 1/ATHLETE_MASS);
   const deepFlexion = clamp((knee-1.10)/.85,0,1);
   const damping = JOINT.knee.damping*(1+2*deepFlexion)/(lever*lever);
-  const command = ATHLETE_MASS*GRAVITY*share*lever + JOINT.knee.stiffness*(knee-desired)
+  // Off the snow there is no weight left to hold: he brings his knees to the
+  // bend he lands with, instead of stretching his legs to the stop.
+  const air=clamp((m.airTime??0)/FLIGHT_SET_S,0,1);
+  const command = (1-air)*ATHLETE_MASS*GRAVITY*share*lever + JOINT.knee.stiffness*(knee-desired-air*(FLIGHT_KNEE-desired))
     + (m.extension>0 ? 116*Math.sin(Math.PI*m.extension/.18) : 0);
-  // Antagonist groups share a co-contraction demand on loaded, unstable
-  // snow. Internal tendon tension can rise without net extension torque.
-  // Estimate the negative work still available before reaching full flexion.
-  // This feed-forward term raises extensor activation before a hard landing.
-  const travel=Math.max(.08,length-minimumLegLength);
-  const absorption=closing>1.6 ? .5*ATHLETE_MASS*share*closing**2/travel*lever : 0;
   // An extension ends at the leg's aim, not at its stop. A body still rising
   // there pulled the skis off the snow in mid-turn: no edge and no turn for
   // 0.1 to 0.3 s. The athlete pushes less as soon as the height left, which
@@ -290,27 +349,42 @@ function legForce(m:Mechanics, ski:Runner, side:number, tuck:number, heading:num
   const rising=m.extension>0 ? 0 : Math.max(0,m.vy-ski.vy-limitRate);
   const stopping=rising*rising/(2*Math.max(.01,limit-m.pelvisY+ski.y));
   const easing=clamp(2*stopping/(EXTENSION_BRAKE*GRAVITY)-1,0,1);
-  const push=command-easing*Math.max(0,command-(1-EXTENSION_BRAKE)*ATHLETE_MASS*GRAVITY*share*lever);
-  const requested=clamp(closing>1.6?Math.max(push,absorption):push,-64,JOINT.knee.maxTorque);
+  let push=command-easing*Math.max(0,command-(1-EXTENSION_BRAKE)*ATHLETE_MASS*GRAVITY*share*lever);
+  const lengtheningRate=Math.max(0,-relativeSpeed)/lever;
+  const eccentricGain=1+.45*lengtheningRate/(3+lengtheningRate);
+  const viscous = damping*relativeSpeed/(1+dt*damping/reducedMass);
+  // Absorption: the two legs together push within what keeps the body in their
+  // reach. What they push too much or too little is shared out like the load.
+  const upright=Math.max(.2,dy/length), own=(push*eccentricGain/lever-viscous)*upright;
+  const both=own+(m.skis[ski===m.skis[0] ? 1 : 0].push??0);
+  ski.push=own;
+  if(reach) {
+    const right=clamp(both,ATHLETE_MASS*(GRAVITY+reach[0]),ATHLETE_MASS*(GRAVITY+reach[1]));
+    push+=share*(right-both)/upright*lever/eccentricGain;
+  }
+  const requested=clamp(push,-64,JOINT.knee.maxTorque);
+  // Antagonist groups share a co-contraction demand on loaded, unstable
+  // snow. Internal tendon tension can rise without net extension torque.
   const tonic=Math.min(14,ski.load*.018);
-  const activation=1-Math.exp(-dt/.038);
+  // He sees the snow come up under a jump and tenses his legs beforehand.
+  const activation=1-Math.exp(-dt/muscleLag(m));
   ski.quadricepsMoment+=(Math.max(0,requested)+tonic-ski.quadricepsMoment)*activation;
   ski.hamstringMoment+=(Math.max(0,-requested)+tonic-ski.hamstringMoment)*activation;
   const patellarArm=.036+.012*Math.sin(knee);
   // Extensor force rises with lengthening velocity on compression. The
   // bounded multiplier is a calibration parameter for the whole muscle group.
-  const lengtheningRate=Math.max(0,-relativeSpeed)/lever;
-  const eccentricGain=1+.45*lengtheningRate/(3+lengtheningRate);
   ski.tendonForce=ski.quadricepsMoment*eccentricGain/patellarArm;
   ski.tendonStretch=ski.tendonForce/900_000;
   ski.kneeTorque=ski.tendonForce*patellarArm-ski.hamstringMoment;
   // Passive terminal stiffness and tensile retention permit a ski to unload in flight.
-  const terminal = 19500*Math.min(0,THIGH+SHANK-.012-length) + 11000*Math.max(0,.39-length);
-  const viscous = damping*relativeSpeed/(1+dt*damping/reducedMass);
+  // Folded to the stop, thighs against the chest: flesh gives back little of
+  // what crushed it.
+  const spring=1-FLESH_LOSS*clamp((m.vy-ski.vy)/.5,0,1);
+  const terminal = 19500*Math.min(0,THIGH+SHANK-.012-length) + 11000*spring*Math.max(0,.39-length);
   const axial = clamp(ski.kneeTorque/lever - viscous + terminal,-1800,3900);
   ski.axialForce = axial;
   ski.knee = knee;
-  return axial*dy/length + 24000*Math.max(0,.34-dy);
+  return axial*dy/length + 24000*spring*Math.max(0,.34-dy);
 }
 
 /** One reduced multibody step. The two foot centres share the transverse stance
@@ -353,22 +427,29 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       return groundPlane(x,zz);
     });
   });
-  const [approachX,approachZ]=gradient(s.x+s.vx*.12,s.z+s.vz*.12,c);
+  // Snow the racer is about to ride, along his present arc.
+  const ahead:number[]=[];
+  if(oldSpeed>ABSORB_FROM_MS) {
+    const course=Math.atan2(s.vx,s.vz), turn=clamp(m.travelRate??0,-1.5,1.5);
+    for(let k=1;k<=ABSORB_LOOKS;k++) {
+      const t=ABSORB_AHEAD_S*k/ABSORB_LOOKS, along=course+turn*t/2, d=oldSpeed*t;
+      ahead.push(terrainHeight(s.x+d*Math.sin(along),s.z+d*Math.cos(along),c));
+    }
+  }
+  const snowHere=ahead.length?terrainHeight(s.x,s.z,c):0;
   // Compression: how much harder (above 1) or softer the snow is about to
-  // press the skis than on an even slope, from the change of slope over the
-  // next moment. The same edge then turns that much tighter, two to three
-  // times at the foot of a wall: the skis dived into the turn. The athlete
-  // sees it coming and eases the edges, or sets them more over a crest, so
-  // that a command keeps giving the turn it gives elsewhere.
-  const rising=((approachX-gx)*s.vx+(approachZ-gz)*s.vz)/(.12*GRAVITY);
-  const pressed=oldAir ? 1 : clamp(1+rising,COMPRESSION[0],COMPRESSION[1]);
+  // press the skis than on an even slope, from the slope the racer is about to
+  // ride and the vertical speed his body has now. The same edge then turns that
+  // much tighter, two to three times at the foot of a wall: the skis dived into
+  // the turn. The athlete sees it coming and eases the edges, or sets them more
+  // over a crest, so that a command keeps giving the turn it gives elsewhere.
+  const lookS=ABSORB_AHEAD_S/ABSORB_LOOKS, rise=ahead.length ? (ahead[COMPRESSION_LOOK]-ahead[COMPRESSION_LOOK-2])/(2*lookS) : 0;
+  // Tipping into a turn lowers the hips too, and presses nothing: that part of
+  // the reading is left out, never turned into its opposite.
+  const read=rise-m.vy, tipping=-(m.pelvisY-(m.skis[0].y+m.skis[1].y)*.5)*Math.tan(m.bank.angle)*m.bank.speed;
+  const felt=read*tipping<0 ? Math.sign(read)*Math.max(0,Math.abs(read)-Math.abs(tipping)) : read;
+  const pressed=oldAir || !ahead.length ? 1 : clamp(1+felt/(lookS*COMPRESSION_LOOK*GRAVITY),COMPRESSION[0],COMPRESSION[1]);
   m.compression=(m.compression??1)+(pressed-(m.compression??1))*(1-Math.exp(-dt/COMPRESSION_LAG));
-  const approachSpeed=Math.max(0,(approachX*s.vx+approachZ*s.vz-m.vy)/Math.hypot(approachX,1,approachZ));
-  const closing=m.skis.map((ski,i)=>{
-    const plane=terrainAt[i][2];
-    const gap=ski.y-plane.h;
-    return gap<.06+.18*approachSpeed ? approachSpeed : 0;
-  });
   if (input.jump && !s.jumpHeld && !oldAir && oldSpeed>3 && m.extension<=0) m.extension=.18;
   s.jumpHeld=input.jump;
   const steps=Math.max(1,Math.ceil(dt*360-1e-8)), h=dt/steps;
@@ -492,13 +573,14 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const stranded=leftover*clamp((Math.abs(slipAngle)-STRANDED_ANGLE[0])/STRANDED_ANGLE[1],0,1);
     m.axial.speed-=h*stranded*(Math.sign(slipAngle)*POLE_YAW_MOMENT+POLE_YAW_DAMPING*m.axial.speed)/PELVIS_INERTIA;
 
+    const reach=ahead.length && grounded ? absorb(m,s.heading,ahead,snowHere) : undefined;
     for(const [i,ski] of m.skis.entries()) {
       const side=stanceSign(i);
       const straightBrake=input.brake ? 1-pivot : 0;
       // Until the skid angle that brakes is reached (the skis still carve),
       // the athlete keeps metering the snowplough's base friction.
       const meteredBrake=input.brake ? 1-pivot*clamp(Math.sign(steer)*slipAngle/Math.max(.05,brakeSkid),0,1) : 0;
-      const axial=legForce(m,ski,side,tuck,s.heading,h,straightBrake,closing[i],profile.kneeFloor,profile.retraction,plant?pushKnees:0);
+      const axial=legForce(m,ski,side,tuck,s.heading,h,straightBrake,profile.kneeFloor,profile.retraction,plant?pushKnees:0,reach);
       bodySupport+=axial;
       const speedAuthority=.20+.80*clamp((oldSpeed-1)/8,0,1);
       const edgeGoal=edgeReady*Math.sign(steer)*Math.max(Math.abs(steer)*(speedAuthority+(1-speedAuthority)*pivot)*profile.maxEdgeRad,
@@ -587,8 +669,10 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         // back. The spring alone returned the skier at 80 to 90 % of the
         // speed of the landing.
         const release=approach<0 ? 1-crushed*Math.min(1,-approach/CRUSH_RELEASE) : 1;
-        const normal=penetration>0 ? Math.max(0,((23500-8500*depth)*penetration
-          +2_100_000*compacted*compacted)*release+(96+2100*compacted)*approach) : 0;
+        // Past what it can bear it gives way: a skier thrown on it with his
+        // legs at their stop sinks in, he is not shot back up.
+        const normal=penetration>0 ? clamp(((23500-8500*depth)*penetration
+          +2_100_000*compacted*compacted)*release+(96+2100*compacted)*approach,0,SNOW_STRENGTH) : 0;
         // Orthonormal tangent basis on this triangle. Both friction components
         // oppose the actual 3D point velocity, including pitch and yaw.
         const rollSlope=2*Math.sign(along)*ski.twist.angle/e.length;
@@ -716,11 +800,12 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const compact=clamp((m.trunk.angle-.39)/.70,0,1);
     const cda=profile.dragUprightM2+(profile.dragTuckM2-profile.dragUprightM2)*compact;
     const speed=Math.hypot(s.vx,s.vz);
-    const drag=.5*airDensity*cda*speed;
+    const drag=.5*AIR_DENSITY*cda*speed;
     s.vx+=(fx-drag*s.vx)*h/TOTAL_MASS;
     s.vz+=(fz-drag*s.vz)*h/TOTAL_MASS;
     s.x+=s.vx*h; s.z+=s.vz*h;
-    m.vy+=(bodySupport/ATHLETE_MASS-GRAVITY)*h;
+    m.heave=bodySupport/ATHLETE_MASS-GRAVITY;
+    m.vy+=m.heave*h;
     // Predictive unilateral joint limits. Apply equal and opposite impulses
     // before integration, conserving vertical momentum of athlete and ski.
     constrainLegs(m,s.heading,h);

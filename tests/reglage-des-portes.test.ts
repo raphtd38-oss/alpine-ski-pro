@@ -16,27 +16,42 @@ import { it } from "vitest";
 import { readFileSync, writeFileSync } from "fs";
 import { configureMeasuredCourse, courseEdgeDistance, measuredTerrain } from "../src/game/course";
 import { gateSpacing } from "../src/game/course-v4";
+import { turningPole, turnSide } from "../src/game/gate-geometry";
 import { checkGates, setCourse } from "../src/game/course-setter";
 import { GATE_SETS, UNBRAKED } from "../src/game/measured-gate-sets";
 import { raceSet, raceSetTable } from "../src/game/race-sets";
 import { measuredRacingLine, measuredRacingTargets } from "../src/game/race-spline";
 import type { Discipline, Gate } from "../src/game/types";
+import { crossings } from "./gate-crossings";
 import { SimulatedRun, type Player } from "./simulated-player";
 
 const d = process.env.PARCOURS as Discipline | undefined;
 /** A pole passed closer than this (m) counts, up to a quarter of a gate. */
 const NEAR = { SL: .5, GS: .7, SG: 1, DH: 1.2 };
+/** Least distance (m) of the racer's line from the middle of a gate he turns
+ * round, on the side of its pole. */
+const OWN_SIDE = { SL: .3, GS: .5, SG: .8, DH: 1 };
+/** How far from square to a gate the racer's line may cross it (rad): a setter
+ * makes his gates face the racers. */
+const ASKEW = .42;
 /** Moves tried (m). */
 const SHIFTS = { SL: [.4, .8, 1.3], GS: [.6, 1.2, 2.2], SG: [1, 2, 4], DH: [1.5, 3, 5] };
 /** Players: how many, and how much each one counts. */
 const PANEL: [Omit<Player, "seed">, number, number][] = [
+  // Arrows held through the turn, the racer dosing the edge: from the skilled
+  // player to the one who presses a tenth of a second early or late.
+  [{ device: "keys", reaction: .2, error: .05, timing: .05, noBrake: true }, 5, 1],
+  [{ device: "keys", reaction: .28, error: .05, timing: .08, noBrake: true }, 5, .8],
+  [{ device: "keys", reaction: .35, error: .08, timing: .12, noBrake: true }, 4, .4],
+  // Players who always turn too late, or too soon.
+  [{ device: "keys", reaction: .25, error: .05, timing: .05, early: -.1, noBrake: true }, 3, .8],
+  [{ device: "keys", reaction: .25, error: .05, timing: .05, early: .2, noBrake: true }, 3, .8],
   [{ device: "mouse", reaction: 0, error: 0, noBrake: true }, 1, 3],
-  [{ device: "keys", reaction: .2, error: .05, noBrake: true }, 8, 1],
-  [{ device: "mouse", reaction: .2, error: .05, noBrake: true }, 5, 1],
-  [{ device: "keys", reaction: .28, error: .08, noBrake: true }, 5, .4],
-  [{ device: "mouse", reaction: 0, error: 0 }, 1, 2],
-  [{ device: "keys", reaction: .18, error: .05 }, 3, .8],
-  [{ device: "keys", reaction: .25, error: .05, pace: .6 }, 3, .6],
+  [{ device: "mouse", reaction: .2, error: .05, noBrake: true }, 4, 1],
+  [{ device: "keys", reaction: .28, error: .05, timing: .08 }, 2, .6],
+  // The player's own edge: arrows tapped, or the mouse as it is.
+  [{ device: "keys", reaction: .2, error: .05, edge: "player", noBrake: true }, 2, .3],
+  [{ device: "mouse", reaction: .2, error: .05, edge: "player", noBrake: true }, 2, .3],
   // The test racer, at racing speed and held back: most course tests use it.
   [{ device: "racer", reaction: 0, error: 0 }, 1, 2],
   [{ device: "racer", reaction: 0, error: 0, limitMS: 22 }, 1, 1],
@@ -66,11 +81,14 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
   const file = process.env.SORTIE ?? new URL(`../src/game/race-sets/${race.toLowerCase()}.json`, import.meta.url), last = set.length - 1;
   const first = process.env.PORTES ? Math.max(0, low - 4) : 0, until = process.env.PORTES ? Math.min(last, high + 7) : last;
   c.gates = set;
-  /** The FIS rules (the pole gap on the map too, not only along the snow), and
-   * the racer's line 2.5 m inside the nets. */
+  /** The FIS rules (the pole gap on the map too, not only along the snow), the
+   * racer's line on the side of the pole he turns round, nearly square to the
+   * gate, and 2.5 m inside the nets. */
   const allowed = (gates: Gate[]) => {
     try { checkGates(gates, terrain, c.corridor, { ...spec, gates: gates.length }); } catch { return false; }
     if (gateSpacing(gates).slice(1).some(g => g.turningPoleDistanceM! < spec.poleGapM[0])) return false;
+    const at = crossings(gates, c.length);
+    if (gates.some((g, i) => Math.abs(at[i].askew) > ASKEW || g.turning && at[i].own < OWN_SIDE[race])) return false;
     return measuredRacingLine(gates, c.length).samples.every((p, i) => i % 4 || p.z < gates[0].z || courseEdgeDistance(p.x, p.z, c) < -2.5);
   };
   /** Mean turn of the racer's targets from gate to gate (rad). */
@@ -109,7 +127,7 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
     Array.from({ length: n * (player.error ? crowd : 1) }, (_, i) => ski({ player: { ...player, seed: seed + i }, weight: player.error ? weight / crowd : weight, at: new Map() }, 0)));
   const total = (list: Entry[]) => list.reduce((sum, e) => sum + lost(e, e.end, first, until), 0);
   const report = (what: string, list: Entry[]) => console.log(`${race} ${what}: lost ${total(list).toFixed(1)}, turn ${(turning(c.gates) * 57.3).toFixed(1)} deg, clean ${
-    PANEL.map(([p]) => { const runs = list.filter(e => e.player.device === p.device && e.player.reaction === p.reaction && e.player.noBrake === p.noBrake && e.player.limitMS === p.limitMS);
+    PANEL.map(([p]) => { const runs = list.filter(e => (Object.keys({ ...p, ...e.player }) as (keyof Player)[]).every(k => k === "seed" || e.player[k] === p[k as "device"]));
       return `${runs.filter(e => e.end.race.gateStatus.every((g, i) => g === "passed" || i < first || i > until)).length}/${runs.length}`; }).join(" ")}`);
 
   let seed = 100, players = invite(seed), best = total(players), kept = 0;
@@ -132,6 +150,13 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
       if (i !== j && !(pair && i === j + 1 && i <= high)) return { ...g };
       const sin = Math.sin(g.heading ?? 0), cos = Math.cos(g.heading ?? 0);
       return along ? { ...g, x: g.x + shift * sin, z: g.z + shift * cos } : { ...g, x: g.x + shift * cos, z: g.z - shift * sin };
+    });
+    // The gates moved, and the ones next to them, face the racer again.
+    const at = crossings(c.gates, c.length);
+    c.gates = c.gates.map((g, i) => {
+      if (g.vertical || i < low || i > high || !(whole || Math.abs(i - j) < 3) || Math.abs(at[i].askew) < ASKEW / 3) return g;
+      const pole = turningPole(g), heading = (g.heading ?? 0) + at[i].askew, half = turnSide(g) * g.width / 2;
+      return { ...g, heading, x: pole.x - half * Math.cos(heading), z: pole.z + half * Math.sin(heading) };
     });
     if (!allowed(c.gates) || turning(c.gates) < least) { c.gates = was; continue; }
     // The stretch around it first, the players in trouble there first.
