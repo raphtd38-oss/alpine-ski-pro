@@ -97,8 +97,9 @@ function layout(course: Course) {
     level += .55;
     return { u, v, facing, level, drop: level - lowest };
   };
+  // The fence opens along them: the corner that is nearest to it leaves room to walk behind the mats.
   const alongSide = (side: number) => [13, 27.5, 42].map(v =>
-    block(side * (lane(v, side) + 3.4), v, side > 0 ? -Math.PI / 2 : Math.PI / 2));
+    block(side * (Math.max(...[-.5, 0, .5].map(s => lane(v + s * STAND.width, side))) + 2.1), v, side > 0 ? -Math.PI / 2 : Math.PI / 2));
   const cost = (blocks: StandBlock[]) => Math.max(...blocks.map(b => b.drop));
   const left = alongSide(-1), right = alongSide(1);
   /** The side stand goes where the ground is flattest; tents go opposite. */

@@ -5,6 +5,7 @@ import { loadAmmoPhysics, AmmoGateSensors } from "./ammo-physics";
 import { Racer, RACER_URL, bibPlace } from "./racer/racer";
 import { FOREST_URL } from "./forest/forest";
 import { MOTIONS_URL, PEOPLE_URL, peopleFile, type PeopleFile } from "./people/people";
+import { MATS_URL } from "./safety-mats";
 import { HUT_URL } from "./start-objects";
 import { readMotions } from "./people/motion";
 import { PLAYER_BIB } from "../game/bib";
@@ -53,6 +54,7 @@ export class Renderer {
   /** Everybody around the piste, for each course. */
   private folk: PeopleFile | null = null;
   private startObjectsAsset: pc.Asset | null = null;
+  private matsAsset: pc.Asset | null = null;
   /** How much there is to cheer for, 0 to 1. */
   private cheer = 0;
   assetSmithWaitingSkierAsset: pc.Asset | null = null;
@@ -194,7 +196,7 @@ export class Renderer {
     // Keep an explicit opt-in for asset inspection / future rigging.
     const inspectAssetSmith = import.meta.env.DEV && new URLSearchParams(
       window.location.search).has("debug-assetsmith");
-    const [people,motions,statue,forest,startObjects] = await Promise.all([
+    const [people,motions,statue,forest,startObjects,mats] = await Promise.all([
       loadStartActor("People around the piste",PEOPLE_URL),
       fetch(import.meta.env.BASE_URL + MOTIONS_URL).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null),
       inspectAssetSmith
@@ -202,10 +204,12 @@ export class Renderer {
         : Promise.resolve<pc.Asset|null>(null),
       loadStartActor("Conifers of the Alps", FOREST_URL),
       loadStartActor("Objects of the start house", HUT_URL),
+      loadStartActor("Safety mats", MATS_URL),
     ]);
     this.assetSmithWaitingSkierAsset = statue;
     this.forestAsset = forest;
     this.startObjectsAsset = startObjects;
+    this.matsAsset = mats;
     this.folk = peopleFile(people, motions && readMotions(motions));
   }
   /** The public waits for the racer to leave, and quietens down once they have finished. */
@@ -276,7 +280,7 @@ export class Renderer {
       ? (day ? "#fff3db" : "#ffd5ad") : "#dce4f5");
     this.world = new World(this.app, c, quality, this.alpineAssets,
       this.asset,
-      this.folk,this.assetSmithWaitingSkierAsset,weather,this.forestAsset,this.startObjectsAsset);
+      this.folk,this.assetSmithWaitingSkierAsset,weather,this.forestAsset,this.startObjectsAsset,this.matsAsset);
     this.world.woods?.follow(this.camera);
     this.world.people?.follow(this.camera);
     this.farRelief.setEnabled(this.world.farRelief);

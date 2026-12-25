@@ -13,6 +13,7 @@ import {physioPass,staffTVClip,START_STAFF,type HumanTVClip} from "./start-human
 import type {People,Person} from "./people/people";
 import {Racer, bibPlace} from "./racer/racer";
 import {buildStartHouse,type StartHouse} from "./start-house";
+import type {SafetyMats} from "./safety-mats";
 import {StartObjects} from "./start-objects";
 
 
@@ -52,13 +53,14 @@ export class WorldCupStartCompound {
     private readonly folk:People|null=null,
     readonly userSkierAsset:pc.Asset|null=null,
     objects:pc.Asset|null=null,
+    mats:SafetyMats|null=null,
   ){
     parent.addChild(this.root);
     // Authored in the start frame: the house faces down the start axis.
     this.root.setLocalEulerAngles(0,startHeading(course.id)*pc.math.RAD_TO_DEG,0);
     this.objects=objects&&new StartObjects(app,objects,racerAsset);
     this.house=buildStartHouse(app,this.root,course,quality,START_HOUSE_DIMENSIONS,
-      (x,z)=>this.h(x,z),folk,this.objects);
+      (x,z)=>this.h(x,z),folk,this.objects,mats);
     this.materials.push(...this.house.materials);
     this.textures.push(...this.house.textures);
     this.boards=this.house.boards;

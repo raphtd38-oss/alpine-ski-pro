@@ -40,6 +40,7 @@ import { paintRaceTracks, raceTrackPoints, TRACK_REPEAT_M } from "./race-tracks"
 import { FinishArena } from "./finish-arena";
 import { FUNNEL_M } from "../game/finish-compound";
 import { PropBatches } from "./prop-batches";
+import { SafetyMats } from "./safety-mats";
 import { applyTerrainShading, encodeCover, encodeEdge, terrainTextures, type TerrainTextures } from "./terrain-shading";
 import { material, meshEntity, shape, beam, rng, color } from "./geometry";
 import { cortinaLightingMode, cortinaHorizonHex, mistHex } from "./cortina-sky-profile";
@@ -66,6 +67,9 @@ export class World {
   resources: pc.Texture[] = [];
   materials: pc.StandardMaterial[] = [];
   finishCompound: FinishArena | null = null;
+  private mats: SafetyMats | null = null;
+  /** Loose snow on the measured terrain. */
+  private thrownSnow: pc.StandardMaterial | null = null;
   snow: pc.StandardMaterial;
   red: pc.StandardMaterial;
   blue: pc.StandardMaterial;
@@ -104,6 +108,7 @@ export class World {
     public weather: Weather = "clear",
     public forestAsset: pc.Asset | null = null,
     private readonly startObjectsAsset: pc.Asset | null = null,
+    private readonly matsAsset: pc.Asset | null = null,
   ) {
     app.root.addChild(this.root);
     this.people = peopleFile && new People(app, quality, peopleFile);
@@ -310,19 +315,26 @@ export class World {
       const rock=this.mat("Veneto exposed limestone PBR","#f1f5f7",0,.14);
       rock.diffuseVertexColor=true;
       rock.update();
-      const powder=this.mat("Veneto windblown powder PBR","#f1f5f7",0,.14);
-      powder.diffuseVertexColor=true;
-      this.alpineAssets?.applySnowMaterial(powder);
-      powder.bumpiness=.24;
-      powder.useSkybox=this.quality!=="low";
-      powder.update();
+      const natural=(name:string,bumpiness:number)=>{
+        const m=this.mat(name,"#f1f5f7",0,.14);
+        m.diffuseVertexColor=true;
+        this.alpineAssets?.applySnowMaterial(m);
+        m.bumpiness=bumpiness;
+        m.useSkybox=this.quality!=="low";
+        m.update();
+        return m;
+      };
+      const powder=natural("Veneto windblown powder PBR",.24);
+      // Lumps that shovels and skis threw against the mats: the shader leaves
+      // natural snow 15 % of the photographed relief, these show most of it.
+      const thrown=this.thrownSnow=natural("Snow banked up against the mats",5.5);
       // One per-pixel surface for all terrain materials: the border between
       // piste, powder, forest and rock no longer follows the 5 m triangles.
       const maps=this.terrainMaps=terrainTextures(this.app.graphicsDevice,this.quality==="low"?256:512,
         TERRAIN_MAP_ANISOTROPY[this.quality],this.alpineAssets?.rockPhoto(this.quality==="low"?512:1024),
         courseSite(this.course)==="cortina"?1:.2);
       this.resources.push(maps.noise,maps.gradient,maps.rock);
-      for(const m of [this.snow,powder,rock]) applyTerrainShading(m,maps);
+      for(const m of [this.snow,powder,thrown,rock]) applyTerrainShading(m,maps);
       // Preserve native 5 m geometry and refine distant mountains on high quality.
       const farStep={low:9,medium:6,high:5,ultra:4}[this.quality];
       const sun=measuredSun(cortinaLightingMode(window.location.search,true));
@@ -892,7 +904,7 @@ export class World {
   superGStartBooth() {
     const production = new WorldCupStartCompound(
       this.app, this.root, this.course, this.quality,
-      this.waitingRacerAsset,this.people,this.startStaticSkierAsset,this.startObjectsAsset,
+      this.waitingRacerAsset,this.people,this.startStaticSkierAsset,this.startObjectsAsset,this.safetyMats(),
     );
     this.worldCupStart = production;
     this.startBooth = production.root;
@@ -1194,6 +1206,23 @@ export class World {
       );
     }
   }
+  /** Mats of the start ramp and of the finish: one material and one print for both. */
+  private safetyMats() {
+    if (this.mats || !this.matsAsset) return this.mats;
+    // The mountains' shade changes slowly: once per square metre is enough.
+    const lit = new Map<string, number>(), measured = activeVenetoTerrain();
+    const sunlight = (x: number, z: number) => {
+      const key = Math.round(x) + ":" + Math.round(z);
+      let share = lit.get(key);
+      if (share === undefined) lit.set(key, share = this.sunlight(x, z));
+      return share;
+    };
+    this.mats = new SafetyMats(this.app, this.matsAsset, this.course, { material: this.thrownSnow ?? this.snow,
+      tint: measured ? (x, z) => [sunlight(x, z), encodeEdge(15), encodeCover(0, 0), 0] : () => [.79, .86, .91, 1] });
+    this.materials.push(this.mats.material);
+    this.resources.push(this.mats.texture);
+    return this.mats;
+  }
   /** The finish line and its timing cells; the area around them is FinishArena. */
   finishArena() {
     const z = this.course.length,
@@ -1224,7 +1253,7 @@ export class World {
         shape(this.root,"box","Photocell lens",[x-side*.11,beamY(c,x,channel),z],[.025,.055,.07],glass);
       }
     }
-    this.finishCompound = new FinishArena(this.app, this.root, c, this.quality, this.people);
+    this.finishCompound = new FinishArena(this.app, this.root, c, this.quality, this.people, this.safetyMats());
     this.materials.push(...this.finishCompound.materials);
     this.resources.push(...this.finishCompound.textures);
     this.people?.build();

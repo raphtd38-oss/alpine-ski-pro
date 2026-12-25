@@ -1,11 +1,13 @@
 import * as pc from "playcanvas";
 import type { Course, Quality } from "../game/types";
 import { courseSite, EQUIPMENT } from "../game/course";
+import { fromStartFrame } from "../game/start-gate";
 import { material, rng } from "./geometry";
 import { MeshBatch, type Rect, type V3 } from "./mesh-batch";
-import { EVENT_TITLES, SITE_TITLES } from "./finish-arena";
+import { EVENT_TITLES, SITE_TITLES } from "./event-titles";
 import { NATION, WavingFlags, type Flag } from "./waving-flags";
 import type { People } from "./people/people";
+import { RAMP_SCALE, rampRows, type SafetyMats } from "./safety-mats";
 import type { StartObjects } from "./start-objects";
 import { startPublic } from "./people/places";
 import { cardMesh, type CardBatch } from "./cards";
@@ -26,7 +28,7 @@ const SWATCHES = ["#c3202c", "#e2662b", "#1f8f9c", "#e5b32c", "#eef1f3", "#171a1
 const swatch = (k: number): Rect => px(1420 + k % 5 * 120, 1500 + Math.floor(k / 5) * 120, 110, 110);
 const SHEET = {
   facade: [0, 0, 2048, 800], rear: px(0, 800, 2048, 600), outside: px(0, 1400, 704, 500), inside: px(704, 1400, 704, 500),
-  start: px(1420, 1404, 600, 90), fence: px(0, 1906, 2048, 140),
+  start: px(1420, 1404, 600, 90),
 } as const;
 /** Monitors of the timing desk, as scripts/start/hut.py places them: across, turned by (radians), width. */
 const DESK_SCREENS = [[-.30, .20, .60], [.36, -.22, .50]] as const;
@@ -43,7 +45,7 @@ export interface StartHouse {
 
 export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Course, quality: Quality,
   size: { halfWidth: number; backZ: number; frontZ: number }, ground: (x: number, z: number) => number,
-  people: People | null, objects: StartObjects | null): StartHouse {
+  people: People | null, objects: StartObjects | null, mats: SafetyMats | null): StartHouse {
   const materials: pc.StandardMaterial[] = [], textures: pc.Texture[] = [], boards: StartHouse["boards"] = [];
   const mat = (name: string, hex: string, metal = 0, gloss = .3) => {
     const m = material(name, hex, metal, gloss);
@@ -151,7 +153,7 @@ export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Co
     screen(.02, 1.0385, .0865, 0, 18 * Math.PI / 180, .325, .195, .0045);
   }
 
-  // --- Outside: boards, camera, cushions, flags --------------------------
+  // --- Outside: boards, camera, safety mats, flags -----------------------
   const cases = new MeshBatch();
   for (const [name, x, wide] of [["Live display left side of the start", -3.12, 1.0], ["Back-up official countdown panel", 2.62, .96]] as const) {
     const y = 1.85, z = b + .12;
@@ -169,13 +171,10 @@ export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Co
   // Remote camera on the roof, its legs in the snow.
   objects?.put(root, "roofcam", "Roof-mounted television camera", at(.52, EAVE + .20, b - .2), quality !== "low");
 
-  // Padded fence from the corners of the house, opening down the ramp.
-  const fence = new MeshBatch();
-  for (const s of [-1, 1]) {
-    const path: [number, number][] = [];
-    for (let z = b + .2; z <= b + 17; z += .9) path.push([s * (w + .35 + Math.pow(Math.max(0, z - b - 2.5) / 15, 1.5) * 5.5), z]);
-    fence.cushions(s < 0 ? path : path.reverse(), ground, SHEET.fence, .82);
-  }
+  // Two rows of mats from the corners of the house, opening down the ramp.
+  const shadows = quality !== "low";
+  mats?.lay(root, "Start ramp safety mats", rampRows(w, b), ground,
+    { scale: RAMP_SCALE, castShadows: shadows, world: (x, z) => fromStartFrame(course.id, x, z) });
   const poles = new MeshBatch(), flags: Flag[] = [], home = HOME[courseSite(course) ?? "cortina"] ?? NATION.ITA;
   [[w + 1.5, b - 1.4, home], [-w - 1.5, b - 1.4, home], [w + 3.1, b - 2.1, NATION.NOR], [-w - 3.1, b - 2.1, NATION.FRA]].forEach(([x, z, nation], k) => {
     const y = ground(x, z);
@@ -184,7 +183,6 @@ export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Co
   });
 
   // --- Meshes ------------------------------------------------------------
-  const shadows = quality !== "low";
   sides.build(app, root, "Start house fabric sidewall", print, shadows);
   linings.build(app, root, "Start house inner sidewall", lining, false);
   facade.build(app, root, "Start house facade panel", print, shadows);
@@ -198,7 +196,6 @@ export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Co
   cases.build(app, root, "Start house display protective case", dark, false);
   rear.build(app, root, "Start house rear media wall", lining, false);
   frame.build(app, root, "Start house rear frame", metal, false);
-  fence.build(app, root, "Start ramp safety cushions", print, shadows);
   poles.build(app, root, "Start flag poles", metal, shadows);
   const results = mat("Start house results screens", "#050608", 0, .5), listing = texture(app, "Start list", paintResults(site, EVENT_TITLES[course.id]));
   textures.push(listing);

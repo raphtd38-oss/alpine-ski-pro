@@ -82,7 +82,10 @@ def light(X,k,where):
     for s in SEEN:
         l=[np.r_[-h-ARC,np.linspace(-h,h,m+1),h+ARC] for h,m in zip(half(s),n[s])]; a,b=np.meshgrid(*l,indexing='ij'); q=Panel(X[s],s).at(a,b); soft=Panel(np.stack([nd.gaussian_filter(X[s][...,i],2.2,mode='nearest') for i in range(3)],-1),s).at(a,b); inner=np.zeros(a.shape,bool); inner[2:-2,2:-2]=True; q=np.where(inner[...,None],soft,q); i=np.arange(a.size).reshape(a.shape)+c; f=np.stack([i[:-1,:-1],i[1:,:-1],i[1:,1:],i[:-1,1:]],-1); odd=(np.add.outer(np.arange(f.shape[0]),np.arange(f.shape[1]))%2==1)[...,None]
         F.append(np.where(odd[...,None],np.stack([f[...,[0,1,2]],f[...,[0,2,3]]],-2),np.stack([f[...,[0,1,3]],f[...,[1,2,3]]],-2)).reshape(-1,3)); x,y,w,h=where[s]; t=np.stack([a/l[0][-1],b/l[1][-1]],-1)*.5+.5; P.append(q.reshape(-1,3)); uv.append(np.stack([x+t[...,0]*w,y+(1-t[...,1])*h],-1).reshape(-1,2)); panel.append(np.stack([t[...,0],(SEEN.index(s)+.1+.8*t[...,1])/len(SEEN)],-1).reshape(-1,2)); c+=a.size
-    P,F,uv=np.vstack(P),np.vstack(F),np.vstack(uv); return dict(P=P,F=F,N=grow(P,F),uv=uv,panel=np.vstack(panel))
+    P,F,uv,panel=np.vstack(P),np.vstack(F),np.vstack(uv),np.vstack(panel); N=grow(P,F)
+    # the hem turns under the mat: what is seen of it goes on straight down
+    foot=P[:,1]<.03; ways=np.array([dict(front=(0,0,1),top=(0,1,0),back=(0,0,-1),right=(1,0,0),left=(-1,0,0))[s] for s in SEEN],float)[(panel[:,1]*len(SEEN)).astype(int)]; N=np.where(foot[:,None],unit(N*(1,0,1)+.6*ways),N)
+    return dict(P=P,F=F,N=N,uv=uv,panel=panel)
 def bake(Xs,rays=160,near=.5):
     """each texel gets the lie of the cover that hangs there, what is sewn on it and the shade of its folds, of the snow and of the next mats"""
     where=places(); L=[light(X,k,where[k]) for k,X in enumerate(Xs)]; color=np.ones((SIZE,SIZE,3),np.float32); normal=np.zeros((SIZE,SIZE,3),np.float32); normal[...,2]=1; orm=np.zeros((SIZE,SIZE,3),np.float32); known=np.zeros((SIZE,SIZE),bool); way=unit(np.random.default_rng(5).normal(size=(rays,3)))
@@ -107,7 +110,7 @@ def made(seed):
     return pickle.load(open(f,'rb'))
 def write(L,tex,out):
     from glb import File; f=File('scripts/start/mats.py','Made for this game.'); n=lambda v:(np.clip(v,0,1)*255+.5).astype(np.uint8); small=lambda v: v.reshape(SIZE//2,2,SIZE//2,2,3).mean((1,3))
-    for k,q in enumerate(L): f.mesh(f'mat {k}',q['P'],q['F'],q['N'],q['uv']/SIZE,0,uv1=q['panel'])
+    for k,q in enumerate(L): f.mesh(f'mat {k}',q['P'],q['F'],q['N'],q['uv']/SIZE,0,small=False,uv1=q['panel'])
     c=f.pic(n(small(tex['color'])**(1/2.2)),88); l=f.pic(n(tex['normal']*.5+.5),88); o=f.pic(n(small(tex['orm'])),86); tx=lambda i: dict(extensions=dict(EXT_texture_webp=dict(source=i)),sampler=0)
     f.save(out,[dict(name='safety mats',pbrMetallicRoughness=dict(baseColorTexture=dict(index=0),metallicRoughnessTexture=dict(index=2),metallicFactor=0.,roughnessFactor=1.),normalTexture=dict(index=1),occlusionTexture=dict(index=2))],[tx(c),tx(l),tx(o)]); print(out,os.path.getsize(out),'bytes',[len(q['F']) for q in L],'triangles')
 if __name__=='__main__':

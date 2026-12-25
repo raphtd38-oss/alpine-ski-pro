@@ -78,7 +78,7 @@ export class MeshBatch {
       this.i.push(a, a + 1, b, a + 1, b + 1, b);
     }
   }
-  /** Rounded block (superellipsoid), for cushions, bags and moulded parts. */
+  /** Rounded block (superellipsoid), for bags and moulded parts. */
   pad(c: V3, size: V3, rect: Rect = [0, 0, 1, 1], yaw = 0, round = .38, lean = 0) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw), e = (x: number, k: number) => Math.sign(x) * Math.pow(Math.abs(x), k);
     this.grid(14, 8, (a, t) => {
@@ -87,29 +87,6 @@ export class MeshBatch {
       const x = -e(Math.cos(th), round) * r * size[0] / 2, z = e(Math.sin(th), round) * r * size[2] / 2 - lean * (y + 1) * size[1] / 2;
       return [c[0] + x * cos + z * sin, c[1] + y * size[1] / 2, c[2] - x * sin + z * cos];
     }, rect);
-  }
-  /**
-   * Inflated safety fence along a line, one cushion every two points. The
-   * protected side is on the left of the line. `print` is a strip repeated
-   * every 16 cushions: the upper half is the back, the lower half the face.
-   */
-  cushions(path: readonly (readonly [number, number])[], ground: (x: number, z: number) => number, print: Rect, scale = 1) {
-    // Section of a cushion: outwards from the piste, and height.
-    const profile = [[0, 0], [-.03, .3], [-.03, .78], [.03, 1.08], [.18, 1.22], [.40, 1.22], [.55, 1.05], [.58, .5], [.55, 0]]
-      .map(([d, h]) => [d * scale, h * scale]);
-    const cell = 2, width = print[2] - print[0];
-    for (let i = 0; i + cell < path.length; i += cell) {
-      const k = i / cell % 16;
-      this.grid(4, profile.length - 1, (a, t) => {
-        const s = i + a * cell, j = Math.min(path.length - 2, Math.floor(s)), f = s - j;
-        const x = path[j][0] + (path[j + 1][0] - path[j][0]) * f, z = path[j][1] + (path[j + 1][1] - path[j][1]) * f;
-        const tx = path[j + 1][0] - path[j][0], tz = path[j + 1][1] - path[j][1], l = Math.hypot(tx, tz) || 1;
-        const [d, h] = profile[Math.round(t * (profile.length - 1))];
-        const swell = .07 * scale * Math.pow(Math.sin(Math.PI * Math.min(.995, Math.max(.005, a))), .4) * (h > 0 ? 1 : 0);
-        const out = d < .2 * scale ? d - swell : d + swell;
-        return [x - tz / l * out, ground(x, z) - .06 + h + (h > scale ? swell : 0), z + tx / l * out];
-      }, [print[2] - width * k / 16, print[1], print[2] - width * (k + 1) / 16, print[3]]);
-    }
   }
   get empty() { return this.i.length === 0; }
   build(app: pc.Application, parent: pc.Entity, name: string, material: pc.Material, castShadows = true) {

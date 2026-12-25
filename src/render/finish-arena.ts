@@ -4,9 +4,11 @@ import { finishCompound, STAND, type FinishCompound, type StandBlock } from "../
 import { formatTime } from "../game/race";
 import type { Place } from "../game/rivals";
 import type { Course, Quality } from "../game/types";
+import { EVENT_TITLES, SITE_TITLES } from "./event-titles";
 import { material } from "./geometry";
 import { WavingFlags, type Flag } from "./waving-flags";
 import { MeshBatch, type Rect, type V3 } from "./mesh-batch";
+import { finishRow, type SafetyMats } from "./safety-mats";
 import { UNIFORM } from "./people/cast";
 import type { People } from "./people/people";
 import { finishPublic, pistePeople } from "./people/places";
@@ -21,17 +23,13 @@ import { cardMesh, type CardBatch } from "./cards";
  * about twenty draw calls. Invented event identity, no real sponsor.
  */
 const NAVY = "#1b3a78", LIME = "#a9cb3c", ICE = "#8fc4e6";
-export const SITE_TITLES: Record<string, string> = {
-  cortina: "CORTINA D'AMPEZZO", planai: "SCHLADMING", adelboden: "ADELBODEN", wengen: "WENGEN",
-};
-export const EVENT_TITLES: Record<string, string> = { SG: "SUPER-G", GS: "GIANT SLALOM", SL: "SLALOM", DH: "DOWNHILL" };
 const PRINT = 2048;
 
 const px = (x: number, y: number, w: number, h: number): Rect =>
   [(x + 3) / PRINT, (y + 3) / PRINT, (x + w - 3) / PRINT, (y + h - 3) / PRINT];
 /** Regions of the printed-fabric sheet. */
 const SHEET = {
-  gantry: px(0, 0, 2048, 150), pads: px(0, 160, 2048, 170), skirt: px(0, 340, 2048, 170),
+  gantry: px(0, 0, 2048, 150), skirt: px(0, 340, 2048, 170),
   teams: px(0, 520, 680, 100), mixed: px(684, 520, 680, 100), control: px(1368, 520, 680, 100),
   column: px(0, 630, 512, 560), backdrop: px(520, 630, 1100, 560), navy: px(1640, 640, 180, 180),
   window: px(1640, 830, 380, 200), white: px(1840, 640, 180, 180), red: px(1640, 1040, 380, 140),
@@ -51,14 +49,13 @@ export class FinishArena {
   private time = 0;
 
   constructor(private readonly app: pc.Application, parent: pc.Entity, private readonly course: Course,
-    private readonly quality: Quality, people: People | null) {
+    private readonly quality: Quality, people: People | null, mats: SafetyMats | null) {
     parent.addChild(this.root);
     const c = this.compound = finishCompound(course);
     this.origin = [c.line.x, c.ground(0, 0), c.line.z];
 
     const metal = new MeshBatch(), print = new MeshBatch(), deck = new MeshBatch(), white = new MeshBatch(), dark = new MeshBatch();
     this.gantry(metal, print);
-    this.fence(print);
     for (const block of [...c.sideStand, ...c.endStand]) this.stand(block, metal, print, deck, dark);
     this.giantScreen(metal, dark);
     this.tents(metal, print, white);
@@ -78,6 +75,7 @@ export class FinishArena {
     print.build(app, this.root, "Finish printed fabric", printed);
     white.build(app, this.root, "Finish tents", canopy);
     dark.build(app, this.root, "Finish dark parts", this.mat("Finish dark housing", "#14181d", .1, .35));
+    if (mats) this.fence(mats);
     this.flagRow();
     this.crowd(people);
     this.stats.drawCalls = this.root.children.length;
@@ -119,11 +117,10 @@ export class FinishArena {
     print.box(this.at(0, 0, low + .02), [2 * half + 1, .04, .92], 0, SHEET.navy);
   }
 
-  /** Inflated safety cushions around the runout, one cell every two metres. */
-  private fence(print: MeshBatch) {
+  /** Safety mats around the runout. */
+  private fence(mats: SafetyMats) {
     const [x0, , z0] = this.origin;
-    print.cushions(this.compound.barrier(1).map(([u, v]) => [x0 + u, z0 + v] as const),
-      (x, z) => this.ground(x - x0, z - z0), SHEET.pads);
+    mats.lay(this.root, "Finish safety mats", [finishRow(this.compound)], (x, z) => this.ground(x - x0, z - z0), { castShadows: this.quality !== "low" });
   }
 
   /** Point of a stand: s along its width, d backwards from the front, y. */
@@ -402,15 +399,6 @@ export class FinishArena {
       fill(NAVY, 2048, 150);
       for (const x of [560, 1330]) { slash(x, 46, 150, LIME); slash(x + 62, 16, 150, ICE); }
       text("FINISH", 1024, 80, 128, "#ffffff"); text(site, 285, 80, 46, "#ffffff"); text("ALPINE SKI PRO", 1745, 80, 52, "#ffffff");
-    });
-    // Fence cushions: the top of the area is their back, the lower half their face.
-    area(0, 160, 2048, 170, () => {
-      fill("#2c64ad", 2048, 170); g.fillStyle = "#245493"; g.fillRect(0, 0, 2048, 84);
-      for (const [x, s] of [[256, "ALPINE SKI PRO"], [768, site], [1280, "ALPINE SKI PRO"], [1792, EVENT_TITLES[this.course.id]]] as const)
-        text(s, x, 128, 46, "#ffffff");
-      g.fillStyle = LIME; for (const x of [512, 1024, 1536]) g.fillRect(x - 5, 92, 10, 78);
-      // Seams between the cells.
-      g.fillStyle = "rgba(5,14,35,.5)"; for (let k = 0; k < 16; k++) g.fillRect(k * 128 - 2, 0, 4, 170);
     });
     area(0, 340, 2048, 170, () => {
       fill(NAVY, 2048, 170); slash(420, 60, 170, LIME); slash(500, 18, 170, ICE); slash(1500, 60, 170, LIME); slash(1480, 14, 170, ICE);
