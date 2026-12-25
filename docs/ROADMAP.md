@@ -3,7 +3,8 @@
 - [x] Vitesses des vraies courses, carre dosée par le skieur, jambes qui absorbent, piste lisse. [VITESSE_REELLE.md](VITESSE_REELLE.md)
 - [x] Gestes : jambes, buste et inclinaison comme les coureurs mesurés. [GESTES.md](GESTES.md)
 - [ ] Virages plus penchés (55 à 60° en géant et en super-G, comme les forces mesurées) : la jambe intérieure plierait autant.
-- [ ] Caméra et sensation de vitesse.
+- [x] Caméra qui suit la course, vue du casque, vent et portes qui s'entendent. [CAMERA.md](CAMERA.md)
+- [ ] Écoute du nouveau mixage par le propriétaire.
 - [ ] Essai par le propriétaire des nouveaux tracés, au clavier et à la souris.
 - [ ] Descente : de plus longues courbes, comme dans une vraie course (16 % du temps en virage contre 55 %).
 - [ ] Pilote de référence et adversaires qui se mettent en boule entre les portes.

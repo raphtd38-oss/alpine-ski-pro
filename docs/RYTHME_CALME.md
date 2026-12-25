@@ -33,6 +33,8 @@ pour toutes les disciplines :
   slalom proche (3,55 m, 2,15 m), objectif standard (51° + 11°) au lieu de
   l'objectif slalom (50° + 13° dès 14 m/s), tremblement de neige divisé par 2,
   flou de vitesse coupé (il reste disponible en rythme Course).
+  **Remplacé le 25 décembre 2026** : les trois rythmes ont la même caméra. En Calme et en Détente, l'objectif s'ouvre deux
+  fois moins avec la vitesse, et l'image ne penche pas et ne vibre pas. [CAMERA.md](CAMERA.md)
 
 ![Caméra SL : rythme Course (avant) et Calme (après)](rythme-calme/camera-avant-apres.jpg)
 

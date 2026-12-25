@@ -222,6 +222,15 @@ kbd {
 .remaining span { font: 700 13px/1 var(--display); color: var(--muted); }
 .course-progress { width: 100%; min-width: 140px; height: 3px; background: var(--ink-a); }
 .course-progress i { display: block; height: 100%; width: calc(var(--progress, 0) * 100%); background: var(--accent); }
+/* On a desktop the gates stand beside the speed: the middle of the lower edge
+   is for the skis of the racer (docs/CAMERA.md). */
+@media (min-width: 900px) and (min-height: 520px) {
+  .race-bottom { grid-template-columns: auto 1fr auto; }
+  .race-instruments { align-items: flex-start; }
+  .gate-info { display: grid; grid-template-columns: auto auto; height: auto; }
+  .gate-info strong { height: 42px; }
+  .gate-next { grid-column: 1 / 3; height: 28px; border-left: 0; border-top: 1px solid var(--line); justify-items: start; padding: 0 12px; }
+}
 #hud.in-replay .race-keys, #hud.in-replay .course-rail { display: none; }
 #hud.in-replay .bug-live i { background: var(--ice); animation: none; }
 

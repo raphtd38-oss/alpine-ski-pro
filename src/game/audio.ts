@@ -1,4 +1,5 @@
 import { computeSkiSoundMix, type SkiSoundMix, type SkiSoundExtra } from "./audio-mix";
+import type { PassBy } from "./pass-by";
 import { poleImpactMix } from "./pole-sound";
 
 /**
@@ -29,7 +30,7 @@ export class SkiAudio {
   buffers: Partial<Record<SoundName, AudioBuffer>> = {};
   looped: Partial<Record<LoopName, BufferLoop>> = {};
   voices: Partial<Record<
-    "glide" | "carving" | "ice" | "wind" | "rattle" | "powder",
+    "glide" | "carving" | "ice" | "wind" | "air" | "rattle" | "powder",
     NoiseVoice
   >> = {};
   loaded = false;
@@ -38,19 +39,25 @@ export class SkiAudio {
   lastMix: SkiSoundMix = computeSkiSoundMix(0, 0, 0, false);
   impactNoise: AudioBuffer | null = null;
   lastImpactSeconds = -1;
+  private gusts: GainNode | null = null;
 
   async start() {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
       this.master.gain.value = this.enabled ? 0.65 : 0;
-      this.master.connect(this.ctx.destination);
+      // At full speed a hit on a gate comes on top of the wind: no crackle.
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -5; limiter.knee.value = 4; limiter.ratio.value = 14; limiter.attack.value = .002; limiter.release.value = .2;
+      this.master.connect(limiter).connect(this.ctx.destination);
       const noise = this.makeNoise();
       this.impactNoise = this.makeImpactNoise();
       this.voices.glide = this.makeVoice(noise, "lowpass", 1200);
       this.voices.carving = this.makeVoice(noise, "bandpass", 1500);
       this.voices.ice = this.makeVoice(noise, "highpass", 2500);
       this.voices.wind = this.makeVoice(noise, "lowpass", 600);
+      this.voices.air = this.makeVoice(noise, "highpass", 2600);
+      this.gusts = this.makeGusts(this.voices.wind.gain);
       this.voices.rattle = this.makeRattleVoice(noise);
       this.voices.powder = this.makeVoice(noise, "lowpass", 900);
       this.gain = this.voices.glide.gain;
@@ -97,6 +104,25 @@ export class SkiAudio {
     source.connect(filter).connect(gain).connect(this.master!);
     source.start();
     return { source, filter, gain };
+  }
+
+  /** The air does not blow evenly on a helmet: slow gusts and the beating of
+   * the eddies (up to 9 Hz), that come round only after 17 s. */
+  private makeGusts(wind: GainNode) {
+    const ctx = this.ctx!, rate = ctx.sampleRate, buffer = ctx.createBuffer(1, rate * 17, rate), data = buffer.getChannelData(0);
+    const beats = Array.from({ length: 24 }, (_, i) => { const n = Math.round(17 * .25 * 36 ** ((i + Math.random()) / 24)); return { n, at: Math.random() * 2 * Math.PI, size: 1 / Math.sqrt(1 + n / 34) }; });
+    const all = Math.sqrt(beats.reduce((s, b) => s + b.size ** 2, 0) / 2);
+    // One value for 256 samples is enough for beats this slow.
+    let from = 0;
+    for (let i = 0; i <= data.length; i += 256) {
+      const to = beats.reduce((s, b) => s + b.size * Math.sin(2 * Math.PI * b.n * i / data.length + b.at), 0) / all;
+      for (let k = Math.max(0, i - 256); k < i && k < data.length; k++) data[k] = from + (to - from) * (k - i + 256) / 256;
+      from = to;
+    }
+    const source = ctx.createBufferSource(), depth = ctx.createGain();
+    source.buffer = buffer; source.loop = true; depth.gain.value = 0;
+    source.connect(depth).connect(wind.gain); source.start();
+    return depth;
   }
 
   /** A small 38-Hz gated filtered-noise layer for hard-snow vibration. */
@@ -172,10 +198,10 @@ export class SkiAudio {
 
   private applyMix(mix: SkiSoundMix) {
     if (!this.ctx) return;
-    const sample = (name: "carving" | "ice" | "wind", level: number) => {
+    const sample = (name: "carving" | "ice" | "wind", level: number, voice = 0.7) => {
       const hasFile = Boolean(this.looped[name]);
       this.fade(this.looped[name]?.gain, hasFile ? level : 0, 0.12);
-      this.fade(this.voices[name]?.gain, level * (hasFile ? 0.18 : 0.7), 0.09);
+      this.fade(this.voices[name]?.gain, level * (hasFile ? 0.18 : voice), 0.09);
     };
     this.fade(this.voices.glide?.gain, mix.glide * 0.9, 0.09);
     this.fade(this.voices.rattle?.gain, mix.rattle, 0.06);
@@ -185,7 +211,9 @@ export class SkiAudio {
     );
     sample("carving", mix.carving);
     sample("ice", mix.ice);
-    sample("wind", mix.wind);
+    sample("wind", mix.wind, 0.95);
+    this.fade(this.voices.air?.gain, mix.air, 0.2);
+    this.fade(this.gusts ?? undefined, mix.wind * .22, 0.2);
     this.voices.glide?.filter.frequency.setTargetAtTime(mix.filterHz, this.ctx.currentTime, 0.12);
     this.voices.carving?.filter.frequency.setTargetAtTime(
       Math.max(450, mix.filterHz * 1.6), this.ctx.currentTime, 0.12,
@@ -355,6 +383,32 @@ export class SkiAudio {
         cleanup();
       };
     }
+  }
+
+  /** A burst of noise through a filter that slides from one pitch and ear to
+   * others, as loud over its time (0 to 1) as `shape` says. */
+  private burst(gain: number, seconds: number, shape: (u: number) => number, type: BiquadFilterType, hz: readonly [number, number], pans: readonly [number, number] = [0, 0]) {
+    if (!this.ctx || !this.master || !this.enabled || !this.impactNoise || !(gain > .01)) return;
+    const ctx = this.ctx, now = ctx.currentTime, source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), amp = ctx.createGain(), pan = ctx.createStereoPanner();
+    source.buffer = this.impactNoise; source.loop = true;
+    filter.type = type; filter.Q.value = .7; filter.frequency.setValueAtTime(hz[0], now); filter.frequency.exponentialRampToValueAtTime(hz[1], now + seconds);
+    amp.gain.setValueCurveAtTime(Float32Array.from({ length: 33 }, (_, i) => gain * shape(i / 32)), now, seconds);
+    pan.pan.setValueAtTime(pans[0], now); pan.pan.linearRampToValueAtTime(pans[1], now + seconds);
+    source.connect(filter).connect(amp).connect(pan).connect(this.master);
+    source.start(now, Math.random() * .3); source.stop(now + seconds);
+    source.onended = () => { source.disconnect(); filter.disconnect(); amp.disconnect(); pan.disconnect(); };
+  }
+
+  /** The air of a gate that flies past (pass-by.ts): as loud as it is near. */
+  gatePasses(p: PassBy) {
+    this.burst(2.2 * p.gain, 2 * p.seconds, u => 1 / (1 + (7 * (u - .45)) ** 2) * Math.min(1, 8 * u, 8 * (1 - u)), "bandpass", [p.hz * 1.35, p.hz * .7], [p.side * .4, p.side * .85]);
+  }
+
+  /** The skis hit the snow again: a dull thump and the snow that they press. */
+  landing(strength: number) {
+    const s = Math.max(0, Math.min(1, Number.isFinite(strength) ? strength : 0)), fall = (u: number) => Math.min(1, 25 * u) * Math.exp(-5 * u) * (1 - u);
+    this.burst(15 * s, .3, fall, "lowpass", [260, 70]);
+    this.burst(1.6 * s, .45, fall, "bandpass", [2400, 900]);
   }
 
   /** A short, quiet carbide/pole-basket bite into compacted snow. */

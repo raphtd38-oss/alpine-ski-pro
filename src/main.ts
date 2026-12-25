@@ -26,6 +26,7 @@ import { skiTelemetry, interpolateSkiTelemetry } from "./game/ski-telemetry";
 import { Race, replayAt, formatTime, SPLIT_GATES } from "./game/race";
 import { racedCircuit, type Circuit } from "./game/circuits";
 import { excerpt, officialGap, PODIUM, startList, type Field, type Place } from "./game/rivals";
+import { passBy } from "./game/pass-by";
 import { PoleSimulation } from "./game/poles";
 import { gateWorld } from "./game/gate-frame";
 import { Input } from "./game/input";
@@ -434,6 +435,7 @@ async function boot(discipline: Discipline = "SG") {
     if (!previous.crashCause && state.crashCause && !poles.lastBannerCrash) {
       ui.toast("CHUTE · Manche abandonnée"); audio.tone(150,.25);
     }
+    if (state.landingShock > previous.landingShock + .08) audio.landing(state.landingShock);
     if (poles.lastRebounds)
       audio.rebound(poles.lastReboundSide, poles.lastReboundStrength);
     if (poles.lastImpacts)
@@ -445,8 +447,9 @@ async function boot(discipline: Discipline = "SG") {
     const oldGate = race.nextGate;
     race.update(previous, state, dt, control.tuck);
     if (race.nextGate !== oldGate) {
-      const passed = race.gateStatus[race.nextGate - 1] === "passed";
-      audio.tone(passed ? 680 : 180, 0.08);
+      const passed = race.gateStatus[race.nextGate - 1] === "passed", swish = passBy(race.course.gates[race.nextGate - 1], state.x, state.z, state.vx, state.vz);
+      if (swish) audio.gatePasses(swish);
+      if (!passed) audio.tone(180, 0.08);
       if (!passed)
         ui.toast(
           `Porte ${race.nextGate} manquée${race.training ? "" : " · disqualification · R pour repartir"}`,
@@ -537,13 +540,14 @@ async function boot(discipline: Discipline = "SG") {
     ui.setGauges(1 - left / remainingOnSnow(0, race.course), Math.hypot(state.vx, state.vz) * 3.6);
     // The blurred border costs a compositor pass: off on the low preset.
     speedBlur.update(Math.hypot(state.vx, state.vz),
-      settings.motionBlur !== false && !gamePace(settings.pace).calmCamera && settings.quality !== "low" && playing && !paused && !replaying && race.phase === "racing" && !state.crashCause);
+      settings.motionBlur !== false && !renderer.calmCamera && settings.quality !== "low" && playing && !paused && !replaying && race.phase === "racing" && !state.crashCause);
     ui.setLiveGap(
       !replaying && race.phase === "racing" && !state.crashCause ? liveGap.gap(state.z, race.time) : undefined,
     );
   };
   const showResults = () => ui.results(race.result!, best, race.training, runAssist, field, opened);
   const anatomy = new URLSearchParams(location.search).has("anatomie") ? new AthleteInspection() : null;
+  const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
   /** DEV: the race-line driver steers instead of the player (anatomical audit). */
   let autoDriver = false;
   renderer.app.on("update", (realDt: number) => {
@@ -551,7 +555,8 @@ async function boot(discipline: Discipline = "SG") {
     // Game pace (docs/RYTHME_CALME.md): fewer race seconds per real second,
     // same physics. The anatomical inspection keeps its own clock.
     const pace = gamePace(settings.pace);
-    renderer.calmCamera = pace.calmCamera;
+    // A player who asked his system for less motion gets the calm picture too.
+    renderer.calmCamera = pace.calmCamera || lessMotion.matches;
     const raceDt = anatomy && playing && !paused ? anatomy.seconds(realDt) : realDt * pace.timeScale;
     const dt = Math.min(raceDt, 0.1), pressed = input.sample(), analog = input.analogSteer;
     let alpha = 1;
@@ -687,7 +692,7 @@ async function boot(discipline: Discipline = "SG") {
       playing && !paused && (replaying || race.phase === "racing" || celebrationPending),
       sampleSnowSurface(state.x, state.z, race.course, settings.weather).grip,
       {
-        chatter: state.chatter, skid: state.skid, pressure: state.pressure,
+        chatter: state.chatter, skid: state.skid, pressure: state.pressure, tuck: frame.athlete?.pose?.compact,
         depth: sampleSnowSurface(state.x, state.z, race.course, settings.weather).depth,
       },
     );
