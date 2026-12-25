@@ -1,3 +1,17 @@
+## Un coureur qui s'échauffe et de vrais matelas — 25 décembre 2026
+
+- Le dossard 41 s'échauffe pour de vrai dans la cabane : appuyé sur ses bâtons, il balance une jambe puis l'autre, plie les
+  genoux et passe d'un ski sur l'autre. Avant, il restait en posture de course, bâtons en l'air.
+  [Avant et après](captures/echauffement/avant-apres.jpg)
+- Les barrières du départ et de l'arrivée sont de vrais matelas : housse en bâche avec ses plis, ses coutures, ses sangles et
+  son usure, imprimé de l'épreuve net d'un matelas à l'autre, neige tassée au pied.
+  [Avant et après](captures/matelas/avant-apres.jpg)
+- Tous les imprimés et les écrans de la course ont l'écriture du jeu.
+- La première tribune de l'arrivée ne touche plus la barrière.
+- La combinaison du dossard 41 n'a plus de taches noires.
+- Le départ, les temps et les records ne changent pas.
+  [L'échauffement](ECHAUFFEMENT.md) · [Les matelas](MATELAS.md)
+
 ## Un départ avec de vrais objets — 25 décembre 2026
 
 - Le portillon ressemble à un vrai : poteau d'aluminium, boîtier avec ses câbles, bras noir au bout orange et blanc.

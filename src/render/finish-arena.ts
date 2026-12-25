@@ -7,6 +7,8 @@ import type { Course, Quality } from "../game/types";
 import { material } from "./geometry";
 import { WavingFlags, type Flag } from "./waving-flags";
 import { MeshBatch, type Rect, type V3 } from "./mesh-batch";
+import { canvasTexture, EVENT_TITLES, lettering, type Paint, printed, SITE_TITLES, write } from "./print";
+import { finishRow, type SafetyMats } from "./safety-mats";
 import { UNIFORM } from "./people/cast";
 import type { People } from "./people/people";
 import { finishPublic, pistePeople } from "./people/places";
@@ -21,17 +23,13 @@ import { cardMesh, type CardBatch } from "./cards";
  * about twenty draw calls. Invented event identity, no real sponsor.
  */
 const NAVY = "#1b3a78", LIME = "#a9cb3c", ICE = "#8fc4e6";
-export const SITE_TITLES: Record<string, string> = {
-  cortina: "CORTINA D'AMPEZZO", planai: "SCHLADMING", adelboden: "ADELBODEN", wengen: "WENGEN",
-};
-export const EVENT_TITLES: Record<string, string> = { SG: "SUPER-G", GS: "GIANT SLALOM", SL: "SLALOM", DH: "DOWNHILL" };
 const PRINT = 2048;
 
 const px = (x: number, y: number, w: number, h: number): Rect =>
   [(x + 3) / PRINT, (y + 3) / PRINT, (x + w - 3) / PRINT, (y + h - 3) / PRINT];
 /** Regions of the printed-fabric sheet. */
 const SHEET = {
-  gantry: px(0, 0, 2048, 150), pads: px(0, 160, 2048, 170), skirt: px(0, 340, 2048, 170),
+  gantry: px(0, 0, 2048, 150), skirt: px(0, 340, 2048, 170),
   teams: px(0, 520, 680, 100), mixed: px(684, 520, 680, 100), control: px(1368, 520, 680, 100),
   column: px(0, 630, 512, 560), backdrop: px(520, 630, 1100, 560), navy: px(1640, 640, 180, 180),
   window: px(1640, 830, 380, 200), white: px(1840, 640, 180, 180), red: px(1640, 1040, 380, 140),
@@ -51,14 +49,13 @@ export class FinishArena {
   private time = 0;
 
   constructor(private readonly app: pc.Application, parent: pc.Entity, private readonly course: Course,
-    private readonly quality: Quality, people: People | null) {
+    private readonly quality: Quality, people: People | null, mats: SafetyMats | null) {
     parent.addChild(this.root);
     const c = this.compound = finishCompound(course);
     this.origin = [c.line.x, c.ground(0, 0), c.line.z];
 
     const metal = new MeshBatch(), print = new MeshBatch(), deck = new MeshBatch(), white = new MeshBatch(), dark = new MeshBatch();
     this.gantry(metal, print);
-    this.fence(print);
     for (const block of [...c.sideStand, ...c.endStand]) this.stand(block, metal, print, deck, dark);
     this.giantScreen(metal, dark);
     this.tents(metal, print, white);
@@ -78,6 +75,7 @@ export class FinishArena {
     print.build(app, this.root, "Finish printed fabric", printed);
     white.build(app, this.root, "Finish tents", canopy);
     dark.build(app, this.root, "Finish dark parts", this.mat("Finish dark housing", "#14181d", .1, .35));
+    if (mats) this.fence(mats);
     this.flagRow();
     this.crowd(people);
     this.stats.drawCalls = this.root.children.length;
@@ -119,11 +117,10 @@ export class FinishArena {
     print.box(this.at(0, 0, low + .02), [2 * half + 1, .04, .92], 0, SHEET.navy);
   }
 
-  /** Inflated safety cushions around the runout, one cell every two metres. */
-  private fence(print: MeshBatch) {
+  /** Safety mats around the runout. */
+  private fence(mats: SafetyMats) {
     const [x0, , z0] = this.origin;
-    print.cushions(this.compound.barrier(1).map(([u, v]) => [x0 + u, z0 + v] as const),
-      (x, z) => this.ground(x - x0, z - z0), SHEET.pads);
+    mats.lay(this.root, "Finish safety mats", [finishRow(this.compound)], (x, z) => this.ground(x - x0, z - z0), { castShadows: this.quality !== "low" });
   }
 
   /** Point of a stand: s along its width, d backwards from the front, y. */
@@ -198,9 +195,7 @@ export class FinishArena {
     }
     const canvas = document.createElement("canvas");
     canvas.width = 1024; canvas.height = 576;
-    const texture = new pc.Texture(this.app.graphicsDevice, { name: "Finish giant screen", mipmaps: true, anisotropy: 4,
-      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR });
-    texture.setSource(canvas);
+    const texture = canvasTexture(this.app, "Finish giant screen", canvas);
     this.textures.push(texture);
     const led = this.mat("Finish giant screen", "#050608", 0, .5);
     led.emissiveMap = texture; led.emissive.set(1.15, 1.15, 1.15); led.useFog = false; led.update();
@@ -350,22 +345,22 @@ export class FinishArena {
     const bar = (x: number, y: number, bw: number, bh: number, fill: string) => { g.fillStyle = fill; g.fillRect(x, y, bw, bh); };
     g.textBaseline = "middle"; g.textAlign = "left";
     bar(0, 0, w, 74, "rgba(9,22,52,.93)"); bar(0, 74, w, 6, LIME);
-    g.fillStyle = "#fff"; g.font = "bold 40px Arial, sans-serif"; g.fillText(`${site}  ·  ${event}`, 30, 39);
-    g.textAlign = "right"; g.fillStyle = "#ff5a4c"; g.font = "bold 34px Arial, sans-serif"; g.fillText("● LIVE", w - 30, 39);
+    g.fillStyle = "#fff"; g.font = lettering(52, false); g.fillText(`${site}  ·  ${event}`, 30, 39);
+    g.textAlign = "right"; g.fillStyle = "#ff5a4c"; g.font = lettering(44, false); g.fillText("● LIVE", w - 30, 39);
     // The result list, beside the skier who has just finished.
     race.places?.forEach((p, i) => {
       const x = w - 566, y = 96 + i * 57;
       bar(x, y, 536, 52, p.player ? LIME : "rgba(9,22,52,.9)");
-      g.font = "bold 32px Arial, sans-serif"; g.fillStyle = p.player ? "#091634" : "#fff";
+      g.font = lettering(42, false); g.fillStyle = p.player ? "#091634" : "#fff";
       g.textAlign = "right"; g.fillText(String(p.rank), x + 54, y + 28); g.fillText(formatTime(p.time), x + 520, y + 28);
       g.textAlign = "left"; g.fillText(p.name.toUpperCase(), x + 72, y + 28, 270);
     });
     bar(0, h - 178, w, 178, "rgba(9,22,52,.93)"); bar(0, h - 184, w, 6, ICE);
-    g.textAlign = "left"; g.fillStyle = "#fff"; g.font = "bold 46px Arial, sans-serif";
+    g.textAlign = "left"; g.fillStyle = "#fff"; g.font = lettering(62, false);
     g.fillText(`27  ${(race.name ?? "ALPINE SKI PRO").toUpperCase()}`, 30, h - 134, 470);
-    g.font = "32px Arial, sans-serif"; g.fillStyle = "#b9d3ea";
+    g.font = lettering(46, false); g.fillStyle = "#b9d3ea";
     g.fillText(race.missed ? "DISQUALIFIED" : race.rank > 0 ? `RANK ${race.rank}` : race.speed ? `${race.speed} km/h` : "ON COURSE", 30, h - 56);
-    g.textAlign = "right"; g.font = "bold 118px Arial, sans-serif"; g.fillStyle = race.missed ? "#ff8f82" : race.rank === 1 ? "#c9ec63" : "#fff";
+    g.textAlign = "right"; g.font = lettering(158, false); g.fillStyle = race.missed ? "#ff8f82" : race.rank === 1 ? "#c9ec63" : "#fff";
     g.fillText(race.clock ?? "0.00", w - 30, h - 86);
     texture.upload();
   }
@@ -377,16 +372,13 @@ export class FinishArena {
     if (distance < -600) return;
     if (!eye || Math.abs(eye.z - this.compound.line.z) < 420) this.flags?.update(dt);
   }
-  private texture(name: string, canvas: HTMLCanvasElement) {
-    const t = new pc.Texture(this.app.graphicsDevice, { name, mipmaps: true, anisotropy: 8, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR });
-    t.setSource(canvas);
-    this.textures.push(t);
-    return t;
-  }
   private sheet() {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = PRINT;
-    const g = canvas.getContext("2d")!, site = SITE_TITLES[courseSite(this.course) ?? ""] ?? "ALPINE SKI PRO";
+    const sheet = printed(this.app, "Finish printed fabric", PRINT, PRINT, g => this.paint(g));
+    this.textures.push(sheet);
+    return sheet;
+  }
+  private paint(g: Paint) {
+    const site = SITE_TITLES[courseSite(this.course) ?? ""] ?? "ALPINE SKI PRO";
     const area = (x: number, y: number, w: number, h: number, paint: () => void) => {
       g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); paint(); g.restore();
     };
@@ -394,31 +386,20 @@ export class FinishArena {
     const slash = (x: number, w: number, h: number, c: string) => {
       g.fillStyle = c; g.beginPath(); g.moveTo(x + h * .5, 0); g.lineTo(x + h * .5 + w, 0); g.lineTo(x + w, h); g.lineTo(x, h); g.fill();
     };
-    const text = (s: string, x: number, y: number, size: number, c: string, align: CanvasTextAlign = "center") => {
-      g.font = `bold ${size}px Arial, sans-serif`; g.textAlign = align; g.textBaseline = "middle"; g.fillStyle = c; g.fillText(s, x, y);
-    };
+    const text = (s: string, x: number, y: number, size: number, c: string) => write(g, s, x, y, size, c);
     g.fillStyle = NAVY; g.fillRect(0, 0, PRINT, PRINT);
     area(0, 0, 2048, 150, () => {
       fill(NAVY, 2048, 150);
       for (const x of [560, 1330]) { slash(x, 46, 150, LIME); slash(x + 62, 16, 150, ICE); }
-      text("FINISH", 1024, 80, 128, "#ffffff"); text(site, 285, 80, 46, "#ffffff"); text("ALPINE SKI PRO", 1745, 80, 52, "#ffffff");
-    });
-    // Fence cushions: the top of the area is their back, the lower half their face.
-    area(0, 160, 2048, 170, () => {
-      fill("#2c64ad", 2048, 170); g.fillStyle = "#245493"; g.fillRect(0, 0, 2048, 84);
-      for (const [x, s] of [[256, "ALPINE SKI PRO"], [768, site], [1280, "ALPINE SKI PRO"], [1792, EVENT_TITLES[this.course.id]]] as const)
-        text(s, x, 128, 46, "#ffffff");
-      g.fillStyle = LIME; for (const x of [512, 1024, 1536]) g.fillRect(x - 5, 92, 10, 78);
-      // Seams between the cells.
-      g.fillStyle = "rgba(5,14,35,.5)"; for (let k = 0; k < 16; k++) g.fillRect(k * 128 - 2, 0, 4, 170);
+      text("FINISH", 1024, 80, 146, "#ffffff"); text(site, 285, 80, 72, "#ffffff"); text("ALPINE SKI PRO", 1745, 80, 82, "#ffffff");
     });
     area(0, 340, 2048, 170, () => {
       fill(NAVY, 2048, 170); slash(420, 60, 170, LIME); slash(500, 18, 170, ICE); slash(1500, 60, 170, LIME); slash(1480, 14, 170, ICE);
-      text(site, 1010, 60, 76, "#ffffff"); text(EVENT_TITLES[this.course.id], 210, 60, 52, "#ffffff"); text("ALPINE SKI PRO", 1800, 60, 46, "#ffffff");
+      text(site, 1010, 62, 110, "#ffffff"); text(EVENT_TITLES[this.course.id], 210, 62, 78, "#ffffff"); text("ALPINE SKI PRO", 1800, 62, 72, "#ffffff");
       g.fillStyle = "rgba(4,10,26,.35)"; g.fillRect(0, 128, 2048, 42);
     });
     for (const [x, s] of [[0, "TEAMS"], [684, "MEDIA"], [1368, "TIMING  ·  RACE CONTROL"]] as const)
-      area(x, 520, 680, 100, () => { fill(NAVY, 680, 100); g.fillStyle = LIME; g.fillRect(0, 88, 680, 12); text(s, 340, 46, 50, "#ffffff"); });
+      area(x, 520, 680, 100, () => { fill(NAVY, 680, 100); g.fillStyle = LIME; g.fillRect(0, 88, 680, 12); text(s, 340, 46, 70, "#ffffff"); });
     area(0, 630, 512, 560, () => {
       fill(NAVY, 512, 560); for (const x of [-150, 106, 362]) { slash(x, 70, 560, LIME); slash(x + 88, 20, 560, ICE); }
     });
@@ -426,8 +407,8 @@ export class FinishArena {
       fill("#f1f4f6", 1100, 560);
       for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
         const left = 110 + x * 220, line = 56 + y * 112;
-        if ((x + y) % 2) text("ALPINE", left, line - 12, 34, NAVY), text("SKI PRO", left, line + 20, 26, "#4a7fb0");
-        else { g.fillStyle = NAVY; g.fillRect(left - 92, line - 38, 184, 76); text(site.split(" ")[0], left, line, 34, "#ffffff"); }
+        if ((x + y) % 2) text("ALPINE", left, line - 14, 50, NAVY), text("SKI PRO", left, line + 24, 36, "#4a7fb0");
+        else { g.fillStyle = NAVY; g.fillRect(left - 92, line - 38, 184, 76); text(site.split(" ")[0], left, line + 2, 46, "#ffffff"); }
       }
     });
     area(1640, 640, 180, 180, () => fill(NAVY, 180, 180));
@@ -439,6 +420,5 @@ export class FinishArena {
       g.fillStyle = "#cfd6d9"; for (const x of [0, 124, 250, 372]) g.fillRect(x, 0, 8, 200); g.fillRect(0, 0, 380, 8); g.fillRect(0, 192, 380, 8);
     });
     area(1640, 1040, 380, 140, () => fill("#c3202c", 380, 140));
-    return this.texture("Finish printed fabric", canvas);
   }
 }

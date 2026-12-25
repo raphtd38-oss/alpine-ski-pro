@@ -1,8 +1,8 @@
 """build.py <out folder> : the objects of the start house and the start gate in one file for the game (hut.glb).
 Work folder: the current one. PEOPLE_WORK: work folder of scripts/people (bodies that the jackets are cut on). RACER_WORK: that of scripts/racer (gear_low.npz, lens.npz)."""
-import os,sys,time,pickle,json,struct,io,hashlib; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import os,sys,time,pickle,hashlib; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import numpy as np; from PIL import Image; from scipy import ndimage as nd; from concurrent.futures import ProcessPoolExecutor as Pool
-import hut; from cloths import *; from solid import put,tube; from sheet import bake,grow; from bake import lighter; from coat import wood
+import hut; from cloths import *; from solid import put,tube; from sheet import bake,grow; from bake import lighter; from coat import wood; from glb import File
 from pose import Body; from gear import boot; from finish import SOFT,rough_
 HERE=os.path.dirname(os.path.abspath(__file__)); OUT=sys.argv[1] if len(sys.argv)>1 and __name__=='__main__' else 'out'
 O=(0,0,0); NAVY=(.012,.030,.115); RED=(.47,.018,.022); WHITE=(.80,.82,.84)
@@ -76,21 +76,6 @@ def shade(L,size=(512,288),lo=(-4.,-1.1),hi=(4.,3.3),reach=1.7,rays=220):
     a=nd.gaussian_filter((dark/rays).reshape(h,w),.8)**.8; fade=np.minimum.reduce([X-lo[0],hi[0]-X,Z-lo[1],hi[1]-Z]); return np.clip(a*np.clip(fade/.10,0,1),0,1)
 def solid_box(c,size,lean):
     x,y,z=[v/2 for v in size]; P=np.array([(a*x,b*y,e*z) for a in (-1,1) for b in (-1,1) for e in (-1,1)]); P[:,0]-=lean*P[:,1]; return P+np.array(c),np.array([(0,1,3),(0,3,2),(4,6,7),(4,7,5),(0,4,5),(0,5,1),(2,3,7),(2,7,6),(0,2,6),(0,6,4),(1,5,7),(1,7,3)])
-class File:
-    def __init__(s): s.bufs=[]; s.views=[]; s.acc=[]; s.images=[]; s.meshes=[]; s.nodes=[]; s.n=0
-    def view(s,b,stride=None,target=None):
-        pad=(-s.n)%4; pad and s.bufs.append(b'\0'*pad); s.n+=pad; v=dict(buffer=0,byteOffset=s.n,byteLength=len(b)); stride and v.update(byteStride=stride); target and v.update(target=target); s.bufs.append(b); s.n+=len(b); s.views.append(v); return len(s.views)-1
-    def put(s,a,ct,typ,norm=False,stride=None,target=34962,**k): q=dict(bufferView=s.view(a.tobytes(),stride,target),componentType=ct,type=typ,count=len(a) if typ!='SCALAR' else a.size,**k); norm and q.update(normalized=True); s.acc.append(q); return len(s.acc)-1
-    def pic(s,a,q): f=io.BytesIO(); Image.fromarray(a).save(f,'WEBP',quality=q,method=6,exact=True); s.images.append(dict(bufferView=s.view(f.getvalue()),mimeType='image/webp')); return len(s.images)-1
-    def mesh(s,name,P,F,N,uv,material,T=None,small=True):
-        import meshoptimizer as mo; i=F.astype(np.uint32).ravel(); t=np.zeros_like(i); mo.optimize_vertex_cache(t,i,index_count=len(i),vertex_count=len(P)); _,k=np.unique(t,return_index=True); o=t[np.sort(k)]; re=np.zeros(len(P),np.uint32); re[o]=np.arange(len(o)); i=re[t]; P,N,uv=P[o],N[o],uv[o]; T=None if T is None else T[o]; a={}; node=dict(name=name,mesh=len(s.meshes)); pad=lambda v,dt,n: np.c_[v,np.zeros((len(v),n))].astype(dt)
-        if small: lo=P.min(0); span=float((P.max(0)-lo).max()); q=np.round((P-lo)/span*65535); a['POSITION']=s.put(pad(q,np.uint16,1),5123,'VEC3',True,8,min=[int(v) for v in q.min(0)],max=[int(v) for v in q.max(0)]); a['NORMAL']=s.put(pad(np.round(N*127),np.int8,1),5120,'VEC3',True,4); a['TEXCOORD_0']=s.put(np.round(uv*65535).astype(np.uint16),5123,'VEC2',True,4); node.update(scale=[span]*3,translation=[float(v) for v in lo])
-        else:
-            P=P.astype(np.float32); a['POSITION']=s.put(P,5126,'VEC3',min=[float(v) for v in P.min(0)],max=[float(v) for v in P.max(0)]); a['NORMAL']=s.put(N.astype(np.float32),5126,'VEC3'); a['TEXCOORD_0']=s.put(uv.astype(np.float32),5126,'VEC2')
-            if T is not None: a['TANGENT']=s.put(T.astype(np.float32),5126,'VEC4')
-        s.meshes.append(dict(name=name,primitives=[dict(attributes=a,indices=s.put(i.astype(np.uint16 if len(P)<65536 else np.uint32),5123 if len(P)<65536 else 5125,'SCALAR',target=34963),material=material)])); s.nodes.append(node)
-    def save(s,path,materials,textures):
-        g=dict(asset=dict(version='2.0',generator='scripts/start/build.py',copyright='Made for this game. The jackets are cut on a body of Microsoft Rocketbox, (c) 2020 Microsoft, MIT.'),extensionsUsed=['KHR_mesh_quantization','EXT_texture_webp'],extensionsRequired=['KHR_mesh_quantization','EXT_texture_webp'],scene=0,scenes=[dict(nodes=list(range(len(s.nodes))))],nodes=s.nodes,meshes=s.meshes,materials=materials,textures=textures,samplers=[dict(magFilter=9729,minFilter=9987,wrapS=33071,wrapT=33071)],images=s.images,accessors=s.acc,bufferViews=s.views); b=b''.join(s.bufs); b+=b'\0'*((-len(b))%4); g['buffers']=[dict(byteLength=len(b))]; j=json.dumps(g,separators=(',',':')).encode(); j+=b' '*((-len(j))%4); open(path,'wb').write(struct.pack('<III',0x46546C67,2,28+len(j)+len(b))+struct.pack('<II',len(j),0x4E4F534A)+j+struct.pack('<II',len(b),0x004E4942)+b)
 def groups():
     """what is drawn together: name → objects, and where their own axes stand while everything is baked on one sheet"""
     L,hooks=cloths(); return dict(set={**hut.desk(),**hut.rack(),**hut.bench(),**hut.clothes_rail(hooks),**hut.extinguisher(),**L},roofcam=hut.roofcam(),gate=hut.gate(),wand=hut.wand(),**{'poles':hut.poles(True),'slalom poles':hut.poles(False)})
@@ -102,7 +87,7 @@ def main():
     P,F=hut.around(); fl=[(P,F)]+[(np.array([[x-3,0,-3],[x-3,0,3],[x+3,0,3],[x+3,0,-3]],float),np.array([(0,1,2),(0,2,3)])) for x in (40,60,80,100)]; A=(np.vstack([p for p,_ in fl]),np.vstack([f+k for (_,f),k in zip(fl,np.cumsum([0]+[len(p) for p,_ in fl[:-1]]))])); print(len(items),'objects',round(time.time()-t0),'s',flush=True)
     m=bake(items,2048,pad=3,rays=int(os.environ.get('RAYS',160)),around=A); dark=shade(list(G['set'].values())); pickle.dump(dict(m=m,owner=owner,dark=dark),open('baked.pkl','wb')); print('baked',round(time.time()-t0),'s',len(m['F']),'triangles',flush=True); write(m,owner,dark)
 def write(m,owner,dark):
-    f=File(); g=[owner[m['names'][i]] for i in m['ids']]; g=np.array(g); sizes={}
+    f=File('scripts/start/build.py','Made for this game. The jackets are cut on a body of Microsoft Rocketbox, (c) 2020 Microsoft, MIT.'); g=[owner[m['names'][i]] for i in m['ids']]; g=np.array(g); sizes={}
     for name in FAR: G=m['F'][g==name]; u,i=np.unique(G,return_inverse=True); f.mesh(name,m['P'][u]-np.array(FAR[name],float),i.reshape(-1,3),m['N'][u],m['uv'][u],0); sizes[name]=len(G)
     for n,q in gear().items(): f.mesh(n,q['P'],q['F'],q['N'],q['uv'],2 if n=='visor' else 1,q['T'],False); sizes[n]=len(q['F'])
     (x0,z0),(x1,z1)=(-4.,-1.1),(4.,3.3); f.mesh('shade',np.array([(x0,0,z0),(x0,0,z1),(x1,0,z1),(x1,0,z0)]),np.array([(0,1,2),(0,2,3)]),np.tile([0,1.,0],(4,1)),np.array([(0,0),(0,1),(1,1),(1,0)],float),3,None,False)

@@ -45,7 +45,9 @@ ligne. Super-G de Cortina, qualité haute, WebGL2 logiciel.
 - Dedans : table de chronométrage avec deux écrans et liste de départ, râtelier de skis, banc, sacs,
   vestes, extincteur. Dehors : barrières matelassées, drapeaux du pays hôte, staff et public.
   Ces objets et le portillon ont été refaits le 25 décembre 2026 : [CABANE_DEPART.md](CABANE_DEPART.md).
-- Le dossard 41 porte une combinaison bleue et un casque blanc. Les vêtements du personnel sont mats.
+  Les barrières sont devenues de vrais matelas le même jour : [MATELAS.md](MATELAS.md).
+- Le dossard 41 porte une combinaison bleue et un casque blanc. Il s'échauffe depuis le 25 décembre 2026 :
+  [ECHAUFFEMENT.md](ECHAUFFEMENT.md). Les vêtements du personnel sont mats.
 
 ### Gestes du coureur (`athlete/finish-gesture.ts`)
 

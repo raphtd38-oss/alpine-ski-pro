@@ -46,11 +46,13 @@ export function finishPublic(course: Course, c: FinishCompound, quality: Quality
         add(b.u - fu * back + fv * across, b.v - fv * back - fu * across, b.level + row * STAND.rowRise, b.facing, seat);
       }
   }
-  // Standing public behind the cushions, on both sides of the line.
+  // Standing public behind the mats, on both sides of the line.
   for (const side of [-1, 1]) for (const rank of [0, 1])
     for (let v = -34, seat = 0; v < (side === c.standSide ? 4 : 11); v += .66, seat++) {
       if (r() > .62 - rank * .2 || (side === c.standSide ? Math.abs(v + 7) < 2.4 : Math.abs(v - 1.5) < 4.4)) continue;
-      const u = side * (c.lane(v, side) + 1.05 + rank * .78 + r() * .16);
+      // Measured from the mats, which open quickly uphill of the line.
+      const open = Math.hypot(1, (c.lane(v + .2, side) - c.lane(v - .2, side)) / .4);
+      const u = side * (c.lane(v, side) + (1.05 + rank * .78 + r() * .16) * open);
       add(u, v, footing((a, b) => c.ground(u + a, v + b)).y, Math.atan2(-side, -.75), seat);
     }
   return out;
@@ -88,7 +90,7 @@ export function pistePeople(course: Course): Standing[] {
   return out;
 }
 
-/** Team staff and public behind the cushions on both sides of the first metres.
+/** Team staff and public behind the mats on both sides of the first metres.
  * `ground`: height in the start frame; `half`, `front`: half width and front of the start house (m). */
 export function startPublic(course: Course, ground: (x: number, z: number) => number, half: number, front: number): Standing[] {
   const r = rng(411), out: Standing[] = [], heading = startHeading(course.id);

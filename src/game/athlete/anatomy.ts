@@ -69,6 +69,9 @@ export interface LimbSample {
   shoulder: number; elbow: number; pronation: number; pole: number;
   /** Tip, in the world, of a pole held in place: planted, or about to be. */
   tip?: [number, number, number];
+  /** How far a ski off the snow is swung ahead of its place (m), by the racer
+   * who warms up (render/start-warm-up.ts): not in the pictures of a race. */
+  ahead?: number;
 }
 export interface AthleteSample {
   fallShift?:number; axial?:number; hip: number; bank: number; trunk: number; counter: number;
@@ -78,6 +81,9 @@ export interface AthleteSample {
   /** Posture solved from the forces (posture.ts), drawn instead of the
    * mechanical pelvis while the athlete is on his skis. */
   pose?: Pose;
+  /** Where he looks, when it is not down his line: turn toward +x and down
+   * from the horizon (rad). Not in the pictures of a race. */
+  gaze?: readonly [turn: number, down: number];
 }
 export function interpolateAthlete(a: AthleteSample | undefined, b: AthleteSample | undefined, t: number) {
   if (!a || !b) return a ?? b;

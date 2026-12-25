@@ -29,6 +29,15 @@ simplifiés (`src/render/waving-flags.ts`). Le public, le personnel et les objet
 - Les mots utilisent la police Barlow Condensed, déjà livrée avec le jeu (licence OFL 1.1).
 - [Fabrication, mesures et limites](CABANE_DEPART.md)
 
+## Matelas de protection (25 décembre 2026)
+
+- `public/assets/start/mats.glb` (155 Kio) : deux matelas, housses simulées et feuille peinte. Œuvre originale du projet,
+  fabriquée par `scripts/start/mats.py`. [Fabrication, mesures et limites](MATELAS.md)
+- L'imprimé est peint au chargement avec la police Barlow Condensed, déjà livrée avec le jeu (licence OFL 1.1).
+- **Coureur qui attend** : l'ordre et la durée de ses gestes ont été mesurés sur `m_idle_shake_leg_01` de
+  [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (licence MIT). Le fichier enregistré n'est pas livré.
+  [Détails](ECHAUFFEMENT.md)
+
 ## Terrain et traces du jalon 6
 
 Œuvres originales du projet, calculées au chargement, sans fichier importé : bruit et pentes du terrain

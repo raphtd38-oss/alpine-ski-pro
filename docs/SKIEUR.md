@@ -147,6 +147,8 @@ Les skis sont calculés dans `src/render/race-ski.ts`, avec la même ligne de co
 - **Taille** : 1,85 m. Cuisse 44,7 cm et jambe 45,5 cm, les longueurs avec lesquelles la physique calcule. Bras 29,0 cm,
   avant-bras 27,0 cm.
 - **Plis** : la combinaison est coupée pour un homme debout, puis posée par une simulation de tissu sur un homme accroupi.
+- **Deux tenues** : rouge et bleue pour le joueur, blanche et turquoise pour [le coureur qui attend](ECHAUFFEMENT.md). Les panneaux
+  extensibles de la seconde sont gris clair depuis le 25 décembre 2026 ; noirs, on les prenait pour des taches.
 - **Doigts** : modélisés fermés sur la poignée.
 
 ## Refaire le fichier 3D
