@@ -102,16 +102,27 @@ export class VenetoTerrain {
   get finishZ() { return this.meta.axis.at(-1)![0]; }
   /** Heading (skier convention: 0 = +z, negative towards -x) at which the
    * measured piste leaves the start: the axis over its first 20 m, one
-   * straight segment of the OSM way (-41.6 deg). The start house faces it. */
+   * straight segment of the OSM way (41.6 deg). The start house faces it. */
   get startHeading() { return Math.atan2(this.center(20), 20); }
-  project(e: number, n: number): [number,number] {
+  /** A vector east/north, or a gradient, turned to the axes of the game: +z
+   * runs from the start to the finish and +x to the LEFT of who looks that way.
+   * The axes of the engine are right-handed with y up; with +x to the right,
+   * piste and mountains would be their own mirror image (docs/ENDROIT.md). */
+  turn(east: number, north: number): [number,number] {
     const [de,dn] = this.meta.direction;
-    e -= this.meta.start[0]; n -= this.meta.start[1];
-    return [e*dn-n*de, e*de+n*dn];
+    return [north*de-east*dn, east*de+north*dn];
+  }
+  /** A vector of the game turned back to east/north. */
+  compass(x: number, z: number): [number,number] {
+    const [de,dn] = this.meta.direction;
+    return [z*de-x*dn, x*de+z*dn];
+  }
+  project(e: number, n: number): [number,number] {
+    return this.turn(e-this.meta.start[0], n-this.meta.start[1]);
   }
   unproject(x: number,z: number): [number,number] {
-    const [de,dn] = this.meta.direction;
-    return [this.meta.start[0]+x*dn+z*de, this.meta.start[1]-x*de+z*dn];
+    const [e,n] = this.compass(x,z);
+    return [this.meta.start[0]+e, this.meta.start[1]+n];
   }
   private grid(x: number,z: number): [number,number] {
     const [e,n] = this.unproject(x,z);
@@ -209,8 +220,7 @@ export class VenetoTerrain {
     const k=first+j*w+i, far=u-i+v-j>1;
     const du=far ? data[k+w+1]-data[k+w] : data[k+1]-data[k];
     const dv=far ? data[k+w+1]-data[k+1] : data[k+w]-data[k];
-    const [de,dn]=m.direction;
-    return [(du*dn+dv*de)/spacing,(du*de-dv*dn)/spacing];
+    return this.turn(du/spacing,-dv/spacing);
   }
   center(z: number): number {
     const axis = this.meta.axis;
@@ -239,7 +249,7 @@ export class VenetoTerrain {
     };
     for(let j=0;j<n;j++) for(let i=0;i<n;i++) {
       const a=at(i,j),b=at(i+1,j),c=at(i,j+1),d=at(i+1,j+1);
-      indices.push(a,b,c,b,d,c);
+      indices.push(a,c,b,b,c,d);
     }
   }
   /** Render chunks. `extent` crops the outer strips to [lastColumn, lastRow]
@@ -282,7 +292,7 @@ export class VenetoTerrain {
           if(native&&p&&this.onPatch(xs[i+u]+.5,ys[j+v]+.5)) continue; // drawn finer below
           if(native&&this.block(xs[i+u],ys[j+v])>=0) { this.drawPiste(xs[i+u],ys[j+v],positions,indices,uvs,reach,fine); continue; }
           const a=v*(w+1)+u,b=a+1,c=a+w+1,d=c+1;
-          indices.push(a,b,c,b,d,c);
+          indices.push(a,c,b,b,c,d);
         }
         yield {positions,indices,uvs,native,reach:reach.length?reach:undefined};
       }
@@ -297,7 +307,7 @@ export class VenetoTerrain {
     }
     for(let v=0;v<h;v++) for(let u=0;u<w;u++) {
       const a=v*(w+1)+u,b=a+1,c=a+w+1,d=c+1;
-      indices.push(a,b,c,b,d,c);
+      indices.push(a,c,b,b,c,d);
     }
     yield {positions,indices,uvs,native:true,reach};
   }

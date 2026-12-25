@@ -115,7 +115,8 @@ def align(route, height):
     de, dn = vector/length
     delta = line-start
     z = delta @ np.array([de,dn])
-    x = delta @ np.array([dn,-de])
+    # x grows to the racer's left: the game's axes are right-handed, y up.
+    x = delta @ np.array([-dn,de])
     # Small digitising reversals are not valid station knots. Fail for a
     # materially folded route rather than silently move it onto another slope.
     axis = [[0.,0.]]
@@ -170,7 +171,7 @@ def export(source, output, osm_dir=PINNED_OSM, route_file=None):
         for z in np.arange(-90,axis[-1][0]+131,5):
             x0=float(np.interp(z,zs,xs,left=0,right=0))
             for x in (x0-70,x0+70):
-                sample(data,e,n,start+np.array([x*dn+z*de,-x*de+z*dn]))
+                sample(data,e,n,start+np.array([z*de-x*dn,x*de+z*dn]))
         output.mkdir(parents=True,exist_ok=True)
         (output/"cortina-veneto.f32").write_bytes(data.tobytes(order="C"))
         (output/"cortina-veneto.json").write_text(json.dumps(meta,ensure_ascii=False),encoding="utf-8")
