@@ -37,6 +37,11 @@ manifest.set("public/assets/start/mats.glb", {
   license: "Original project work; docs/ASSETS.md, docs/MATELAS.md",
   max: 300_000,
 });
+manifest.set("public/assets/finish/arena.glb", {
+  source: "Everything that stands round the finish, modelled for this game (scripts/finish): cloths simulated, light and rounded edges baked with Blender's Cycles",
+  license: "Original project work; docs/ASSETS.md, docs/ARRIVEE.md",
+  max: 1_600_000,
+});
 manifest.set("artwork/references/waiting-skier-assetsmith.glb", {
   source: "User-provided AssetSmith static skier 22/11/2026; floor trimmed & texture reduced, no skeleton",
   license: "Owner-provided; verify AssetSmith distribution terms before commercial sale",
