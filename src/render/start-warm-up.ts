@@ -1,7 +1,10 @@
 import { RAD, SHANK, STANCE_HALF, THIGH, type AthleteSample, type LimbSample } from "../game/athlete/anatomy";
 import { BOOT_LEAN, HIP_FORWARD, ankleOf, hipOf, massOf, type Boot, type Pose } from "../game/athlete/posture";
 import { ANKLE_ABOVE_BASE, type RaceEquipment } from "../game/athlete/ski";
-import { clamp } from "../game/types";
+import { terrainHeight } from "../game/course";
+import { ALPINE_START_GATE, fromStartFrame, startHeading } from "../game/start-gate";
+import { clamp, type Course, type Frame } from "../game/types";
+import { stageOf } from "./racer/body";
 
 /* The next racer warms up in the start house (docs/CABANE_DEPART.md).
  *
@@ -22,6 +25,11 @@ export interface WarmUp { beat: WarmUpBeat; athlete: AthleteSample; /** Turn of 
  * signal; then the same again. */
 export const FILM_BEFORE_START = 10, WARM_UP_LOOP = 14;
 
+/** Bib 41 in the start house: his place in its frame (m) and his heading. */
+export const WAITING = { x: .38, z: .47, yaw: 12 * RAD } as const;
+/** Holes of his poles: aside and ahead of his boots, and how deep (m). */
+const POLE = { aside: .40, ahead: .42, deep: .04 } as const;
+
 /** From 0 to 1 the way a limb gets from one place to another: with the least
  * jerk (Flash and Hogan, J. Neurosci. 1985, 5(7), 1688-1703). */
 const glide = (x: number) => { const t = clamp(x, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); };
@@ -38,7 +46,7 @@ const LIFT = .3, OVER = [-.28, .40] as const, BACK = [-.45, .25] as const;
 /** Two quick bends of the knees: from when, and seconds each. */
 const BENDS = { from: 2.62, each: .65, times: 2 } as const;
 /** Weight shifted from ski to ski: from when, seconds each way, and how much. */
-const SHIFTS = { from: 8.4, each: 1.5, times: 2, share: .55 } as const;
+const SHIFTS = { from: 7.4, each: 1.5, times: 2, share: .55 } as const;
 
 /** Knee flexion upright on both skis, on one, how much more it gives as the
  * other leg swings ahead, and at the lowest of a bend. */
@@ -145,4 +153,20 @@ export function warmUp(seconds: number, equipment: RaceEquipment, tips: readonly
   const legs = boots.map((b, i): LimbSample => ({ heave: b.heave, pitch: b.pitch, roll: b.roll, bend: .004 * (1 - lifted[i]), twist: 0, cuff: cuff + (CUFF.free - cuff) * lifted[i],
     ...(b.lead && { ahead: b.lead }), shoulder: .62, elbow: 1.2, pronation: .34, pole: -4 * RAD, tip: [...tips[i]] })) as [LimbSample, LimbSample];
   return { beat, yaw: [boots[0].yaw, boots[1].yaw], athlete: { hip: pose.hip, bank: 0, trunk: pose.flex, counter: 0, axial: -5 * RAD * (lifted[1] * ahead[1] - lifted[0] * ahead[0]), legs, poling: true, pose, gaze } };
+}
+
+/** Where he waits, before he moves. */
+export interface Stance { frame: Frame; tips: (readonly [number, number, number])[]; course: number }
+export function waitingStance(course: Course): Stance {
+  const [x, z] = fromStartFrame(course.id, WAITING.x, WAITING.z), heading = WAITING.yaw + startHeading(course.id);
+  const frame: Frame = { x, z, t: 0, heading, height: 0, edge: 0, tuck: 0, fallen: 0 }, stage = stageOf(frame, course);
+  // His poles stand in the snow on either side of him, a little ahead.
+  const tips = [-1, 1].map(side => { const [px, , pz] = stage.toWorld([side * POLE.aside, 0, POLE.ahead]); return [px, terrainHeight(px, pz, course) - POLE.deep, pz] as const; });
+  // He looks through the open front, over the racer in the gate.
+  return { frame, tips, course: Math.atan2(-WAITING.x, ALPINE_START_GATE.z - WAITING.z) - WAITING.yaw };
+}
+/** Him, `seconds` after the start film began. */
+export function waitingFrame({ frame, tips, course }: Stance, seconds: number, equipment: RaceEquipment): { beat: WarmUpBeat; frame: Frame } {
+  const { beat, athlete, yaw } = warmUp(seconds, equipment, tips, course);
+  return { beat, frame: { ...frame, t: Number.isFinite(seconds) ? seconds : 0, athlete, skiYawLeft: frame.heading + yaw[0], skiYawRight: frame.heading + yaw[1] } };
 }

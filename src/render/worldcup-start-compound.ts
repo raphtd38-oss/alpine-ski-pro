@@ -8,12 +8,10 @@ import type {Course,Quality} from "../game/types";
 import {terrainHeight,EQUIPMENT} from "../game/course";
 import {material,shape,meshEntity,beam} from "./geometry";
 import {ALPINE_START_GATE,fromStartFrame,startHeading} from "../game/start-gate";
-import {warmUp,FILM_BEFORE_START} from "./start-warm-up";
+import {waitingFrame,waitingStance,FILM_BEFORE_START,type Stance} from "./start-warm-up";
 import {physioPass,staffTVClip,START_STAFF,type HumanTVClip} from "./start-human-actors";
 import type {People,Person} from "./people/people";
 import {Racer, bibPlace} from "./racer/racer";
-import {stageOf} from "./racer/body";
-import type {Frame} from "../game/types";
 import {buildStartHouse,type StartHouse} from "./start-house";
 import {StartObjects} from "./start-objects";
 
@@ -23,8 +21,6 @@ export const START_HOUSE_DIMENSIONS=Object.freeze({
   halfWidth:4.05,backZ:-1.12,frontZ:3.33,eaveHeight:3.18,ridgeHeight:3.26,
 });
 const FURNITURE_RANGE=70;
-/** Holes of the poles of the racer who waits: aside, ahead of his boots, and in the snow (m). */
-const WAITING_POLE={aside:.40,ahead:.42,deep:.04} as const;
 interface Board {canvas:HTMLCanvasElement;texture:pc.Texture}
 /** Somebody of the staff, and the cue they follow. */
 interface Worker {person:Person;job:typeof START_STAFF[number];clip:HumanTVClip}
@@ -41,7 +37,7 @@ export class WorldCupStartCompound {
   private physio?:Person;
   readonly staticSkierModels:pc.Entity[]=[];
   private anim=0;
-  private waiting?: {athlete:Racer; frame:Frame; tips:[number,number,number][]; course:number};
+  private waiting?: {athlete:Racer; stance:Stance};
   waitingSkiClearances() { return this.waiting?.athlete.skiClearances(this.course)??[]; }
   private lastClock="";
   readonly stats={widthM:8.1,depthM:4.45,waitingRacers:0,
@@ -117,7 +113,7 @@ export class WorldCupStartCompound {
 
   /** The racer who waits, and the people who work around the portillon. */
   private staff(){
-    this.racer(.38,.47,41,12);
+    this.racer(41);
     if (import.meta.env.DEV && this.userSkierAsset)
       this.userSuppliedSkier(-1.25,-.56);
     const folk=this.folk;
@@ -162,22 +158,12 @@ export class WorldCupStartCompound {
     this.stats.waitingRacers++;
   }
 
-  private racer(x:number,z:number,num:number,yaw:number){
+  private racer(num:number){
     if(!this.racerAsset)return;
     const athlete=new Racer(this.app,this.racerAsset,EQUIPMENT[this.course.id],{bib:num,place:bibPlace(this.course),other:true});
     athlete.root.reparent(this.root);
     athlete.root.name="Waiting athlete number "+num;
-    // Racer.update places its root in world space.
-    const [wx,wz]=fromStartFrame(this.course.id,x,z);
-    const frame:Frame={x:wx,z:wz,t:0,heading:yaw*Math.PI/180+startHeading(this.course.id),
-      height:0,edge:0,tuck:0,fallen:0};
-    // His poles stand in the snow on either side of him, a little ahead.
-    const stage=stageOf(frame,this.course),tips=[-1,1].map(s=>{
-      const [px,,pz]=stage.toWorld([s*WAITING_POLE.aside,0,WAITING_POLE.ahead]);
-      return [px,terrainHeight(px,pz,this.course)-WAITING_POLE.deep,pz] as [number,number,number];
-    });
-    // He looks through the open front, over the racer in the gate.
-    this.waiting={athlete,frame,tips,course:Math.atan2(-x,ALPINE_START_GATE.z-z)-yaw*Math.PI/180};
+    this.waiting={athlete,stance:waitingStance(this.course)};
     this.warm(undefined,0);
     this.root.once("destroy",()=>athlete.destroy());
     this.stats.waitingRacers++;
@@ -186,11 +172,9 @@ export class WorldCupStartCompound {
   /** The next racer warms up: at the same moment of the film, the same gesture. */
   private warm(startPhase:number|undefined,dt:number){
     if(!this.waiting)return;
-    const {athlete,frame,tips,course}=this.waiting;
+    const {athlete,stance}=this.waiting;
     const seconds=startPhase!==undefined&&startPhase>=-FILM_BEFORE_START?startPhase+FILM_BEFORE_START:this.anim;
-    const {beat,athlete:sample,yaw}=warmUp(seconds,EQUIPMENT[this.course.id],tips,course);
-    frame.t=seconds;frame.athlete=sample;
-    frame.skiYawLeft=frame.heading+yaw[0];frame.skiYawRight=frame.heading+yaw[1];
+    const {beat,frame}=waitingFrame(stance,seconds,EQUIPMENT[this.course.id]);
     athlete.update(frame,this.course,dt);
     this.stats.waitingBeat=beat;
   }
