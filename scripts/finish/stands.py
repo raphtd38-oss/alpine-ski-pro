@@ -49,6 +49,10 @@ def deck(a,seed=0,nosing=False):
     c.lay(line(j,.004),(.02,.02,.02),-.003,.8,0.); c.lay(up*line(z+.41,.005),(.02,.02,.02),-.004,.8,0.); c.lay(up*step(.012-np.hypot(np.mod(x,.09)-.045,np.mod(z,.06)-.03)),(.12,.12,.12),-.002,.7); c.lay(up*line(np.mod(z,.205)-.1025,.006),None,-.003); c.lay(rise*np.clip(grit(X*[1,.25,1],.09,seed+2)-.2,0,1)*.5,(.33,.33,.33),0,.62)
     if nosing: c.lay(up*step(z+.055)+(N[:,2]>.7)*(z>-.1),(.72,.44,.015),.001,.7,0.)
     return trodden(c,np.clip((-z-.45)/.35,0,1)*.9+.18*up,seed).done()
+def beneath(a,seed=0):
+    """the same planks from under the stand: bare steel, its folds, and the day that comes through the holes"""
+    R,N,X=a; c=Coat(a,GALV,.55,.85).grain(.32,.07,.07,seed).grain(.02,.04,.05,seed+1); x,z=R[:,0],R[:,2]; down=N[:,1]<-.7
+    c.lay(down*line(z+.41,.006),(.02,.02,.02),-.004,.8,0.); c.lay(down*line(np.mod(z,.205)-.1025,.010),(.16,.16,.17),-.005); return c.lay(down*step(.011-np.hypot(np.mod(x,.09)-.045,np.mod(z,.06)-.03)),(.62,.66,.72),-.002,.8,0.).done()
 def plank(a,seed=0):
     """an extruded bench: ribs along it"""
     R=a[0]; c=Coat(a,ALU,.42,.9).grain(.25,.05,.06,seed); c.lay(line(np.mod(R[:,2],.029)-.0145,.0035)*(a[1][:,1]>.5),(.30,.30,.31),-.0015); return trodden(c,.10*np.ones(len(R)),seed+3).done()
@@ -56,9 +60,11 @@ def railing(spans,seed=0): return hard(join(*[bar(a,b,r,n) for a,b,r,n in spans]
 def terrace():
     L={}; at=lambda r: np.array([0,r*RISE,-r*DEEP]); half=[(k*(AISLE+HALF)/2,r) for r in range(ROWS) for k in (-1,1)]; o=((AISLE+HALF)/2,4); rest=[by(*(at(r)-at(o[1])+[x-o[0],0,0])) for x,r in half if (x,r)!=o]; here=at(o[1])+[o[0],0,0]
     L['row']=also(hard(put(strip([(-.055,0),(0,0),(0,-DEEP),(RISE-.055,-DEEP)],HALF),here),lambda a:deck(a,3)),*rest)
+    under=lambda w: strip([(RISE-.055,-DEEP-.012),(-.045,-DEEP-.012),(-.045,-.004)],w); L['row under']=also(hard(put(under(HALF),here),lambda a:beneath(a,21),.55),*rest)
     L['bench']=also(hard(put(strip([(.392,-.42),(.425,-.405),(.435,-.42),(.435,-.70),(.392,-.71)],HALF-.06,True,True),here),lambda a:plank(a,9)),*rest)
     L['bench legs']=also(hard(put(join(*[slab(.045,h,d,(x,y,z)) for x in (-2.03,0,2.03) for h,d,y,z in ((.36,.045,.18,-.60),(.030,.26,.376,-.56))]),here),lambda a:steel(a,.45,GALV,11),.6),*rest)
     L['aisle']=also(hard(put(strip([(-.055,0),(0,0),(0,-DEEP),(RISE-.055,-DEEP)],AISLE),at(4)),lambda a:deck(a,5,True)),*[by(*(at(r)-at(4))) for r in range(ROWS) if r!=4])
+    L['aisle under']=also(hard(put(under(AISLE),at(4)),lambda a:beneath(a,23),.55),*[by(*(at(r)-at(4))) for r in range(ROWS) if r!=4])
     L['half step']=also(hard(put(slab(AISLE-.04,.205,.38,(0,.1025,-.63),[(1,-1),(2,-1)]),at(4)),lambda a:(lambda c:trodden(c,.18*np.ones(len(c.R)),7).done())(Coat(a,GALV,.5,.85).grain(.2,.06,.06,6).lay((a[0][:,2]>-.495),(.72,.44,.015),0,.7,0.))),*[by(*(at(r)-at(4))) for r in range(ROWS-1) if r!=4])
     e=WIDTH/2+.02; z=.035; back=-ROWS*DEEP-.03; top=(ROWS-1)*RISE; xs=np.linspace(-e,e,8)
     # rails are made of one length with its post, seven times over; the last post closes them

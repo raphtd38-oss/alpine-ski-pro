@@ -1,3 +1,14 @@
+## Une vraie aire d'arrivée, éclairée par Blender — 25 décembre 2026
+
+- Les tentes ont une toile tendue, des parois lacées, des rideaux, et dedans des tables, des chauffages, des caisses et des gens
+  qui travaillent. C'étaient des boîtes grises. [Avant et après](captures/arrivee/avant-apres.jpg)
+- La cabine de chronométrage est un conteneur de bureau, avec deux personnes derrière la vitre, dans l'axe de la ligne.
+- Le coin du meilleur temps a son estrade : fauteuil en cuir, mur aux couleurs de l'épreuve, skis, écran et photographes.
+- Les tribunes ont des planchers d'acier, des bancs et un échafaudage posé tube par tube sur le terrain mesuré.
+- L'arche, l'horloge, l'écran géant et la tour des caméras sont refaits de la même façon.
+- Blender calcule la lumière qui rebondit entre les objets, la neige et les toiles, et arrondit toutes les arêtes.
+- Les temps et les records ne changent pas. [Détails, mesures et limites](ARRIVEE.md)
+
 ## Un coureur qui s'échauffe et de vrais matelas — 25 décembre 2026
 
 - Le dossard 41 s'échauffe pour de vrai dans la cabane : appuyé sur ses bâtons, il balance une jambe puis l'autre, plie les

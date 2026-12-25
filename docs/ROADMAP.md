@@ -4,7 +4,10 @@
 - [x] Cabane de départ : portillon, skis, vestes, sacs et table réalistes. [CABANE_DEPART.md](CABANE_DEPART.md)
 - [x] Coureur qui attend : échauffement sur ses skis. [ECHAUFFEMENT.md](ECHAUFFEMENT.md)
 - [x] Matelas du départ et de l'arrivée. [MATELAS.md](MATELAS.md)
-- [ ] Arrivée : tentes, coin du meilleur temps, cabine de chronométrage et tour des caméras, encore faits de formes simples.
+- [x] Arrivée : tribunes, arche, tentes, coin du meilleur temps, cabine de chronométrage et tour des caméras.
+  [ARRIVEE.md](ARRIVEE.md)
+- [ ] Ciel et montagnes : le ciel est un bruit peint, les pentes lointaines manquent de relief.
+- [ ] Neige piétinée là où les gens se tiennent et traces de freinage après la ligne.
 - [ ] Matelas au pied des filets et des pylônes, le long de la piste.
 - [ ] Mesurer la fluidité devant les tribunes, en 1080p, sur la machine du propriétaire.
 - [ ] Doigts qui bougent séparément pour l'équipe, filmée de près.
