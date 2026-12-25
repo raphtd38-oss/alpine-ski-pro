@@ -4,8 +4,20 @@
 
 Œuvres originales du projet, calculées au chargement, sans fichier importé : bâches et panneaux imprimés, cabane
 (`src/render/start-house.ts`), tribunes et écran (`src/render/finish-arena.ts`), drapeaux nationaux redessinés et simplifiés
-(`src/render/waving-flags.ts`). Le public (`src/render/people-atlas.ts`) est une prise de vue du modèle Rocketbox déjà
-distribué avec le jeu sous licence MIT. [Licence du modèle](licenses/Rocketbox-MIT.txt)
+(`src/render/waving-flags.ts`). Le public et le personnel sont décrits dans la section suivante.
+
+## Personnes autour de la piste (25 décembre 2026)
+
+- `public/assets/people/people.glb` (9,2 Mo) et `public/assets/people/people-motion.bin` (0,7 Mo) : dix-huit personnes et
+  leurs gestes, produites par `scripts/people/`.
+- **Visages, corps et mouvements enregistrés** : [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox),
+  © 2020 Microsoft, licence MIT, révision `0943055db6ec570bcef9f2c8b41c9e5467c808f9`. Modèles utilisés pour les têtes :
+  Female_Adult_01, 07, 12, 14 et 17, Female_Child_01, Gardener_Male_01, Male_Adult_02, 03, 04, 07, 08, 11, 12, 13, 14 et 20,
+  Male_Child_01. Corps : Sports_Male_01, Sports_Female_01 et Male_Child_01. Mouvements nommés dans `scripts/people/cast.py`.
+  [Licence complète](licenses/Rocketbox-MIT.txt)
+- **Vêtements, bonnets, gants, bottes et objets** : œuvres originales du projet, simulées et dessinées par les mêmes scripts.
+  Les mots des chasubles utilisent la police Barlow Condensed, déjà livrée avec le jeu (licence OFL 1.1).
+- [Fabrication, mesures et limites](PERSONNES.md)
 
 ## Terrain et traces du jalon 6
 
@@ -44,9 +56,9 @@ Le jeu charge `public/assets/racer/racer.glb` pour les quatre disciplines, avec 
 L'ancien skieur (corps MakeHuman HM08, `competitor.glb`) et ses sources ont quitté le dépôt le 24 décembre 2026. Ils
 restent dans l'historique Git.
 
-## Soigneur dans la cabine de Cortina
+## Soigneur dans la cabine de Cortina (retiré le 25 décembre 2026)
 
-Le soigneur réutilise le modèle Ethan et sa marche `Walk`, déjà distribués avec le jeu sous licence MIT. Le sac orange, sa bande réfléchissante et ses bretelles sont des maillages originaux fixés au haut du dos dans `winter-rig-outfit.ts`. [Licence du modèle](licenses/Rocketbox-MIT.txt)
+Le soigneur réutilisait le modèle Ethan et sa marche. Il est remplacé par le physiothérapeute de `people.glb`, avec un vrai sac à dos modelé.
 
 ## Atlas anatomique et provenance des personnages archivés au tag baseline/athlete-2026-12-10
 
@@ -64,9 +76,9 @@ Les nouveaux matériaux de combinaison rouge, les dossards avec numéros, la toi
 
 ## 22 novembre 2026 — Personnages humains réels et skieur AssetSmith du propriétaire
 
-- `public/assets/start/coach-ethan.glb` — 13 101 540 octets, SHA-256 `88b282a080bc1d35d17f9b428afdd14404abda84e0f651424db4fa7e1dbb6ce5`, identique au fichier `ethan_casual (1).glb` fourni par le propriétaire. Origine : `models/ethan_casual.glb` du projet [Avatar Studio](https://github.com/memoriesrohit/avatar-studio), utilisant la **Microsoft Rocketbox Avatar Library sous licence MIT** (texte intégral dans `docs/licenses/Rocketbox-MIT.txt`). 80 os, 13 animations, 52 blendshapes ARKit et 12 maillages de tenues superposables, dont seule la variante « formal » est rendue, avec manches longues, pantalon et teinte bleu ardoise ; ce costume skinné n'est pas une authentique combinaison de ski. Les anims réellement embarquées sont Idle, Walk, Wave, Talk, Confident, Argue, Cheer, Laugh, Drink, Clap, Think, Shrug et Phone. Au départ, on passe de Idle à Cheer puis Wave, et les officiels utilisent Think/Phone. **Ce sont des animations existantes de l'asset** — aucune capture du joueur annoncée.
+- **Retiré du jeu le 25 décembre 2026, reste dans l'historique Git :** `public/assets/start/coach-ethan.glb` — 13 101 540 octets, SHA-256 `88b282a080bc1d35d17f9b428afdd14404abda84e0f651424db4fa7e1dbb6ce5`, identique au fichier `ethan_casual (1).glb` fourni par le propriétaire. Origine : `models/ethan_casual.glb` du projet [Avatar Studio](https://github.com/memoriesrohit/avatar-studio), utilisant la **Microsoft Rocketbox Avatar Library sous licence MIT** (texte intégral dans `docs/licenses/Rocketbox-MIT.txt`). 80 os, 13 animations, 52 blendshapes ARKit et 12 maillages de tenues superposables, dont seule la variante « formal » est rendue, avec manches longues, pantalon et teinte bleu ardoise ; ce costume skinné n'est pas une authentique combinaison de ski. Les anims réellement embarquées sont Idle, Walk, Wave, Talk, Confident, Argue, Cheer, Laugh, Drink, Clap, Think, Shrug et Phone. Au départ, on passe de Idle à Cheer puis Wave, et les officiels utilisent Think/Phone. **Ce sont des animations existantes de l'asset** — aucune capture du joueur annoncée.
 - `artwork/references/waiting-skier-assetsmith.glb` — 3 919 020 octets, SHA-256 `4bede6e0266f5343fd375868c1c8a0e5a4840ddff19290e136a620951300dd66`. Modèle AssetSmith fourni par le propriétaire `assetsmith-as_908ad9f0-4f30-4640-932b-d8d5db4538ac.glb` (15 592 708 octets, SHA-256 `4bdf71a57292e941b983d6c9adb47f766b007387439e28eba1cfce80263732ef`). Préparation locale : suppression de 89 121 triangles de sol généré, rehaussement de la silhouette originellement comprimée sur 27 cm à environ 1,65 m et réduction de la texture à 1024². **Il n'a aucun squelette ni animation : personnage visuel statique**, à côté du réserviste dossard 41 skinné par le GLB déjà inclus dans le jeu. Cette référence se consulte depuis le serveur de développement avec `?debug-assetsmith`. La compilation Web l’exclut. La licence de diffusion commerciale de la génération AssetSmith est **à vérifier par le propriétaire** avant commercialisation, sans affirmer une licence CC0.
-- `src/render/start-human-actors.ts` sélectionne les véritables clips humains à partir du compte à rebours ; `src/render/worldcup-start-compound.ts` place les GLB dans la cabine compacte et conserve l'animation de l'autre skieur ; `src/render/engine.ts` charge le personnel localement et réserve la référence statique au développement. Aucun fichier CarveMania utilisé.
+- `src/render/start-human-actors.ts` sélectionne le geste de chacun à partir du compte à rebours ; `src/render/worldcup-start-compound.ts` place l'équipe dans la cabine compacte et conserve l'animation de l'autre skieur ; `src/render/engine.ts` réserve la référence statique au développement. Aucun fichier CarveMania utilisé.
 - Les conditions de redistribution de la référence AssetSmith restent à établir pour toute utilisation future de ce fichier dans une version distribuée.
 
 ## 22 novembre 2026 — Zone de départ World Cup original

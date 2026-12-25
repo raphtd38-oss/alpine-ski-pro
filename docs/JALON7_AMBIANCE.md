@@ -33,8 +33,8 @@ ligne. Super-G de Cortina, qualité haute, WebGL2 logiciel.
   écran géant, tentes d'équipes, cabine de chronométrage, tour de caméra, coin du leader, drapeaux.
 - **Écran géant en direct** : temps, vitesse, rang et image du jeu (qualités haute et ultra, 7 fois par
   seconde au plus).
-- **Public** : environ 1 000 personnes. `people-atlas.ts` filme une fois au chargement le modèle du
-  personnel, dans 8 tenues et 12 poses, et chaque spectateur est une carte de cet atlas. Il réagit à l'arrivée.
+- **Public** : environ 1 100 personnes en volume, toutes habillées et animées, depuis le 25 décembre 2026
+  ([les personnes](PERSONNES.md)). Avant, chaque spectateur était une carte peinte.
   Juges de porte et public derrière les filets sur les 420 derniers mètres.
 
 ### Cabane de départ (`start-house.ts`)
@@ -105,6 +105,5 @@ capsules, `arch()`, panneau de chrono) ; `structure()`, `furniture()` et `produc
 ## Limites
 
 - Pas de carte graphique ici : les images par seconde et l'image WebGPU restent à vérifier sur un vrai PC.
-- Le public est fait de cartes à plat. De près, elles se voient ; la barrière garde la caméra à distance.
-- Le personnel et le public partagent un seul modèle, avec des tenues différentes.
+- Dans les tribunes, dix personnes différentes reviennent avec d'autres couleurs et d'autres gestes ([limites](PERSONNES.md)).
 - Les sites et les lieux sont réels, mais l'habillage est inventé : aucune marque ni sponsor.

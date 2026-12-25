@@ -25,6 +25,8 @@ import { FlexiblePoleMesh } from "./flexible-pole";
 import { RealisticSuperGGate } from "./realistic-gates";
 import { SUPER_G_ROLLERS, superGSector } from "../game/superg";
 import { WorldCupStartCompound } from "./worldcup-start-compound";
+import { People, type PeopleFile } from "./people/people";
+import { pistePeople } from "./people/places";
 import { ALPINE_START_GATE, hasStartHouse } from "../game/start-gate";
 import { addCortinaScenery } from "./cortina-scenery";
 import { createCortinaAtmosphere } from "./cortina-atmosphere";
@@ -82,6 +84,8 @@ export class World {
     closestDistanceM: number; spotlights: boolean;
   }) | null = null;
   /** Real boughs of the trees beside the piste, drawn only near the racer. */
+  /** Public, judges, workers and staff around the piste. */
+  readonly people: People | null;
   /** The trees of a measured course. */
   woods: Forest | null = null;
   blueBorderDye = false;
@@ -95,12 +99,13 @@ export class World {
     public quality: Quality,
     public alpineAssets: AlpineAssets | null = null,
     public waitingRacerAsset: pc.Asset | null = null,
-    public startCoachAsset: pc.Asset | null = null,
+    peopleFile: PeopleFile | null = null,
     public startStaticSkierAsset: pc.Asset | null = null,
     public weather: Weather = "clear",
     public forestAsset: pc.Asset | null = null,
   ) {
     app.root.addChild(this.root);
+    this.people = peopleFile && new People(app, quality, peopleFile);
     this.snow = this.mat("Crystalline snow", "#e8f1f5", 0.03, 0.32);
     this.snow.diffuseVertexColor = true;
     this.snow.update();
@@ -612,7 +617,7 @@ export class World {
     if (activeVenetoTerrain()) {
       const file = forestFile(this.forestAsset);
       if (!file) return;
-      const trees = plantForest(this.course, this.quality), sun = measuredSun(cortinaLightingMode(window.location.search, true));
+      const trees = plantForest(this.course, this.quality, pistePeople(this.course).map(p => p.place)), sun = measuredSun(cortinaLightingMode(window.location.search, true));
       this.woods = new Forest(this.app, trees, this.quality, file.meshes, file.skin, [sun.x, sun.rise, sun.z], z => [courseCenterX(z, this.course), z]);
       this.forestTreeCount = trees.length;
       return;
@@ -886,7 +891,7 @@ export class World {
   superGStartBooth() {
     const production = new WorldCupStartCompound(
       this.app, this.root, this.course, this.quality,
-      this.waitingRacerAsset,this.startCoachAsset,this.startStaticSkierAsset,
+      this.waitingRacerAsset,this.people,this.startStaticSkierAsset,
     );
     this.worldCupStart = production;
     this.startBooth = production.root;
@@ -1218,9 +1223,10 @@ export class World {
         shape(this.root,"box","Photocell lens",[x-side*.11,beamY(c,x,channel),z],[.025,.055,.07],glass);
       }
     }
-    this.finishCompound = new FinishArena(this.app, this.root, c, this.quality, this.startCoachAsset);
+    this.finishCompound = new FinishArena(this.app, this.root, c, this.quality, this.people);
     this.materials.push(...this.finishCompound.materials);
     this.resources.push(...this.finishCompound.textures);
+    this.people?.build();
   }
 
   lift() {
@@ -1345,6 +1351,7 @@ export class World {
     this.cortinaLightDiagnostics = null;
     this.woods?.destroy();
     this.woods = null;
+    this.people?.destroy();
     this.realGateRigs.forEach((rig) => rig.destroy());
     this.root.destroy();
     this.resources.forEach((t) => t.destroy());

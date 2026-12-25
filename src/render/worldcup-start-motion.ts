@@ -1,7 +1,8 @@
 /**
- * Procedural, original skeletal acting for the *background* start-area cast.
+ * Procedural, original skeletal acting for the racer who waits behind the start.
  * Unlike the player's race rig this has no physics authority: no ski impulses,
- * timekeeping, start-gate motion, collisions or changes to replays.
+ * timekeeping, start-gate motion, collisions or changes to replays. The staff
+ * around them plays recorded gestures (start-human-actors.ts).
  *
  * Every channel is eased and retimed per performer, avoiding synchronous
  * mannequin sways. The 25-bone GLB is animated per joint in the compound.
@@ -32,28 +33,6 @@ export interface WaitingAthletePose {
   rightKneeOffset: number;
   /** Named active action for debug overlays and automated tests. */
   beat: "scan" | "shoulders" | "knee-flex" | "weight-shift" | "adjust-gear" | "wait";
-}
-export interface StartStaffPose {
-  headYaw: number;
-  headPitch: number;
-  torsoPitch: number;
-  leftShoulder: number;
-  rightShoulder: number;
-  rightArmRaise: number;
-  leftElbow: number;
-  rightElbow: number;
-  leftHip: number;
-  rightHip: number;
-  leftKnee: number;
-  rightKnee: number;
-  torsoYaw: number;
-  torsoRoll: number;
-  leftShoulderRoll: number;
-  rightShoulderRoll: number;
-  leftWrist: number;
-  rightWrist: number;
-  neckRoll: number;
-  cue: "observe" | "encourage" | "signal" | "work";
 }
 const TAU = Math.PI * 2;
 const clamp = (x: number, a: number, b: number) =>
@@ -114,57 +93,5 @@ export function waitingAthletePose(
     beat: t < 2.24 ? "scan" : t < 3.86 ? "shoulders" :
       t < 5.72 ? "knee-flex" : t < 7.13 ? "weight-shift" :
       t < 9.07 ? "adjust-gear" : "wait",
-  };
-}
-/** Coach, marshal and TV operator have separate, role-correct performances.
- * The encouragement and starter's raised hand follow the race's real
- * countdown, not wall-clock time; these actors never control gameplay. */
-export function startStaffPose(
-  seconds: number, performer: number,
-  role: "coach" | "referee" | "camera",
-  startPhase: number | undefined,
-): StartStaffPose {
-  const t = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
-  const idle = Math.sin(t*(1.05+.14*performer)+performer*1.9);
-  const glance = Math.sin(t*(.73+performer*.11)+performer);
-  const isLead = role==="coach"&&performer<1.5;
-  const secondCoach = role==="coach"&&!isLead;
-  const official = role==="referee";
-  const broadcast = role==="camera";
-  const s=startPhase!==undefined&&Number.isFinite(startPhase)?
-    clamp(startPhase,-10,3): -10;
-  // During the full COACHES cut (-5.4…-3.0), the front
-  // coach can complete a natural, unhurried encouragement. The later
-  // signal is separate, during the actual final departure countdown.
-  const cheer=isLead?envelope(s,-5.55,-2.92,.38):0;
-  const signal=isLead?envelope(s,-.82,.35,.23):0;
-  const tablet=official||secondCoach;
-  const leaning=tablet?7:cheer*6;
-  const gesture=cheer*Math.sin((s+2.3)*Math.PI*1.3);
-  const glanceRacer=cheer*10;
-  return {
-    headYaw: (broadcast?-14:secondCoach?4:glance*6)+glanceRacer,
-    headPitch:tablet?15+idle*2:-4+cheer*5+idle*1.6,
-    torsoPitch:leaning+(official?-1:0)+idle*.55,
-    torsoYaw:cheer*11 + (secondCoach?6:0),
-    torsoRoll:cheer*3.5 + idle*.65,
-    leftShoulder:tablet?-36+idle*3:-20+idle*4-cheer*7,
-    rightShoulder:tablet?-34+idle*4:-22-cheer*29-signal*38,
-    // Positive roll brings one raised hand beside the coach's head,
-    // instead of spinning the entire body like a rigid mannequin.
-    rightArmRaise:cheer*33+signal*83,
-    leftElbow:tablet?-65:-21-cheer*15,
-    rightElbow:tablet?-70:-29-cheer*22-signal*15,
-    leftHip:-1+idle*1.9-cheer*2,
-    rightHip:2-idle*1.9+cheer*2,
-    leftKnee:3+Math.max(0,idle)*3.6,
-    rightKnee:3+Math.max(0,-idle)*3.6,
-    leftShoulderRoll:-7+cheer*7,
-    rightShoulderRoll:9+cheer*12,
-    leftWrist:tablet?25:9+cheer*7,
-    rightWrist:tablet?-18:5+gesture*10,
-    neckRoll:cheer*2+idle*.7,
-    cue: official||secondCoach?"work":isLead?
-      signal>.35?"signal":cheer>.22?"encourage":"observe":"observe",
   };
 }

@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {waitingAthletePose,startStaffPose} from "../src/render/worldcup-start-motion";
+import {waitingAthletePose} from "../src/render/worldcup-start-motion";
 
 describe("articulated World Cup start-area actors",()=>{
   it("produces genuinely different 25-bone actor performances, not a rigid head sway",()=>{
@@ -48,20 +48,6 @@ describe("articulated World Cup start-area actors",()=>{
       }
     }
   });
-  it("lead coach encourages on the coach camera cut then signals close to GO",()=>{
-    const cheer=startStaffPose(1,1,"coach",-4.1);
-    const signal=startStaffPose(2.8,1,"coach",-.24);
-    const after=startStaffPose(4,1,"coach",1);
-    const marshal=startStaffPose(2.8,0,"referee",-.24);
-    expect(cheer.cue).toBe("encourage");
-    expect(cheer.rightArmRaise).toBeGreaterThan(10);
-    expect(signal.cue).toBe("signal");
-    expect(signal.rightArmRaise).toBeGreaterThan(cheer.rightArmRaise+20);
-    expect(after.cue).toBe("observe");
-    expect(marshal.cue).toBe("work");
-    expect(marshal.rightArmRaise).toBe(0);
-    expect(Math.abs(cheer.torsoYaw)).toBeGreaterThan(5);
-  });
   it("holds safe bounded motion through long sessions and bad inputs",()=>{
     for(const t of [-12,0,4,90,90000,NaN,Infinity]){
       const pose=waitingAthletePose(t,2);
@@ -71,18 +57,5 @@ describe("articulated World Cup start-area actors",()=>{
         expect(Math.abs(v)).toBeLessThanOrEqual(100);
       }
     }
-  });
-  it("coaches signal launch while official continues checking instruments",()=>{
-    const before=startStaffPose(1,1,"coach",-3);
-    const cue=startStaffPose(1,1,"coach",-.2);
-    const official=startStaffPose(1,0,"referee",-.2);
-    expect(cue.cue).toBe("signal");
-    expect(cue.rightShoulder).toBeLessThan(before.rightShoulder-20);
-    expect(cue.rightElbow).toBeLessThan(before.rightElbow-10);
-    expect(cue.rightArmRaise).toBeGreaterThan(65);
-    expect(startStaffPose(1,2,"coach",-.2).cue).toBe("work");
-    expect(official.cue).toBe("work");
-    expect(official.headPitch).toBeGreaterThan(10);
-    expect(official.leftElbow).not.toBe(cue.leftElbow);
   });
 });

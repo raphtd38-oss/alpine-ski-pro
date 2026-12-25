@@ -1,13 +1,15 @@
 import * as pc from "playcanvas";
-import { courseCenterX, courseNetX, courseSite, terrainHeight } from "../game/course";
+import { courseSite } from "../game/course";
 import { finishCompound, STAND, type FinishCompound, type StandBlock } from "../game/finish-compound";
 import { formatTime } from "../game/race";
 import type { Place } from "../game/rivals";
 import type { Course, Quality } from "../game/types";
-import { material, rng } from "./geometry";
+import { material } from "./geometry";
 import { WavingFlags, type Flag } from "./waving-flags";
 import { MeshBatch, type Rect, type V3 } from "./mesh-batch";
-import { appendPerson, LOOKS, peopleAtlas, peopleColumn, peopleMaterial, showPeopleColumn } from "./people-atlas";
+import { UNIFORM } from "./people/cast";
+import type { People } from "./people/people";
+import { finishPublic, pistePeople } from "./people/places";
 import { cardMesh, type CardBatch } from "./cards";
 
 /**
@@ -23,9 +25,6 @@ export const SITE_TITLES: Record<string, string> = {
   cortina: "CORTINA D'AMPEZZO", planai: "SCHLADMING", adelboden: "ADELBODEN", wengen: "WENGEN",
 };
 export const EVENT_TITLES: Record<string, string> = { SG: "SUPER-G", GS: "GIANT SLALOM", SL: "SLALOM", DH: "DOWNHILL" };
-/** Red card = look 5: the course workers' jacket. */
-const WORKER = 5;
-const PEOPLE_GROUPS = 3;
 const PRINT = 2048;
 
 const px = (x: number, y: number, w: number, h: number): Rect =>
@@ -44,10 +43,7 @@ export class FinishArena {
   readonly textures: pc.Texture[] = [];
   readonly compound: FinishCompound;
   readonly stats = { spectators: 0, workers: 0, drawCalls: 0 };
-  private readonly random = rng(9120);
   private readonly origin: V3;
-  private people: pc.StandardMaterial[] = [];
-  private workers: pc.StandardMaterial | null = null;
   private flags: WavingFlags | null = null;
   private screen: { canvas: HTMLCanvasElement; texture: pc.Texture } | null = null;
   private screenKey = "";
@@ -55,7 +51,7 @@ export class FinishArena {
   private time = 0;
 
   constructor(private readonly app: pc.Application, parent: pc.Entity, private readonly course: Course,
-    private readonly quality: Quality, human: pc.Asset | null) {
+    private readonly quality: Quality, people: People | null) {
     parent.addChild(this.root);
     const c = this.compound = finishCompound(course);
     this.origin = [c.line.x, c.ground(0, 0), c.line.z];
@@ -83,7 +79,7 @@ export class FinishArena {
     white.build(app, this.root, "Finish tents", canopy);
     dark.build(app, this.root, "Finish dark parts", this.mat("Finish dark housing", "#14181d", .1, .35));
     this.flagRow();
-    this.crowd(human);
+    this.crowd(people);
     this.stats.drawCalls = this.root.children.length;
   }
 
@@ -318,69 +314,13 @@ export class FinishArena {
     this.textures.push(this.flags.texture);
   }
 
-  /** Public in the stands and along the fence, workers along the piste. */
-  private crowd(human: pc.Asset | null) {
-    const atlas = peopleAtlas(this.app, human, this.quality);
-    if (!atlas) return;
-    const batches: CardBatch[] = Array.from({ length: PEOPLE_GROUPS }, () => ({ p: [], n: [], uv: [], c: [], i: [] }));
-    const r = this.random, c = this.compound;
-    const add = (p: V3, yaw: number) => {
-      const look = r() < .97 ? Math.floor(r() * LOOKS.length) : 0;
-      appendPerson(batches[Math.floor(r() * PEOPLE_GROUPS)], p[0], p[1], p[2], yaw + (r() - .5) * .5, look, [.62 + r() * .42, .62 + r() * .42, .62 + r() * .42]);
-      this.stats.spectators++;
-    };
-    const share = this.quality === "low" ? .55 : .86;
-    for (const block of [...c.sideStand, ...c.endStand])
-      for (let row = 0; row < STAND.rows; row++)
-        for (let s = -STAND.width / 2 + .45; s < STAND.width / 2 - .3; s += .56) {
-          // The middle aisle stays free, and seats fill from the front.
-          if (Math.abs(s) < .55 || r() > share - row * .018) continue;
-          add(this.local(block, s + (r() - .5) * .16, (row + .42) * STAND.rowDepth + (r() - .5) * .1, block.level + row * STAND.rowRise), block.facing);
-        }
-    // Standing public behind the cushions, on both sides of the line.
-    for (const side of [-1, 1]) for (const rank of [0, 1])
-      for (let v = -34; v < (side === c.standSide ? 4 : 11); v += .62) {
-        if (r() > .62 - rank * .2 || (side === c.standSide ? Math.abs(v + 7) < 2.4 : Math.abs(v - 1.5) < 4.4)) continue;
-        const u = side * (c.lane(v, side) + 1.05 + rank * .72 + r() * .2);
-        add(this.at(u, v, this.ground(u, v)), Math.atan2(-side, -.75));
-      }
-    batches.forEach((batch, k) => {
-      if (!batch.i.length) return;
-      const m = peopleMaterial(atlas, "Finish public " + k);
-      this.materials.push(m); this.people.push(m);
-      this.cards("Finish public " + k, batch, m);
-    });
-    this.pisteWorkers(atlas);
-  }
-  private cards(name: string, batch: CardBatch, m: pc.Material) {
-    const e = new pc.Entity(name);
-    e.addComponent("render", { meshInstances: [new pc.MeshInstance(cardMesh(this.app.graphicsDevice, batch), m)] });
-    e.render!.castShadows = false;
-    this.root.addChild(e);
-  }
-  /** Gate judges in pairs behind the nets, and public on the last slope. */
-  private pisteWorkers(atlas: NonNullable<ReturnType<typeof peopleAtlas>>) {
-    const m = this.workers = peopleMaterial(atlas, "Course workers"), r = this.random, length = this.course.length;
-    this.materials.push(m);
-    const chunks = new Map<number, CardBatch>();
-    const stand = (z: number, side: number, out: number, look: number) => {
-      const x = courseCenterX(z, this.course) + side * (courseNetX(z, side, this.course) + out);
-      const key = Math.floor(z / 140), batch = chunks.get(key) ?? { p: [], n: [], uv: [], c: [], i: [] };
-      chunks.set(key, batch);
-      // Facing up the hill and into the piste, as the racer arrives.
-      appendPerson(batch, x, terrainHeight(x, z, this.course), z, Math.atan2(-side * .8, -1) + (r() - .5) * .4, look, look === WORKER ? [1, 1, 1] : [.62 + r() * .42, .62 + r() * .42, .62 + r() * .42]);
-    };
-    this.course.gates.forEach((gate, i) => {
-      if (i % 2) return;
-      const side = Math.sign(gate.x - courseCenterX(gate.z, this.course)) || 1;
-      stand(gate.z + 3, side, 1.3, WORKER); stand(gate.z + 4.1, side, 1.9, WORKER);
-      this.stats.workers += 2;
-    });
-    for (let z = Math.max(60, length - 420); z < length - 48; z += 9 + r() * 14) {
-      const side = r() < .5 ? -1 : 1, group = 2 + Math.floor(r() * 7);
-      for (let k = 0; k < group; k++) { stand(z + k * .62, side, 1.1 + r() * 1.6, Math.floor(r() * LOOKS.length)); this.stats.spectators++; }
+  /** Public in the stands and along the fence, judges and workers along the piste. */
+  private crowd(people: People | null) {
+    if (!people) return;
+    for (const { who, place, manner, seed } of [...finishPublic(this.course, this.compound, this.quality), ...pistePeople(this.course)]) {
+      people.add(who, place, manner, seed);
+      this.stats[who in UNIFORM ? "workers" : "spectators"]++;
     }
-    for (const [key, batch] of chunks) this.cards("People along the piste " + key, batch, m);
   }
 
   /** Text of the giant screen. `picture` is the current game image, if shown. */
@@ -434,11 +374,7 @@ export class FinishArena {
   update(dt: number, focusZ: number | undefined, eye?: pc.Vec3) {
     this.time += dt; this.screenAge += dt;
     const distance = focusZ === undefined ? 1e9 : focusZ - this.compound.line.z;
-    if (this.workers) showPeopleColumn(this.workers, peopleColumn(this.time, false));
     if (distance < -600) return;
-    // The public gets up for the last hundred metres and the runout.
-    const excited = distance > -130;
-    this.people.forEach((m, k) => showPeopleColumn(m, peopleColumn(this.time, excited && (k < 2 || distance > 0), k * 1.37)));
     if (!eye || Math.abs(eye.z - this.compound.line.z) < 420) this.flags?.update(dt);
   }
   private texture(name: string, canvas: HTMLCanvasElement) {

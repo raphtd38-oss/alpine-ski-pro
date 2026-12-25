@@ -1,3 +1,14 @@
+## De vraies personnes autour de la piste — 25 décembre 2026
+
+- Le public n'est plus fait de cartes plates : environ 1 100 personnes en volume par piste, avec dix visages, des vestes
+  aux vrais plis et des gestes enregistrés. [Avant et après](captures/personnes/avant-apres.jpg)
+- Elles attendent, suivent le coureur des yeux, puis applaudissent, lèvent les bras, agitent une cloche ou un drapeau quand
+  il approche.
+- Au départ, l'entraîneur, son assistante, le physiothérapeute et le starter du jury sont quatre personnes différentes. L'équipe
+  porte les couleurs du coureur.
+- Juges de porte, ouvriers de piste et photographes ont leur chasuble et leur matériel.
+- L'ancien modèle unique et ses vêtements superposés sont retirés du jeu. [Détails, mesures et limites](PERSONNES.md)
+
 ## Une caméra qui suit la course — 25 décembre 2026
 
 - La caméra ne pivote plus avec les skis : elle suit la piste. On voit les skis passer sous le corps et le skieur aller à

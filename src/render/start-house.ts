@@ -5,7 +5,8 @@ import { material, rng } from "./geometry";
 import { MeshBatch, type Rect, type V3 } from "./mesh-batch";
 import { EVENT_TITLES, SITE_TITLES } from "./finish-arena";
 import { NATION, WavingFlags, type Flag } from "./waving-flags";
-import { appendPerson, LOOKS, peopleAtlas, peopleColumn, peopleMaterial, showPeopleColumn } from "./people-atlas";
+import type { People } from "./people/people";
+import { startPublic } from "./people/places";
 import { cardMesh, type CardBatch } from "./cards";
 
 /**
@@ -37,7 +38,7 @@ export interface StartHouse {
 
 export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Course, quality: Quality,
   size: { halfWidth: number; backZ: number; frontZ: number }, ground: (x: number, z: number) => number,
-  human: pc.Asset | null): StartHouse {
+  people: People | null): StartHouse {
   const materials: pc.StandardMaterial[] = [], textures: pc.Texture[] = [], boards: StartHouse["boards"] = [];
   const mat = (name: string, hex: string, metal = 0, gloss = .3) => {
     const m = material(name, hex, metal, gloss);
@@ -244,14 +245,12 @@ export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Co
   lists.build(app, root, "Start house results screens", results, false);
   const wind = new WavingFlags(app, root, flags);
   materials.push(wind.material); textures.push(wind.texture);
-  const people = bystanders(app, root, human, quality, ground, w, b);
-  if (people) materials.push(people);
+  if (people) for (const { who, place, manner, seed } of startPublic(course, ground, w, b)) people.add(who, place, manner, seed);
 
   let time = 0;
   return { materials, textures, boards, update(dt) {
     time += dt;
     wind.update(dt);
-    if (people) showPeopleColumn(people, peopleColumn(time, false));
   } };
 }
 
@@ -266,24 +265,6 @@ function texture(app: pc.Application, name: string, canvas: HTMLCanvasElement) {
   t.setSource(canvas);
   return t;
 }
-/** Team staff and public behind the cushions, too far from the lens for flat cards to show. */
-function bystanders(app: pc.Application, root: pc.Entity, human: pc.Asset | null, quality: Quality,
-  ground: (x: number, z: number) => number, w: number, b: number) {
-  const atlas = peopleAtlas(app, human, quality);
-  if (!atlas) return null;
-  const r = rng(411), batch: CardBatch = { p: [], n: [], uv: [], c: [], i: [] };
-  for (const s of [-1, 1]) for (let z = b + 3; z < b + 17; z += .8 + r() * 1.1) {
-    const x = s * (w + 2.6 + Math.pow(Math.max(0, z - b - 2.5) / 15, 1.5) * 5.5 + r() * 1.6);
-    appendPerson(batch, x, ground(x, z), z, Math.atan2(-s, -.35) + (r() - .5) * .5, r() < .3 ? 5 : Math.floor(r() * LOOKS.length),
-      [.7 + r() * .35, .7 + r() * .35, .7 + r() * .35]);
-  }
-  const m = peopleMaterial(atlas, "People at the start"), e = new pc.Entity("People at the start");
-  e.addComponent("render", { meshInstances: [new pc.MeshInstance(cardMesh(app.graphicsDevice, batch), m)] });
-  e.render!.castShadows = false;
-  root.addChild(e);
-  return m;
-}
-
 type Paint = CanvasRenderingContext2D;
 const text = (g: Paint, s: string, x: number, y: number, size: number, colour: string, align: CanvasTextAlign = "center", width?: number) => {
   g.font = `bold ${size}px Arial, sans-serif`; g.textAlign = align; g.textBaseline = "middle"; g.fillStyle = colour;

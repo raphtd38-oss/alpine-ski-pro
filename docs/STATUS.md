@@ -1,3 +1,11 @@
+## De vraies personnes autour de la piste · 25 décembre 2026
+
+Tout le personnel était un seul mannequin en costume, et le public des cartes plates. Dix-huit personnes les remplacent :
+visages photographiés, gestes enregistrés et vêtements d'hiver simulés, tous d'une source libre ou faits pour ce jeu. Le
+public suit le coureur des yeux et l'encourage. Une image prend le même temps qu'avant, avec 415 appels de dessin en moyenne au
+lieu de 374. Il reste à mesurer les images par seconde sur une vraie carte graphique.
+[Mesures, sources et limites](PERSONNES.md)
+
 ## Une caméra qui suit la course · 25 décembre 2026
 
 La caméra tournait avec les skis : la montagne pivotait à chaque virage et le skieur restait figé au milieu de l'écran. Elle
