@@ -10,6 +10,7 @@ def grit(p,s,seed=0,octaves=3):
         g=_grid.setdefault((seed+7*k)%23,np.random.default_rng((seed+7*k)%23+100).uniform(-1,1,(32,32,32)).astype(np.float32)); q=np.asarray(p,float)/(s*.6*.5**k)+5.3*k+.37*seed; o+=nd.map_coordinates(g,q.T,order=1,mode='grid-wrap')*.62**k; w+=.62**k
     return o/w*1.9
 class Coat:
+    SOFT=0.   # small letters on a coarse sheet: how much of a texel their edges are spread over
     def __init__(s,at,color,rough=.5,metal=0.):
         s.R,s.N,s.X=at; n=len(s.R); s.c=np.tile(np.array(color,float),(n,1)); s.z=np.zeros(n); s.r=np.full(n,float(rough)); s.m=np.full(n,float(metal))
     def lay(s,m,color=None,h=0.,rough=None,metal=None):
@@ -23,7 +24,7 @@ class Coat:
         n=noise(s.R/np.array(way,float)+seed*3.1,size,seed); s.c=s.c*(1+k*n[:,None]); s.r=np.clip(s.r+rough*n,.05,1); s.z=s.z+h*n; return s
     def words(s,text,u,v,cu,cv,height,where=1.,color=(.84,.84,.84),face='700-normal',wide=9.,h=.0002,rough=None):
         """letters printed at (cu, cv); u grows to the right of the reader, v upward"""
-        im=paint.words(text,face); f=min(height/120.,wide/im.shape[1]); return s.lay(nd.map_coordinates(im,[(cv-v)/f+im.shape[0]/2,(u-cu)/f+im.shape[1]/2],order=1,mode='constant')*where,color,h,rough)
+        im=paint.words(text,face); f=min(height/120.,wide/im.shape[1]); b=s.SOFT*paint.PX[0]/f; im=nd.gaussian_filter(np.pad(im.astype(float),int(3*b)+1),b) if b>.5 else im; return s.lay(nd.map_coordinates(im,[(cv-v)/f+im.shape[0]/2,(u-cu)/f+im.shape[1]/2],order=1,mode='constant')*where,color,h,rough)
     def disc(s,u,v,cu,cv,r,where=1.,**k): return s.lay(step(r-np.hypot(u-cu,v-cv))*where,**k)
     def screw(s,u,v,cu,cv,r=.004,where=1.):
         """a countersunk screw with its cross"""
@@ -34,6 +35,12 @@ class Coat:
     def dust(s,k=.25,seed=0):
         """a little rime on what faces the sky"""
         n=grit(s.X,.07,seed+11)+.5*grit(s.X,.011,seed+13); return s.lay(np.clip(s.N[:,1]*1.3-.3,0,1)*step(n-.9+1.3*k,.45)*(.35+.65*k),(.78,.82,.87),.0005,.85,0.)
+    def icing(s,k=.25,seed=0):
+        """a thin fall of fresh snow on what faces the sky: it greys a surface before it whitens it, and hands and wind have thinned it here and there"""
+        t=k*np.clip(1+.55*grit(s.X,.30,seed+11)+.35*grit(s.X,.045,seed+13)+.55*grit(s.X,.014,seed+15),.05,None); return s.lay(np.clip(s.N[:,1]*1.3-.3,0,1)*(1-np.exp(-1.9*t)),(.78,.82,.87),.0006,.85,0.)
+    def rim(s,low=.05,k=1.,seed=0):
+        """snow blown or kicked against the foot of things: thick at the bottom, thinner and thinner upward"""
+        t=2.2*k*np.exp(-np.clip(s.X[:,1],0,None)/(.42*low))*np.clip(1+.9*grit(s.X,.09,seed+5)+.6*grit(s.X,.02,seed+7),.03,None); return s.lay((1-np.exp(-t))*(s.X[:,1]<low*3),(.80,.84,.88),.0012,.85,0.)
     def done(s): return np.clip(s.c,.004,.92),s.z,np.clip(s.r,.06,1),np.clip(s.m,0,1)
 def steel(at,rough=.36,color=(.56,.57,.58),seed=0,snow=0.):
     """galvanised or stainless tube, handled for years"""

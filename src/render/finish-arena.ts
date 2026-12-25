@@ -1,319 +1,95 @@
 import * as pc from "playcanvas";
 import { courseSite } from "../game/course";
-import { finishCompound, STAND, type FinishCompound, type StandBlock } from "../game/finish-compound";
+import { finishCompound, type FinishCompound } from "../game/finish-compound";
 import { formatTime } from "../game/race";
 import type { Place } from "../game/rivals";
 import type { Course, Quality } from "../game/types";
+import { FinishKit, within } from "./finish-kit";
+import { BLANK, ICE, LIME, paintFinish, PRINTS, SHEET } from "./finish-prints";
+import { CLOCK, raiseFinish } from "./finish-works";
 import { material } from "./geometry";
-import { WavingFlags, type Flag } from "./waving-flags";
-import { MeshBatch, type Rect, type V3 } from "./mesh-batch";
-import { canvasTexture, EVENT_TITLES, lettering, type Paint, printed, SITE_TITLES, write } from "./print";
-import { finishRow, type SafetyMats } from "./safety-mats";
+import { drawMesh } from "./mesh-batch";
 import { UNIFORM } from "./people/cast";
 import type { People } from "./people/people";
-import { finishPublic, pistePeople } from "./people/places";
-import { cardMesh, type CardBatch } from "./cards";
+import { finishPublic, finishStaff, pistePeople } from "./people/places";
+import { canvasTexture, EVENT_TITLES, lettering, type Paint, printed, SITE_TITLES, write } from "./print";
+import { finishRow, type SafetyMats, type Snow } from "./safety-mats";
+import type { Stand } from "./start-objects";
+import { WavingFlags } from "./waving-flags";
 
 /**
- * The finish area: gantry, padded fence, stands and public, giant screen,
- * team tents, race control, camera tower and flags. Scenery only; the timing
- * cells and the finish line stay in World.finishArena.
- *
- * Everything that shares a material is one mesh, so the whole area costs
- * about twenty draw calls. Invented event identity, no real sponsor.
+ * The finish area (docs/ARRIVEE.md): the arch with its clock, the posts of the
+ * line, stands on their scaffolding, the wall of light, tents, the timekeepers'
+ * cabin, the cameras' tower and the stage of the best time. Their parts come
+ * from scripts/finish; where they go, from finish-works.ts. Scenery only: the
+ * timing itself is in finish-timing.ts. Invented event, no real sponsor.
  */
-const NAVY = "#1b3a78", LIME = "#a9cb3c", ICE = "#8fc4e6";
-const PRINT = 2048;
-
-const px = (x: number, y: number, w: number, h: number): Rect =>
-  [(x + 3) / PRINT, (y + 3) / PRINT, (x + w - 3) / PRINT, (y + h - 3) / PRINT];
-/** Regions of the printed-fabric sheet. */
-const SHEET = {
-  gantry: px(0, 0, 2048, 150), skirt: px(0, 340, 2048, 170),
-  teams: px(0, 520, 680, 100), mixed: px(684, 520, 680, 100), control: px(1368, 520, 680, 100),
-  column: px(0, 630, 512, 560), backdrop: px(520, 630, 1100, 560), navy: px(1640, 640, 180, 180),
-  window: px(1640, 830, 380, 200), white: px(1840, 640, 180, 180), red: px(1640, 1040, 380, 140),
-};
-
 export class FinishArena {
   readonly root = new pc.Entity("Finish arena");
   readonly materials: pc.StandardMaterial[] = [];
   readonly textures: pc.Texture[] = [];
   readonly compound: FinishCompound;
   readonly stats = { spectators: 0, workers: 0, drawCalls: 0 };
-  private readonly origin: V3;
+  private kit: FinishKit | null = null;
   private flags: WavingFlags | null = null;
   private screen: { canvas: HTMLCanvasElement; texture: pc.Texture } | null = null;
+  private clock: { canvas: HTMLCanvasElement; texture: pc.Texture; shown: string } | null = null;
   private screenKey = "";
   private screenAge = 9;
-  private time = 0;
 
   constructor(private readonly app: pc.Application, parent: pc.Entity, private readonly course: Course,
-    private readonly quality: Quality, people: People | null, mats: SafetyMats | null) {
+    private readonly quality: Quality, people: People | null, mats: SafetyMats | null, file: pc.Asset | null, snow: Snow) {
     parent.addChild(this.root);
-    const c = this.compound = finishCompound(course);
-    this.origin = [c.line.x, c.ground(0, 0), c.line.z];
-
-    const metal = new MeshBatch(), print = new MeshBatch(), deck = new MeshBatch(), white = new MeshBatch(), dark = new MeshBatch();
-    this.gantry(metal, print);
-    for (const block of [...c.sideStand, ...c.endStand]) this.stand(block, metal, print, deck, dark);
-    this.giantScreen(metal, dark);
-    this.tents(metal, print, white);
-    this.raceControl(print, dark, metal);
-    this.cameraTower(metal, print, deck, dark);
-    this.leaderCorner(print, metal);
-
-    const printed = this.mat("Finish printed fabric", "#ffffff", 0, .22);
-    printed.diffuseMap = this.sheet();
-    printed.cull = pc.CULLFACE_NONE; printed.twoSidedLighting = true; printed.update();
-    const canopy = this.mat("Finish tent membrane", "#eef1f3", 0, .3);
-    canopy.cull = pc.CULLFACE_NONE; canopy.twoSidedLighting = true;
-    // Light comes through a white membrane.
-    canopy.emissive.set(.10, .105, .115); canopy.update();
-    metal.build(app, this.root, "Finish aluminium structures", this.mat("Finish aluminium", "#aeb7bd", .82, .62));
-    deck.build(app, this.root, "Finish stand floors", this.mat("Finish stand plywood", "#5f5a52", 0, .18));
-    print.build(app, this.root, "Finish printed fabric", printed);
-    white.build(app, this.root, "Finish tents", canopy);
-    dark.build(app, this.root, "Finish dark parts", this.mat("Finish dark housing", "#14181d", .1, .35));
-    if (mats) this.fence(mats);
-    this.flagRow();
+    const c = this.compound = finishCompound(course), shadows = quality !== "low";
+    if (file) this.raise(file, snow, shadows);
+    if (mats) mats.lay(this.root, "Finish safety mats", [finishRow(c)], (x, z) => c.ground(x - c.line.x, z - c.line.z), { castShadows: shadows });
     this.crowd(people);
     this.stats.drawCalls = this.root.children.length;
   }
 
-  private mat(name: string, hex: string, metal = 0, gloss = .3) {
-    const m = material(name, hex, metal, gloss);
+  private raise(file: pc.Asset, snow: Snow, shadows: boolean) {
+    const sheet = printed(this.app, "Finish printed fabric", SHEET.width, SHEET.height, g => paintFinish(g, this.course), true);
+    const kit = this.kit = new FinishKit(this.app, file, sheet, PRINTS, BLANK, snow), { clocks, flags } = raiseFinish(kit, this.course, this.compound, shadows);
+    this.screen = this.canvas("Finish giant screen", 1024, 576);
+    kit.build(this.root, this.lamps("Finish giant screen", this.screen.texture), shadows);
+    this.clock = { ...this.canvas("Finish clock", 512, 96), shown: "" };
+    this.clockFaces(clocks, this.lamps("Finish clock", this.clock.texture));
+    this.flags = new WavingFlags(this.app, this.root, flags);
+    this.materials.push(...kit.materials, this.flags.material);
+    this.textures.push(sheet, this.flags.texture);
+    this.showRace({ missed: 0, rank: 0 });
+  }
+  private canvas(name: string, width: number, height: number) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height;
+    const texture = canvasTexture(this.app, name, canvas, true);
+    this.textures.push(texture);
+    return { canvas, texture };
+  }
+  /** A picture made of lamps: it needs no light. */
+  private lamps(name: string, texture: pc.Texture) {
+    const m = material(name, "#050608", 0, .5);
+    m.emissiveMap = texture; m.emissive.set(1.15, 1.15, 1.15); m.useFog = false; m.update();
     this.materials.push(m);
     return m;
   }
-  /** World position of a point of the layout. */
-  private at(u: number, v: number, y: number): V3 { return [this.origin[0] + u, y, this.origin[2] + v]; }
-  private ground(u: number, v: number) { return this.compound.ground(u, v); }
-
-  /** Aluminium truss gantry with a fabric header, over the line. */
-  private gantry(metal: MeshBatch, print: MeshBatch) {
-    const half = this.compound.line.half + 1.45;
-    let top = -Infinity;
-    for (let k = -6; k <= 6; k++) top = Math.max(top, this.ground(k * half / 6, 0));
-    const low = top + 4.7, high = low + 1.75;
-    for (const side of [-1, 1]) {
-      const u = side * half, foot = this.ground(u, 0) - .1;
-      metal.truss(this.at(u, 0, foot), this.at(u, 0, high + .25), .62, .034, .017);
-      // Round foam pad around the tower, taller than a skier.
-      const pad = foot + 2.7;
-      print.grid(20, 3, (a, t) => {
-        const w = a * Math.PI * 2 * side, r = .62 * (t < .5 ? 1 : 1 - .12 * (t - .5));
-        return this.at(u + Math.cos(w) * r, Math.sin(w) * r, foot + (pad - foot) * t);
-      }, SHEET.column);
-      for (const dz of [-3.6, 3.6]) metal.tube(this.at(u, 0, low), this.at(u + side * 1.6, dz, this.ground(u + side * 1.6, dz)), .02, 4);
+  private clockFaces(clocks: readonly Stand[], lamps: pc.Material) {
+    const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [], { wide: w, high: h } = CLOCK;
+    for (const s of clocks) {
+      const first = positions.length / 3;
+      for (const [x, y, u, v] of [[-w, -h, 0, 1], [w, -h, 1, 1], [w, h, 1, 0], [-w, h, 0, 0]]) { positions.push(...within(s, x, y, -.008).at); normals.push(...s.z); uvs.push(u, v); }
+      indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
     }
-    metal.truss(this.at(-half, 0, high - .1), this.at(half, 0, high - .1), .62, .034, .017);
-    // Printed header, slightly curved like stretched fabric, on both faces.
-    for (const face of [-1, 1])
-      print.grid(24, 4, (a, t) => {
-        const u = (a - .5) * 2 * (half + .5) * face, belly = .05 * Math.sin(Math.PI * t);
-        return this.at(u, face * (.46 + belly), low + (high - low) * t);
-      }, SHEET.gantry);
-    print.box(this.at(0, 0, low + .02), [2 * half + 1, .04, .92], 0, SHEET.navy);
+    drawMesh(this.app, this.root, "Finish clock", { positions, normals, uvs, indices }, lamps, false);
   }
 
-  /** Safety mats around the runout. */
-  private fence(mats: SafetyMats) {
-    const [x0, , z0] = this.origin;
-    mats.lay(this.root, "Finish safety mats", [finishRow(this.compound)], (x, z) => this.ground(x - x0, z - z0), { castShadows: this.quality !== "low" });
-  }
-
-  /** Point of a stand: s along its width, d backwards from the front, y. */
-  private local(b: StandBlock, s: number, d: number, y: number): V3 {
-    const fu = Math.sin(b.facing), fv = Math.cos(b.facing);
-    return this.at(b.u - fu * d + fv * s, b.v - fv * d - fu * s, y);
-  }
-  private floor(b: StandBlock, s: number, d: number) {
-    const p = this.local(b, s, d, 0);
-    return this.ground(p[0] - this.origin[0], p[2] - this.origin[2]);
-  }
-  /** Tubular grandstand: scaffold, floors, benches, rails and printed skirt. */
-  private stand(b: StandBlock, metal: MeshBatch, print: MeshBatch, deck: MeshBatch, dark: MeshBatch) {
-    const { width, rows, rowDepth, rowRise } = STAND, w = width / 2, yaw = b.facing;
-    for (let r = 0; r < rows; r++) {
-      const d = (r + .5) * rowDepth, y = b.level + r * rowRise;
-      deck.box(this.local(b, 0, d, y - .03), [width, .06, rowDepth], yaw);
-      // Bench on the back half of the row, with its low backrest.
-      for (const [from, to] of [[-w + .3, -.6], [.6, w - .3]]) {
-        dark.box(this.local(b, (from + to) / 2, d + .16, y + .42), [to - from, .05, .32], yaw);
-        dark.box(this.local(b, (from + to) / 2, d + .34, y + .60), [to - from, .26, .035], yaw);
-      }
-      if (r) dark.box(this.local(b, 0, r * rowDepth, y - rowRise / 2), [width, rowRise - .08, .02], yaw);
-    }
-    const back = rows * rowDepth, top = b.level + (rows - 1) * rowRise;
-    // Rails: front, both sides, back.
-    for (const s of [-w, w]) for (const h of [.55, 1.05])
-      metal.tube(this.local(b, s, 0, b.level + h), this.local(b, s, back, top + h), .022, 5);
-    for (const h of [.5, 1.1, 1.7]) metal.tube(this.local(b, -w, back, top + h), this.local(b, w, back, top + h), .022, 5);
-    // Scaffold legs with diagonal bracing.
-    const bays = 5, frames = 4;
-    for (let f = 0; f < frames; f++) {
-      const d = back * f / (frames - 1), deckY = b.level + Math.min(rows - 1, d / rowDepth) * rowRise;
-      for (let k = 0; k <= bays; k++) {
-        const s = -w + width * k / bays, foot = this.floor(b, s, d) - .05;
-        metal.tube(this.local(b, s, d, foot), this.local(b, s, d, deckY + (f === frames - 1 ? 1.75 : k === 0 || k === bays ? 1.1 : 0)), .03, 5);
-        if (k < bays && deckY - foot > .7) metal.tube(this.local(b, s, d, foot + .15),
-          this.local(b, s + width / bays, d, deckY - .1), .018, 3);
-        if (f && (k === 0 || k === bays) && deckY - foot > .7)
-          metal.tube(this.local(b, s, d, foot + .15), this.local(b, s, d - back / (frames - 1), deckY - .5), .018, 3);
-      }
-    }
-    // Printed skirt from the handrail to the snow, in front.
-    print.grid(20, 2, (a, t) => {
-      const s = (a - .5) * width, low = Math.min(b.level - .1, this.floor(b, s, 0) - .02);
-      const y = t < .75 ? low + (b.level + .1 - low) * t / .75 : b.level + .1 + .95 * (t - .75) / .25;
-      return this.local(b, s, t === 0 ? .02 : -.02, y);
-    }, SHEET.skirt);
-    // Closed sides under the floor, plain navy.
-    for (const s of [-w, w])
-      print.grid(8, 1, (a, t) => {
-        const d = a * back, low = this.floor(b, s, d) - .02, high = b.level + Math.min(rows - 1, a * rows) * rowRise + .1;
-        return this.local(b, s * 1.002, d, low + (Math.max(low, high) - low) * t);
-      }, SHEET.navy);
-  }
-
-  /** LED wall on two truss towers. The picture is drawn by showRace. */
-  private giantScreen(metal: MeshBatch, dark: MeshBatch) {
-    const { screen, screenFacing: yaw } = this.compound, { width, height } = screen;
-    const fu = Math.sin(yaw), fv = Math.cos(yaw), base = this.ground(screen.u, screen.v);
-    const centre = base + 2.9 + height / 2;
-    const place = (s: number, d: number, y: number) => this.at(screen.u + fv * s + fu * d, screen.v - fu * s + fv * d, y);
-    dark.box(place(0, -.34, centre), [width + .34, height + .34, .4], yaw);
-    // Raised bezel: the LED face sits 14 cm in front of its housing.
-    for (const [s, y, bw, bh] of [[0, height / 2 + .1, width + .34, .14], [0, -height / 2 - .1, width + .34, .14], [width / 2 + .1, 0, .14, height + .3], [-width / 2 - .1, 0, .14, height + .3]])
-      dark.box(place(s, -.08, centre + y), [bw, bh, .24], yaw);
-    for (const s of [-width * .36, width * .36]) {
-      const p = place(s, -.75, 0), foot = this.ground(p[0] - this.origin[0], p[2] - this.origin[2]) - .1;
-      metal.truss(place(s, -.75, foot), place(s, -.75, centre + height / 2 + .5), .55, .034, .017);
-      metal.tube(place(s, -.75, centre), place(s, -3.6, foot), .03, 5);
-      dark.box(place(s, -2.4, foot + .45), [1.2, .9, 1.2], yaw);
-    }
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024; canvas.height = 576;
-    const texture = canvasTexture(this.app, "Finish giant screen", canvas);
-    this.textures.push(texture);
-    const led = this.mat("Finish giant screen", "#050608", 0, .5);
-    led.emissiveMap = texture; led.emissive.set(1.15, 1.15, 1.15); led.useFog = false; led.update();
-    const face = new MeshBatch(), l = -width / 2, r = width / 2, lo = centre - height / 2, hi = centre + height / 2;
-    face.quad(place(l, 0, lo), place(r, 0, lo), place(r, 0, hi), place(l, 0, hi));
-    face.build(this.app, this.root, "Finish giant screen", led, false);
-    this.screen = { canvas, texture };
-    this.showRace({ missed: 0, rank: 0 });
-  }
-
-  /** Pagoda tents for the teams and the media, opposite the side stand. */
-  private tents(metal: MeshBatch, print: MeshBatch, white: MeshBatch) {
-    const side = -this.compound.standSide, last = this.compound.end - 14;
-    const rows = [14, 21, 28, 35, 42].filter(v => v < last);
-    rows.forEach((v, index) => {
-      const u = side * (this.compound.lane(v, side) + 5.6), h = 2.6;
-      let floor = -Infinity;
-      for (const a of [-h, 0, h]) for (const b of [-h, 0, h]) floor = Math.max(floor, this.ground(u + a, v + b));
-      floor += .08;
-      const eave = floor + 2.45, apex = floor + 5.1;
-      print.box(this.at(u, v, floor - .07), [2 * h, .14, 2 * h], 0, SHEET.navy);
-      for (const a of [-h, h]) for (const b of [-h, h])
-        metal.tube(this.at(u + a, v + b, this.ground(u + a, v + b) - .1), this.at(u + a, v + b, eave), .045, 6);
-      // Four sagging sides rising to a point.
-      for (let q = 0; q < 4; q++) {
-        const c = Math.cos(q * Math.PI / 2), s = Math.sin(q * Math.PI / 2);
-        white.grid(6, 8, (a, t) => {
-          const r = h * 1.06 * (1 - t), x = (a - .5) * 2 * r, y = eave + (apex - eave) * Math.pow(t, 2.1);
-          return this.at(u + x * c + r * s, v - x * s + r * c, y);
-        });
-        print.grid(1, 1, (a, t) => {
-          const r = h * 1.065, x = (a - .5) * 2 * r;
-          return this.at(u + x * c + r * s, v - x * s + r * c, eave - .42 + .45 * t);
-        }, index % 2 ? SHEET.mixed : SHEET.teams);
-      }
-      // Back and one side wall; open towards the runout.
-      white.quad(this.at(u + side * h, v - h, floor), this.at(u + side * h, v + h, floor),
-        this.at(u + side * h, v + h, eave), this.at(u + side * h, v - h, eave));
-      white.quad(this.at(u - h, v + h, floor), this.at(u + h, v + h, floor), this.at(u + h, v + h, eave), this.at(u - h, v + h, eave));
-      print.box(this.at(u + side * .4, v, floor + .5), [.7, 1, 2.6], 0, SHEET.navy);
-    });
-  }
-
-  /** Timing cabin with a window on the line. */
-  private raceControl(print: MeshBatch, dark: MeshBatch, metal: MeshBatch) {
-    const side = -this.compound.standSide, u = side * (this.compound.lane(0, side) + 4.6), v = 1.5;
-    let floor = -Infinity;
-    for (const a of [-1.3, 1.3]) for (const b of [-3, 0, 3]) floor = Math.max(floor, this.ground(u + a, v + b));
-    floor += .3;
-    print.box(this.at(u, v, floor + 1.35), [2.6, 2.7, 6.2], 0, SHEET.white);
-    dark.box(this.at(u, v, floor + 2.78), [2.9, .14, 6.5]);
-    dark.box(this.at(u, v, floor - .3), [2.4, .6, 6]);
-    const face = u - side * 1.315, a = v - side * 2.7, b = v + side * 2.7;
-    print.quad(this.at(face, a, floor + 1.05), this.at(face, b, floor + 1.05), this.at(face, b, floor + 2.15), this.at(face, a, floor + 2.15), SHEET.window);
-    print.quad(this.at(face, a, floor + .15), this.at(face, b, floor + .15), this.at(face, b, floor + .9), this.at(face, a, floor + .9), SHEET.control);
-    for (const [z, h] of [[-2.4, 2.4], [-1.9, 1.5]]) metal.tube(this.at(u, v + z, floor + 2.8), this.at(u, v + z, floor + 2.8 + h), .018, 4);
-  }
-
-  /** Scaffold tower with a broadcast camera on the line of the finish. */
-  private cameraTower(metal: MeshBatch, print: MeshBatch, deck: MeshBatch, dark: MeshBatch) {
-    const side = this.compound.standSide, u = side * (this.compound.lane(-7, side) + 3), v = -7, h = 1.1;
-    let floor = -Infinity;
-    for (const a of [-h, h]) for (const b of [-h, h]) floor = Math.max(floor, this.ground(u + a, v + b));
-    const top = floor + 3.6;
-    for (const a of [-h, h]) for (const b of [-h, h])
-      metal.tube(this.at(u + a, v + b, this.ground(u + a, v + b) - .1), this.at(u + a, v + b, top + 1.1), .03, 6);
-    for (let q = 0; q < 4; q++) {
-      const c = [[-h, -h], [h, -h], [h, h], [-h, h]], [a0, b0] = c[q], [a1, b1] = c[(q + 1) % 4];
-      for (const [y0, y1] of [[floor + .2, floor + 1.8], [floor + 1.8, top - .1]])
-        metal.tube(this.at(u + a0, v + b0, y0), this.at(u + a1, v + b1, y1), .018, 4);
-      print.grid(1, 1, (a, t) => this.at(u + a0 + (a1 - a0) * a, v + b0 + (b1 - b0) * a, top + .08 + .95 * t), SHEET.navy);
-    }
-    deck.box(this.at(u, v, top), [2 * h, .08, 2 * h]);
-    // Studio camera on its pedestal, turned up the hill.
-    metal.tube(this.at(u - side * .35, v - .3, top), this.at(u - side * .35, v - .3, top + 1.2), .06, 8);
-    dark.box(this.at(u - side * .35, v - .35, top + 1.42), [.34, .42, .75], side * .5);
-    dark.box(this.at(u - side * .6, v - .92, top + 1.42), [.24, .24, .5], side * .5);
-  }
-
-  /** Interview backdrop and the leader's chair, inside the closed end. */
-  private leaderCorner(print: MeshBatch, metal: MeshBatch) {
-    const side = this.compound.standSide, u = side * 16.5, v = this.compound.end - 5.6, yaw = Math.PI - side * .35;
-    const fu = Math.sin(yaw), fv = Math.cos(yaw), floor = Math.max(...[-3, 0, 3].map(s => this.ground(u + fv * s, v - fu * s))) + .16;
-    const place = (s: number, d: number, y: number) => this.at(u + fv * s + fu * d, v - fu * s + fv * d, floor + y);
-    print.box(place(0, .6, -.45), [6.4, .9, 3], yaw, SHEET.navy);
-    print.quad(place(-3, -.8, .05), place(3, -.8, .05), place(3, -.8, 2.65), place(-3, -.8, 2.65), SHEET.backdrop);
-    print.quad(place(3, -.84, .05), place(-3, -.84, .05), place(-3, -.84, 2.65), place(3, -.84, 2.65), SHEET.navy);
-    for (const s of [-3, 3]) metal.tube(place(s, -.82, -.4), place(s, -.82, 2.72), .035, 6);
-    metal.tube(place(-3, -.82, 2.7), place(3, -.82, 2.7), .035, 6);
-    // Moulded armchair.
-    print.pad(place(1.4, .5, .42), [.8, .2, .78], SHEET.red, yaw);
-    print.pad(place(1.4, .14, .86), [.8, .85, .18], SHEET.red, yaw, .38, .12);
-    for (const s of [.98, 1.82]) print.pad(place(s, .46, .55), [.14, .34, .74], SHEET.red, yaw);
-  }
-
-  /** Flags of ski nations behind the end stand. */
-  private flagRow() {
-    const flags: Flag[] = [], top = (STAND.rows - 1) * STAND.rowRise + 1.75, back = STAND.rows * STAND.rowDepth;
-    const poles = new MeshBatch();
-    for (const block of [...this.compound.endStand, ...this.compound.sideStand])
-      for (const s of [-.36, .02, .4]) {
-        if (flags.length >= 18) break;
-        const foot = this.local(block, s * STAND.width, back + .05, block.level + top - 1.4);
-        const head: V3 = [foot[0], foot[1] + 4.6, foot[2]];
-        poles.tube(foot, head, .026, 6);
-        flags.push({ at: head, yaw: .55, phase: flags.length * 1.7, nation: flags.length });
-      }
-    poles.build(this.app, this.root, "Finish flag poles", this.mat("Finish flag pole", "#d9dde0", .3, .5));
-    this.flags = new WavingFlags(this.app, this.root, flags);
-    this.materials.push(this.flags.material);
-    this.textures.push(this.flags.texture);
-  }
-
-  /** Public in the stands and along the fence, judges and workers along the piste. */
+  /** Public in the stands and along the fence, those who work at the finish, judges and workers along the piste. */
   private crowd(people: People | null) {
     if (!people) return;
-    for (const { who, place, manner, seed } of [...finishPublic(this.course, this.compound, this.quality), ...pistePeople(this.course)]) {
-      people.add(who, place, manner, seed);
+    for (const { who, place, manner, seed, gesture } of [...finishPublic(this.course, this.compound, this.quality), ...finishStaff(this.compound), ...pistePeople(this.course)]) {
+      // Two people with the same gesture are not at the same moment of it.
+      const person = people.add(who, place, manner, seed);
+      if (gesture) person?.play(gesture, -20 * seed);
       this.stats[who in UNIFORM ? "workers" : "spectators"]++;
     }
   }
@@ -363,62 +139,27 @@ export class FinishArena {
     g.textAlign = "right"; g.font = lettering(158, false); g.fillStyle = race.missed ? "#ff8f82" : race.rank === 1 ? "#c9ec63" : "#fff";
     g.fillText(race.clock ?? "0.00", w - 30, h - 86);
     texture.upload();
+    this.showClock(race.clock ?? "0.00");
+  }
+  /** The running time under the arch, in lamps. */
+  private showClock(time: string) {
+    if (!this.clock || time === this.clock.shown) return;
+    const { canvas, texture } = this.clock, g = canvas.getContext("2d")!, { width: w, height: h } = canvas;
+    this.clock.shown = time;
+    g.fillStyle = "#050607"; g.fillRect(0, 0, w, h);
+    write(g, time, w - 26, h * .55, 104, "#ffc531", "right", w - 60, false);
+    // The lamps, one by one.
+    g.fillStyle = "rgba(4,5,6,.42)";
+    for (let x = 0; x < w; x += 4) g.fillRect(x, 0, 1, h);
+    for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
+    texture.upload();
   }
 
-  /** `eye` is the game camera; `focusZ` the skier. */
-  update(dt: number, focusZ: number | undefined, eye?: pc.Vec3) {
-    this.time += dt; this.screenAge += dt;
-    const distance = focusZ === undefined ? 1e9 : focusZ - this.compound.line.z;
-    if (distance < -600) return;
-    if (!eye || Math.abs(eye.z - this.compound.line.z) < 420) this.flags?.update(dt);
+  /** `focusZ`: the skier. */
+  update(dt: number, focusZ: number | undefined) {
+    this.screenAge += dt;
+    if (focusZ !== undefined && focusZ - this.compound.line.z > -600) this.flags?.update(dt);
   }
-  private sheet() {
-    const sheet = printed(this.app, "Finish printed fabric", PRINT, PRINT, g => this.paint(g));
-    this.textures.push(sheet);
-    return sheet;
-  }
-  private paint(g: Paint) {
-    const site = SITE_TITLES[courseSite(this.course) ?? ""] ?? "ALPINE SKI PRO";
-    const area = (x: number, y: number, w: number, h: number, paint: () => void) => {
-      g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); paint(); g.restore();
-    };
-    const fill = (c: string, w: number, h: number) => { g.fillStyle = c; g.fillRect(0, 0, w, h); };
-    const slash = (x: number, w: number, h: number, c: string) => {
-      g.fillStyle = c; g.beginPath(); g.moveTo(x + h * .5, 0); g.lineTo(x + h * .5 + w, 0); g.lineTo(x + w, h); g.lineTo(x, h); g.fill();
-    };
-    const text = (s: string, x: number, y: number, size: number, c: string) => write(g, s, x, y, size, c);
-    g.fillStyle = NAVY; g.fillRect(0, 0, PRINT, PRINT);
-    area(0, 0, 2048, 150, () => {
-      fill(NAVY, 2048, 150);
-      for (const x of [560, 1330]) { slash(x, 46, 150, LIME); slash(x + 62, 16, 150, ICE); }
-      text("FINISH", 1024, 80, 146, "#ffffff"); text(site, 285, 80, 72, "#ffffff"); text("ALPINE SKI PRO", 1745, 80, 82, "#ffffff");
-    });
-    area(0, 340, 2048, 170, () => {
-      fill(NAVY, 2048, 170); slash(420, 60, 170, LIME); slash(500, 18, 170, ICE); slash(1500, 60, 170, LIME); slash(1480, 14, 170, ICE);
-      text(site, 1010, 62, 110, "#ffffff"); text(EVENT_TITLES[this.course.id], 210, 62, 78, "#ffffff"); text("ALPINE SKI PRO", 1800, 62, 72, "#ffffff");
-      g.fillStyle = "rgba(4,10,26,.35)"; g.fillRect(0, 128, 2048, 42);
-    });
-    for (const [x, s] of [[0, "TEAMS"], [684, "MEDIA"], [1368, "TIMING  ·  RACE CONTROL"]] as const)
-      area(x, 520, 680, 100, () => { fill(NAVY, 680, 100); g.fillStyle = LIME; g.fillRect(0, 88, 680, 12); text(s, 340, 46, 70, "#ffffff"); });
-    area(0, 630, 512, 560, () => {
-      fill(NAVY, 512, 560); for (const x of [-150, 106, 362]) { slash(x, 70, 560, LIME); slash(x + 88, 20, 560, ICE); }
-    });
-    area(520, 630, 1100, 560, () => {
-      fill("#f1f4f6", 1100, 560);
-      for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
-        const left = 110 + x * 220, line = 56 + y * 112;
-        if ((x + y) % 2) text("ALPINE", left, line - 14, 50, NAVY), text("SKI PRO", left, line + 24, 36, "#4a7fb0");
-        else { g.fillStyle = NAVY; g.fillRect(left - 92, line - 38, 184, 76); text(site.split(" ")[0], left, line + 2, 46, "#ffffff"); }
-      }
-    });
-    area(1640, 640, 180, 180, () => fill(NAVY, 180, 180));
-    area(1840, 640, 180, 180, () => fill("#e4e8ea", 180, 180));
-    area(1640, 830, 380, 200, () => {
-      const glass = g.createLinearGradient(0, 0, 0, 200);
-      glass.addColorStop(0, "#5d7f97"); glass.addColorStop(.45, "#1d2f3d"); glass.addColorStop(1, "#111b24");
-      g.fillStyle = glass; g.fillRect(0, 0, 380, 200);
-      g.fillStyle = "#cfd6d9"; for (const x of [0, 124, 250, 372]) g.fillRect(x, 0, 8, 200); g.fillRect(0, 0, 380, 8); g.fillRect(0, 192, 380, 8);
-    });
-    area(1640, 1040, 380, 140, () => fill("#c3202c", 380, 140));
-  }
+  /** From where the finish is seen in this frame. */
+  sight(eye: pc.Vec3) { this.kit?.sight(Math.hypot(eye.x - this.compound.line.x, eye.z - this.compound.line.z)); }
 }

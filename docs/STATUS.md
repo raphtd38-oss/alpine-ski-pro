@@ -1,3 +1,11 @@
+## Une vraie aire d'arrivée · 25 décembre 2026
+
+Tentes, tribunes, arche, cabine de chronométrage, tour des caméras et coin du meilleur temps étaient des formes simples. Ils sont
+remplacés par 121 pièces modelées, avec des toiles simulées et une lumière calculée par Blender. Chaque objet est posé sur le
+terrain mesuré des quatre pistes, et des tests vérifient que rien ne flotte et que rien n'en traverse un autre. Le ciel et les
+montagnes sont maintenant ce qui paraît le moins vrai : c'est la prochaine étape.
+[Mesures et limites](ARRIVEE.md)
+
 ## Un coureur qui s'échauffe et de vrais matelas · 25 décembre 2026
 
 Le coureur qui attend derrière le joueur ne faisait plus que plier les genoux depuis que le skieur a été refait. Il s'échauffe

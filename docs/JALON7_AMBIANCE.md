@@ -31,6 +31,7 @@ ligne. Super-G de Cortina, qualité haute, WebGL2 logiciel.
   (88, 82, 64 et 54 m).
 - Portique d'arrivée en treillis avec bâche imprimée, tribunes sur échafaudage qui suivent la pente,
   écran géant, tentes d'équipes, cabine de chronométrage, tour de caméra, coin du leader, drapeaux.
+  Tous ces objets ont été remodelés et éclairés avec Blender le 25 décembre 2026 ([l'arrivée](ARRIVEE.md)).
 - **Écran géant en direct** : temps, vitesse, rang et image du jeu (qualités haute et ultra, 7 fois par
   seconde au plus).
 - **Public** : environ 1 100 personnes en volume, toutes habillées et animées, depuis le 25 décembre 2026

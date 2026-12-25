@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as C from "../src/game/course";
-import { finishCompound, RUNOUT_HALF_M, STAND } from "../src/game/finish-compound";
+import { beside, finishCompound, RUNOUT_HALF_M, STAND } from "../src/game/finish-compound";
 import { finishGeometry } from "../src/game/finish-timing";
 import { finishBoardLook, stepFinishRunout } from "../src/game/finish-runout";
 import { FIXED_DT, initialState } from "../src/game/physics";
@@ -29,6 +29,8 @@ for (const id of ["SG", "GS", "SL", "DH"] as const) describe(`finish area ${id}`
         const u = s.x - g.x, v = s.z - g.z, label = JSON.stringify({ speed, heading, x, u, v });
         expect(v, label).toBeLessThan(f.end - 6);
         expect(f.lane(v, Math.sign(u) || 1) - Math.abs(u), label).toBeGreaterThan(2);
+        // The stage of the best time stands on their side of it.
+        expect(beside(f.corner, u, v), label).toBeGreaterThan(8);
         if (stopped || s.fallen > 0) break;
       }
     }

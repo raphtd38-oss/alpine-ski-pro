@@ -1,4 +1,4 @@
-import { finishGeometry, beamY } from "../game/finish-timing";
+import { finishGeometry } from "../game/finish-timing";
 import { courseDye, dyeMesh, blueDyeAlpha, finishDye } from "./fis-blue-dye";
 import { appendAlpineTree, appendSnowSpruce, appendNaturalConifer } from "./alpine-tree-geometry";
 import { addCortinaBackcountry } from "./cortina-backcountry";
@@ -41,7 +41,7 @@ import { FinishArena } from "./finish-arena";
 import { FUNNEL_M } from "../game/finish-compound";
 import { PropBatches } from "./prop-batches";
 import { printed, write } from "./print";
-import { SafetyMats } from "./safety-mats";
+import { SafetyMats, type Snow } from "./safety-mats";
 import { applyTerrainShading, encodeCover, encodeEdge, terrainTextures, type TerrainTextures } from "./terrain-shading";
 import { material, meshEntity, shape, beam, rng, color } from "./geometry";
 import { cortinaLightingMode, cortinaHorizonHex, mistHex } from "./cortina-sky-profile";
@@ -69,6 +69,7 @@ export class World {
   materials: pc.StandardMaterial[] = [];
   finishCompound: FinishArena | null = null;
   private mats: SafetyMats | null = null;
+  private banks: Snow | null = null;
   /** Loose snow on the measured terrain. */
   private thrownSnow: pc.StandardMaterial | null = null;
   snow: pc.StandardMaterial;
@@ -110,6 +111,7 @@ export class World {
     public forestAsset: pc.Asset | null = null,
     private readonly startObjectsAsset: pc.Asset | null = null,
     private readonly matsAsset: pc.Asset | null = null,
+    private readonly arenaAsset: pc.Asset | null = null,
   ) {
     app.root.addChild(this.root);
     this.people = peopleFile && new People(app, quality, peopleFile);
@@ -236,7 +238,7 @@ export class World {
     this.propBatches = new PropBatches(this.app, this.root);
   }
   /** Per-frame visibility of the merged props, from the camera. */
-  updateProps(eye: pc.Vec3) { this.propBatches?.update(eye); }
+  updateProps(eye: pc.Vec3) { this.propBatches?.update(eye); this.finishCompound?.sight(eye); }
   mat(name: string, hex: string, metal = 0, gloss = 0.25) {
     const m = material(name, hex, metal, gloss);
     this.materials.push(m);
@@ -1199,9 +1201,9 @@ export class World {
       );
     }
   }
-  /** Mats of the start ramp and of the finish: one material and one print for both. */
-  private safetyMats() {
-    if (this.mats || !this.matsAsset) return this.mats;
+  /** The snow that lies on things and in banks, with the light of its place. */
+  private looseSnow() {
+    if (this.banks) return this.banks;
     // The mountains' shade changes slowly: once per square metre is enough.
     const lit = new Map<string, number>(), measured = activeVenetoTerrain();
     const sunlight = (x: number, z: number) => {
@@ -1210,8 +1212,13 @@ export class World {
       if (share === undefined) lit.set(key, share = this.sunlight(x, z));
       return share;
     };
-    this.mats = new SafetyMats(this.app, this.matsAsset, this.course, { material: this.thrownSnow ?? this.snow,
-      tint: measured ? (x, z) => [sunlight(x, z), encodeEdge(15), encodeCover(0, 0), 0] : () => [.79, .86, .91, 1] });
+    return this.banks = { material: this.thrownSnow ?? this.snow,
+      tint: measured ? (x, z) => [sunlight(x, z), encodeEdge(15), encodeCover(0, 0), 0] : () => [.79, .86, .91, 1] };
+  }
+  /** Mats of the start ramp and of the finish: one material and one print for both. */
+  private safetyMats() {
+    if (this.mats || !this.matsAsset) return this.mats;
+    this.mats = new SafetyMats(this.app, this.matsAsset, this.course, this.looseSnow());
     this.materials.push(this.mats.material);
     this.resources.push(this.mats.texture);
     return this.mats;
@@ -1235,18 +1242,7 @@ export class World {
       dye.cull=pc.CULLFACE_NONE;dye.update();
       meshEntity(this.app.graphicsDevice,this.root,"Continuous blue finish line",stripP,stripI,dye).render!.castShadows=false;
     }
-    // Separate A and B housings in the same vertical finish plane.
-    const glass=this.mat("Photocell lens","#75b5cf",.25,.25);
-    for(const side of [-1,1]){
-      const x=finish.x+side*finish.half, y=terrainHeight(x,z,c);
-      const postHeight=Math.max(.76,beamY(c,x,"b")-y+.23);
-      shape(this.root,"box","Padded timing post",[x,y+postHeight/2,z],[.35,postHeight,.35],this.red);
-      for(const channel of ["a","b"] as const){
-        shape(this.root,"box","Timing cell "+channel,[x,beamY(c,x,channel),z],[.20,.095,.16],this.dark);
-        shape(this.root,"box","Photocell lens",[x-side*.11,beamY(c,x,channel),z],[.025,.055,.07],glass);
-      }
-    }
-    this.finishCompound = new FinishArena(this.app, this.root, c, this.quality, this.people, this.safetyMats());
+    this.finishCompound = new FinishArena(this.app, this.root, c, this.quality, this.people, this.safetyMats(), this.arenaAsset, this.looseSnow());
     this.materials.push(...this.finishCompound.materials);
     this.resources.push(...this.finishCompound.textures);
     this.people?.build();
