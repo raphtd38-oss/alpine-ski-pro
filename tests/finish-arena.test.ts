@@ -225,6 +225,20 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("the finish as it stands, %s", 
       expect(indices.length / 3).toBeLessThan(1600);
     });
   });
+  it("keeps the snow of one floor out of the tent below", () => {
+    // Tents 7 m apart on a slope: the bank of the higher one is cut away along the wall of the lower one.
+    for (const [k, p] of c.pads.entries()) for (let x = -1; x <= 1; x += .1) for (let z = -1; z <= 1; z += .1) {
+      const [u, v] = onPlot(p, x * p.wide, z * p.deep);
+      expect(c.snow(u, v), `floor ${k}`).toBeLessThan(p.level + .01);
+    }
+    c.pads.forEach((p, k) => {
+      const { positions, indices } = padMesh(p, c, 311 + 17 * k);
+      for (let i = 0; i < indices.length; i += 3) for (const [a, b, d] of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [.5, .5, 0], [0, .5, .5], [.5, 0, .5], [1 / 3, 1 / 3, 1 / 3]]) {
+        const at = [0, 1, 2].map(q => positions[3 * indices[i] + q] * a + positions[3 * indices[i + 1] + q] * b + positions[3 * indices[i + 2] + q] * d), [u, v] = layout(at[0], at[2]);
+        for (const [j, floor] of c.pads.entries()) if (j !== k && beside(floor, u, v) < .05) expect(at[1], `bank ${k} in floor ${j}`).toBeLessThan(floor.level + .02);
+      }
+    });
+  });
   it("carries its floors on posts that stand on the snow", () => {
     const feet = yard.things.filter(t => t.group === "board"), jacks = yard.things.filter(t => t.group === "jack");
     expect(feet.length).toBe((c.sideStand.length + c.endStand.length) * 32 + 4); expect(jacks.length).toBe(feet.length);

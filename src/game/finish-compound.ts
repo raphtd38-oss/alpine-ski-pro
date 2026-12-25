@@ -57,6 +57,9 @@ export const TENT_HALF = 2.6, CABIN = { wide: 3.03, deep: 1.22, floor: .42, wind
 export const ARCH = { beside: 2.05, foam: .62, clear: 4.7, height: 1.75 } as const;
 /** How steep the snow that was banked up for a level floor falls away, and how far it goes on level round that floor. */
 const BANKED = .78;
+/** How steep it stands where it was cut away with shovels, and how far from the walls of the tent below. */
+const CUT = 2.4;
+export const CLEARED_M = .3;
 export const SHOULDER_M = .45;
 /** From a point to a plot: how far outside of its rectangle, 0 within it (m). */
 export function beside(p: Plot, u: number, v: number, wide = p.wide, deep = p.deep) {
@@ -179,16 +182,20 @@ function layout(course: Course) {
   const screenFacing = Math.atan2(-screen.u, end * .4 - screen.v);
   /** Floors for which snow was banked up: their own snow lies `floor` lower. */
   const pads: Plot[] = [...tents.map(p => ({ ...p, level: p.level - .09 })), { ...cabin, level: cabin.level - CABIN.floor }, { ...corner, level: corner.level - STAGE.floor }];
+  /** The snow banked up for one of them, and how high the shovels have left it beside the others: on a slope,
+   * the bank of a tent would go into the tent below. */
+  const cleared = (k: number, u: number, v: number) => pads.reduce((low, p, j) => j === k ? low : Math.min(low, p.level - .04 + CUT * Math.max(0, beside(p, u, v) - CLEARED_M)), Infinity);
+  const heap = (k: number, u: number, v: number) => Math.min(banked(pads[k], u, v), cleared(k, u, v));
   /** The snow, with what was banked up. Behind the mats it goes no further than their foam. */
   const snow = (u: number, v: number) => {
     let top = ground(u, v);
-    pads.forEach((p, k) => { if (k === pads.length - 1 ? amid(u, v) : !amid(u, v, .3)) top = Math.max(top, banked(p, u, v)); });
+    pads.forEach((_, k) => { if (k === pads.length - 1 ? amid(u, v) : !amid(u, v, .3)) top = Math.max(top, heap(k, u, v)); });
     return top;
   };
   /** Whether nothing stands within `room` metres of a place, nor any banked snow. */
   const free = (u: number, v: number, room: number) =>
     snow(u, v) < ground(u, v) + .03 && [...tents, cabin, tower, corner, ...archTowers, ...stays].every(p => beside(p, u, v) > room);
-  return { line, end, ground, lane, barrier, amid, standSide, sideStand, endStand, screen, screenFacing,
+  return { line, end, ground, lane, barrier, amid, heap, cleared, standSide, sideStand, endStand, screen, screenFacing,
     tents, cabin, tower, corner, besideStage, archTowers, stays, pads, snow, free };
 }
 export type FinishCompound = ReturnType<typeof layout>;

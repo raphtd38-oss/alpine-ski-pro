@@ -1,5 +1,5 @@
 import * as pc from "playcanvas";
-import { ARCH, banked, onPlot, SHOULDER_M, STAND, TOWER, type FinishCompound, type Plot } from "../game/finish-compound";
+import { ARCH, banked, beside, CLEARED_M, onPlot, SHOULDER_M, STAND, TOWER, type FinishCompound, type Plot } from "../game/finish-compound";
 import { beamY } from "../game/finish-timing";
 import type { Course } from "../game/types";
 import { type Kit, upright, within } from "./finish-kit";
@@ -84,20 +84,27 @@ function round(p: Plot) {
   });
   return out;
 }
-/** The snow banked up for a level floor: flat under it, falling away down to the ground, and no further than the mats. */
+/** The snow banked up for a level floor: flat under it, falling away down to the ground, and no further than the mats.
+ * Beside the tent below it was cut away with shovels: it falls steeply there, from a ring of its own. */
 export function padMesh(p: Plot, c: FinishCompound, seed: number): MeshData {
-  const positions: number[] = [], indices: number[] = [], edge: number[] = [], r = rng(seed), lumps = Array.from({ length: 512 }, r), places = round(p);
+  const positions: number[] = [], indices: number[] = [], edge: number[] = [], r = rng(seed), lumps = Array.from({ length: 512 }, r), places = round(p), own = c.pads.indexOf(p);
   const lump = (i: number, j: number) => lumps[(i * 7 + j * 131) % 512] * .5 + lumps[(Math.floor(i / 3) * 13 + j * 57) % 512] * .5 - .45;
   const world = (u: number, y: number, v: number) => { positions.push(c.line.x + u, y, c.line.z + v); return positions.length / 3 - 1; };
   const middle = world(p.u, p.level, p.v);
   places.forEach(({ x, z, ox, oz }, i) => {
     /** Out of the plot by `d` metres. */
-    const at = (d: number) => onPlot(p, x + ox * d, z + oz * d), bare = (d: number) => { const [u, v] = at(d); return c.snow(u, v) < c.ground(u, v) + .004 || banked(p, u, v) < c.ground(u, v); };
+    const at = (d: number) => onPlot(p, x + ox * d, z + oz * d), bare = (d: number) => { const [u, v] = at(d); return c.snow(u, v) < c.ground(u, v) + .004 || c.heap(own, u, v) < c.ground(u, v); };
+    /** Where it was cut away for another floor, `d` metres out. */
+    const shovelled = (d: number) => { const [u, v] = at(d); return c.cleared(own, u, v) < banked(p, u, v); };
+    const within = (d: number) => { const [u, v] = at(d); return c.pads.some((q, k) => k !== own && beside(q, u, v) < CLEARED_M); };
     let reach = 0;
-    while (reach < 7 && !bare(reach + .1)) reach += .1;
-    const [eu, ev] = at(reach + .1), cut = banked(p, eu, ev) > c.ground(eu, ev) + .1, sunk = banked(p, eu, ev) - .3;
+    while (reach < 7 && !bare(reach + .1) && !within(reach)) reach += .1;
+    let bend = 0;
+    while (bend < reach + .1 && !shovelled(bend)) bend += .02;
+    const steep = bend < reach + .08, end = (share: number) => !steep ? share * (reach + .1) : share < .7 ? share / .7 * bend : bend + (share - .7) / .3 * (reach + .1 - bend);
+    const [eu, ev] = at(reach + .1), cut = c.heap(own, eu, ev) > c.ground(eu, ev) + .1 || within(reach + .1), sunk = c.heap(own, eu, ev) - .3;
     RINGS.forEach(([share, rough], j) => {
-      const d = share * (reach + .1), [u, v] = at(d), high = Math.max(banked(p, u, v), c.ground(u, v) - .03), last = j === RINGS.length - 1;
+      const d = end(share), [u, v] = at(d), high = Math.max(c.heap(own, u, v), c.ground(u, v) - .03), last = j === RINGS.length - 1;
       const n = world(u, last && cut ? sunk : high + (last ? .035 : rough * .16 * lump(i, j) * Math.min(1, reach)), v);
       if (last) edge.push(n);
     });
