@@ -6,6 +6,25 @@ export type V3 = readonly [number, number, number];
  * where the engine puts the origin of textures made from a canvas. */
 export type Rect = readonly [number, number, number, number];
 
+export interface MeshData {
+  positions: ArrayLike<number>; normals: ArrayLike<number>; uvs: ArrayLike<number>; indices: ArrayLike<number>;
+  /** Places on a second sheet, and a colour for each vertex: snow takes its light from it, and needs tangents. */
+  second?: ArrayLike<number>; colours?: ArrayLike<number>;
+}
+export function drawMesh(app: pc.AppBase, parent: pc.Entity, name: string, { positions, normals, uvs, indices, second, colours }: MeshData, material: pc.Material, castShadows: boolean) {
+  const mesh = new pc.Mesh(app.graphicsDevice), entity = new pc.Entity(name);
+  mesh.setPositions(positions as number[]); mesh.setNormals(normals as number[]); mesh.setUvs(0, uvs as number[]); mesh.setIndices(indices as number[]);
+  if (second?.length) mesh.setUvs(1, second as number[]);
+  if (colours?.length) {
+    mesh.setColors(colours as number[]);
+    mesh.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(positions as number[], normals as number[], uvs as number[], indices as number[]), 4);
+  }
+  mesh.update(pc.PRIMITIVE_TRIANGLES);
+  entity.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, material)], castShadows, receiveShadows: true });
+  parent.addChild(entity);
+  return entity;
+}
+
 /** Collects simple parts that share a material into one mesh (one draw call). */
 export class MeshBatch {
   readonly p: number[] = []; readonly uv: number[] = []; readonly i: number[] = [];

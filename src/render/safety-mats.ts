@@ -3,7 +3,7 @@ import { courseSite } from "../game/course";
 import type { FinishCompound } from "../game/finish-compound";
 import type { Course } from "../game/types";
 import { rng } from "./geometry";
-import type { V3 } from "./mesh-batch";
+import { drawMesh, type V3 } from "./mesh-batch";
 import { EVENT_TITLES, lettering, type Paint, printed, SITE_TITLES, skyline, write } from "./print";
 
 /**
@@ -220,18 +220,8 @@ export class SafetyMats {
     }
     return all;
   }
-  private draw(parent: pc.Entity, name: string, { positions, normals, uvs, indices, second, colours }: ReturnType<SafetyMats["merge"]>, material: pc.Material, castShadows: boolean) {
-    if (!indices.length) return;
-    const mesh = new pc.Mesh(this.app.graphicsDevice), entity = new pc.Entity(name);
-    mesh.setPositions(positions); mesh.setNormals(normals); mesh.setUvs(0, uvs); mesh.setIndices(indices);
-    if (second.length) mesh.setUvs(1, second);
-    if (colours.length) {
-      mesh.setColors(colours);
-      mesh.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(positions, normals, uvs, indices), 4);
-    }
-    mesh.update(pc.PRIMITIVE_TRIANGLES);
-    entity.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, material)], castShadows, receiveShadows: true });
-    parent.addChild(entity);
+  private draw(parent: pc.Entity, name: string, data: ReturnType<SafetyMats["merge"]>, material: pc.Material, castShadows: boolean) {
+    if (data.indices.length) drawMesh(this.app, parent, name, data, material, castShadows);
   }
 }
 

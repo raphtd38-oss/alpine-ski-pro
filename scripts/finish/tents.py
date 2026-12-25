@@ -24,6 +24,8 @@ def frame():
     L['beam']=also(hard(put(slab(2*HALF-.16,.11,.055,(0,0,0),[(0,1),(0,-1)]),(0,EAVE-.065,e)),alu(12),.5),*around)
     L['half post']=also(hard(put(slab(.055,EAVE-.12,.055,(0,EAVE/2-.06,0),[(1,1),(1,-1)]),(0,0,-e)),alu(13),.6),(TURN(np.pi/2),np.zeros(3)),(TURN(-np.pi/2),np.zeros(3)))
     L['stay']=also(hard(bar((e-.05,EAVE-.08,e-.05),(.03,EAVE+.32,.03),.007,5),alu(14),.5),*around); L['mast']=hard(bar((0,EAVE+.28,0),(0,EAVE+RISE,0),.034,8),alu(15),.5)
+    # white cloth all round throws light into the corners
+    for n,k in (('post',.55),('beam',.40),('half post',.45),('stay',.40),('mast',.40)): L[n]['light']=k
     L['lamp']=hard(join(lathe([(.02,EAVE+.10),(.155,EAVE+.09),(.17,EAVE+.115),(.17,EAVE+.15),(.09,EAVE+.19),(.03,EAVE+.21)],14),bar((0,EAVE+.20,0),(0,EAVE+.30,0),.006,5)),lambda a:Coat(a,(.05,.052,.056),.5).lay(a[1][:,1]<-.6,(.90,.90,.86),0,.3).done(),.8); return L
 WINDOW=(.93,-.14,.74)
 def walls():
@@ -58,7 +60,7 @@ def cup(at,seed): return hard(put(lathe([(.027,0),(.0375,.094),(.0400,.097),(.03
 def high_table():
     """a standing table in its stretched cover"""
     def cover(a):
-        R,N,X=a; t=np.arctan2(R[:,0],R[:,2]); y=R[:,1]; c=Coat(a,NAVY,.62).grain(.25,.10,.05,60); c.lay(np.clip(np.sin(8*t+3*np.sin(y*4)),0,1)*step(1.05-y,.1)*.35,(.008,.018,.07),.004); c.lay(line(y-1.092,.004),(.006,.012,.05),-.001); c.lay((N[:,1]>.7)*(y>1.),(.60,.61,.62),0,.35)
+        R,N,X=a; t=np.arctan2(R[:,0],R[:,2]); y=R[:,1]; c=Coat(a,NAVY,.62).grain(.25,.10,.05,60); c.lay(np.clip(np.sin(8*t+3*np.sin(y*4)),0,1)*step(1.05-y,.1)*.35,(.008,.018,.07),.004); c.lay(line(y-1.092,.004),(.006,.012,.05),-.001)
         for s in (0.,np.pi): u=(np.mod(t-s+np.pi,2*np.pi)-np.pi)*.30; c.words('ALPINE SKI PRO',u,y,0,.955,.060,y<1.05,(.78,.80,.82),wide=.62)
         return c.snow(.03,.8,61).done()
     L={'cover':hard(lathe([(.330,0),(.315,.03),(.215,.32),(.165,.60),(.215,.86),(.375,1.055),(.400,1.085),(.400,1.105),(.390,1.112)],16),cover,1.)}

@@ -1,14 +1,15 @@
 import { courseCenterX, courseNetX, terrainHeight } from "../../game/course";
-import { STAND, type FinishCompound } from "../../game/finish-compound";
+import { FUNNEL_M, onPlot, STAGE, STAND, type FinishCompound, type Plot } from "../../game/finish-compound";
 import { fromStartFrame, startHeading } from "../../game/start-gate";
 import type { Course, Quality } from "../../game/types";
 import { rng } from "../geometry";
+import { FILMING, TENTS, TIMING, type Worker } from "../finish-plan";
 import { clothes, somebody, type Who } from "./cast";
 import type { Manner, Place } from "./people";
 
 /* Who stands where around the piste. Places only: no drawing here, so that the
  * tests can check that nobody stands on the piste or in the way of somebody else. */
-export interface Standing { who: Who; place: Place; manner: Manner; /** Sets them apart from the others, 0 to 1. */ seed: number }
+export interface Standing { who: Who; place: Place; manner: Manner; /** Sets them apart from the others, 0 to 1. */ seed: number; /** Another gesture than their quiet one. */ gesture?: string }
 
 /** The public gets up for the last hundred metres and the runout; along the piste, as the racer passes. */
 const CHEER_M = 170, PASSING_M = 75, START_M = 60;
@@ -49,12 +50,30 @@ export function finishPublic(course: Course, c: FinishCompound, quality: Quality
   // Standing public behind the mats, on both sides of the line.
   for (const side of [-1, 1]) for (const rank of [0, 1])
     for (let v = -34, seat = 0; v < (side === c.standSide ? 4 : 11); v += .66, seat++) {
-      if (r() > .62 - rank * .2 || (side === c.standSide ? Math.abs(v + 7) < 2.4 : Math.abs(v - 1.5) < 4.4)) continue;
+      if (r() > .62 - rank * .2) continue;
       // Measured from the mats, which open quickly uphill of the line.
       const open = Math.hypot(1, (c.lane(v + .2, side) - c.lane(v - .2, side)) / .4);
       const u = side * (c.lane(v, side) + (1.05 + rank * .78 + r() * .16) * open);
-      add(u, v, footing((a, b) => c.ground(u + a, v + b)).y, Math.atan2(-side, -.75), seat);
+      if (c.free(u, v, .55)) add(u, v, footing((a, b) => c.ground(u + a, v + b)).y, Math.atan2(-side, -.75), seat);
     }
+  return out;
+}
+
+/** Height of the floor of the timekeepers' cabin over its frame (m). */
+const CABIN_FLOOR = .10;
+/** Those who work at the finish: in the tents, in the cabin, on the tower, by the stage and at the line. */
+export function finishStaff(c: FinishCompound): Standing[] {
+  const r = rng(733), out: Standing[] = [];
+  const add = ({ who, gesture, clothes: wear, watch }: Omit<Worker, "x" | "z" | "yaw">, u: number, v: number, y: number, yaw: number) => out.push({ who, gesture,
+    place: { x: c.line.x + u, y, z: c.line.z + v, yaw }, manner: { size: .97 + r() * .06, watch: watch ?? .5, ...wear && { clothes: wear } }, seed: r() });
+  const crew = (p: Plot, up: number, workers: readonly Worker[]) => { for (const w of workers) add(w, ...onPlot(p, w.x, w.z), p.level + up, p.yaw + w.yaw); };
+  c.tents.forEach((p, k) => crew(p, 0, TENTS[k % TENTS.length].crew));
+  crew(c.cabin, CABIN_FLOOR, TIMING);
+  crew(c.tower, 0, FILMING);
+  // In the snow: photographers on both sides of the stage, a worker with his rake behind the line.
+  const snow = (who: Who, u: number, v: number, yaw: number) => add({ who, watch: 1 }, u, v, footing((a, b) => c.snow(u + a, v + b)).y, yaw);
+  for (const [who, x] of [["photo", -STAGE.wide - 1.5], ["operator", STAGE.wide + 1.4], ["photo", STAGE.wide + 2.3]] as const) { const [u, v] = onPlot(c.corner, x, .9); snow(who, u, v, Math.PI + (r() - .5) * .3); }
+  snow("worker", -c.standSide * (c.lane(-4.5, -c.standSide) + 1.3), -4.5, c.standSide * Math.PI / 2);
   return out;
 }
 
@@ -63,6 +82,8 @@ export function pistePeople(course: Course): Standing[] {
   const r = rng(6121), length = course.length, out: Standing[] = [];
   /** False where there is no room for them. */
   const stand = (z: number, side: number, off: number, who: Who, manner: Manner) => {
+    // The padded lane of the finish leaves the line of the nets: behind them, one would be on the snow of the racers.
+    if (z > length - FUNNEL_M - 2) return false;
     const post = Math.round(z / NET_POST_M) * NET_POST_M;
     if (Math.abs(z - post) < POST_CLEAR_M) z = post + (z < post ? -POST_CLEAR_M : POST_CLEAR_M);
     const x = courseCenterX(z, course) + side * (courseNetX(z, side, course) + off), { steep, y } = footing((a, b) => terrainHeight(x + a, z + b, course));

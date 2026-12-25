@@ -19,7 +19,7 @@ def printed(R,step_=.5,hem=.035,holes=True):
         c.lay(line(y-.02+.003*np.sin(x*5),.0035,.01),(.86,.86,.87),-.0007); g=grit(np.c_[x,y*.6,x*0],.45,3); c.lay(np.clip(g-.25,0,1)*.35,(.66,.67,.68)); c.lay(np.clip(1-(y+h)/.35,0,1)**2*np.clip(.4+grit(np.c_[x*2,y,x*0],.10,5),0,1)*.45,(.62,.62,.62)); return c.done()
     return paint_
 # --- the terrace ----------------------------------------------------------------------------------------------------
-def trodden(c,back,seed=0,soft=.10):
+def trodden(c,back,seed=0,soft=.45):
     """snow that boots brought up and that nobody swept: in the corners and the gaps"""
     X=c.X; n=grit(X,.30,seed+5)+.6*grit(X,.07,seed+7); return c.lay(step(n-.95+.95*back,soft)*(c.N[:,1]>.5),SNOW,.004,.85,0.)
 def deck(a,seed=0,nosing=False):
@@ -57,7 +57,7 @@ def scaffold():
     L['rosette']=hard(join(lathe([(.030,-.007),(.062,-.006),(.062,.006),(.030,.007)],8),slab(.19,.050,.026),slab(.026,.050,.19)),lambda a:steel(a,.45,(.44,.45,.46),21),1.4)
     def board(a): from coat import wood; return wood(a,(.40,.27,.15),22,1.2,0,.06)
     L['jack']=hard(join(bar((0,.05,0),(0,.42,0),.018,6),slab(.15,.010,.15,(0,.050,0),[(1,-1)]),slab(.10,.020,.050,(0,.282,0))),lambda a:(lambda c:c.lay(line(np.mod(a[0][:,1],.018)-.009,.004)*(np.hypot(a[0][:,0],a[0][:,2])<.03),(.20,.20,.20),-.001).done())(Coat(a,(.42,.43,.44),.5,1.).grain(.05,.08,.08,23)),1.2)
-    L['board']=hard(slab(.60,.045,.24,(0,.022,0)),board,1.2); return L
+    L['board']=hard(slab(.60,.045,.24,(0,.022,0)),board,1.2); L['cable']=hard(bar((0,0,0),(0,1,0),.0085,5),lambda a:rubber(a,(.016,.016,.017),24),.8); return L
 # --- girders ----------------------------------------------------------------------------------------------------------
 def lattice():
     """one metre of aluminium girder; the game sets as many end to end as it needs"""
@@ -66,7 +66,7 @@ def lattice():
     # the block that rides up the tower, with the hoist that lifted the arch
     e=[(a,b) for i,a in enumerate(h*np.array([(x,y,z) for x in (-1,1) for y in (-1,1) for z in (-1,1)])) for b in h*np.array([(x,y,z) for x in (-1,1) for y in (-1,1) for z in (-1,1)])[i+1:] if (np.abs(a-b)>1e-6).sum()==1]
     L['block']=hard(join(*[bar(a,b,.030,7) for a,b in e],*[slab(.16,.16,.012,(s*.20,t*.20,h+.02)) for s in (-1,1) for t in (-1,1)]),alu,.9)
-    def hoist(a): R=a[0]; c=Coat(a,(.022,.024,.027),.5).grain(.004,0,.05,33,.00005); c.lay(line(np.mod(R[:,1],.03)-.015,.004)*step(.10-np.abs(R[:,0])),(.006,.006,.007),-.002); c.words('500 KG',R[:,0],R[:,1],0,.02,.05,np.abs(a[1][:,2])>.7,(.66,.50,.03)); return c.dust(.5,34).done()
+    def hoist(a): R=a[0]; c=Coat(a,(.022,.024,.027),.5).grain(.004,0,.05,33,.00005); c.lay(line(np.mod(R[:,1],.03)-.015,.004)*step(.10-np.abs(R[:,0])),(.006,.006,.007),-.002); c.words('500 KG',R[:,0],R[:,1],0,.10,.05,np.abs(a[1][:,2])>.7,(.66,.50,.03)); return c.dust(.5,34).done()
     L['hoist']=hard(join(box(.26,.30,.24,.02,(0,.17,0)),bar((0,.32,0),(0,.42,0),.012,6),box(.16,.12,.12,.015,(.18,.16,0))),hoist,1.); return L
 def tower_pad(h=2.7,r=.60):
     """the foam round the foot of a tower: four staves in one cover, closed by straps"""
@@ -88,9 +88,10 @@ def wall_of_light():
     """origin in the middle of the picture. Its face is drawn by the game"""
     w,h=SCREEN; L={}; dark=lambda s: (lambda a: Coat(a,(.016,.017,.019),.55).grain(.004,0,.05,s,.00004).dust(.5,s+1).done()); q=1.3; d=.13
     L['bezel']=hard(join(*[box(w+.20,.10,.20,.012,(0,s*(h/2+.05),-.04)) for s in (-1,1)],*[box(.10,h,.20,.012,(s*(w/2+.05),0,-.04)) for s in (-1,1)]),dark(40),.36)
-    def cabinet(a): R=a[0]; x,y=np.mod(R[:,0]+.65,.65)-.325,np.mod(R[:,1]+.65,.65)-.325; c=Coat(a,(.030,.031,.034),.5).grain(.01,.05,.05,42); c.lay(line(.325-np.maximum(np.abs(x),np.abs(y)),.006),(.004,.004,.005),-.004); c.lay(step(.10-np.abs(x))*step(.07-np.abs(y-.10)),(.010,.010,.011),.012,.6); c.lay(line(np.hypot(x,y+.17)-.06,.010)*(y>-.17),(.20,.20,.21),.012,.4,1.); return c.done()
-    nx,ny=8,4.5; L['cabinets']=also(hard(put(slab(q,q,d,(0,0,0),[(2,1),(0,1),(0,-1),(1,1),(1,-1)]),(q/2,0,-.12)),cabinet,.9),*[by((i-4)*q,(j-2)*q+(.0 if j<4 else -.0),0) for i in range(8) for j in range(5) if (i,j)!=(4,2)])
+    def cabinet(a): R=a[0]; x,y=np.mod(R[:,0],.65)-.325,np.mod(R[:,1]+.975,.65)-.325; c=Coat(a,(.030,.031,.034),.5).grain(.01,.05,.05,42); c.lay(line(.325-np.maximum(np.abs(x),np.abs(y)),.006),(.004,.004,.005),-.004); c.lay(step(.10-np.abs(x))*step(.07-np.abs(y-.10)),(.010,.010,.011),.012,.6); c.lay(line(np.hypot(x,y+.17)-.06,.010)*(y>-.17),(.20,.20,.21),.012,.4,1.); return c.done()
+    L['cabinets']=also(hard(put(slab(q,1.5*q,d,(0,0,0),[(2,1),(0,1),(0,-1),(1,1),(1,-1)]),(q/2,0,-.12)),cabinet,.9),*[by((i-4)*q,(j-1)*1.5*q,0) for i in range(8) for j in range(3) if (i,j)!=(4,1)])
     def cab(a): R=a[0]; x,y=R[:,0],R[:,1]; c=Coat(a,(.020,.021,.023),.6).grain(.003,0,.06,44,.0001); f=a[1][:,2]>.7; dot=np.hypot(np.mod(x,.016)-.008,np.mod(y+.008*(np.floor(x/.016)%2),.016)-.008); c.lay(f*step(.0045-dot)*step(.35-np.abs(x))*step(.11-np.abs(y)),(.004,.004,.004),-.002); return c.dust(.5,45).done()
+    L['picture']=dict(hard(slab(w,h,.002,(0,0,-.046),[(0,1),(0,-1),(1,1),(1,-1),(2,-1)]),lambda a:Coat(a,(.01,.01,.01),.2).done(),.012),mat='led',print=(-w/2,-h/2,w/2,h/2))
     L['speaker']=hard(box(.76,.27,.44,.014,(0,0,-.22)),cab,1.1)
-    def concrete(a): c=Coat(a,(.34,.34,.33),.88).grain(.05,.06,.04,46,.0008).grain(.4,.10,.03,47); g=grit(a[0],.012,48); c.lay(step(g-.95,.1),(.16,.16,.16),-.003); c.words('1 T',a[0][:,0],a[0][:,1],0,0,.16,a[1][:,2]>.7,(.52,.36,.02)); return c.snow(.05,1.,49).dust(1.2,49).done()
+    def concrete(a): c=Coat(a,(.34,.34,.33),.88).grain(.05,.06,.04,46,.0008).grain(.4,.10,.03,47); g=grit(a[0],.012,48); c.lay(step(g-.95,.1),(.16,.16,.16),-.003); c.words('1 T',a[0][:,0],a[0][:,1],0,.34,.16,a[1][:,2]>.7,(.52,.36,.02)); return c.snow(.05,1.,49).dust(1.2,49).done()
     L['ballast']=hard(join(box(1.20,.60,.60,.02,(0,.30,0)),tube([(-.25,.60,0),(-.25,.68,0),(.25,.68,0),(.25,.60,0)],.010,6,.05)),concrete,.8); L['screen web']=cloth_('sign',webs.laced,(12,3),(0,0,0),dens=.6,w=5.2,h=.80,step=.52,seed=15,wind=.25); return L

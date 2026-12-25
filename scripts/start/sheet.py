@@ -60,7 +60,8 @@ def bake(items,size,pad=4,rays=128,around=None,near=.55,cost=5.,relief=1.,tight=
         c=n1@d; k=(c>.02)&(n0@d>0)
         if not k.any(): continue
         q=whole.cast_rays(o3d.core.Tensor(np.c_[o[k],np.broadcast_to(d,(k.sum(),3))].astype(np.float32)))['t_hit'].numpy(); up=1+.45*d[1]; vis[k]+=np.where(np.isfinite(q),np.clip(q/near,0,1)**.7,1.)*c[k]*up; tot[k]+=c[k]*up
-    ao=np.clip(vis/np.maximum(tot,1e-6),.10,1); a11,a12,a22=(gu*gu).sum(1),(gu*gv).sum(1),(gv*gv).sum(1); r1,r2=(n1*gu).sum(1),(n1*gv).sum(1); de=np.maximum(a11*a22-a12*a12,1e-3); L=np.stack([(r1*a22-r2*a12)/de,(r2*a11-r1*a12)/de],1); q=np.linalg.norm(L,axis=1); L*=np.where(q>.92,.92/np.maximum(q,1e-9),1.)[:,None]*relief; L=np.c_[L,np.sqrt(np.maximum(1-(L*L).sum(1),0))]
+    # `light`: what a part gets at least, from the white cloth or snow around it
+    ao=np.clip(vis/np.maximum(tot,1e-6),.10,1); low=np.array([items[k].get('light',0.) for k in names])[ids[t]]; ao=low+(1-low)*ao; a11,a12,a22=(gu*gu).sum(1),(gu*gv).sum(1),(gv*gv).sum(1); r1,r2=(n1*gu).sum(1),(n1*gv).sum(1); de=np.maximum(a11*a22-a12*a12,1e-3); L=np.stack([(r1*a22-r2*a12)/de,(r2*a11-r1*a12)/de],1); q=np.linalg.norm(L,axis=1); L*=np.where(q>.92,.92/np.maximum(q,1e-9),1.)[:,None]*relief; L=np.c_[L,np.sqrt(np.maximum(1-(L*L).sum(1),0))]
     fill=nd.distance_transform_edt(~m,return_distances=False,return_indices=True)
     def sheet(v): im=np.zeros((size,size,v.shape[1]),np.float32); im[m]=v; return im[fill[0],fill[1]]
     # the shade is softened a little: 128 rays leave a grain

@@ -106,8 +106,8 @@ def post():
     rr=rr+.0085*noise(np.c_[np.cos(A.ravel())*r,Y.ravel()*.8,np.sin(A.ravel())*r],.22,6).reshape(A.shape); rr[-1]=rr[0]; P=np.stack([rr*np.sin(A),Y,rr*np.cos(A)],-1); R=np.stack([(A-np.pi)*r,Y,np.zeros_like(A)],-1); w=np.pi*r
     def cover(q):
         x,y=q[0][:,0],q[0][:,1]; X=q[2]; c=Coat(q,(.50,.020,.018),.44).grain(.12,.05,.05,60); c.lay(step(.17-np.abs(y-.64)),(.80,.81,.82)); c.lay(line(np.abs(y-.64)-.17,.003),(.30,.03,.03),-.0006)
-        for s in (-.5,.5): c.words('FINISH',x,y,s*w,.64,.135,1.,(.42,.015,.015),wide=.52)
-        [c.lay(line(y-t,.022),(.035,.036,.040),.0022,.8) for t in (.30,.98)]; [c.lay(step(.030-np.abs(x-s*w))*step(.030-np.abs(y-t)),(.22,.22,.23),.004,.4) for t in (.30,.98) for s in (-.02,)]; c.lay(line(np.mod(x+w/2,w)-w/2,.003),(.20,.012,.012),-.0008); g=grit(np.c_[x*.4,y*2,0*x],.05,61)+.5*grit(X,.2,62); c.lay(np.clip(g-.55,0,1)*.7,(.40,.22,.22)); return c.snow(.10,1.,63).done()
+        for s in (-1,0,1): c.words('FINISH',x,y,s*w,.64,.135,1.,(.42,.015,.015),wide=.52)
+        [c.lay(line(y-t,.022),(.035,.036,.040),.0022,.8) for t in (.30,.98)]; [c.lay(step(.030-np.abs(x-s*w))*step(.030-np.abs(y-t)),(.22,.22,.23),.004,.4) for t in (.30,.98) for s in (-.02,)]; c.lay(line(np.mod(x+w,w)-w/2,.003),(.20,.012,.012),-.0008); g=grit(np.c_[x*.4,y*2,0*x],.05,61)+.5*grit(X,.2,62); c.lay(np.clip(g-.55,0,1)*.7,(.40,.22,.22)); return c.snow(.10,1.,63).done()
     L={'pad':hung(P,R,(20,[0,.05,.20,.23,.27,.50,.72,.755,.79,.95,1]),cover,1.25,reach=.06)}; L['pad']['wrap']=True
     X=np.linspace(0,1,2); cap=lathe([(r*.84,h-.002),(r*.70,h+.010),(.05,h+.016),(0,h+.016)],20); cap['F']=cap['F'][cap['P'][cap['F']][:,:,1].min(1)>h-.003]; L['pad top']=hard(cap,lambda q:Coat(q,(.50,.020,.018),.44).grain(.12,.05,.05,64).lay(step(grit(q[2],.09,65)+.35,.2),SNOW,.004,.9).done(),1.2)
     return L

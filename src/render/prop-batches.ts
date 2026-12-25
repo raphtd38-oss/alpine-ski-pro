@@ -22,8 +22,6 @@ export const PROP_GROUPS: readonly PropGroup[] = [
   { label: "Floodlight towers", sizeM: 420, rangeM: 1600, names: [
     "Cortina floodlight pylon", "Floodlight lattice diagonal", "Floodlight lattice upper brace",
     "Floodlight LED lamp housing", "Floodlight orange safety protection"] },
-  { label: "Finish timing posts", sizeM: 260, rangeM: 420, names: [
-    "Padded timing post", "Timing cell a", "Timing cell b", "Photocell lens"] },
 ];
 
 export class PropBatches {

@@ -7,7 +7,7 @@ def groups():
     """name → its parts, how high the ground is under it (None: nothing there), and how finely it is painted"""
     s,l,a,w=stands.scaffold(),stands.lattice(),stands.arch(),stands.wall_of_light(); one=lambda d,*k: {n:d[n] for n in k}
     return dict(terrace=(stands.terrace(),None,.95),**{n:(one(s,n),0. if n in ('jack','board') else None,1.) for n in s},**{n:(one(l,n),None,1.) for n in l},
-        **{'arch web':(one(a,'arch web'),None,.90),'tower pad':(one(a,'tower pad'),0.,1.),'clock':(one(a,'clock case'),None,1.),'wall of light':(one(w,'bezel','cabinets'),None,.8),'speaker':(one(w,'speaker'),None,1.),'ballast':(one(w,'ballast'),0.,.9),'screen web':(one(w,'screen web'),None,1.)},
+        **{'arch web':(one(a,'arch web'),None,.90),'tower pad':(one(a,'tower pad'),0.,1.),'clock':(one(a,'clock case'),None,1.),'wall of light':(one(w,'bezel','cabinets','picture'),None,.8),'speaker':(one(w,'speaker'),None,1.),'ballast':(one(w,'ballast'),0.,.9),'screen web':(one(w,'screen web'),None,1.)},
         tent=(tents.tent(),-.09,.90),heater=(tents.heater(),0.,1.),tv=(tents.tv(),0.,1.),case=(tents.case(),0.,1.),rack=(tents.rack(),0.,1.),bench=(tents.bench(),0.,1.),table=(tents.table(),0.,1.),**{'high table':(tents.high_table(),0.,1.)},
         cabin=(cabins.cabin(),-.42,1.),tower=(cabins.tower(),None,1.),stage=(cabins.stage(),-.30,.95),armchair=(cabins.armchair(),0.,1.),**{'leader skis':(cabins.ski_stand(),0.,1.)},post=(cabins.post(),0.,1.),cells=(cabins.cells(),-.30,1.))
 def moved(m,by):
