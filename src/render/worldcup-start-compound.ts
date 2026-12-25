@@ -8,10 +8,11 @@ import type {Course,Quality} from "../game/types";
 import {terrainHeight,EQUIPMENT} from "../game/course";
 import {material,shape,meshEntity,beam} from "./geometry";
 import {ALPINE_START_GATE,fromStartFrame,startHeading} from "../game/start-gate";
-import {waitingAthletePose} from "./worldcup-start-motion";
+import {warmUp,FILM_BEFORE_START} from "./start-warm-up";
 import {physioPass,staffTVClip,START_STAFF,type HumanTVClip} from "./start-human-actors";
 import type {People,Person} from "./people/people";
-import {Racer, archivedStance, bibPlace} from "./racer/racer";
+import {Racer, bibPlace} from "./racer/racer";
+import {stageOf} from "./racer/body";
 import type {Frame} from "../game/types";
 import {buildStartHouse,type StartHouse} from "./start-house";
 import {StartObjects} from "./start-objects";
@@ -22,6 +23,8 @@ export const START_HOUSE_DIMENSIONS=Object.freeze({
   halfWidth:4.05,backZ:-1.12,frontZ:3.33,eaveHeight:3.18,ridgeHeight:3.26,
 });
 const FURNITURE_RANGE=70;
+/** Holes of the poles of the racer who waits: aside, ahead of his boots, and in the snow (m). */
+const WAITING_POLE={aside:.40,ahead:.42,deep:.04} as const;
 interface Board {canvas:HTMLCanvasElement;texture:pc.Texture}
 /** Somebody of the staff, and the cue they follow. */
 interface Worker {person:Person;job:typeof START_STAFF[number];clip:HumanTVClip}
@@ -38,12 +41,12 @@ export class WorldCupStartCompound {
   private physio?:Person;
   readonly staticSkierModels:pc.Entity[]=[];
   private anim=0;
-  private waiting?: {athlete:Racer; frame:Frame};
+  private waiting?: {athlete:Racer; frame:Frame; tips:[number,number,number][]; course:number};
   waitingSkiClearances() { return this.waiting?.athlete.skiClearances(this.course)??[]; }
   private lastClock="";
   readonly stats={widthM:8.1,depthM:4.45,waitingRacers:0,
     coaches:0,officials:0,liveClocks:0,animatedRacers:0,
-    animatedCoaches:0,waitingBeat:"wait",coachCue:"observe",
+    animatedCoaches:0,waitingBeat:"stand",coachCue:"observe",
     realCoaches:0,realOfficials:0,staticSkierModels:0,
     staffMocapClips:0,coachClip:"Idle",winterOutfits:0};
   constructor(
@@ -168,13 +171,29 @@ export class WorldCupStartCompound {
     const [wx,wz]=fromStartFrame(this.course.id,x,z);
     const frame:Frame={x:wx,z:wz,t:0,heading:yaw*Math.PI/180+startHeading(this.course.id),
       height:0,edge:0,tuck:0,fallen:0};
-    frame.athlete=archivedStance(frame,this.course);
-    this.waiting={athlete,frame};
-    athlete.update(frame,this.course,0);
+    // His poles stand in the snow on either side of him, a little ahead.
+    const stage=stageOf(frame,this.course),tips=[-1,1].map(s=>{
+      const [px,,pz]=stage.toWorld([s*WAITING_POLE.aside,0,WAITING_POLE.ahead]);
+      return [px,terrainHeight(px,pz,this.course)-WAITING_POLE.deep,pz] as [number,number,number];
+    });
+    // He looks through the open front, over the racer in the gate.
+    this.waiting={athlete,frame,tips,course:Math.atan2(-x,ALPINE_START_GATE.z-z)-yaw*Math.PI/180};
+    this.warm(undefined,0);
     this.root.once("destroy",()=>athlete.destroy());
     this.stats.waitingRacers++;
   }
 
+  /** The next racer warms up: at the same moment of the film, the same gesture. */
+  private warm(startPhase:number|undefined,dt:number){
+    if(!this.waiting)return;
+    const {athlete,frame,tips,course}=this.waiting;
+    const seconds=startPhase!==undefined&&Number.isFinite(startPhase)?startPhase+FILM_BEFORE_START:this.anim;
+    const {beat,athlete:sample,yaw}=warmUp(seconds,EQUIPMENT[this.course.id],tips,course);
+    frame.t=seconds;frame.athlete=sample;
+    frame.skiYawLeft=frame.heading+yaw[0];frame.skiYawRight=frame.heading+yaw[1];
+    athlete.update(frame,this.course,dt);
+    this.stats.waitingBeat=beat;
+  }
   /** The gate, and the hinge that carries its wand: the measures are those of the physics. */
   private makeWand(){
     const g=ALPINE_START_GATE,snow=this.h(g.postX,g.z),shadows=this.quality!=="low";
@@ -219,14 +238,7 @@ export class WorldCupStartCompound {
     this.house.update(Math.max(0,Math.min(.07,dt)));
     this.stats.coachCue="observe";
     let animatedRacers=0,animatedCoaches=0;
-    if(this.waiting) {
-      const {athlete,frame}=this.waiting;
-      const pose=waitingAthletePose(this.anim,0,startPhase);
-      frame.athlete!.hip=.85+pose.pelvisY;
-      frame.athlete!.trunk=.38+Math.abs(pose.spinePitch)*Math.PI/180;
-      athlete.update(frame,this.course,dt);
-      this.stats.waitingBeat=pose.beat;animatedRacers++;
-    }
+    if(this.waiting){this.warm(startPhase,dt);animatedRacers++;}
     this.direct(startPhase);
     animatedCoaches=this.workers.filter(w=>w.job.role==="coach").length;
     this.stats.animatedRacers=animatedRacers;

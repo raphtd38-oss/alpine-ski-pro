@@ -154,7 +154,7 @@ export interface Pose { incline: number; roll: number; bend: number; shift: numb
   lead: number }
 /** The boots of a posture: each on its own track, the inside one ahead. The
  * replays saved before the skis could do that have them side by side. */
-export const bootsIn = (pose: Pose, boots: readonly Boot[]) => boots.map((b): Boot => ({ ...b, lead: Math.max(0, -b.side * (pose.lead ?? 0)) })) as [Boot, Boot];
+export const bootsIn = (pose: Pose, boots: readonly Boot[]) => boots.map((b): Boot => ({ ...b, lead: (b.lead ?? 0) + Math.max(0, -b.side * (pose.lead ?? 0)) })) as [Boot, Boot];
 /** Hip centre of one side of a posture. */
 export const hipOf = (pose: Pose, side: number): Vec3 => [
   pose.shift + side * HIP_HALF * Math.cos(pose.roll) + HIP_RISE * Math.sin(pose.roll),
@@ -383,12 +383,17 @@ export interface BodyGeometry {
    * from the vertical. */
   inclination: number; pelvisInclination: number; trunkRoll: number;
 }
+/** A posture standing on its boots, and its centre of mass in the heading frame
+ * (m: across, above the ground, ahead). */
+export function massOf(pose: Pose, on: readonly Boot[]): Vec3 {
+  const boots = bootsIn(pose, on), hips = add(hipOf(pose, -1), hipOf(pose, 1)).map(x => x / 2) as Vec3, legs = boots.map(b => { const hip = hipOf(pose, b.side), ankle = ankleOf(b); return { hip, knee: kneeOf(hip, ankle, b), ankle }; });
+  const low = lowerMass({ hips, roll: pose.roll, legs }), hat = pose.roll + SPINE_SHARE * pose.bend, reach = HAT_MASS * HAT_REACH * Math.cos(pose.flex);
+  return [low[0] + reach * Math.sin(hat), low[1] + reach * Math.cos(hat), low[2] + HAT_MASS * HAT_REACH * Math.sin(pose.flex)];
+}
 /** Transverse-plane geometry of a drawn posture over its boots, with the actual
  * loads of the two skis. */
 export function bodyGeometry(pose: Pose, on: readonly Boot[], loads: readonly number[]): BodyGeometry {
-  const boots = bootsIn(pose, on), hips = add(hipOf(pose, -1), hipOf(pose, 1)).map(x => x / 2) as Vec3, legs = boots.map(b => { const hip = hipOf(pose, b.side), ankle = ankleOf(b); return { hip, knee: kneeOf(hip, ankle, b), ankle }; });
-  const low = lowerMass({ hips, roll: pose.roll, legs }), hat = pose.roll + SPINE_SHARE * pose.bend, reach = HAT_MASS * HAT_REACH * Math.cos(pose.flex);
-  const com: [number, number] = [low[0] + reach * Math.sin(hat), low[1] + reach * Math.cos(hat)], w = loads.map(l => Math.max(0, l) + 1e-6), sum = w[0] + w[1];
+  const boots = bootsIn(pose, on), com = massOf(pose, on).slice(0, 2) as [number, number], w = loads.map(l => Math.max(0, l) + 1e-6), sum = w[0] + w[1];
   const cop: [number, number] = [(w[0] * boots[0].side + w[1] * boots[1].side) * STANCE_HALF / sum, (w[0] * boots[0].heave + w[1] * boots[1].heave) / sum], pelvis: [number, number] = [pose.shift, pose.hip];
   return { com, cop, pelvis, inclination: Math.atan2(com[0] - cop[0], com[1] - cop[1]), pelvisInclination: Math.atan2(pelvis[0] - cop[0], pelvis[1] - cop[1]), trunkRoll: pose.roll + pose.bend };
 }

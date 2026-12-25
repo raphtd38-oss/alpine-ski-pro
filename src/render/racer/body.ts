@@ -58,7 +58,7 @@ export function stageOf(f: Pick<Frame, "x" | "z" | "heading">, c: Track): Stage 
     toBody: ([a, h, b]) => { const dx = a - x, dz = b - z; return [dx * cos - dz * sin, h - y, dx * sin + dz * cos]; } };
 }
 export const bootsOf = (f: Frame, sample: AthleteSample) => sample.legs.map((leg, i) => ({ side: i === 0 ? -1 : 1, heave: leg.heave, pitch: leg.pitch,
-  roll: leg.roll ?? (i === 0 ? f.edgeLeft : f.edgeRight) ?? f.edge, yaw: angleDiff((i === 0 ? f.skiYawLeft : f.skiYawRight) ?? f.heading, f.heading) })) as [Boot, Boot];
+  roll: leg.roll ?? (i === 0 ? f.edgeLeft : f.edgeRight) ?? f.edge, yaw: angleDiff((i === 0 ? f.skiYawLeft : f.skiYawRight) ?? f.heading, f.heading), lead: leg.ahead })) as [Boot, Boot];
 export const mountOf = (b: Boot): Place => ({ at: add([b.side * STANCE_HALF, b.heave, 0], fromBoot(b, 0, 0, b.lead ?? 0)), turn: after(yaw(b.yaw), after(pitch(-b.pitch), roll(-b.roll))) });
 
 /** Height (m) of the top sheet of a ski over the snow, at the least. */
@@ -144,7 +144,7 @@ export class Body {
 
     const down = -.5 * (boots[0].pitch + boots[1].pitch), slope = this.slope = first ? down : this.slope! + (down - this.slope!) * (1 - Math.exp(-dt * SLOPE_RATE));
     const flex = (pose?.flex ?? sample.trunk) + by * (gesture?.flex ?? 0), eye: V3 = add(settled.hips, [0, .62 * Math.cos(flex) + .1, .62 * Math.sin(flex)]);
-    const gate = this.nextGate(f, c, stage), sight = this.sight(f, c, stage, eye);
+    const gate = this.nextGate(f, c, stage), sight = sample.gaze ? { look: sample.gaze[0], down: sample.gaze[1] } : this.sight(f, c, stage, eye);
     this.look += (sight.look - this.look) * (first ? 1 : 1 - Math.exp(-dt * LOOK_RATE));
     const axial = clamp((sample.axial ?? 0) + by * .22 * (gesture?.look ?? 0), -TRUNK_TURN, TRUNK_TURN);
     const trunkAt = (flex: number) => buildTrunk({
