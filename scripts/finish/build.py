@@ -18,10 +18,10 @@ def way(c):
 def main():
     t0=time.time(); G=groups(); items={}; A=[],[]; base={}; n=0
     for k,(g,(L,ground,dens)) in enumerate(G.items()):
-        base[g]=np.array([40.*k,0.,0.])
+        base[g]=np.array([30.*(k%6),0.,30.*(k//6)])
         for name,m in L.items(): items[g+'/'+name]=dict(moved(m,base[g]),dens=m['dens']*dens)
-        if ground is not None: x=40.*k; A[0].append(np.array([[x-9,ground,-9],[x-9,ground,9],[x+9,ground,9],[x+9,ground,-9]],float)); A[1].append(np.array([(0,1,2),(0,2,3)])+n); n+=4
-    print(len(G),'groups',len(items),'parts',round(time.time()-t0),'s',flush=True); m=bake(items,int(os.environ.get('SIZE',SIZE)),pad=3,rays=int(os.environ.get('RAYS',160)),around=(np.vstack(A[0]),np.vstack(A[1])),near=.8,tight=[float(v) for v in os.environ.get('TIGHT','').split(',') if v])
+        if ground is not None: A[0].append(base[g]+np.array([[-9,ground,-9],[-9,ground,9],[9,ground,9],[9,ground,-9]],float)); A[1].append(np.array([(0,1,2),(0,2,3)])+n); n+=4
+    print(len(G),'groups',len(items),'parts',round(time.time()-t0),'s',flush=True); m=bake(items,int(os.environ.get('SIZE',SIZE)),pad=3,around=(np.vstack(A[0]),np.vstack(A[1])),tight=[float(v) for v in os.environ.get('TIGHT','').split(',') if v],blender=dict(spp=int(os.environ.get('SPP',256)),radius=.005))
     print('baked',round(time.time()-t0),'s',len(m['F']),'triangles',flush=True); keep={n:{k:v for k,v in q.items() if k in ('mat','print')}|dict(copies=q.get('copies',[])) for n,q in items.items()}
     pickle.dump(dict(m=m,items=keep,base=base),open('baked.pkl','wb')); write(m,keep,base)
 def nodes(m,items,base):

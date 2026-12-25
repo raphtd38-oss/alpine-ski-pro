@@ -95,14 +95,22 @@ export function padMesh(p: Plot, c: FinishCompound, seed: number): MeshData {
     const at = (d: number) => onPlot(p, x + ox * d, z + oz * d), bare = (d: number) => { const [u, v] = at(d); return c.snow(u, v) < c.ground(u, v) + .004 || banked(p, u, v) < c.ground(u, v); };
     let reach = 0;
     while (reach < 7 && !bare(reach + .1)) reach += .1;
-    const [eu, ev] = at(reach + .1), sunk = banked(p, eu, ev) > c.ground(eu, ev) + .1 ? banked(p, eu, ev) - .3 : c.ground(eu, ev) - .03;
+    const [eu, ev] = at(reach + .1), cut = banked(p, eu, ev) > c.ground(eu, ev) + .1, sunk = banked(p, eu, ev) - .3;
     RINGS.forEach(([share, rough], j) => {
-      const d = share * (reach + .1), [u, v] = at(d), high = Math.max(banked(p, u, v), c.ground(u, v) - .03);
-      const n = world(u, j === RINGS.length - 1 ? sunk : high + rough * .16 * lump(i, j) * Math.min(1, reach), v);
-      if (j === RINGS.length - 1) edge.push(n);
+      const d = share * (reach + .1), [u, v] = at(d), high = Math.max(banked(p, u, v), c.ground(u, v) - .03), last = j === RINGS.length - 1;
+      const n = world(u, last && cut ? sunk : high + (last ? .035 : rough * .16 * lump(i, j) * Math.min(1, reach)), v);
+      if (last) edge.push(n);
     });
+    // Shovels and boots have spread its foot: there it thins out into the snow of the place, on an uneven line.
+    let spread = cut ? 0 : .3 + 1.1 * (lumps[(i + 5) % 512] + 2 * lumps[(i + 6) % 512] + lumps[(i + 7) % 512]) / 4;
+    // Not through the mats, nor up the slope that the floor was dug into.
+    while (spread > 0 && (c.amid(...at(reach + .1 + spread)) !== c.amid(p.u, p.v) || c.ground(...at(reach + .1 + spread)) > p.level)) spread -= .1;
+    for (const share of [.5, 1]) {
+      const [u, v] = at(reach + .1 + Math.max(0, spread) * share), n = world(u, cut ? sunk : c.ground(u, v) + (share < 1 ? .014 : -.02), v);
+      edge.push(n);
+    }
   });
-  const across = RINGS.length, n = places.length;
+  const across = RINGS.length + 2, n = places.length;
   for (let i = 0; i < n; i++) {
     const a = 1 + i * across, b = 1 + (i + 1) % n * across;
     indices.push(middle, b, a);

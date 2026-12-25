@@ -16,11 +16,11 @@ def roof():
         x,y,s=a[0].T; c=skin(a,1); q=np.maximum(np.abs(s),1e-3); c.lay(line(np.abs(x)*(1-1/(3*q)),.014),(.72,.73,.75),.0010); c.lay(line(np.abs(x)*(1/q-1)-.040,.004),(.60,.61,.63),-.0012); c.lay(step(.040-np.abs(x)*(1/q-1)),(.74,.75,.76),.0030)
         n=grit(a[2],.42,5)+.55*grit(a[2],.10,6); flat=np.clip((a[1][:,1]-.55)/.35,0,1); return c.lay(step(n+1.5*flat-1.30,.16),SNOW,.006,.9).done()
     L={'roof':dict(also(hung(P+[0,EAVE,0],R,(6,[0,.07,.15,.24,.34,.45,.57,.70,.84,1]),paint_,.62,reach=.10,unfold='P'),*around),mat='skin')}
-    L['cap']=hard(lathe([(.200,EAVE+RISE-.075),(.205,EAVE+RISE-.06),(.190,EAVE+RISE+.03),(.075,EAVE+RISE+.12),(.050,EAVE+RISE+.20),(.018,EAVE+RISE+.25),(.013,EAVE+RISE+.42),(.0,EAVE+RISE+.44)],16),lambda a:skin(a,3).dust(.8,4).done(),.7)
+    L['cap']=hard(lathe([(.200,EAVE+RISE-.075),(.205,EAVE+RISE-.06),(.190,EAVE+RISE+.03),(.075,EAVE+RISE+.12),(.050,EAVE+RISE+.20),(.018,EAVE+RISE+.25),(.013,EAVE+RISE+.42),(.0,EAVE+RISE+.44)],16),lambda a:skin(a,3).icing(.8,4).done(),.7)
     L['valance']=also(cloth_('valance',webs.valance,(18,2),(0,EAVE-.19,HALF+.135),coat_=printed(webs.sheet_(5.48,.42,.02),holes=False),dens=.90,w=5.48),*around); return L
 def frame():
     L={}; e=HALF-.03
-    L['post']=also(hard(put(join(slab(.10,EAVE,.10,(0,EAVE/2,0),[(1,1),(1,-1)]),slab(.27,.012,.27,(0,.006,0),[(1,-1)])),(e,0,e)),lambda a:(lambda c:c.lay(line(np.abs(a[0][:,0])-.022,.0028)*(np.abs(a[0][:,2])>.045)+line(np.abs(a[0][:,2])-.022,.0028)*(np.abs(a[0][:,0])>.045),(.10,.10,.11),-.002).snow(.05,1.,3).done())(Coat(a,ALU,.36,1.).grain(.3,.05,.06,10)),.7),*around)
+    L['post']=also(hard(put(join(slab(.10,EAVE,.10,(0,EAVE/2,0),[(1,1),(1,-1)]),slab(.27,.012,.27,(0,.006,0),[(1,-1)])),(e,0,e)),lambda a:(lambda c:c.lay(line(np.abs(a[0][:,0])-.022,.0028)*(np.abs(a[0][:,2])>.045)+line(np.abs(a[0][:,2])-.022,.0028)*(np.abs(a[0][:,0])>.045),(.10,.10,.11),-.002).rim(.05,1.,3).done())(Coat(a,ALU,.36,1.).grain(.3,.05,.06,10)),.7),*around)
     L['beam']=also(hard(put(slab(2*HALF-.16,.11,.055,(0,0,0),[(0,1),(0,-1)]),(0,EAVE-.065,e)),alu(12),.5),*around)
     L['half post']=also(hard(put(slab(.055,EAVE-.12,.055,(0,EAVE/2-.06,0),[(1,1),(1,-1)]),(0,0,-e)),alu(13),.6),(TURN(np.pi/2),np.zeros(3)),(TURN(-np.pi/2),np.zeros(3)))
     L['stay']=also(hard(bar((e-.05,EAVE-.08,e-.05),(.03,EAVE+.32,.03),.007,5),alu(14),.5),*around); L['mast']=hard(bar((0,EAVE+.28,0),(0,EAVE+RISE,0),.034,8),alu(15),.5)
@@ -54,7 +54,7 @@ def floor():
 def tent(): return {**roof(),**frame(),**walls(),**curtains(),**floor()}
 # --- what stands in it ------------------------------------------------------------------------------------------------
 def heater():
-    iron=lambda a:(lambda c:c.lay(line(a[0][:,1]-.44,.004),(.03,.03,.03),-.002).lay((np.abs(a[0][:,1]-1.98)<.13)*(np.hypot(a[0][:,0],a[0][:,2])<.12)*step(.0045-np.abs(np.mod(a[0][:,1],.02)-.01)),(.05,.045,.04),-.003).snow(.03,1.,51).done())(Coat(a,(.55,.55,.54),.30,1.).grain(.2,.06,.07,50))
+    iron=lambda a:(lambda c:c.lay(line(a[0][:,1]-.44,.004),(.03,.03,.03),-.002).lay((np.abs(a[0][:,1]-1.98)<.13)*(np.hypot(a[0][:,0],a[0][:,2])<.12)*step(.0045-np.abs(np.mod(a[0][:,1],.02)-.01)),(.05,.045,.04),-.003).rim(.03,1.,51).done())(Coat(a,(.55,.55,.54),.30,1.).grain(.2,.06,.07,50))
     return {'heater':hard(join(lathe([(.225,0),(.235,.012),(.235,.42),(.215,.445),(.05,.47),(.034,.50),(.032,1.82),(.085,1.85),(.092,1.87),(.092,2.08),(.06,2.10),(.05,2.14)],14),lathe([(.05,2.13),(.40,2.115),(.415,2.125),(.36,2.17),(.12,2.24),(.0,2.26)],18)),iron,.8)}
 def cup(at,seed): return hard(put(lathe([(.027,0),(.0375,.094),(.0400,.097),(.0365,.104),(.033,.110)],10),at,seed*50.),lambda a:Coat(a,(.74,.74,.72),.6).lay(step(.030-np.abs(a[0][:,1]-.050)),(.42,.045,.03)).lay(step(a[0][:,1]-.0945),(.022,.022,.023),0,.42).done(),1.)
 def high_table():
@@ -62,13 +62,13 @@ def high_table():
     def cover(a):
         R,N,X=a; t=np.arctan2(R[:,0],R[:,2]); y=R[:,1]; c=Coat(a,NAVY,.62).grain(.25,.10,.05,60); c.lay(np.clip(np.sin(8*t+3*np.sin(y*4)),0,1)*step(1.05-y,.1)*.35,(.008,.018,.07),.004); c.lay(line(y-1.092,.004),(.006,.012,.05),-.001)
         for s in (0.,np.pi): u=(np.mod(t-s+np.pi,2*np.pi)-np.pi)*.30; c.words('ALPINE SKI PRO',u,y,0,.955,.060,y<1.05,(.78,.80,.82),wide=.62)
-        return c.snow(.03,.8,61).done()
+        return c.rim(.03,.8,61).done()
     L={'cover':hard(lathe([(.330,0),(.315,.03),(.215,.32),(.165,.60),(.215,.86),(.375,1.055),(.400,1.085),(.400,1.105),(.390,1.112)],16),cover,1.)}
     for k,(x,z) in enumerate(((.17,.10),(-.09,.21),(-.20,-.12))): L[f'cup {k}']=cup((x,1.112,z),k)
     L['flask']=hard(put(lathe([(.045,0),(.048,.004),(.048,.205),(.036,.235),(.036,.275),(.030,.285)],12),(.03,1.112,-.10)),lambda a:Coat(a,(.55,.56,.57),.26,1.).grain(.05,.04,.06,62).lay(step(a[0][:,1]-.232),(.020,.021,.023),0,.45,0.).done(),.9); return L
 def tv(w=1.22,h=.69,y=1.46):
     """a screen on its stand, for those who cannot see the big one"""
-    L={}; dark=lambda s:(lambda a: Coat(a,(.017,.018,.020),.46).grain(.004,0,.05,s,.00003).dust(.25,s).done())
+    L={}; dark=lambda s:(lambda a: Coat(a,(.017,.018,.020),.46).grain(.004,0,.05,s,.00003).icing(.25,s).done())
     L['tv']=hard(join(box(w+.03,h+.03,.045,.008,(0,y,-.026)),box(w*.55,h*.5,.05,.015,(0,y-.05,-.07)),slab(.07,y+.1,.05,(0,(y+.1)/2,-.105)),box(.72,.018,.50,.006,(0,.009,-.10)),slab(.42,.018,.30,(0,.72,.0))),dark(65),.7)
     L['tv picture']=dict(hard(shift(slab(w,h,.002,(0,0,0),[(0,1),(0,-1),(1,1),(1,-1),(2,-1)]),(0,0,0)),lambda a:Coat(a,(.01,.01,.01),.2).done(),.05),mat='led',print=(-w/2,-h/2,w/2,h/2)); L['tv picture']['P']=L['tv picture']['P']+[0,y,-.001]; return L
 def case(w=.82,h=.66,d=.62):
@@ -79,7 +79,7 @@ def case(w=.82,h=.66,d=.62):
         for u in (R[:,0]*np.sign(N[:,2]),):
             for k in (-.24,.24): c.lay(step(.055-np.abs(u-k))*step(.055-np.abs(R[:,1]-y0-h*.18))*(face==2),(.45,.46,.47),-.004,.35,1.); c.lay(step(.018-np.abs(u-k))*step(.030-np.abs(R[:,1]-y0-h*.18))*(face==2),(.60,.61,.62),.004,.3,1.)
             c.words('ALPINE SKI PRO',u,R[:,1],0,y0-h*.16,.070,face==2,(.74,.75,.76))
-        c.lay(step(.075-np.abs(R[:,2]))*step(.050-np.abs(R[:,1]-y0+.02))*(face==0),(.010,.010,.011),-.006,.6); return c.dust(.45,71).snow(.03,1.,72).done()
+        c.lay(step(.075-np.abs(R[:,2]))*step(.050-np.abs(R[:,1]-y0+.02))*(face==0),(.010,.010,.011),-.006,.6); return c.icing(.45,71).rim(.03,1.,72).done()
     wheels=[join(lathe([(.012,-.018),(.048,-.018),(.050,-.012),(.050,.012),(.048,.018),(.012,.018)],10),) for _ in range(4)]; M=np.array([[0,1,0],[1,0,0],[0,0,-1]],float); out=[box(w,h,d,.010,(0,.10+h/2,0))]
     for m,(x,z) in zip(wheels,((-1,-1),(1,-1),(1,1),(-1,1))): p=(x*(w/2-.10),.05,z*(d/2-.09)); out.append(dict(m,P=m['P']@M.T+p,R=m['R']@M.T+p,F=m['F'][:,::-1])); out.append(slab(.06,.06,.05,(p[0],.082,p[2])))
     return {'case':hard(join(*out),side,.85)}
@@ -95,7 +95,7 @@ def ski(long=2.02,paint_=0):
     fit=join(one,slab(.074,.070,.030,(0,long*.545,.052),[(2,-1)]),slab(.040,.050,.024,(0,long*.545+.055,.046),[(2,-1)]),slab(.052,.060,.050,(0,long*.545-.345,.058),[(2,-1)]),slab(.036,.075,.016,(0,long*.545-.395,.066),[(2,-1)]),slab(.054,.50,.016,(0,long*.545-.17,.028),[(2,-1)])); main,second=(((.52,.020,.022),(.80,.81,.82)),((.012,.045,.24),(.44,.66,.05)))[paint_]
     def top(a):
         R,N,X=a; x,y=R[:,0],R[:,1]/long; c=Coat(a,main,.24); up=N[:,2]>.5; base=(N[:,2]<-.5)&(R[:,2]<.07); c.lay(step(np.abs(x*3.2)+.62-y*1.9,.01)*up,second); c.lay(line(np.abs(x)-.026,.002)*up,(.03,.03,.035)); c.words('ALPINE',R[:,1],-x,long*.79,0,.040,up,(.86,.86,.86) if paint_ else (.03,.03,.035)); c.words('SKI PRO',R[:,1],-x,long*.20,0,.036,up,(.86,.86,.86))
-        c.lay(base,(.022,.022,.025),0,.35); c.lay((np.abs(N[:,0])>.6)*(R[:,2]<.030),(.05,.05,.055),0,.4); hold=(R[:,2]>z.max()*0+.031)&(np.abs(R[:,1]-long*.545+.17)<.30); c.lay(hold,(.026,.027,.030),0,.42); c.lay(hold*step(R[:,2]-.0665)*step(.018-np.abs(x)),main,.0004,.3); c.lay(hold*line(R[:,2]-.0365,.0015),(.50,.51,.52),0,.35,1.); return c.dust(.3,74).done()
+        c.lay(base,(.022,.022,.025),0,.35); c.lay((np.abs(N[:,0])>.6)*(R[:,2]<.030),(.05,.05,.055),0,.4); hold=(R[:,2]>z.max()*0+.031)&(np.abs(R[:,1]-long*.545+.17)<.30); c.lay(hold,(.026,.027,.030),0,.42); c.lay(hold*step(R[:,2]-.0665)*step(.018-np.abs(x)),main,.0004,.3); c.lay(hold*line(R[:,2]-.0365,.0015),(.50,.51,.52),0,.35,1.); return c.icing(.3,74).done()
     M=np.diag([-1.,1.,-1.]); return hard(dict(join(fit,dict(fit,P=fit['P']@M.T,R=fit['R'])),),top,1.25)
 def rack():
     """five pairs of racing skis on their stand; the skis lean toward -x"""

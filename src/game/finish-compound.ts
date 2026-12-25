@@ -173,8 +173,9 @@ function layout(course: Course) {
   /** The edge of the runout beside that stage, `along` metres from its middle, to the right of who faces it. */
   const besideStage = (along: number, off: number) => edge(Math.max(0, Math.min(path.length - 1, metre - Math.round(along))), off);
   const archTowers = [-1, 1].map(k => level(k * (line.half + ARCH.beside), 0, 0, ARCH.foam, ARCH.foam, 0, 0));
-  /** What holds the stays of the arch: blocks behind the mats, uphill and downhill of each tower. */
-  const stays = [-1, 1].flatMap(k => [-1, 1].map(z => level(k * Math.max(line.half + ARCH.beside + 1.7, lane(z * 3.4, k) + 1), z * 3.4, z * .4, .6, .3, 0, 0)));
+  /** What holds the stays of the arch: blocks behind the mats, uphill and downhill of each tower. The one that would cross
+   * the timekeepers' window goes farther, over it. */
+  const stays = [-1, 1].flatMap(k => [-3.4, k === tentSide ? 6.2 : 3.4].map(v => level(k * Math.max(line.half + ARCH.beside + 1.7, lane(v, k) + 1), v, Math.sign(v) * .4, .6, .3, 0, 0)));
   const screenFacing = Math.atan2(-screen.u, end * .4 - screen.v);
   /** Floors for which snow was banked up: their own snow lies `floor` lower. */
   const pads: Plot[] = [...tents.map(p => ({ ...p, level: p.level - .09 })), { ...cabin, level: cabin.level - CABIN.floor }, { ...corner, level: corner.level - STAGE.floor }];

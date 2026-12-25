@@ -18,7 +18,7 @@ def cabin():
     hid=lambda v,mid: (1,-1) if v<mid else (1,1); bars=[slab(LONG-.3,q,q,(0,y,z),[(0,1),(0,-1),hid(y,1.),(2,-1 if z>0 else 1)]) for y in (q/2,h-q/2) for z in (-d+q/2,d-q/2)]+[slab(q,q,DEEP-.3,(x,y,0),[(2,1),(2,-1),hid(y,1.),(0,-1 if x>0 else 1)]) for y in (q/2,h-q/2) for x in (-w+q/2,w-q/2)]+[box(q,h-.24,q,.012,(x,h/2,z)) for x in (-w+q/2,w-q/2) for z in (-d+q/2,d-q/2)]
     corners=[slab(.172,.122,.166,(x,y,z)) for x in (-w+.084,w-.084) for y in (.06,h-.06) for z in (-d+.081,d-.081)]
     def frame(a):
-        R,N,X=a; c=navy(a); u=np.where(np.abs(N[:,0])>.6,np.abs(R[:,2])-(d-.081),np.abs(R[:,0])-(w-.084)); v=np.minimum(np.abs(R[:,1]-.06),np.abs(R[:,1]-h+.06)); on=np.abs(N[:,1])<.5; c.lay(step(1-np.hypot(u/.038,v/.026),.10)*on,(.004,.004,.005),-.012,.8); return c.dust(.9,3).snow(.06,1.,4).done()
+        R,N,X=a; c=navy(a); u=np.where(np.abs(N[:,0])>.6,np.abs(R[:,2])-(d-.081),np.abs(R[:,0])-(w-.084)); v=np.minimum(np.abs(R[:,1]-.06),np.abs(R[:,1]-h+.06)); on=np.abs(N[:,1])<.5; c.lay(step(1-np.hypot(u/.038,v/.026),.10)*on,(.004,.004,.005),-.012,.8); return c.icing(.9,3).rim(.06,1.,4).done()
     L['cabin frame']=hard(join(*bars,*corners),frame,.62)
     pw,ph=1.148,h-2*q; y0=h/2; inset=.030
     def panel(a):
@@ -30,7 +30,7 @@ def cabin():
     x0,x1=-pw/2,2.5*pw; a0,a1,b0,b1=x0+.18,x1-.14,1.00,2.14; z=d-inset; no=[(0,1),(0,-1),(1,1),(1,-1),(2,-1)]; yl,yh=q,h-q
     L['front']=hard(join(slab(x1-x0,b0-yl,.02,((x0+x1)/2,(b0+yl)/2,z-.01),no),slab(x1-x0,yh-b1,.02,((x0+x1)/2,(b1+yh)/2,z-.01),no),slab(a0-x0,b1-b0,.02,((x0+a0)/2,(b0+b1)/2,z-.01),no),slab(x1-a1,b1-b0,.02,((a1+x1)/2,(b0+b1)/2,z-.01),no)),lambda a:(lambda R,c:(c.lay(np.clip((.030-np.abs(np.mod(R[:,0]-x0,.164)-.082))/.010,0,1)*step(b0-.10-R[:,1])*step(R[:,1]-q-.075),None,-.012),c)[-1].done())(a[0],paintwork(PALE,11)(a)),.80)
     m=(a0+a1)/2; t=.055; sash=[slab(a1-a0+.06,t,.10,(m,y,z-.015)) for y in (b0,b1)]+[slab(t,b1-b0-t,.10,(x,(b0+b1)/2,z-.015),[(1,1),(1,-1)]) for x in (a0,a1)]+[slab(.05,b1-b0-t,.06,(m+s,(b0+b1)/2,z-.02),[(1,1),(1,-1)]) for s in (-.55,.55)]+[slab(a1-a0+.16,.022,.15,(m,b0-.035,z+.055))]
-    L['window frame']=hard(join(*sash),lambda a:Coat(a,(.66,.67,.68),.38).grain(.2,.03,.05,13).dust(1.,14).done(),.7); L['cabin glass']=dict(hard(slab(a1-a0,b1-b0,.006,(m,(b0+b1)/2,z-.03),[(0,1),(0,-1),(1,1),(1,-1),(2,-1)]),lambda a:Coat(a,(.8,.8,.8),.05).done(),.05),mat='clear')
+    L['window frame']=hard(join(*sash),lambda a:Coat(a,(.66,.67,.68),.38).grain(.2,.03,.05,13).icing(1.,14).done(),.7); L['cabin glass']=dict(hard(slab(a1-a0,b1-b0,.006,(m,(b0+b1)/2,z-.03),[(0,1),(0,-1),(1,1),(1,-1),(2,-1)]),lambda a:Coat(a,(.8,.8,.8),.05).done(),.05),mat='clear')
     # what is seen through the window: the back wall, the floor, the ceiling with its lamp
     inside=slab(LONG-.12,h-2*q+.10,DEEP-.14,(0,h/2,-.01),[(2,1)]); inside['F']=inside['F'][:,::-1]
     def room(a):
@@ -44,7 +44,7 @@ def cabin():
     tread=lambda k: slab(.92,.035,.27,(dx,-.02-.20*k,d+.16+.27*k)); L['steps']=hard(join(*[tread(k) for k in range(2)],*[slab(.035,.05,.75,(dx+s*.46,-.10,d+.28)) for s in (-1,1)]),lambda a:(lambda c:trodden(c,.45*np.ones(len(c.R)),20).done())(Coat(a,(.40,.41,.42),.55,.9).grain(.1,.06,.07,19).lay(step(.010-np.minimum(np.abs(np.mod(a[0][:,0],.032)-.016),9))*(a[1][:,1]>.6),(.06,.06,.06),-.004)),.8)
     L['handrail']=railing([((dx-.50,-.42,d+.52),(dx-.50,1.02,d+.52),.019,7),((dx-.50,1.02,d+.52),(dx-.50,1.14,d+.02),.019,7),((dx-.50,.50,d+.52),(dx-.50,.62,d+.02),.014,6)],21)
     mast=(-w+.35,-d+.30); top=h+2.35; L['aerials']=railing([((mast[0],h-.02,mast[1]),(mast[0],top,mast[1]),.024,8),((mast[0]-.45,top-.25,mast[1]),(mast[0]+.45,top-.25,mast[1]),.012,6),((mast[0]-.45,top-.55,mast[1]),(mast[0]-.45,top+.55,mast[1]),.009,6),((mast[0]+.45,top-.45,mast[1]),(mast[0]+.45,top+.35,mast[1]),.007,5)]+[((mast[0]+dx_,h,mast[1]+dz_),(mast[0],h+1.45,mast[1]),.006,5) for dx_,dz_ in ((.55,0),(-.25,.5),(-.25,-.2))],22)
-    L['dish']=hard(put(lathe([(.03,-.02),(.14,-.012),(.225,.03),(.245,.055),(.235,.050),(.12,.012),(.0,.004)],16),(mast[0],h+1.55,mast[1]+.12),M=np.array([[1,0,0],[0,.30,-.954],[0,.954,.30]])),lambda a:Coat(a,(.60,.61,.62),.4).grain(.1,.03,.05,23).dust(.4,24).done(),.8)
+    L['dish']=hard(put(lathe([(.03,-.02),(.14,-.012),(.225,.03),(.245,.055),(.235,.050),(.12,.012),(.0,.004)],16),(mast[0],h+1.55,mast[1]+.12),M=np.array([[1,0,0],[0,.30,-.954],[0,.954,.30]])),lambda a:Coat(a,(.60,.61,.62),.4).grain(.1,.03,.05,23).icing(.4,24).done(),.8)
     L['cabin sign']=dict(hard(slab(3.10,.30,.02,(m,yh-.155,d+.004),[(2,-1)]),lambda a:Coat(a,(.92,.92,.92),.45).grain(.3,.02,.04,25).lay(line(np.maximum(np.abs(a[0][:,0]-m)-1.55,np.abs(a[0][:,1]-yh+.155)-.15),.004),(.5,.5,.5)).done(),.9),mat='print',print=(m-1.55,yh-.305,m+1.55,yh-.005))
     # snow that nobody took off the roof
     lines=lambda h_,n: np.r_[-h_,-h_+.02,-h_+.07,-h_+.16,np.linspace(-h_+.32,h_-.32,n),h_-.16,h_-.07,h_-.02,h_]; X,Z=np.meshgrid(lines(w+.03,9),lines(d+.03,4),indexing='ij'); e=np.minimum(w+.03-np.abs(X),d+.03-np.abs(Z)); y=h-.02+.21*np.sqrt(1-(1-np.clip(e/.34,0,1))**2)*(1+.25*noise(np.stack([X.ravel(),0*X.ravel(),Z.ravel()],1),1.3,4).reshape(X.shape)); top_=sheet(np.stack([X,y,Z],-1)); top_['F']=top_['F'] if np.cross(top_['P'][top_['F'][:,1]]-top_['P'][top_['F'][:,0]],top_['P'][top_['F'][:,2]]-top_['P'][top_['F'][:,0]])[:,1].sum()>0 else top_['F'][:,::-1]
@@ -55,7 +55,7 @@ def tower():
     """what the scaffolding carries: planks, a ladder, a printed net round the rail, the camera. The origin on the deck"""
     L={}; b=.268
     for k in (0,1): L[f'plank {k}']=also(hard(slab(b-.012,.045,SIDE+.10,(-SIDE/2+b*(k+.55),-.0225,0),),lambda a,k=k:(lambda q:q)(planked(a,k)),.8),*[by(2*b*j,0,0) for j in (1,2,3)])
-    rungs=[bar((-.20,y,0),(.20,y,0),.012,5) for y in np.arange(.25,DECK+.9,.28)]; lean=np.array([[1,0,0],[0,.985,-.172],[0,.172,.985]]); L['ladder']=hard(put(join(slab(.028,DECK+1.1,.062,(-.21,(DECK+1.1)/2,0)),slab(.028,DECK+1.1,.062,(.21,(DECK+1.1)/2,0)),*rungs),(.55,-DECK-.02,-SIDE/2-.72),M=lean),lambda a:Coat(a,ALU,.38,1.).grain(.2,.05,.06,31).dust(.4,32).done(),.5)
+    rungs=[bar((-.20,y,0),(.20,y,0),.012,5) for y in np.arange(.25,DECK+.9,.28)]; lean=np.array([[1,0,0],[0,.985,-.172],[0,.172,.985]]); L['ladder']=hard(put(join(slab(.028,DECK+1.1,.062,(-.21,(DECK+1.1)/2,0)),slab(.028,DECK+1.1,.062,(.21,(DECK+1.1)/2,0)),*rungs),(.55,-DECK-.02,-SIDE/2-.72),M=lean),lambda a:Coat(a,ALU,.38,1.).grain(.2,.05,.06,31).icing(.4,32).done(),.5)
     web=cloth_('tower',webs.laced,(6,3),(0,.56,SIDE/2+.035),dens=.80,w=2.16,h=1.0,step=.36,seed=21,wind=.35); L['tower web']=also(web,(TURN(np.pi/2),np.zeros(3)),(TURN(-np.pi/2),np.zeros(3)))
     for n,m in hut.roofcam().items(): L[n]=dict(m,P=m['P']+[0,0,.28],dens=m['dens']*.72)
     return L
@@ -66,11 +66,11 @@ STAGE=(6.4,3.0,.30)
 def stage():
     L={}; w,d,h=STAGE
     def carpet(a):
-        R,N,X=a; c=Coat(a,(.010,.022,.075),.95).grain(.006,.12,.03,40,.0005); e=np.minimum(w/2-np.abs(R[:,0]),d/2-np.abs(R[:,2])); up=N[:,1]>.6; c.lay(up*step(.045-e),ALU,.001,.36,1.); c.lay(up*line(e-.045,.003),(.01,.01,.012),-.002); c.lay(~up,(.030,.032,.036),0,.6); c.lay(~up*step(R[:,1]+.055),ALU,.002,.36,1.); j=np.abs(np.mod(R[:,0]+w/2,w/3)-w/6); c.lay(~up*line(j-w/6,.004),(.004,.004,.005),-.003); return trodden(c,(np.clip((R[:,2]+.1)/1.6,0,1)*.62-.25)*up,41).snow((.05-h)/.55,1.,42).done()
+        R,N,X=a; c=Coat(a,(.010,.022,.075),.95).grain(.006,.12,.03,40,.0005); e=np.minimum(w/2-np.abs(R[:,0]),d/2-np.abs(R[:,2])); up=N[:,1]>.6; c.lay(up*step(.045-e),ALU,.001,.36,1.); c.lay(up*line(e-.045,.003),(.01,.01,.012),-.002); c.lay(~up,(.030,.032,.036),0,.6); c.lay(~up*step(R[:,1]+.055),ALU,.002,.36,1.); j=np.abs(np.mod(R[:,0]+w/2,w/3)-w/6); c.lay(~up*line(j-w/6,.004),(.004,.004,.005),-.003); return trodden(c,(np.clip((R[:,2]+.1)/1.6,0,1)*.62-.25)*up,41).rim((.05-h)/.55,1.,42).done()
     L['stage']=hard(slab(w,h,d,(0,-h/2,0),[(1,-1)]),carpet,.45); L['step']=hard(join(slab(1.1,h/2,.34,(w/2-.9,-h*.75,d/2+.17),[(1,-1),(2,-1)])),carpet_step,.7)
     W,H=6.0,2.62; z=-d/2+.62; hold=lambda x,y: (np.abs(np.abs(x)-W/2)<.02)|(np.abs(np.abs(y)-H/2)<.02); L['backdrop']=cloth_('backdrop',webs.hang,(10,5),(0,H/2+.10,z),coat_=printed(webs.sheet_(W,H,.04),holes=False),dens=.55,w=W,h=H,held=Edge(W,H),slack=(.0022,.0022),fine=.04,wind=.12,seed=9)
     p=[bar((x,-.02,z-.05),(x,H+.12,z-.05),.026,8) for x in (-W/2,-1,1,W/2)]+[bar((-W/2-.03,y,z-.05),(W/2+.03,y,z-.05),.026,8) for y in (.08,H+.12)]+[bar((x,1.9,z-.06),(x,.02,z-.52),.020,7) for x in (-W/2,-1,1,W/2)]+[bar((x,.03,z-.06),(x,.03,z-.55),.020,7) for x in (-W/2,-1,1,W/2)]
-    L['backdrop frame']=hard(join(*p),lambda a:Coat(a,ALU,.36,1.).grain(.2,.05,.06,43).done(),.5); L['weights']=also(hard(box(.42,.13,.30,.02,(-W/2,.105,z-.42)),lambda a:Coat(a,(.030,.031,.034),.8).grain(.02,.05,.05,44,.0004).dust(.8,45).done(),.8),*[by(x+W/2,0,0) for x in (-1,1,W/2)]); return L
+    L['backdrop frame']=hard(join(*p),lambda a:Coat(a,ALU,.36,1.).grain(.2,.05,.06,43).done(),.5); L['weights']=also(hard(box(.42,.13,.30,.02,(-W/2,.105,z-.42)),lambda a:Coat(a,(.030,.031,.034),.8).grain(.02,.05,.05,44,.0004).icing(.8,45).done(),.8),*[by(x+W/2,0,0) for x in (-1,1,W/2)]); return L
 class Edge:
     """held all round, as a printed cloth is by the groove of its frame"""
     def __init__(s,w,h): s.w,s.h=w,h
@@ -107,7 +107,7 @@ def post():
     def cover(q):
         x,y=q[0][:,0],q[0][:,1]; X=q[2]; c=Coat(q,(.50,.020,.018),.44).grain(.12,.05,.05,60); c.lay(step(.17-np.abs(y-.64)),(.80,.81,.82)); c.lay(line(np.abs(y-.64)-.17,.003),(.30,.03,.03),-.0006)
         for s in (-1,0,1): c.words('FINISH',x,y,s*w,.64,.135,1.,(.42,.015,.015),wide=.52)
-        [c.lay(line(y-t,.022),(.035,.036,.040),.0022,.8) for t in (.30,.98)]; [c.lay(step(.030-np.abs(x-s*w))*step(.030-np.abs(y-t)),(.22,.22,.23),.004,.4) for t in (.30,.98) for s in (-.02,)]; c.lay(line(np.mod(x+w,w)-w/2,.003),(.20,.012,.012),-.0008); g=grit(np.c_[x*.4,y*2,0*x],.05,61)+.5*grit(X,.2,62); c.lay(np.clip(g-.55,0,1)*.7,(.40,.22,.22)); return c.snow(.10,1.,63).done()
+        [c.lay(line(y-t,.022),(.035,.036,.040),.0022,.8) for t in (.30,.98)]; [c.lay(step(.030-np.abs(x-s*w))*step(.030-np.abs(y-t)),(.22,.22,.23),.004,.4) for t in (.30,.98) for s in (-.02,)]; c.lay(line(np.mod(x+w,w)-w/2,.003),(.20,.012,.012),-.0008); g=grit(np.c_[x*.4,y*2,0*x],.05,61)+.5*grit(X,.2,62); c.lay(np.clip(g-.55,0,1)*.7,(.40,.22,.22)); return c.rim(.10,1.,63).done()
     L={'pad':hung(P,R,(20,[0,.05,.20,.23,.27,.50,.72,.755,.79,.95,1]),cover,1.25,reach=.06)}; L['pad']['wrap']=True
     X=np.linspace(0,1,2); cap=lathe([(r*.84,h-.002),(r*.70,h+.010),(.05,h+.016),(0,h+.016)],20); cap['F']=cap['F'][cap['P'][cap['F']][:,:,1].min(1)>h-.003]; L['pad top']=hard(cap,lambda q:Coat(q,(.50,.020,.018),.44).grain(.12,.05,.05,64).lay(step(grit(q[2],.09,65)+.35,.2),SNOW,.004,.9).done(),1.2)
     return L
@@ -117,7 +117,7 @@ def cells():
     def body(a):
         R,N,X=a; c=Coat(a,(.045,.048,.053),.45).grain(.004,.04,.05,70,.00004); f=N[:,0]>.7
         for y in (0,.12): q=np.hypot(R[:,1]-y,R[:,2]); c.lay(f*line(q-.026,.004),(.45,.46,.47),.001,.35,1.); c.lay(f*step(.022-q),(.10,.006,.008),-.004,.06); c.lay(f*step(.009-np.hypot(R[:,1]-y-.004,R[:,2]-.006)),(.45,.10,.08),0,.05); c.disc(R[:,1],R[:,2],y+.036,.024,.0035,f,color=(.06,.80,.12),rough=.2)
-        side=np.abs(N[:,2])>.7; c.words('A',R[:,0]*np.sign(-N[:,2]),R[:,1],x*np.sign(-1)*np.sign(N[:,2]),0,.045,side,(.75,.75,.76)); c.words('B',R[:,0]*np.sign(-N[:,2]),R[:,1],-x*np.sign(N[:,2]),.12,.045,side,(.75,.75,.76)); return c.dust(.4,71).done()
+        side=np.abs(N[:,2])>.7; c.words('A',R[:,0]*np.sign(-N[:,2]),R[:,1],x*np.sign(-1)*np.sign(N[:,2]),0,.045,side,(.75,.75,.76)); c.words('B',R[:,0]*np.sign(-N[:,2]),R[:,1],-x*np.sign(N[:,2]),.12,.045,side,(.75,.75,.76)); return c.icing(.4,71).done()
     L['cells']=hard(join(*[box(.13,.096,.082,.010,(x,y,0)) for y in (0,.12)],*[tube([(-.012,y,0),(.012,y,0)],[.031,.029],14) for y in (0,.12)]),body,2.4)
     L['bracket']=hard(join(slab(.012,.42,.090,(-.146,.03,0)),bar((-.17,-.42,0),(-.17,.52,0),.022,9),slab(.030,.028,.11,(-.155,.19,0)),slab(.030,.028,.11,(-.155,-.06,0))),lambda a:steel(a,.40,GALV,72),1.1)
     L['lead']=hard(tube([(-.13,-.035,.02),(-.16,-.10,.05),(-.17,-.24,.045),(-.20,-.36,.07),(-.30,-.40,.12)],.0055,6,.04),lambda a:rubber(a,(.016,.016,.017),73),1.); return L
