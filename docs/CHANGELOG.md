@@ -1,3 +1,15 @@
+## Un départ avec de vrais objets — 25 décembre 2026
+
+- Le portillon ressemble à un vrai : poteau d'aluminium, boîtier avec ses câbles, bras noir au bout orange et blanc.
+  [Avant et après](captures/cabane/avant-apres.jpg)
+- Le râtelier porte les skis de la discipline, à leur vraie longueur et avec leurs fixations. Ils étaient des bandes de couleur
+  avec des boîtes noires.
+- Vestes accrochées, sacs et housse de la table sont en tissu simulé, avec de vrais plis. C'étaient des formes gonflées.
+- La table a ses deux écrans, son ordinateur, sa radio, ses feuilles et ses gobelets. Un casque avec son masque attend sur le banc.
+- Chaque objet fait de l'ombre sur la neige.
+- Le bras s'ouvre au même moment qu'avant ; les temps et les records ne changent pas.
+  [Détails, mesures et limites](CABANE_DEPART.md)
+
 ## De vraies personnes autour de la piste — 25 décembre 2026
 
 - Le public n'est plus fait de cartes plates : environ 1 100 personnes en volume par piste, avec dix visages, des vestes

@@ -2,9 +2,9 @@
 
 ## Départ et arrivée du jalon 7
 
-Œuvres originales du projet, calculées au chargement, sans fichier importé : bâches et panneaux imprimés, cabane
-(`src/render/start-house.ts`), tribunes et écran (`src/render/finish-arena.ts`), drapeaux nationaux redessinés et simplifiés
-(`src/render/waving-flags.ts`). Le public et le personnel sont décrits dans la section suivante.
+Œuvres originales du projet, calculées au chargement, sans fichier importé : bâches et panneaux imprimés, murs et toit de la
+cabane (`src/render/start-house.ts`), tribunes et écran (`src/render/finish-arena.ts`), drapeaux nationaux redessinés et
+simplifiés (`src/render/waving-flags.ts`). Le public, le personnel et les objets de la cabane ont leurs sections ci-dessous.
 
 ## Personnes autour de la piste (25 décembre 2026)
 
@@ -18,6 +18,16 @@
 - **Vêtements, bonnets, gants, bottes et objets** : œuvres originales du projet, simulées et dessinées par les mêmes scripts.
   Les mots des chasubles utilisent la police Barlow Condensed, déjà livrée avec le jeu (licence OFL 1.1).
 - [Fabrication, mesures et limites](PERSONNES.md)
+
+## Objets de la cabane de départ (25 décembre 2026)
+
+- `public/assets/start/hut.glb` (2,1 Mo) : portillon, table de chronométrage, râtelier, bâtons, banc, vestes, sacs, extincteur et
+  caméra de toit. Œuvres originales du projet, modelées, simulées et peintes par `scripts/start/`.
+- **Coupe des vestes** : autour du corps Male_Adult_01 de [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox),
+  © 2020 Microsoft, licence MIT, même révision que ci-dessus. [Licence complète](licenses/Rocketbox-MIT.txt)
+- **Casque, masque et fixation** : versions légères du matériel du coureur (`scripts/racer/`, œuvre originale du projet).
+- Les mots utilisent la police Barlow Condensed, déjà livrée avec le jeu (licence OFL 1.1).
+- [Fabrication, mesures et limites](CABANE_DEPART.md)
 
 ## Terrain et traces du jalon 6
 

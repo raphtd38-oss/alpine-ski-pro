@@ -51,7 +51,18 @@ objet fait à ses voisins, aux murs et au sol est calculée d'avance avec 160 ra
 
 ## Coût d'une image
 
-@@COUT@@
+Même instant, avant et après, en 1 280 × 720 et qualité haute. Cinq moments du film de départ par discipline. Ici c'est le
+processeur qui dessine, sans carte graphique : les secondes servent seulement à comparer les deux versions.
+
+| Film de départ | Appels de dessin | Temps d'une image |
+| --- | --- | --- |
+| Slalom | 218 → 217 | 1,27 → 1,33 s |
+| Géant | 194 → 193 | 1,61 → 1,66 s |
+| Super-G | 210 → 208 | 1,06 → 1,11 s |
+| Descente | 220 → 217 | 1,44 → 1,52 s |
+
+Les images du départ coûtent environ 4 % de plus. En course il y a un peu moins d'appels qu'avant : 422 → 416 à 3 s de
+super-G et 435 → 428 à 10 s.
 
 ## Refaire les objets
 
