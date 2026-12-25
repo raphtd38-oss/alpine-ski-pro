@@ -41,15 +41,15 @@ export const MAX_INCLINE = 68 * RAD;
  * athlete falls into the turn before the edges build the force. */
 const LEAD = .10;
 /** Time constants (s) of the snow forces and of the load share read by the
- * athlete, and natural frequency (rad/s) of the inclination. Tuned on the
- * Cortina Super-G (docs/JALON4_BIOMECANIQUE.md): the drawn inclination
- * trails the reaction by about 50 ms, its angular acceleration stays below
- * 50 rad/s² 99 % of the time. */
-const FORCE_LAG = .03, SHARE_LAG = .10, INCLINE_RATE = 25;
-/** Natural frequency (rad/s) of the pelvis toward the balanced posture
- * (lateral acceleration below 20 m/s² 99 % of the time), and the share of
- * the edge angle in the inclination target. */
-const PELVIS_RATE = 25, EDGE_BLEND = .5;
+ * athlete, and natural frequency (rad/s) of the inclination. At 25 rad/s, here
+ * and for the pelvis, the legs were left behind the boots at each edge change:
+ * a slalom shin stood 17° aside in its boot 1 % of the time, 8° at 40
+ * (docs/VITESSE_REELLE.md). */
+const FORCE_LAG = .03, SHARE_LAG = .10, INCLINE_RATE = 40;
+/** Natural frequency (rad/s) of the pelvis toward the balanced posture (its
+ * acceleration on the way stays below 23 to 29 m/s² 99 % of the time, 41 in
+ * slalom), and the share of the edge angle in the inclination target. */
+const PELVIS_RATE = 40, EDGE_BLEND = .5;
 const DEG_LIMITS = { kneeMin: 5 * RAD, kneeMax: 135 * RAD };
 /** Forward lean of a race boot shell: the shin rests on the tongue at this
  * angle from the ski normal before the cuff flexes (13 to 17° on current

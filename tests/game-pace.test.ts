@@ -52,3 +52,22 @@ describe("Game pace preference", () => {
     expect([gamePace("calm").calmCamera, gamePace("relaxed").calmCamera]).toEqual([true, true]);
   });
 });
+
+describe("times run at the former speed", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
+  it.each([["SL", "sl-measured:v3:finish-v4"], ["GS", "gs-measured:v4:finish-v4"], ["SG", "cortina-2026:veneto-lidar-v7"], ["DH", "dh-measured:v4:finish-v4"]] as const)(
+    "keeps the career totals but not the times (%s)", async (d, key) => {
+      const run = { time: 104, valid: true, missed: 0, splits: [], course: d, equipment: d, date: "2026-12-24T10:00:00Z" };
+      const map = new Map([[`alpine-ski-pro:${key}`, JSON.stringify({ version: 1, name: "Léa", xp: 340, completed: 7, records: { [d]: [run] }, ghosts: {} })]]);
+      vi.stubGlobal("localStorage", { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => map.set(k, v) });
+      const storage = await import("../src/game/storage");
+      if (d === "SG") storage.useVenetoProgressNamespace(storage.VENETO_TODAY); else storage.useMeasuredProgressNamespace(d);
+      storage.useFinishTimingNamespace();
+      const progress = new storage.Progress();
+      expect([progress.data.name, progress.data.xp, progress.data.completed]).toEqual(["Léa", 340, 7]);
+      expect(progress.data.records[d] ?? []).toEqual([]);
+      progress.data.name = "Léo";
+      progress.save();
+      expect(JSON.parse(map.get(storage.RECORD_KEYS[d])!).name).toBe("Léo");
+    });
+});

@@ -7,11 +7,11 @@ test.skip(process.env.VENETO_LIDAR !== "1", "Requires verified native Veneto ass
  * loading screen is gone, `__ski` is never defined: report the page's
  * console errors instead of a bare "reading 'getCourse'" TypeError
  * (seen intermittently on CI shard 4, PR 97). */
-async function loadGame(page: import("@playwright/test").Page) {
+async function loadGame(page: import("@playwright/test").Page, more = "") {
   const consoleErrors: string[] = [];
   page.on("console", m => { if (m.type() === "error") consoleErrors.push(m.text()); });
   page.on("pageerror", e => consoleErrors.push(e.message));
-  await page.goto("/?terrain=veneto&quality=low&renderer=webgl2");
+  await page.goto("/?terrain=veneto&quality=low&renderer=webgl2"+more);
   await expect(page.locator("#loading")).toHaveCount(0,{timeout:75000});
   const ready = await page.waitForFunction(() => !!(window as any).__ski, null, { timeout: 15000 }).then(() => true, () => false);
   expect(ready, "window.__ski missing after boot; console errors: " + (consoleErrors.join(" | ") || "none")).toBe(true);
@@ -101,7 +101,7 @@ test("measured course: 41-gate FIS Super-G set and independent evidence",async (
   expect(results.every((r:any)=>r.state.missed===0)).toBe(true);
 });
 
-test("measured course: descent, natural flight, landing and timed runout", async ({page})=>{
+test("measured course: descent on the snow and timed runout", async ({page})=>{
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
   await loadGame(page);
@@ -151,7 +151,7 @@ test("measured course: descent, natural flight, landing and timed runout", async
     const {raceLineControls}=await import(/* @vite-ignore */ path);
     api.start();api.freezeSimulation(true);
     const c=api.getCourse();
-    let flight=0,landings=0,maxHeight=0,airborne=false;
+    let ticks=0,aloft=0,maxHeight=0;
     const gateDiagnostics:any[]=[];
     for(let i=0;i<50000;i++){
       const before=api.getState();
@@ -166,8 +166,7 @@ test("measured course: descent, natural flight, landing and timed runout", async
           after:{x:s.x,z:s.z,vx:s.vx,vz:s.vz,height:s.height},controls});
       }
       maxHeight=Math.max(maxHeight,s.height);
-      if(!airborne&&s.height>.05){airborne=true;flight++;}
-      if(airborne&&s.height<=.005){airborne=false;landings++;}
+      ticks++;if(s.height>.05)aloft++;
     }
     const final=api.getState();
     const timingPath="/src/game/finish-timing.ts";
@@ -182,7 +181,7 @@ test("measured course: descent, natural flight, landing and timed runout", async
         return {x,snow:terrain.terrainHeight(x,geometry.z,c),beamA:timing.beamY(c,x,"a")};
       })};
     console.info("[FINISH_V4_MEASURED]",JSON.stringify(finishDiagnostic));
-    return {state:final,flight,landings,maxHeight,gateDiagnostics,finishDiagnostic};
+    return {state:final,aloft:aloft/ticks,maxHeight,gateDiagnostics,finishDiagnostic};
   });
   await test.info().attach("descent-diagnostics",{body:JSON.stringify(result,null,2),contentType:"application/json"});
   await page.screenshot({path:"test-results/veneto-finish.png"});
@@ -190,8 +189,9 @@ test("measured course: descent, natural flight, landing and timed runout", async
   expect(result.state.gate).toBe(course.gates.length);
   expect(result.state.missed,JSON.stringify(result.gateDiagnostics.filter(g=>g.missed))).toBe(0);
   expect(result.state.crashCause,JSON.stringify(result.state)).toBeUndefined();
-  expect(result.flight).toBeGreaterThan(0);
-  expect(result.landings).toBeGreaterThan(0);
+  // The legs take the rolls of Cortina at 100 km/h: stiff ones left the snow
+  // for 6 % of the run (docs/VITESSE_REELLE.md). Wengen has the jump, below.
+  expect(result.aloft).toBeLessThan(.02);
   expect(result.state.finishBeamTime,JSON.stringify(result.finishDiagnostic)).not.toBeNull();
   await page.evaluate(()=> (window as any).__ski.freezeSimulation(false));
   await page.waitForFunction(()=> (window as any).__ski.getState().celebrationTime>.45,{}, {timeout:15000});
@@ -217,22 +217,62 @@ test("measured course: descent, natural flight, landing and timed runout", async
   const shots=await page.evaluate(()=>{
     const api=(window as any).__ski,frames=api.getRaceFrames(),end=api.getCourse().length;
     const sections=[["upper-carve",.08,.32],["forest-carve",.38,.68],["lower-carve",.70,.96]] as const;
-    const out:{name:string;frame:any}[]=sections.flatMap(([name,a,b])=>{
+    return sections.flatMap(([name,a,b])=>{
       const f=frames.filter((f:any)=>f.z>=end*a&&f.z<=end*b&&f.height<=.005&&!f.fallen)
         .sort((a:any,b:any)=>Math.abs(b.edge)-Math.abs(a.edge))[0];
       return f?[{name,frame:f}]:[];
     });
-    const jump=frames.filter((f:any)=>f.height>.05).sort((a:any,b:any)=>b.height-a.height)[0];
-    if(jump)out.push({name:"natural-jump",frame:jump});
-    return out;
   });
-  expect(shots).toHaveLength(4);
+  expect(shots).toHaveLength(3);
   for(const shot of shots){
     await page.evaluate((frame)=> (window as any).__ski.inspectScenery(frame),shot.frame);
     await page.waitForTimeout(450);
     await page.screenshot({path:"test-results/cortina-race-"+shot.name+".png"});
   }
   await page.evaluate(()=> (window as any).__ski.inspectScenery(null));
+  expect(errors).toEqual([]);
+});
+
+test("the jump over the tunnel of Wengen: natural flight and landing", async ({page})=>{
+  test.setTimeout(240000);
+  const errors:string[]=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await loadGame(page,"&discipline=DH");
+  const jump=await page.evaluate(async()=>{
+    const api=(window as any).__ski,path="/src/game/race-line-driver.ts";
+    const {raceLineControls}=await import(/* @vite-ignore */ path);
+    api.start();api.freezeSimulation(true);
+    const c=api.getCourse();
+    let aloft=0,top:any=null;
+    for(let i=0;i<20000;i++){
+      const before=api.getState();
+      if(before.phase==="finished"||before.crashCause)return {phase:before.phase,crashCause:before.crashCause};
+      api.step(1,{...raceLineControls(before,c,before.gate),jump:false});
+      const s=api.getState();
+      if(s.height>.05){aloft++;if(!top||s.height>top.height)top=s;}
+      else if(s.height<=.005){
+        // Down again after a flight that counts: a second on his skis more.
+        if(aloft/120>.5){
+          const down=api.getState();let up=0;
+          for(let k=0;k<120;k++){const s=api.getState();api.step(1,{...raceLineControls(s,c,s.gate),jump:false});up=Math.max(up,api.getState().height);}
+          const after=api.getState();
+          return {flight:aloft/120,top:top.height,from:top.z,speed:Math.hypot(down.vx,down.vz),bounce:up,crashCause:after.crashCause,fallen:after.fallen,height:after.height,missed:after.missed,frame:top};
+        }
+        aloft=0;top=null;
+      }
+    }
+  });
+  await test.info().attach("jump",{body:JSON.stringify(jump,null,2),contentType:"application/json"});
+  expect(jump?.flight,JSON.stringify(jump)).toBeGreaterThan(.5);
+  // Landed on his legs, on the way, and not thrown up again.
+  expect(jump!.crashCause).toBeUndefined();
+  expect(jump!.fallen).toBe(0);
+  expect(jump!.height).toBeLessThan(.02);
+  expect(jump!.bounce).toBeLessThan(.3);
+  expect(jump!.missed).toBe(0);
+  await page.evaluate(frame=>(window as any).__ski.inspectScenery({...frame,t:0}),jump!.frame);
+  await page.waitForTimeout(450);
+  await page.screenshot({path:"test-results/wengen-natural-jump.png"});
   expect(errors).toEqual([]);
 });
 

@@ -14,9 +14,9 @@ import type { LineSample } from "./racing-line";
  * of the edge's side force that grows with it, faster than in proportion (a
  * wider angle also cuts deeper).
  *
- * Factor and exponent are a calibration, not a measurement: with them a
- * perfect racer who never brakes takes about the winning time in slalom and
- * some 10 % more in giant slalom (docs/VIRAGES_SANS_FREIN.md). */
+ * Factor and exponent are a calibration, not a measurement: with them, and in
+ * the air measured on racers, a very good player who never brakes takes 3 to
+ * 5 % less than the winners of the real races (docs/VITESSE_REELLE.md). */
 export const GROOVE_CUT = 25.4, GROOVE_EXPONENT = 4 / 3;
 /** Resistance along the ski, as a share of the edge's side force. */
 export const turnLoss = (length: number, sidecutRadius: number) => GROOVE_CUT * (length / (2 * sidecutRadius)) ** GROOVE_EXPONENT;

@@ -1,4 +1,7 @@
-/** SI tuning presets, not FIS measurements or new playable courses.
+/** SI tuning presets, not FIS measurements or new playable courses. The drag
+ * areas alone come from racers: those that give the air force measured on them
+ * in giant slalom, super-G and downhill (Gilgien et al. 2018); a slalom racer
+ * stands a little taller (docs/VITESSE_REELLE.md).
  * SG remains the default. Other branches can opt in without changing Course.id,
  * equipment geometry, replay format, collision logic or the terrain API. */
 export type PhysicsDiscipline = "SL" | "GS" | "SG" | "DH";

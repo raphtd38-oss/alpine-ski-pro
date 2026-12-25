@@ -90,7 +90,7 @@ export function steerForLateral(lateral:number,speed:number,discipline:keyof typ
  * - `lineGain`: heading correction per metre off the line, scaled by speed
  *   (1/m·m/s).
  * - `headingTime`: time constant of the heading correction, s per m/s. */
-export const RACER: Record<keyof typeof DISCIPLINE_PHYSICS, { margin: number; preview: number; lineGain: number; headingTime: number }> = {
+const RACER: Record<keyof typeof DISCIPLINE_PHYSICS, { margin: number; preview: number; lineGain: number; headingTime: number }> = {
   SL: { margin: .66, preview: .28, lineGain: 3, headingTime: .45 },
   GS: { margin: .8, preview: .35, lineGain: 2, headingTime: .5 },
   SG: { margin: .8, preview: .35, lineGain: 3, headingTime: .75 },

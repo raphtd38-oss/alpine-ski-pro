@@ -30,7 +30,7 @@ import { PoleSimulation } from "./game/poles";
 import { gateWorld } from "./game/gate-frame";
 import { Input } from "./game/input";
 import { readSettings, writeSettings } from "./game/settings";
-import { Progress, useMeasuredProgressNamespace, useVenetoProgressNamespace, useFinishTimingNamespace } from "./game/storage";
+import { Progress, useMeasuredProgressNamespace, useVenetoProgressNamespace, VENETO_TODAY, useFinishTimingNamespace } from "./game/storage";
 import { SkiAudio } from "./game/audio";
 import { raceLineControls } from "./game/race-line-driver";
 import { PilotAssist } from "./game/pilot-assist";
@@ -58,7 +58,7 @@ async function boot(discipline: Discipline = "SG") {
   }
   else if(terrainMode==="veneto" || (import.meta.env.PROD && terrainMode!=="profile")) {
     await configureVenetoCourse(terrainBase);
-    useVenetoProgressNamespace("v7");
+    useVenetoProgressNamespace(VENETO_TODAY);
   }
   useFinishTimingNamespace();
   let inspecting = false;
@@ -1096,7 +1096,11 @@ async function boot(discipline: Discipline = "SG") {
           // As in a run, the athlete is on his skis in the drawing before.
           renderer.athlete.update(snapshot(race.time), race.course, 0);
           let before = renderer.athlete.dump(race.course), crashAt = -1;
-          if (glide > 0) state = { ...initialState(), x: courseCenterX(20, race.course), z: 20, vz: 15 };
+          if (glide > 0) {
+            // Along the piste: straight down, he runs into the nets of Wengen.
+            const x = courseCenterX(20, race.course), heading = Math.atan2(courseCenterX(40, race.course) - x, 20);
+            state = { ...initialState(), x, z: 20, heading, vx: 15 * Math.sin(heading), vz: 15 * Math.cos(heading) };
+          }
           for (let tick = 0; tick < ticks && race.phase === "racing"; tick++) {
             const slipped = tick - Math.round(glide / FIXED_DT);
             if (glide > 0 && slipped >= 0 && slipped < 60 && !state.crashCause) {
