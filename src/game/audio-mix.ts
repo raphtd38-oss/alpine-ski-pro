@@ -6,7 +6,9 @@ export interface SkiSoundMix {
   glide: number;
   carving: number;
   ice: number;
+  /** Roar of the air on the helmet, and its hiss at the highest speeds. */
   wind: number;
+  air: number;
   filterHz: number;
   windFilterHz: number;
   /** Broadband chatter of edges on frozen snow. */
@@ -21,7 +23,12 @@ export interface SkiSoundExtra {
   /** Snow reaction on the skis in body weights (1 = standing). The edge
    * sound swells and brightens as the pressure builds through a turn. */
   pressure?: number;
+  /** Share of the tuck: the air passes a racer who hides behind his hands with
+   * less roar and more hiss. */
+  tuck?: number;
 }
+/** Speed (m/s) at which the wind is loudest: the fastest racers of the game. */
+const FASTEST = 36;
 const clamp = (n: number, min: number, max: number) =>
   Math.min(max, Math.max(min, n));
 export function computeSkiSoundMix(
@@ -33,7 +40,7 @@ export function computeSkiSoundMix(
   extra: SkiSoundExtra = {},
 ): SkiSoundMix {
   if (!active) return {
-    glide: 0, carving: 0, ice: 0, wind: 0, filterHz: 280,
+    glide: 0, carving: 0, ice: 0, wind: 0, air: 0, filterHz: 280,
     windFilterHz: 550, rattle: 0, powder: 0,
   };
   const v = clamp(Number.isFinite(speed) ? speed : 0, 0, 70);
@@ -59,16 +66,21 @@ export function computeSkiSoundMix(
   const pressure = Number.isFinite(extra.pressure) ? clamp(extra.pressure as number, 0, 3) : 1;
   const pressureLift = clamp(pressure - 1, -1, 1.5);
   const pressureGain = clamp(0.55 + 0.45 * pressure, 0.4, 1.5);
+  // The pressure of a turbulent flow grows with the square of its speed: a
+  // little less here, or the slalom would have no wind. It never stops growing
+  // on the way to the highest speeds (docs/CAMERA.md).
+  const rush = clamp(v / FASTEST, 0, 1), tuck = safe(extra.tuck);
   const powder = safe(extra.depth) * clamp(v / 18, 0, 1) *
     (0.5 + 0.5 * clamp(e / 0.6, 0, 1));
   return {
     rattle: clamp(rattle * 0.36, 0, 0.36),
     powder: clamp(powder * 0.40, 0, 0.40),
-    glide: clamp(v / 40, 0, 0.55),
+    glide: 0.55 * clamp(v / 30, 0, 1) ** 0.8,
     carving: clamp(carving * (1 - ice * 0.3) * pressureGain *
       (1 - safe(extra.depth) * 0.6), 0, 0.6),
     ice: clamp(ice * 0.55, 0, 0.55),
-    wind: clamp((v - 5) / 36, 0, 0.52),
+    wind: 0.52 * rush ** 1.25 * (1 - 0.15 * tuck),
+    air: 0.1 * rush ** 3 * (1 + 0.6 * tuck),
     filterHz: 250 + v * 35 + s * 75 + 260 * pressureLift,
     windFilterHz: 430 + v * 30,
   };

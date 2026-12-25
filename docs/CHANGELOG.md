@@ -1,3 +1,16 @@
+## Une caméra qui suit la course — 25 décembre 2026
+
+- La caméra ne pivote plus avec les skis : elle suit la piste. On voit les skis passer sous le corps et le skieur aller à
+  gauche et à droite. [Avant et après](captures/camera/avant-apres.jpg)
+- En slalom, l'image tourne cinq fois moins et la porte d'après reste en vue tout le temps, contre 70 % avant.
+  [La rotation de l'image](captures/camera/rotation.png)
+- La troisième vue est dans le casque du skieur, avec ses gants, ses bâtons et ses skis.
+  [Avant et après](captures/camera/casque.jpg)
+- Le vent grandit jusqu'à 130 km/h ; il plafonnait à 85. Chaque porte fait un souffle du côté où elle passe, à la place du
+  bip. Un saut se termine par un choc sourd.
+- Sur ordinateur, le nombre de portes est à côté de la vitesse et ne couvre plus les skis.
+  [Détails, mesures et limites](CAMERA.md)
+
 ## Des gestes de coureur — 25 décembre 2026
 
 - Le skieur n'a plus l'air assis : jambe extérieure longue, hanches dans le virage, épaules presque droites.

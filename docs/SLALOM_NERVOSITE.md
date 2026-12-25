@@ -118,6 +118,9 @@ braque jamais seul. Ce n'est pas une assistance.
 
 ## Sensation de vitesse
 
+La caméra de poursuite et ses vibrations ont été refaites le 25 décembre 2026 : voir [CAMERA.md](CAMERA.md). Le champ de
+vision et le flou n'ont pas changé.
+
 - **Caméra de poursuite SL** (`engine.ts`) : distance 3,55 m + 0,03 m par m/s (25 m/s
   au plus), au lieu de 4,65 m + 0,028 m par m/s, et hauteur 2,15 m au lieu de 2,6 m.
   À 65 km/h, le skieur paraît environ 20 % plus grand. Les deux portes suivantes

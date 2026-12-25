@@ -25,18 +25,15 @@ import { createCortinaEnvironment } from "./cortina-environment-light";
 import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
 import { facingSun, measuredSun, snowExposure } from "./measured-light";
 import { AdaptiveQuality } from "../game/performance";
-import { cameraShake, speedFov, SLALOM_FOV } from "../game/camera-rig";
-import { trainingLineX } from "../game/guide";
+import { cameraShake, speedFov } from "../game/camera-rig";
+import { CHASE, ChaseCamera, helmetView, NEAR_CHASE, SKETCH_CHASE, type ChaseView } from "../game/chase-camera";
 import { planSuperGBroadcastShot, broadcastFlightFraming } from "./superg-broadcast-shot";
 import { planStartBroadcast } from "./worldcup-start-broadcast";
 import { fromStartFrame, hasStartHouse, toStartFrame } from "../game/start-gate";
 import { HUMAN_START_ASSETS } from "./start-human-actors";
 export const CAMERAS = ["Poursuite", "Rapprochée", "Subjective", "Télévision"];
-/** Super-G chase on the schematic Cortina track. The racer holds a low,
- * compact tuck (helmet about 0.85 m above the boots), so the lens is closer
- * and longer than for the former upright rig: the racer fills about a quarter
- * of the screen height while the next gate stays in view. */
-const SPEED_CHASE = { distanceM: 2.5, heightM: 1.35, lookDropM: -0.5, fovDeg: 38 };
+/** From the launch shot the chase camera takes this frequency (rad/s) to its place. */
+const HANDOVER = 3;
 export class Renderer {
   app: pc.Application;
   ammoEnabled = false;
@@ -71,7 +68,11 @@ export class Renderer {
   smoothedLook: pc.Vec3 | null = null;
   /** Camera world position before local chatter offset, to avoid shake drift. */
   cleanCameraPos: pc.Vec3 | null = null;
-  private chaseAnchor: pc.Vec3 | null = null;
+  private chase!: ChaseCamera;
+  /** Did the last picture follow the racer, and what is left of the way from
+   * the launch shot (m)? */
+  private followed = false;
+  private handover = { eye: new pc.Vec3(), look: new pc.Vec3() };
   quality: Quality = "high";
   weather: Weather = "clear";
   menu = true;
@@ -215,6 +216,7 @@ export class Renderer {
       this.coveredAtlas ??= createCortinaEnvironment(this.app, cortinaLightingMode(window.location.search, true), true);
     this.weather = weather;
     this.course = c;
+    this.chase = new ChaseCamera(c);
     const place = { cortina: "Cortina", planai: "Schladming", adelboden: "Adelboden", wengen: "Wengen" }[courseSite(c) ?? "cortina"];
     this.startTVEvent.textContent = `Direct · ${place} ${{ SG: "Super-G", GS: "Géant", SL: "Slalom", DH: "Descente" }[c.id]}`;
     const baseRatio = {
@@ -272,7 +274,7 @@ export class Renderer {
     this.startTVOverlay.classList.remove("active");
     this.smoothedLook = null;
     this.cleanCameraPos = null;
-    this.chaseAnchor = null;
+    this.followed = false;
   }
   update(
     s: SkierState,
@@ -320,15 +322,9 @@ export class Renderer {
     this.effects.update(s, raced, underway, this.athlete);
     const y = terrainHeight(f.x, f.z, this.course) + f.height;
     const speed = Math.hypot(s.vx, s.vz);
-    const forward = new pc.Vec3(
-      // Keep chase view behind the actual running direction through sweeping
-      // Cortina turns; the previous 0.6X skew made skis look misaligned.
-      Math.sin(f.heading),
-      0,
-      Math.cos(f.heading),
-    );
     const target = new pc.Vec3(f.x, y + 1, f.z);
-    let eye: pc.Vec3, look: pc.Vec3;
+    let eye: pc.Vec3, look: pc.Vec3, view: ChaseView | null = null;
+    const followed = this.followed;
     let broadcastFov = 42;
     let broadcastCut = false;
     const tvStart = !this.menu && !this.skipStartFilm && this.cameraMode !== 2 &&
@@ -398,12 +394,6 @@ export class Renderer {
           broadcastFov = Math.min(68, tvStart.fovDeg + 11);
         }
       }
-    } else if (this.cameraMode === 2) {
-      eye = target.clone().add(new pc.Vec3(0, 0.45, 0.2));
-      look = eye
-        .clone()
-        .add(forward.mulScalar(15))
-        .add(new pc.Vec3(0, -4, 0));
     } else if (this.cameraMode === 3) {
       // Recover Astra's original nine-shot TV camera. All positions are
       // artistic, not surveyed Cortina broadcast camera locations.
@@ -433,54 +423,15 @@ export class Renderer {
         f.z + forwardZ * shot.focusAheadM,
       );
     } else {
-      const inStartHouse = hasStartHouse(this.course.id) && toStartFrame(this.course.id, f.x, f.z)[1] < 12;
-      const speedChase = hasStartHouse(this.course.id) && this.cameraMode === 0;
-      const measuredChase = speedChase && !!activeVenetoTerrain();
-      // Slalom: closer and lower, so the poles rush past at the screen edge
-      // while the next two gates stay readable above the skier.
-      const slalomChase = this.course.id === "SL" && !this.calmCamera;
-      // Leave space around the silhouette for the upcoming line and spray.
-      const distance = inStartHouse ? 3.95 :
-        measuredChase && slalomChase ? 3.55 + Math.min(speed, 25) * .03 :
-        measuredChase ? 4.65 + Math.min(speed, 45) * .028 :
-        speedChase ? SPEED_CHASE.distanceM + Math.min(speed, 45) * 0.012 :
-        hasStartHouse(this.course.id) ? 2.85 :
-        this.cameraMode === 1 ? 3.65 :
-        8.6 + speed * 0.065;
-      eye = target.clone().sub(forward.clone().mulScalar(distance));
-      if (speedChase && !inStartHouse) {
-        // Slight outward tracking shot exposes both steel edges and the spray
-        // fan instead of hiding the downhill ski behind the racer.
-        const bank = Math.max(-1, Math.min(1, f.edge));
-        const offset=bank*(measuredChase ? .88 : .43);
-        eye.x += Math.cos(f.heading) * offset;
-        eye.z -= Math.sin(f.heading) * offset;
-      }
-      eye.y = y + (inStartHouse ? 2.35 :
-        measuredChase ? (slalomChase ? 2.15 : 2.6) : speedChase ? SPEED_CHASE.heightM : this.cameraMode === 1 ? 2.2 : 5);
-      const lookAhead = inStartHouse ? 1.05 :
-        measuredChase ? 2.8 : speedChase ? 1.25 : this.cameraMode === 1 ? 1.35 : 6.5;
-      look = target.clone().add(inStartHouse
-        // Look down the start axis, through the doorway.
-        ? new pc.Vec3(forward.x * lookAhead, -0.3, forward.z * lookAhead)
-        : new pc.Vec3(
-          s.vx * (speedChase ? 0.07 : 0.12),
-          speedChase ? SPEED_CHASE.lookDropM : -0.3,
-          lookAhead,
-        ));
-      if (speedChase && !inStartHouse) {
-        // Lead the eyes toward the line visible beyond the tips of the skis.
-        // The player can ski away from it without rotating the camera sideways.
-        const horizon = Math.max(14, Math.min(35, speed * 1.1));
-        const aheadZ = f.z + forward.z * horizon;
-        const lineOffset = trainingLineX(this.course, aheadZ) - (f.x + forward.x * horizon);
-        look.x = f.x + forward.x * lookAhead + Math.max(-0.55, Math.min(0.55, lineOffset * 0.06));
-        look.z = f.z + forward.z * lookAhead;
-        if(measuredChase) {
-          const slopeY=terrainHeight(look.x,look.z,this.course)-terrainHeight(f.x,f.z,this.course);
-          look.y += slopeY*.65;
-        }
-      }
+      // The camera that chases the racer, or his own eyes (docs/CAMERA.md).
+      const pose = f.athlete?.pose, lean = pose?.incline ?? 0;
+      this.chase.style = this.cameraMode === 1 ? NEAR_CHASE[this.course.id] : activeVenetoTerrain() ? CHASE[this.course.id] : SKETCH_CHASE;
+      this.chase.calm = this.calmCamera;
+      if (!this.cameraReady || !followed) this.chase.cut();
+      view = this.chase.update({ t: f.t, x: f.x, z: f.z, vx: s.vx, vz: s.vz, heading: f.heading, height: f.height, shift: pose?.shift ?? 0, lean,
+        tuck: pose?.compact ?? 0, rattle: s.chatter, shock: f.landingShock ?? 0 }, dt);
+      if (this.cameraMode === 2) view = helmetView(this.athlete.bones.head.getPosition().toArray(), view, lean, speed);
+      eye = new pc.Vec3(...view.eye); look = new pc.Vec3(...view.look);
     }
     // Dedicated side-on crash cinematography, automatically restored after
     // the racer gets back to their skis. Works even if first-person was active.
@@ -535,36 +486,32 @@ export class Renderer {
     eye.y = Math.max(eye.y, terrainHeight(eye.x, eye.z, this.course) + 0.7);
     // Smooth both camera position and focal target. A moving target without
     // focus damping looks jittery even when the skier's position is interpolated.
-    // If a replay seeks or the training runner advances thousands of
-    // deterministic physics ticks at once, the camera must cut to the racer
-    // rather than smoothing across hundreds of metres for several seconds.
-    // In normal 60Hz gameplay the position delta is only a few centimetres.
-    const tracking = hasStartHouse(this.course.id) && !this.menu && !tvStart && !tvFinish && !crashCam && this.cameraMode < 2;
-    const travel = tracking && this.chaseAnchor ? target.clone().sub(this.chaseAnchor) : null;
-    const cutTracking = tracking && ((!travel && previousStartShot !== 5) || (travel !== null && travel.lengthSq() > 12 * 12));
-    this.chaseAnchor = tracking ? target : null;
+    // The chase camera does that by itself, in the frame that moves with the
+    // racer: only its way from the launch shot is left to do here.
+    if (tvFinish || crashCam) view = null;
+    this.followed = view !== null;
     const current = this.cleanCameraPos ?? this.camera.getPosition();
     const snap = !this.cameraReady ||
-      cutTracking ||
+      (view !== null && !followed && previousStartShot !== 5) ||
       (broadcastCut && !crashCam) ||
       (crashCam && crashElapsed < 0.05) ||
       (this.cameraMode === 2 && !crashCam) ||
       (!this.menu && current.distance(eye) > 38);
-    if (snap) {
+    if (view && !snap) {
+      if (!followed) this.handover = { eye: current.clone().sub(eye), look: this.smoothedLook!.clone().sub(look) };
+      const left = Math.exp(-dt * HANDOVER);
+      this.handover.eye.mulScalar(left); this.handover.look.mulScalar(left);
+      this.camera.setPosition(eye.clone().add(this.handover.eye));
+      this.smoothedLook = look.clone().add(this.handover.look);
+    } else if (snap) {
+      this.handover.eye.set(0, 0, 0); this.handover.look.set(0, 0, 0);
       this.camera.setPosition(eye);
       this.smoothedLook = look.clone();
       this.cameraReady = true;
     } else {
       const chaseBlend = 1 - Math.exp(-dt * (this.menu ? 2 : 7));
       const focusBlend = 1 - Math.exp(-dt * (this.menu ? 2 : 9));
-      // Damp changes of viewing angle in the athlete's moving frame. Filtering
-      // world coordinates also delayed the camera by several metres at race speed.
-      const from = current.clone();
-      if (travel) {
-        from.add(travel);
-        this.smoothedLook?.add(travel);
-      }
-      this.camera.setPosition(from.clone().lerp(from, eye, chaseBlend));
+      this.camera.setPosition(current.clone().lerp(current, eye, chaseBlend));
       if (!this.smoothedLook) this.smoothedLook = look.clone();
       else this.smoothedLook.lerp(this.smoothedLook, look, focusBlend);
     }
@@ -574,7 +521,7 @@ export class Renderer {
     // Reapply contact clearance after smoothing, before camera shake.
     if (hasStartHouse(this.course.id) && (this.cameraMode !== 2 || crashCam) && !this.menu) {
       const pos = this.camera.getPosition().clone();
-      const floor = terrainHeight(pos.x, pos.z, this.course) + (tvStart ? .75 : 1.9);
+      const floor = terrainHeight(pos.x, pos.z, this.course) + (tvStart ? .75 : view ? .85 : 1.9);
       if (pos.y < floor) {
         pos.y = floor;
         this.camera.setPosition(pos);
@@ -583,25 +530,22 @@ export class Renderer {
     // Preserve the corrected, unshaken position for the next chase frame.
     this.cleanCameraPos = this.camera.getPosition().clone();
     this.camera.lookAt(this.smoothedLook!);
-    if (!this.menu && active && !tvStart && !tvFinish) {
+    // The chase camera leans and shakes by itself (screen right is -x).
+    if (view) this.camera.rotateLocal(0, 0, view.roll * pc.math.RAD_TO_DEG);
+    else if (!this.menu && active && !tvStart && !tvFinish) {
       // Live TV tripod and dolly shots stay stable: snow chatter belongs
       // to the skier chase cameras, not to fixed broadcast lenses.
       const jitter = cameraShake(s.chatter, s.pressure, speed, f.t, s.suspensionVelocity);
       const shake = this.calmCamera ? .5 : 1;
       this.camera.translateLocal(jitter.x * shake, jitter.y * shake, jitter.z * shake);
     }
-    const liveSpeedChase = hasStartHouse(this.course.id) && this.cameraMode === 0 &&
-      f.z >= 12 && !activeVenetoTerrain();
-    const targetFov = this.menu ? 62 : this.cameraMode === 2
-      ? (crashCam ? 56 : 76) :
-      crashCam ? 54 : (tvStart || tvFinish || this.cameraMode === 3)
-        ? broadcastFov : this.cameraMode === 0 && !liveSpeedChase && this.course.id === "SL" && !this.calmCamera
-          ? speedFov(SLALOM_FOV.baseDeg, speed, SLALOM_FOV.gainDeg, SLALOM_FOV.scaleMs)
-          : speedFov(this.cameraMode === 0 ? (liveSpeedChase ? SPEED_CHASE.fovDeg : 51) : 55, speed);
+    const targetFov = this.menu ? 62 : crashCam ? 54 : view ? view.fov : broadcastFov;
     const lens = this.camera.camera!;
     lens.fov = tvStart && broadcastCut ? targetFov :
       lens.fov + (targetFov - lens.fov) * (1 - Math.exp(-dt * 5));
-    this.athlete.root.enabled = this.menu || this.cameraMode !== 2 || crashCam;
+    // Seen from his own helmet, the racer has no head.
+    const head = this.athlete.bones.head, seen = view && this.cameraMode === 2 ? 1e-4 : 1;
+    if (head.getLocalScale().x !== seen) head.setLocalScale(seen, seen, seen);
     // Optional CC0 scenery has camera-range LOD with hysteresis; the
     // original cheap batched alpine background remains continuously visible.
     this.alpineAssets.updateVisuals(dt, this.camera.getPosition(), this.quality);
@@ -609,7 +553,6 @@ export class Renderer {
   changeCamera() {
     this.cameraMode = (this.cameraMode + 1) % CAMERAS.length;
     this.cameraReady = false;
-    this.chaseAnchor = null;
     this.lastBroadcastShotId = -1;
     return CAMERAS[this.cameraMode];
   }

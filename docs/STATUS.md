@@ -1,8 +1,15 @@
+## Une caméra qui suit la course · 25 décembre 2026
+
+La caméra tournait avec les skis : la montagne pivotait à chaque virage et le skieur restait figé au milieu de l'écran. Elle
+suit maintenant la piste, garde les deux portes suivantes en vue et penche un peu avec le skieur. La troisième vue est dans
+son casque. Le vent grandit jusqu'à 130 km/h et chaque porte s'entend passer. Il reste à écouter le mixage.
+[Mesures et limites](CAMERA.md)
+
 ## Des gestes de coureur · 25 décembre 2026
 
 Le skieur avait l'air assis dans ses virages : ses jambes dessinées venaient du modèle qui encaisse les chocs. Elles suivent
 maintenant les angles mesurés sur des coureurs de l'équipe de France, et son corps est en équilibre sur la poussée de la
-neige. Le buste et la tête ne sautent plus. Les temps ne changent pas. La caméra suit.
+neige. Le buste et la tête ne sautent plus. Les temps ne changent pas.
 [Mesures, sources et limites](GESTES.md)
 
 ## Vraie vitesse et flèches qu'on peut tenir · 25 décembre 2026

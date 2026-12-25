@@ -73,7 +73,8 @@ Le CI de `main` était vert juste avant la fusion de la PR nº 93 (exécution 48
 - Le test n'atteignait pas sa mesure, parce que les os `Head`, `LeftFoot` et `RightFoot` de l'ancien rig n'existent plus dans HM08.
 - Une fois le test corrigé, le cadrage échouait réellement. Le compétiteur HM08 tient une position de recherche de vitesse basse et compacte : casque à environ 0,85 m au-dessus des chaussures. Avec l'ancienne caméra (4 m derrière, 2,15 m au-dessus, focale verticale de base de 51°), il occupait 15,5 % de la hauteur d'écran pour 23 à 40 % attendus.
 
-**Correctif.** Constantes `SPEED_CHASE` :
+**Correctif.** Constantes `SPEED_CHASE` (remplacées le 25 décembre 2026 par `SKETCH_CHASE`, qui garde ce cadrage :
+[CAMERA.md](CAMERA.md)) :
 
 - distance de 2,5 m (+0,012 s × vitesse) ;
 - hauteur de 1,35 m ;
