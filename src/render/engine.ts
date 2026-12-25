@@ -301,7 +301,9 @@ export class Renderer {
       this.app.resizeCanvas();
     }
     dt = Math.min(0.1, dt);
-    this.athlete.update(f, this.course, dt);
+    // His gestures take the time of the race: slower in slow motion, and none
+    // while the game is paused.
+    this.athlete.update(f, this.course, Math.min(.1, raced));
     this.world.updateCortinaLights(f.z);
     this.world.updateProps(this.camera.getPosition());
     this.physics?.sync(f, this.course);

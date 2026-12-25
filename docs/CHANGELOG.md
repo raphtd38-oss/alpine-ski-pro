@@ -1,3 +1,15 @@
+## Des gestes de coureur — 25 décembre 2026
+
+- Le skieur n'a plus l'air assis : jambe extérieure longue, hanches dans le virage, épaules presque droites.
+  [Avant et après](captures/gestes/avant-apres.jpg)
+- Ses genoux travaillent comme ceux des coureurs mesurés sur la neige, dans les quatre disciplines.
+  [Les deux genoux pendant un virage](captures/gestes/genoux.png)
+- Le buste et la tête sont calmes : en géant, les à-coups de la tête passent de 8 à 3 g.
+- Il ouvre sa recherche de vitesse quand il met de la carre, plus tard en super-G et en descente.
+- Le ski intérieur avance un peu, comme en vrai.
+- Au ralenti, les bras vont à la vitesse des skis.
+- Les temps ne changent pas : la posture n'agit pas sur la physique. [Détails, mesures et sources](GESTES.md)
+
 ## Vraie vitesse et flèches qu'on peut tenir — 25 décembre 2026
 
 - La flèche se tient pendant tout le virage : le skieur met la carre qu'il faut. « Prise de carre : directe » rend

@@ -6,6 +6,9 @@ sert aux quatre disciplines, au départ, à l'arrivée, au ralenti, au fantôme 
 
 La physique de la descente n'a pas changé : mêmes temps, mêmes records.
 
+> Les postures en virage, la recherche de vitesse et les mesures qui en dépendent ont changé le 25 décembre 2026 :
+> [GESTES.md](GESTES.md).
+
 ![Le même instant avec l'ancien skieur et avec le nouveau](captures/skieur/avant-apres.jpg)
 
 ## Ce qui n'allait pas
@@ -40,9 +43,9 @@ un test, sans navigateur.
 
 ![Les quatre disciplines](captures/skieur/disciplines.jpg)
 
-- **Bassin.** Il bascule avec le tronc et suit les skis. Une cassure du terrain ne le fait plus sauter.
-- **Jambes.** Les os gardent leur longueur et le tibia reste dans le collier de la chaussure. Quand les forces demandent
-  une position impossible, le bassin fait le plus petit écart qui la rend possible.
+- **Bassin et jambes.** Ils viennent des forces et des angles de coureurs mesurés ([GESTES.md](GESTES.md)). Les os gardent
+  leur longueur et le tibia reste dans le collier de la chaussure. Quand les forces demandent une position impossible, le
+  bassin fait le plus petit écart qui la rend possible.
 - **Bras.** Chaque discipline a sa façon de porter les mains. Dans un virage, la main extérieure descend vers l'avant et
   la main intérieure reste haute. En slalom, la main extérieure croise pour écarter le piquet. Un bras qui rencontre le
   corps, un ski ou la neige fait le plus petit détour possible.

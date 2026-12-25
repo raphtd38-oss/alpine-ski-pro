@@ -1,6 +1,7 @@
 # Posture de slalomeur (SL) · 19 décembre 2026
 
-> Le dessin du skieur a été refait le 24 décembre 2026 : [SKIEUR.md](SKIEUR.md). `src/game/athlete/posture.ts` sert toujours, `src/render/athlete.ts` a été retiré.
+> La posture a été refaite le 25 décembre 2026 dans les quatre disciplines : [GESTES.md](GESTES.md). Ce document garde
+> l'historique du correctif de slalom.
 
 Correctif de rendu ciblé sur le slalom. La physique, les commandes, les chronos
 et les autres disciplines ne changent pas : la posture dessinée est calculée à
