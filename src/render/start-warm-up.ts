@@ -6,7 +6,7 @@ import { ALPINE_START_GATE, fromStartFrame, startHeading } from "../game/start-g
 import { clamp, type Course, type Frame } from "../game/types";
 import { stageOf } from "./racer/body";
 
-/* The next racer warms up in the start house (docs/CABANE_DEPART.md).
+/* The next racer warms up in the start house (docs/ECHAUFFEMENT.md).
  *
  * He is on his skis, both poles planted and his hands on the grips. He loosens
  * one leg, bends his knees twice, loosens the other leg, then shifts his

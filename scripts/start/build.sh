@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Rebuilds the objects of the start house: scripts/start/build.sh <work folder> <work folder of scripts/racer>
-# Needs the Python packages named in README.md (PYTHON to choose the interpreter) and about five minutes on four cores.
+# Rebuilds the objects of the start house and the safety mats: scripts/start/build.sh <work folder> <work folder of scripts/racer>
+# Needs the Python packages named in README.md (PYTHON to choose the interpreter) and about six minutes on four cores.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -16,5 +16,6 @@ fbx="av/$body/${body}_facial.fbx"
 [ -s "$fbx" ] || curl -sfL --retry 3 --max-time 300 --create-dirs -o "$fbx" "$library/Assets/Avatars/Adults/$body/Export/${body}_facial.fbx"
 [ -s "av/$body.npz" ] || "$python" "$here/../people/rigs.py" -- av av "$body"
 PEOPLE_WORK="$PWD" RACER_WORK="$racer" "$python" "$here/build.py" out
-cp out/hut.glb "$root/public/assets/start/hut.glb"
-ls -l "$root/public/assets/start/hut.glb"
+"$python" "$here/mats.py" out
+cp out/hut.glb out/mats.glb "$root/public/assets/start/"
+ls -l "$root/public/assets/start/hut.glb" "$root/public/assets/start/mats.glb"

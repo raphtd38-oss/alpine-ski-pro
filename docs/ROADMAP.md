@@ -2,6 +2,10 @@
 
 - [x] Public, juges, équipe et jury : dix-huit vraies personnes. [PERSONNES.md](PERSONNES.md)
 - [x] Cabane de départ : portillon, skis, vestes, sacs et table réalistes. [CABANE_DEPART.md](CABANE_DEPART.md)
+- [x] Coureur qui attend : échauffement sur ses skis. [ECHAUFFEMENT.md](ECHAUFFEMENT.md)
+- [x] Matelas du départ et de l'arrivée. [MATELAS.md](MATELAS.md)
+- [ ] Arrivée : tentes, coin du meilleur temps, cabine de chronométrage et tour des caméras, encore faits de formes simples.
+- [ ] Matelas au pied des filets et des pylônes, le long de la piste.
 - [ ] Mesurer la fluidité devant les tribunes, en 1080p, sur la machine du propriétaire.
 - [ ] Doigts qui bougent séparément pour l'équipe, filmée de près.
 - [ ] Le coureur salue le public après l'arrivée et l'équipe vient à sa rencontre.
@@ -22,7 +26,7 @@
 - [x] Corps, matériel, gestes et chutes refaits de zéro. [SKIEUR.md](SKIEUR.md)
 - [ ] Mesurer la fluidité en 1080p sur la machine du propriétaire.
 - [ ] Chute : un ski qui se détache quand la fixation dépasse son réglage.
-- [ ] Départ : plus de gestes pour le coureur qui attend son tour.
+- [x] Départ : plus de gestes pour le coureur qui attend son tour. [ECHAUFFEMENT.md](ECHAUFFEMENT.md)
 - [ ] Doigts qui s'ouvrent à l'arrivée et dans les chutes.
 
 ## Départ — suites possibles (23 décembre 2026)

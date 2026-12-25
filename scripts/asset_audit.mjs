@@ -32,6 +32,11 @@ manifest.set("public/assets/start/hut.glb", {
   license: "Original project work; body MIT (c) 2020 Microsoft (docs/licenses/Rocketbox-MIT.txt); docs/ASSETS.md, docs/CABANE_DEPART.md",
   max: 2_600_000,
 });
+manifest.set("public/assets/start/mats.glb", {
+  source: "Two safety mats modelled for this game (scripts/start/mats.py): covers simulated over their foam",
+  license: "Original project work; docs/ASSETS.md, docs/MATELAS.md",
+  max: 300_000,
+});
 manifest.set("artwork/references/waiting-skier-assetsmith.glb", {
   source: "User-provided AssetSmith static skier 22/11/2026; floor trimmed & texture reduced, no skeleton",
   license: "Owner-provided; verify AssetSmith distribution terms before commercial sale",

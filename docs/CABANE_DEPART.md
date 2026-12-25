@@ -2,7 +2,8 @@
 
 Mise à jour : 25 décembre 2026. Ce document couvre ce qui entoure le coureur au départ : portillon, table de chronométrage,
 skis, bâtons, casque, sacs, vestes, banc, extincteur et caméra de toit. La règle du départ, la physique, les temps et les
-records ne changent pas ([le départ](DEPART.md)). Les personnes ont [leur propre document](PERSONNES.md).
+records ne changent pas ([le départ](DEPART.md)). Les personnes ont [leur propre document](PERSONNES.md), le coureur qui attend
+[le sien](ECHAUFFEMENT.md), et les matelas de la rampe [aussi](MATELAS.md).
 
 ![Avant et après, mêmes points de vue](captures/cabane/avant-apres.jpg)
 
@@ -70,7 +71,7 @@ super-G et 435 → 428 à 10 s.
 PYTHON=python3 scripts/start/build.sh /tmp/cabane /tmp/coureur
 ```
 
-Le second dossier est celui de l'atelier du coureur. Il faut environ cinq minutes sur quatre cœurs. Les étapes sont dans
+Le second dossier est celui de l'atelier du coureur. Il faut environ six minutes sur quatre cœurs, matelas compris. Les étapes sont dans
 [scripts/start/README.md](../scripts/start/README.md).
 
 ## Contrôles
