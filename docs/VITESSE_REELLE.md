@@ -156,7 +156,8 @@ Tests modifiés parce que la règle a changé :
 
 | Test | Ce qui change, et pourquoi |
 |---|---|
-| `game-pace` | Le temps réel est le défaut, et la direction est la même dans les trois rythmes |
+| `game-pace` | Le temps réel est le défaut. Le lissage des touches par rythme n'existe plus, ses tests non plus |
+| `simulated-player` (outil) | Le joueur simulé au clavier tient la flèche pendant le virage, comme le jeu le permet |
 | `reglage-des-portes` (outil) | Juge les tracés avec des joueurs qui tiennent la flèche ; une porte doit faire face à la ligne |
 | `sans-freiner` | Vérifie en plus que la ligne passe du côté du bon piquet : un tracé trouvé par la recherche trichait |
 | `adversaires` | Moins d'écart d'allure en slalom, où les vingt premiers finissaient en une demi-seconde |
@@ -169,11 +170,11 @@ Tests modifiés parce que la règle a changé :
 
 ## Limites
 
-- Un joueur qui réagit en 0,35 s et ne freine jamais manque encore des portes, surtout en slalom. En freinant, il passe.
+- Un joueur qui réagit en 0,35 s et ne freine jamais manque encore des portes, surtout en slalom.
 - En descente, la piste du jeu ne tourne que 16 % du temps, contre 55 % mesuré : le départ est réduit et Wengen manque de
   ses longues courbes.
-- La charge d'un virage (1,3 à 1,5 poids du corps) reste sous les 2,8 à 3,2 mesurés : dans le jeu, l'inclinaison dépend de la
-  vitesse seule, sans les à-coups de la vraie neige.
+- La charge la plus forte d'un virage (1,2 à 1,5 poids du corps) reste sous les 2,8 à 3,2 mesurés en géant et en super-G.
+  Les tracés sont choisis pour qu'on puisse passer sans freiner : leurs virages sont plus ouverts que les vrais.
 - La piste lisse ajoute environ 110 000 sommets. Dans le navigateur de test, qui calcule l'image sans carte graphique, une
   image prend 16 à 25 % de temps en plus. L'effet sur une vraie carte reste à mesurer par le propriétaire.
 
