@@ -66,11 +66,11 @@ STAGE=(6.4,3.0,.30)
 def stage():
     L={}; w,d,h=STAGE
     def carpet(a):
-        R,N,X=a; c=Coat(a,(.010,.022,.075),.95).grain(.006,.12,.03,40,.0005); e=np.minimum(w/2-np.abs(R[:,0]),d/2-np.abs(R[:,2])); up=N[:,1]>.6; c.lay(up*step(.045-e),ALU,.001,.36,1.); c.lay(up*line(e-.045,.003),(.01,.01,.012),-.002); c.lay(~up,(.030,.032,.036),0,.6); c.lay(~up*step(R[:,1]+.055),ALU,.002,.36,1.); j=np.abs(np.mod(R[:,0]+w/2,w/3)-w/6); c.lay(~up*line(j-w/6,.004),(.004,.004,.005),-.003); return trodden(c,np.clip((R[:,2]-.2)/2.4,0,1)*.62*up,41,.55).snow(-h+.09,1.,42).done()
+        R,N,X=a; c=Coat(a,(.010,.022,.075),.95).grain(.006,.12,.03,40,.0005); e=np.minimum(w/2-np.abs(R[:,0]),d/2-np.abs(R[:,2])); up=N[:,1]>.6; c.lay(up*step(.045-e),ALU,.001,.36,1.); c.lay(up*line(e-.045,.003),(.01,.01,.012),-.002); c.lay(~up,(.030,.032,.036),0,.6); c.lay(~up*step(R[:,1]+.055),ALU,.002,.36,1.); j=np.abs(np.mod(R[:,0]+w/2,w/3)-w/6); c.lay(~up*line(j-w/6,.004),(.004,.004,.005),-.003); return trodden(c,(np.clip((R[:,2]+.1)/1.6,0,1)*.62-.25)*up,41).snow((.05-h)/.55,1.,42).done()
     L['stage']=hard(slab(w,h,d,(0,-h/2,0),[(1,-1)]),carpet,.45); L['step']=hard(join(slab(1.1,h/2,.34,(w/2-.9,-h*.75,d/2+.17),[(1,-1),(2,-1)])),carpet_step,.7)
-    W,H=6.0,2.62; z=-d/2+.30; hold=lambda x,y: (np.abs(np.abs(x)-W/2)<.02)|(np.abs(np.abs(y)-H/2)<.02); L['backdrop']=cloth_('backdrop',webs.hang,(10,5),(0,H/2+.10,z),coat_=printed(webs.sheet_(W,H,.04),holes=False),dens=.55,w=W,h=H,held=Edge(W,H),slack=(.0022,.0022),fine=.04,wind=.12,seed=9)
-    p=[bar((x,-.02,z-.05),(x,H+.12,z-.05),.026,8) for x in (-W/2,-1,1,W/2)]+[bar((-W/2-.03,y,z-.05),(W/2+.03,y,z-.05),.026,8) for y in (.08,H+.12)]+[bar((x,1.9,z-.06),(x,.02,z-1.02),.020,7) for x in (-W/2,-1,1,W/2)]+[bar((x,.03,z-.06),(x,.03,z-1.05),.020,7) for x in (-W/2,-1,1,W/2)]
-    L['backdrop frame']=hard(join(*p),lambda a:Coat(a,ALU,.36,1.).grain(.2,.05,.06,43).done(),.5); L['weights']=also(hard(box(.42,.13,.30,.02,(-W/2,.105,z-.92)),lambda a:Coat(a,(.030,.031,.034),.8).grain(.02,.05,.05,44,.0004).dust(.8,45).done(),.8),*[by(x+W/2,0,0) for x in (-1,1,W/2)]); return L
+    W,H=6.0,2.62; z=-d/2+.62; hold=lambda x,y: (np.abs(np.abs(x)-W/2)<.02)|(np.abs(np.abs(y)-H/2)<.02); L['backdrop']=cloth_('backdrop',webs.hang,(10,5),(0,H/2+.10,z),coat_=printed(webs.sheet_(W,H,.04),holes=False),dens=.55,w=W,h=H,held=Edge(W,H),slack=(.0022,.0022),fine=.04,wind=.12,seed=9)
+    p=[bar((x,-.02,z-.05),(x,H+.12,z-.05),.026,8) for x in (-W/2,-1,1,W/2)]+[bar((-W/2-.03,y,z-.05),(W/2+.03,y,z-.05),.026,8) for y in (.08,H+.12)]+[bar((x,1.9,z-.06),(x,.02,z-.52),.020,7) for x in (-W/2,-1,1,W/2)]+[bar((x,.03,z-.06),(x,.03,z-.55),.020,7) for x in (-W/2,-1,1,W/2)]
+    L['backdrop frame']=hard(join(*p),lambda a:Coat(a,ALU,.36,1.).grain(.2,.05,.06,43).done(),.5); L['weights']=also(hard(box(.42,.13,.30,.02,(-W/2,.105,z-.42)),lambda a:Coat(a,(.030,.031,.034),.8).grain(.02,.05,.05,44,.0004).dust(.8,45).done(),.8),*[by(x+W/2,0,0) for x in (-1,1,W/2)]); return L
 class Edge:
     """held all round, as a printed cloth is by the groove of its frame"""
     def __init__(s,w,h): s.w,s.h=w,h

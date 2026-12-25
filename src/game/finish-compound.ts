@@ -150,27 +150,44 @@ function layout(course: Course) {
   const tower = level(standSide * (lane(-7, standSide) + 3), -7, Math.atan2(-standSide * .5, -1), TOWER.half, TOWER.half, TOWER.deck, 0);
   /** The fence at its closed end. */
   const closed = (u: number) => end - END_CURVE_M + END_CURVE_M * Math.sqrt(Math.max(0, 1 - (u / RUNOUT_HALF_M) ** 2));
-  // The best racer waits where the end of the runout is flattest, away from the screen.
+  /** On the racers' side of the fence, or no more than `past` metres behind it. */
+  const amid = (u: number, v: number, past = 0) => v > -FUNNEL_M && Math.abs(u) < lane(v, Math.sign(u) || 1) + past && v < closed(Math.min(RUNOUT_HALF_M, Math.abs(u)));
+  // The best racer waits at the edge of the runout, past the side stands, where the snow is flattest and hides the least from the public of the end.
   const deep = (p: Plot) => Math.max(...[-1, 0, 1].flatMap(x => [-1, 0, 1].map(z => p.level - ground(...onPlot(p, x * p.wide, z * p.deep)))));
-  const corner = Array.from({ length: 11 }, (_, k) => standSide * (8 + k)).map(u => {
-    const turn = Math.atan(closed(u + .5) - closed(u - .5)), out = STAGE.deep + .6;
-    return level(u + Math.sin(turn) * out, closed(u) - Math.cos(turn) * out, Math.atan2(Math.sin(turn), -Math.cos(turn)), STAGE.wide, STAGE.deep, STAGE.floor);
-  }).reduce((best, p) => deep(p) < deep(best) - .02 ? p : best);
+  /** Share of its width that stands before the public of the end. */
+  const hides = (p: Plot) => p.v < end - 9 ? 0 : endStand.reduce((sum, b) => sum + Math.max(0, Math.min(p.u + p.wide, b.u + STAND.width / 2) - Math.max(p.u - p.wide, b.u - STAND.width / 2)), 0) / (2 * p.wide);
+  const path = barrier(1);
+  /** A place `off` metres in front of the fence, at the metre `k` of its path, turned away from it. */
+  const edge = (k: number, off: number) => {
+    const [a, b] = path[Math.max(0, k - 1)], [d, e] = path[Math.min(path.length - 1, k + 1)], l = Math.hypot(d - a, e - b), n = [(e - b) / l, (a - d) / l];
+    return { u: path[k][0] + n[0] * off, v: path[k][1] + n[1] * off, yaw: Math.atan2(n[0], n[1]) };
+  };
+  const { corner, metre } = path.map((_, k) => k).filter(k => standSide * path[k][0] > 4 && path[k][1] > Math.min(56, end - 3)).map(k => {
+    // Where the fence turns, farther from it: the corners of the stage stay clear of the mats.
+    let off = STAGE.deep + .6;
+    const clear = () => [-1, 1].every(x => { const [u, v] = onPlot(edge(k, off), x * (STAGE.wide + .2), -STAGE.deep - .45); return amid(u, v); });
+    while (off < 6 && !clear()) off += .2;
+    const { u, v, yaw } = edge(k, off), p = level(u, v, yaw, STAGE.wide, STAGE.deep, STAGE.floor);
+    return { corner: p, metre: k, cost: deep(p) + .4 * hides(p) };
+  }).reduce((best, one) => one.cost < best.cost - .02 ? one : best);
+  /** The edge of the runout beside that stage, `along` metres from its middle, to the right of who faces it. */
+  const besideStage = (along: number, off: number) => edge(Math.max(0, Math.min(path.length - 1, metre - Math.round(along))), off);
   const archTowers = [-1, 1].map(k => level(k * (line.half + ARCH.beside), 0, 0, ARCH.foam, ARCH.foam, 0, 0));
+  /** What holds the stays of the arch: blocks behind the mats, uphill and downhill of each tower. */
+  const stays = [-1, 1].flatMap(k => [-1, 1].map(z => level(k * Math.max(line.half + ARCH.beside + 1.7, lane(z * 3.4, k) + 1), z * 3.4, z * .4, .6, .3, 0, 0)));
   const screenFacing = Math.atan2(-screen.u, end * .4 - screen.v);
   /** Floors for which snow was banked up: their own snow lies `floor` lower. */
   const pads: Plot[] = [...tents.map(p => ({ ...p, level: p.level - .09 })), { ...cabin, level: cabin.level - CABIN.floor }, { ...corner, level: corner.level - STAGE.floor }];
   /** The snow, with what was banked up. Behind the mats it goes no further than their foam. */
   const snow = (u: number, v: number) => {
     let top = ground(u, v);
-    const inside = v > -FUNNEL_M && Math.abs(u) < lane(v, Math.sign(u) || 1) + .3 && v < closed(u);
-    pads.forEach((p, k) => { if ((k === pads.length - 1) === inside) top = Math.max(top, banked(p, u, v)); });
+    pads.forEach((p, k) => { if (k === pads.length - 1 ? amid(u, v) : !amid(u, v, .3)) top = Math.max(top, banked(p, u, v)); });
     return top;
   };
   /** Whether nothing stands within `room` metres of a place, nor any banked snow. */
   const free = (u: number, v: number, room: number) =>
-    snow(u, v) < ground(u, v) + .03 && [...tents, cabin, tower, corner, ...archTowers].every(p => beside(p, u, v) > room);
-  return { line, end, ground, lane, barrier, closed, standSide, sideStand, endStand, screen, screenFacing,
-    tents, cabin, tower, corner, archTowers, pads, snow, free };
+    snow(u, v) < ground(u, v) + .03 && [...tents, cabin, tower, corner, ...archTowers, ...stays].every(p => beside(p, u, v) > room);
+  return { line, end, ground, lane, barrier, amid, standSide, sideStand, endStand, screen, screenFacing,
+    tents, cabin, tower, corner, besideStage, archTowers, stays, pads, snow, free };
 }
 export type FinishCompound = ReturnType<typeof layout>;

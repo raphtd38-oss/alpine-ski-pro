@@ -17,8 +17,10 @@ import type { Flag } from "./waving-flags";
 /** Lines of posts under a floor (m): `across` its front, to the right of who faces it, and `back` from it. */
 export interface Frame {
   across: readonly number[]; back: readonly number[];
-  /** Height of the floor over each of the lines `back`. */
-  top: readonly number[];
+  /** Height of the floor over each of the lines `back`, and of the beams that run under it from one to the next. */
+  top: readonly number[]; beam: readonly number[];
+  /** Steps that stand on those beams: how far back, and how high. */
+  steps?: readonly (readonly [number, number])[];
   /** Height of the snow under a place of the floor. */
   ground(across: number, back: number): number;
 }
@@ -27,14 +29,14 @@ type Under = readonly [number, number, number];
 export interface Scaffold { tubes: { a: Under; b: Under; thick: boolean }[]; joints: Under[]; feet: Under[] }
 /** Height of a jack over its board, from one storey to the next, and the least that a storey needs. */
 const JACK = .24, STOREY = 2, LEAST = .45;
-/** Tubes of a scaffold: posts, ledgers at the same heights all through, beams under the floor, and braces in its outer faces. */
-export function scaffolding({ across, back, top, ground }: Frame): Scaffold {
+/** Tubes of a scaffold: posts, ledgers at the same heights all through, beams under the floor, short posts from them to its steps, and braces in its outer faces. */
+export function scaffolding({ across, back, top, beam, steps = [], ground }: Frame): Scaffold {
   const tubes: Scaffold["tubes"] = [], joints: Under[] = [], feet: Under[] = [], last = [across.length - 1, back.length - 1];
-  const foot = across.map(s => back.map(d => ground(s, d))), first = top[0] - .22;
+  const foot = across.map(s => back.map(d => ground(s, d))), first = beam[0] - .13;
   /** Heights of the ledgers that a post meets. */
   const met = (i: number, j: number) => {
     const all: number[] = [];
-    for (let k = Math.ceil((foot[i][j] + LEAST - first) / STOREY); first + k * STOREY < top[j] - .12; k++) all.push(k);
+    for (let k = Math.ceil((foot[i][j] + LEAST - first) / STOREY); first + k * STOREY < beam[j] - .03; k++) all.push(k);
     return all;
   };
   const height = (k: number) => first + k * STOREY, tube = (a: Under, b: Under, thick = false) => { tubes.push({ a, b, thick }); };
@@ -52,15 +54,19 @@ export function scaffolding({ across, back, top, ground }: Frame): Scaffold {
       if (!side && !face) continue;
       for (const k of both) {
         const up = (k + j + i) % 2 === 0, [low, high]: Under[] = up ? [[s, height(k), d], [t, height(k + 1), e]] : [[t, height(k), e], [s, height(k + 1), d]];
-        const lid = up ? top[nj] : top[j];
-        if (height(k + 1) < lid - .12) tube(low, high);
+        const lid = up ? beam[nj] : beam[j];
+        if (height(k + 1) < lid - .03) tube(low, high);
       }
       // The lowest storey, down to the jacks.
       const k = both[0];
       if (k !== undefined && height(k) - Math.max(foot[i][j], foot[ni][nj]) > .9) tube([s, foot[i][j] + JACK + .08, d], [t, height(k), e]);
     }
-    if (j < last[1]) tube([s, top[j] - .09, d], [s, top[j + 1] - .09, back[j + 1]], true);
+    if (j < last[1]) tube([s, beam[j], d], [s, beam[j + 1], back[j + 1]], true);
   }));
+  for (const [d, high] of steps) {
+    const j = Math.max(0, back.findIndex((_, k) => k < last[1] && d <= back[k + 1])), under = beam[j] + (beam[j + 1] - beam[j]) * (d - back[j]) / (back[j + 1] - back[j]);
+    for (const s of across) tube([s, under, d], [s, high - .04, d]);
+  }
   return { tubes, joints, feet };
 }
 
@@ -125,9 +131,9 @@ export function raiseFinish(kit: Kit, course: Course, c: FinishCompound, fine: b
   const on = (p: Plot) => upright(at(p.u, p.v, p.level), p.yaw), small = { detail: true } as const;
 
   /** Tubes, joints and jacks under a floor that starts `front` metres before the origin of `s`. */
-  const scaffold = (s: Stand, front: number, yaw: number, across: readonly number[], back: readonly number[], top: readonly number[]) => {
+  const scaffold = (s: Stand, front: number, yaw: number, frame: Omit<Frame, "ground">) => {
     const place = (a: number, y: number, d: number): V3 => { const [x, , z] = within(s, a, 0, front - d).at; return [x, y, z]; };
-    const { tubes, joints, feet } = scaffolding({ across, back, top, ground: (a, d) => under(place(a, 0, d)) });
+    const { tubes, joints, feet } = scaffolding({ ...frame, ground: (a, d) => under(place(a, 0, d)) });
     for (const { a, b, thick } of tubes) kit.tube(place(...a), place(...b), thick ? .042 : undefined);
     if (!fine) return;
     for (const j of joints) kit.put("rosette", upright(place(...j), yaw), small);
@@ -143,11 +149,11 @@ export function raiseFinish(kit: Kit, course: Course, c: FinishCompound, fine: b
     kit.put("block", upright(at(p.u, 0, beam)));
     kit.put("hoist", upright(at(p.u, 0, high + .95), Math.PI / 2), small);
     kit.put("tower pad", upright(at(p.u, 0, foot - .06), out * Math.PI / 2));
-    for (const z of [-1, 1]) {
-      const u = p.u + out * 1.7, v = z * 3.4, y = c.snow(u, v);
-      kit.put("ballast", upright(at(u, v, y - .1), z * .4), small);
-      kit.tube(at(p.u, 0, beam + .2), at(u, v, y + .55), .009);
-    }
+  }
+  for (const { u, v, yaw } of c.stays) {
+    const y = c.snow(u, v);
+    kit.put("ballast", upright(at(u, v, y - .1), yaw), small);
+    kit.tube(at(Math.sign(u) * half, 0, beam + .2), at(u, v, y + .55), .009);
   }
   // It hangs in panels, an even number of them, from the girder to a tube under it.
   const free = 2 * (half - .36), n = Math.max(2, 2 * Math.round(free / PANEL / 2)), wide = free / n, size = (wide - .06) / PANEL;
@@ -182,9 +188,12 @@ export function raiseFinish(kit: Kit, course: Course, c: FinishCompound, fine: b
   // --- the stands, nine rows on their scaffolding, and the flags behind them
   const flags: Flag[] = [], last = STAND.rows - 1, depth = STAND.rows * STAND.rowDepth, side = STAND.width / 2 - .02;
   for (const b of [...c.endStand, ...c.sideStand]) {
-    const s = upright(at(b.u, b.v, b.level), b.facing), back = [.03, 3, 6, 9].map(r => Math.min(r * STAND.rowDepth, depth - .02));
+    // The beams slope under the steps, and a short post stands on them for each step.
+    const s = upright(at(b.u, b.v, b.level), b.facing), step = (d: number) => b.level + Math.min(last, Math.floor(d / STAND.rowDepth)) * STAND.rowRise;
+    const back = [0, 3, 6, 9].map(r => r === 9 ? depth - .02 : r * STAND.rowDepth + .03), slope = (d: number) => b.level + (d / STAND.rowDepth - 1) * STAND.rowRise - .07;
     kit.put("terrace", s);
-    scaffold(s, 0, b.facing, [-side, -4.67, -2.63, -.6, .6, 2.63, 4.67, side], back, back.map(d => b.level + Math.min(last, d / STAND.rowDepth) * STAND.rowRise));
+    scaffold(s, 0, b.facing, { across: [-side, -4.67, -2.63, -.6, .6, 2.63, 4.67, side], back, top: back.map(step), beam: back.map(slope),
+      steps: Array.from({ length: STAND.rows }, (_, r) => [r * STAND.rowDepth + .03, b.level + r * STAND.rowRise] as const).filter((_, r) => r % 3) });
     for (const x of [-.36, .02, .4]) {
       const foot = within(s, x * STAND.width, last * STAND.rowRise - 1.2, -depth - .08).at, head: V3 = [foot[0], foot[1] + 6.15, foot[2]];
       kit.tube(foot, head, .026);
@@ -225,7 +234,7 @@ export function raiseFinish(kit: Kit, course: Course, c: FinishCompound, fine: b
   // --- the tower of the finish camera, turned up the hill
   const deck = on(c.tower), h = TOWER.half - .02;
   kit.put("tower", deck);
-  scaffold(deck, h, c.tower.yaw, [-h, h], [0, 2 * h], [c.tower.level, c.tower.level]);
+  scaffold(deck, h, c.tower.yaw, { across: [-h, h], back: [0, 2 * h], top: [c.tower.level, c.tower.level], beam: [c.tower.level - .09, c.tower.level - .09] });
   for (const x of [-h, h]) for (const z of [-h, h]) kit.tube(within(deck, x, -.1, z).at, within(deck, x, 1.12, z).at);
   for (const y of [.55, 1.1]) for (const [x, z] of [[1, 0], [-1, 0], [0, 1]]) kit.tube(within(deck, x ? x * h : -h, y, z ? z * h : -h).at, within(deck, x ? x * h : h, y, z ? z * h : h).at);
   return { clocks, flags };

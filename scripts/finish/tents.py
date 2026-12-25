@@ -49,7 +49,7 @@ def floor():
     def felt(a):
         """panels under a felt that boots wetted"""
         R,N,X=a; c=Coat(a,(.085,.090,.100),.93).grain(.010,.10,.03,40,.0004).grain(.5,.10,.03,41); j=np.minimum(np.abs(np.mod(R[:,0]+.52,1.04)-.52),np.abs(np.mod(R[:,2]+.52,1.04)-.52)); c.lay(line(j,.004),(.03,.03,.035),-.002); near=np.clip((R[:,2]+.6)/3.2,0,1); c.lay(np.clip(grit(X,.45,42)+near-.5,0,1)*.6,(.035,.037,.042),0,.55)
-        c.lay(np.maximum(np.abs(R[:,0]),np.abs(R[:,2]))>HALF-.045,ALU,.001,.4,1.); return trodden(c,.62*near,43).done()
+        c.lay(np.maximum(np.abs(R[:,0]),np.abs(R[:,2]))>HALF-.045,ALU,.001,.4,1.); return trodden(c,.50*near**1.5,43).done()
     return {'floor':hard(slab(2*HALF,.09,2*HALF,(0,-.045,0),[(1,-1)]),felt,.36)}
 def tent(): return {**roof(),**frame(),**walls(),**curtains(),**floor()}
 # --- what stands in it ------------------------------------------------------------------------------------------------

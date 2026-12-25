@@ -1,6 +1,6 @@
 """stands.py : the terrace of the public, its scaffolding, lattice girders, the wall of light and the arch of the finish.
 Own axes of each object: x to the right of who looks at its front, y up, z toward them; metres. The terrace has its origin on the floor of its first row, in front, in the middle."""
-from shapes import *; import coat,webs; from coat import Coat,grit,steel,powder,plastic,rubber,line,step,noise
+from shapes import *; import coat,webs; import scipy.ndimage as nd; from coat import Coat,grit,steel,powder,plastic,rubber,line,step,noise
 WIDTH,ROWS,DEEP,RISE=13.4,9,.82,.42; AISLE=1.2; HALF=(WIDTH-AISLE)/2; RAIL=1.10
 GALV,ALU,NAVY,SNOW=(.50,.51,.52),(.60,.61,.62),(.012,.030,.115),(.80,.84,.88); TURN=lambda t: np.array([[np.cos(t),0,np.sin(t)],[0,1,0],[-np.sin(t),0,np.cos(t)]])
 def hard(m,paint_,dens=1.,**k): return dict(m,kind='solid',coat=paint_,dens=dens,**k)
@@ -19,9 +19,13 @@ def printed(R,step_=.5,hem=.035,holes=True):
         c.lay(line(y-.02+.003*np.sin(x*5),.0035,.01),(.86,.86,.87),-.0007); g=grit(np.c_[x,y*.6,x*0],.45,3); c.lay(np.clip(g-.25,0,1)*.35,(.66,.67,.68)); c.lay(np.clip(1-(y+h)/.35,0,1)**2*np.clip(.4+grit(np.c_[x*2,y,x*0],.10,5),0,1)*.45,(.62,.62,.62)); return c.done()
     return paint_
 # --- the terrace ----------------------------------------------------------------------------------------------------
-def trodden(c,back,seed=0,soft=.45):
-    """snow that boots brought up and that nobody swept: in the corners and the gaps"""
-    X=c.X; n=grit(X,.30,seed+5)+.6*grit(X,.07,seed+7); return c.lay(step(n-.95+.95*back,soft)*(c.N[:,1]>.5),SNOW,.004,.85,0.)
+_TILT=np.linalg.qr(np.array([[.9,.3,-.2],[-.4,.8,.5],[.3,-.4,.9]]))[0]; _wild={}
+def drift(X,s,seed=0):
+    """rounded patches about s metres wide, that follow no axis: -1 to 1"""
+    g=_wild.setdefault(seed%17,np.random.default_rng(seed%17+400).uniform(-1,1,(32,32,32)).astype(np.float32)); return 1.5*nd.map_coordinates(g,(X@_TILT/(s*.6)+.37*seed).T,order=3,mode='grid-wrap')
+def trodden(c,back,seed=0,soft=.40):
+    """snow that boots brought up and that nobody swept: patches in the corners and the gaps, crumbs round them"""
+    X=c.X; n=drift(X,.34,seed)+.55*drift(X,.13,seed+1)+.40*drift(X,.045,seed+2); return c.lay(step(n-1.02+.95*back,soft)*(c.N[:,1]>.5)*.92,SNOW,.004,.85,0.)
 def deck(a,seed=0,nosing=False):
     """steel planks with punched holes, two to a row; behind them the plate that closes the step"""
     R,N,X=a; c=Coat(a,GALV,.50,.85).grain(.30,.06,.06,seed).grain(.02,.04,.05,seed+1); x,z=R[:,0],R[:,2]; up=N[:,1]>.7; rise=(N[:,2]>.7)&(z<-.5); j=np.minimum(np.abs(np.mod(x+HALF/2,HALF/3)),np.abs(HALF/3-np.mod(x+HALF/2,HALF/3)))

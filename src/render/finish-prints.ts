@@ -16,8 +16,8 @@ const px = (x: number, y: number, w: number, h: number, edge = 2): Rect => [(x +
 const ARCH_PRINT = { width: 4096, height: 222 } as const;
 /** The print over a tent. */
 export const valance = (title: typeof VALANCES[number]) => { const k = VALANCES.indexOf(title); return px(k % 2 * 1024, 859 + Math.floor(k / 2) * 79, 1024, 79); };
-const AT = { skirt: [0, 444, 2048, 179], sign: [0, 623, 2048, 157], flank: [0, 780, 1024, 79], cabin: [1024, 780, 760, 73], blank: [1800, 784, 240, 68],
-  backdrop: [0, 1017, 1100, 480], pad: [1104, 1017, 384, 512], tower: [1492, 1017, 500, 231] } as const;
+const AT = { skirt: [0, 444, 2048, 179], sign: [0, 623, 2048, 157], cabin: [1024, 780, 760, 73], blank: [1800, 784, 240, 68],
+  backdrop: [0, 1017, 1100, 480], tower: [1104, 1017, 460, 212], pad: [1568, 1017, 476, 340], flank: [1104, 1361, 940, 121] } as const;
 export const PRINTS: Readonly<Record<string, Rect>> = {
   "front web": px(...AT.skirt), "side web": px(...AT.flank), "cabin sign": px(...AT.cabin), backdrop: px(...AT.backdrop), "tower pad": px(...AT.pad), "tower web": px(...AT.tower),
 };
@@ -58,7 +58,7 @@ export function paintFinish(g: Paint, course: Course) {
     slash(-20, 60, h, LIME); slash(56, 18, h, ICE); slash(w - 130, 60, h, LIME); slash(w - 164, 18, h, ICE);
     write(g, site, w * .27, h * .55, 128, WHITE, "center", w * .38); write(g, event, w * .75, h * .55, 128, ICE, "center", w * .38);
   });
-  area(AT.flank, BLUE, (w, h) => { slash(40, 42, h, LIME); slash(w - 110, 42, h, LIME); write(g, "ALPINE SKI PRO", w / 2, h * .56, 70, WHITE); });
+  area(AT.flank, BLUE, (w, h) => { slash(34, 54, h, LIME); slash(w - 142, 54, h, LIME); write(g, "ALPINE SKI PRO", w / 2, h * .55, 104, WHITE); });
   area(AT.cabin, NAVY, (w, h) => { write(g, "TIMING  ·  RACE CONTROL", w / 2, h * .56, 58, WHITE); g.fillStyle = LIME; g.fillRect(0, h - 7, w, 7); });
   area(AT.blank, "#d9dfe4", () => {});
   VALANCES.forEach((title, k) => area([k % 2 * 1024, 859 + Math.floor(k / 2) * 79, 1024, 79], k % 2 ? BLUE : NAVY, (w, h) => {
@@ -72,9 +72,10 @@ export function paintFinish(g: Paint, course: Course) {
       else { g.fillStyle = BLUE; g.fillRect(cx - 88, cy - 32, 176, 64); write(g, (x + 2 * y) % 4 < 2 ? site.split(" ")[0] : event, cx, cy + 2, 40, WHITE, "center", 160); }
     }
   });
+  // It goes round the tower: from the side away from the racers, by the one that they come down to, to the one along their snow, and back.
   area(AT.pad, NAVY, (w, h) => {
-    for (const [x, a] of [[-150, 96], [300, 96]]) { slash(x, a, h, LIME); slash(x + a + 22, 24, h, ICE); }
-    g.save(); g.translate(w * .54, h * .5); g.rotate(-Math.PI / 2); write(g, "FINISH", 0, 0, 170, WHITE); g.restore();
+    for (const k of [0, 2, 4]) { g.fillStyle = BLUE; g.fillRect(w * (k / 4 - .125), 0, w / 4, h); slash(w * k / 4 - h * .21 - 24, 48, h, LIME); slash(w * k / 4 - h * .21 + 36, 13, h, ICE); }
+    for (const k of [1, 3]) { g.save(); g.translate(w * k / 4 + 4, h * .5); g.rotate(-Math.PI / 2); write(g, "FINISH", 0, 0, 112, WHITE); g.restore(); }
   });
-  area(AT.tower, BLUE, (w, h) => { skyline(g, w, h * .98, 70, "#2b6cbd", 5); slash(-60, 60, h, LIME); slash(w - 70, 60, h, LIME); write(g, "ALPINE", w / 2, h * .32, 92, WHITE); write(g, "SKI PRO", w / 2, h * .70, 72, ICE); });
+  area(AT.tower, BLUE, (w, h) => { skyline(g, w, h * .98, 70, "#2b6cbd", 5); slash(-60, 60, h, LIME); slash(w - 70, 60, h, LIME); write(g, "ALPINE", w / 2, h * .32, 84, WHITE); write(g, "SKI PRO", w / 2, h * .70, 66, ICE); });
 }

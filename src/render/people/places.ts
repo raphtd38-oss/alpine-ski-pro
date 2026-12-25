@@ -1,5 +1,5 @@
 import { courseCenterX, courseNetX, terrainHeight } from "../../game/course";
-import { FUNNEL_M, onPlot, STAGE, STAND, type FinishCompound, type Plot } from "../../game/finish-compound";
+import { FUNNEL_M, onPlot, STAND, type FinishCompound, type Plot } from "../../game/finish-compound";
 import { fromStartFrame, startHeading } from "../../game/start-gate";
 import type { Course, Quality } from "../../game/types";
 import { rng } from "../geometry";
@@ -43,7 +43,8 @@ export function finishPublic(course: Course, c: FinishCompound, quality: Quality
       for (let s = -STAND.width / 2 + .45, seat = 0; s < STAND.width / 2 - .3; s += .6, seat++) {
         // The middle aisle stays free, and seats fill from the front.
         if (Math.abs(s) < .55 || r() > share - row * .018) continue;
-        const across = s + (r() - .5) * .1, back = (row + .42) * STAND.rowDepth + (r() - .5) * .1;
+        // Before their bench, not in it.
+        const across = s + (r() - .5) * .1, back = (row + .31) * STAND.rowDepth + (r() - .5) * .1;
         add(b.u - fu * back + fv * across, b.v - fv * back - fu * across, b.level + row * STAND.rowRise, b.facing, seat);
       }
   }
@@ -70,9 +71,15 @@ export function finishStaff(c: FinishCompound): Standing[] {
   c.tents.forEach((p, k) => crew(p, 0, TENTS[k % TENTS.length].crew));
   crew(c.cabin, CABIN_FLOOR, TIMING);
   crew(c.tower, 0, FILMING);
-  // In the snow: photographers on both sides of the stage, a worker with his rake behind the line.
+  // In the snow: photographers along the mats on both sides of the stage, off the snow banked up for it, and a worker with his rake behind the line.
   const snow = (who: Who, u: number, v: number, yaw: number) => add({ who, watch: 1 }, u, v, footing((a, b) => c.snow(u + a, v + b)).y, yaw);
-  for (const [who, x] of [["photo", -STAGE.wide - 1.5], ["operator", STAGE.wide + 1.4], ["photo", STAGE.wide + 2.3]] as const) { const [u, v] = onPlot(c.corner, x, .9); snow(who, u, v, Math.PI + (r() - .5) * .3); }
+  for (const [way, crew] of [[-1, ["photo"]], [1, ["operator", "photo"]]] as const) {
+    let first = 5;
+    const at = (along: number) => c.besideStage(way * along, 1.3), bare = ({ u, v }: { u: number; v: number }) => c.snow(u, v) < c.ground(u, v) + .02;
+    while (first < 9 && !bare(at(first))) first++;
+    // They look at where the racers stop.
+    crew.forEach((who, k) => { const { u, v } = at(first + k); snow(who, u, v, Math.atan2(-u, c.end * .6 - v) + (r() - .5) * .3); });
+  }
   snow("worker", -c.standSide * (c.lane(-4.5, -c.standSide) + 1.3), -4.5, c.standSide * Math.PI / 2);
   return out;
 }

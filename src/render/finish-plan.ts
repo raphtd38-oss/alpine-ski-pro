@@ -21,8 +21,8 @@ const OUT = 0, IN = Math.PI, LEFT = -Math.PI / 2, RIGHT = Math.PI / 2;
 
 export const TENTS: readonly { title: typeof VALANCES[number]; things: readonly Furniture[]; crew: readonly Worker[] }[] = [
   { title: "RACE OFFICE",
-    things: [["table", -.95, .55, 0], ["table", .95, .40, -.12], ["tv", 1.75, -1.75, -.35], ["case", -2.0, -2.05, .1], ["case", -1.05, -2.1, -.06], ["heater", 2.15, 1.75, 0], ["bench", .25, -2.1, 0]],
-    crew: [{ who: "assistant", x: -1.05, z: -.35, yaw: OUT + .15, clothes: HOST }, { who: "coach", x: -.75, z: 1.55, yaw: IN + .2, gesture: "talk", clothes: GREEN }, { who: "starter", x: .95, z: -.55, yaw: OUT - .3, gesture: "radio" }] },
+    things: [["table", -1.19, .55, 0], ["table", 1.19, .46, 0], ["tv", 1.8, -1.6, -.35], ["case", -2.08, -2.05, .06], ["case", -1.2, -2.1, -.03], ["heater", 2.15, 1.75, 0], ["bench", .45, -2.1, 0]],
+    crew: [{ who: "assistant", x: -1.15, z: -.45, yaw: OUT + .15, clothes: HOST }, { who: "coach", x: -.75, z: 1.55, yaw: IN + .2, gesture: "talk", clothes: GREEN }, { who: "starter", x: .95, z: -.55, yaw: OUT - .3, gesture: "radio" }] },
   { title: "MEDIA",
     things: [["high table", -1.35, 1.0, 0], ["high table", 1.25, .75, .8], ["high table", .1, -.85, 1.9], ["tv", -1.75, -1.75, .4], ["case", 1.95, -2.05, -.1], ["case", 1.0, -2.1, .05], ["heater", -2.15, -.35, 0]],
     crew: [{ who: "assistant", x: -1.95, z: 1.45, yaw: RIGHT + .6, gesture: "talk", clothes: NAVY }, { who: "coach", x: -.75, z: .55, yaw: LEFT + .7, clothes: GOLD }, { who: "photo", x: .75, z: 2.0, yaw: OUT, watch: .9 }] },
@@ -39,6 +39,6 @@ export const TENTS: readonly { title: typeof VALANCES[number]; things: readonly 
 /** On the stage of the best time, which waits for its racer. */
 export const STAGED: readonly Furniture[] = [["armchair", 1.35, -.15, -.18], ["leader skis", -.35, -.45, .1], ["tv", 2.75, .45, -.9]];
 /** Two of the jury behind the window of the timekeepers. */
-export const TIMING: readonly Worker[] = [{ who: "judge", x: .78, z: .42, yaw: OUT + .1 }, { who: "starter", x: 1.72, z: .38, yaw: OUT - .1, gesture: "radio" }];
+export const TIMING: readonly Worker[] = [{ who: "judge", x: .78, z: .13, yaw: OUT + .1 }, { who: "starter", x: 1.72, z: .08, yaw: OUT - .1, gesture: "radio" }];
 /** On the tower, beside the camera that films by itself. */
 export const FILMING: readonly Worker[] = [{ who: "operator", x: -.58, z: -.05, yaw: OUT }];
