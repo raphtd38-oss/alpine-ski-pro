@@ -42,13 +42,13 @@ const SHIFTS = { from: 8.4, each: 1.5, times: 2, share: .55 } as const;
 
 /** Knee flexion upright on both skis, on one, how much more it gives as the
  * other leg swings ahead, and at the lowest of a bend. */
-const KNEE = { stand: 27 * RAD, single: 38 * RAD, give: 4 * RAD, bent: 72 * RAD } as const;
+const KNEE = { stand: 27 * RAD, single: 33 * RAD, give: 3 * RAD, bent: 72 * RAD } as const;
 /** Flexion of the cuffs of the boots (rad) upright and at the lowest, and over
  * a foot off the snow: a shin rests on its tongue. */
 const CUFF = { stand: 2 * RAD, bent: 10 * RAD, free: 3 * RAD } as const;
 /** A ski swung ahead: its tip rises, for its tail to stay over the snow, and
  * its whole length keeps that clear of the snow, ahead and as it comes back. */
-const SWUNG = { pitch: 7.5 * RAD, clear: .035, back: .05, out: 3 * RAD } as const;
+const SWUNG = { pitch: 11.5 * RAD, clear: .03, back: .06, out: 3 * RAD } as const;
 /** Place of the resultant of the snow under his boots and his poles, ahead of
  * the middle of the boots (m): upright, and at the lowest of a bend. */
 const BASE = { stand: .075, bent: .025 } as const;

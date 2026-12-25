@@ -85,7 +85,7 @@ def paint(base,topoc,warmc,warmtopo,darkc,pipe,second,wordc,collarc):
     var=1+.05*(nd.gaussian_filter(rng.normal(size=(N,N)),1.2)*4.2)[ok]*.5; C=C*var[:,None]
     lum=np.clip((d['st']-1.05),0,.5)[:,None]; C=C*(1+.28*lum)+.012*lum; C*=(1-.45*seamdark)[:,None]; C*=(.80+.20*d['ao'])[:,None]; return np.clip(C,0,1)
 def save(C,f,q=92): g=np.zeros((N,N,3)); g[ok]=C; g=g[idx[0],idx[1]]; s=np.where(g<=.0031308,g*12.92,1.055*np.maximum(g,1e-9)**(1/2.4)-.055); Image.fromarray((s*255+.5).astype(np.uint8)).save(f)
-save(paint('#13244f','#27468c','#ff4a22','#e23a14','#0a1226','#ffffff','#43b7e8','#ffffff','#0a1226'),'tex/suit_a.png'); save(paint('#e9eef3','#c3d0dc','#0c8fa6','#0a7d92','#1a232c','#12202b','#f2a51f','#ffffff','#1a232c'),'tex/suit_b.png')
+save(paint('#13244f','#27468c','#ff4a22','#e23a14','#0a1226','#ffffff','#43b7e8','#ffffff','#0a1226'),'tex/suit_a.png'); save(paint('#e9eef3','#c3d0dc','#0c8fa6','#0a7d92','#d2dae2','#12202b','#f2a51f','#ffffff','#1a232c'),'tex/suit_b.png')
 g=np.zeros((N,N,3)); g[...,2]=1; g[ok]=n; g=g[idx[0],idx[1]]; Image.fromarray(np.clip(g*127.5+128,0,255).astype(np.uint8)).save('tex/suit_n.png')
 rough=.60+.06*step(dark)+.03*(nd.gaussian_filter(rng.normal(size=(N,N)),1.0)*3.5)[ok]+.12*seamdark; o=np.zeros((N,N,3)); o[ok]=np.stack([d['ao'],np.clip(rough,.2,.9),0*rough],1); o=o[idx[0],idx[1]]; Image.fromarray(np.clip(o*255+.5,0,255).astype(np.uint8)).save('tex/suit_o.png')
 a=Image.open('tex/suit_a.png').resize((900,900)); b=Image.open('tex/suit_n.png').resize((900,900)); c=Image.new('RGB',(1800,900)); c.paste(a,(0,0)); c.paste(b,(900,0)); c.save('tex/sheet.jpg',quality=85)

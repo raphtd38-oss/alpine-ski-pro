@@ -187,7 +187,7 @@ export class WorldCupStartCompound {
   private warm(startPhase:number|undefined,dt:number){
     if(!this.waiting)return;
     const {athlete,frame,tips,course}=this.waiting;
-    const seconds=startPhase!==undefined&&Number.isFinite(startPhase)?startPhase+FILM_BEFORE_START:this.anim;
+    const seconds=startPhase!==undefined&&startPhase>=-FILM_BEFORE_START?startPhase+FILM_BEFORE_START:this.anim;
     const {beat,athlete:sample,yaw}=warmUp(seconds,EQUIPMENT[this.course.id],tips,course);
     frame.t=seconds;frame.athlete=sample;
     frame.skiYawLeft=frame.heading+yaw[0];frame.skiYawRight=frame.heading+yaw[1];
