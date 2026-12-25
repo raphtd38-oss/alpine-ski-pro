@@ -27,6 +27,11 @@ manifest.set("public/assets/people/people.glb", {
   license: "MIT (c) 2020 Microsoft (docs/licenses/Rocketbox-MIT.txt), original clothes and equipment; docs/ASSETS.md, docs/PERSONNES.md",
   max: 10_500_000,
 });
+manifest.set("public/assets/start/hut.glb", {
+  source: "Objects of the start house modelled for this game (scripts/start); jackets cut on a body of https://github.com/microsoft/Microsoft-Rocketbox; helmet and binding from scripts/racer",
+  license: "Original project work; body MIT (c) 2020 Microsoft (docs/licenses/Rocketbox-MIT.txt); docs/ASSETS.md, docs/CABANE_DEPART.md",
+  max: 2_600_000,
+});
 manifest.set("artwork/references/waiting-skier-assetsmith.glb", {
   source: "User-provided AssetSmith static skier 22/11/2026; floor trimmed & texture reduced, no skeleton",
   license: "Owner-provided; verify AssetSmith distribution terms before commercial sale",

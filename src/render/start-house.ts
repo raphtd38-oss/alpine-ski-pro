@@ -1,16 +1,17 @@
 import * as pc from "playcanvas";
 import type { Course, Quality } from "../game/types";
-import { courseSite } from "../game/course";
+import { courseSite, EQUIPMENT } from "../game/course";
 import { material, rng } from "./geometry";
 import { MeshBatch, type Rect, type V3 } from "./mesh-batch";
 import { EVENT_TITLES, SITE_TITLES } from "./finish-arena";
 import { NATION, WavingFlags, type Flag } from "./waving-flags";
 import type { People } from "./people/people";
+import type { StartObjects } from "./start-objects";
 import { startPublic } from "./people/places";
 import { cardMesh, type CardBatch } from "./cards";
 
 /**
- * Shell and furniture of the start house, in the start frame (x across,
+ * Shell of the start house, in the start frame (x across,
  * z down the piste, the racer waits at z = 3). A short, wide, flat-roofed
  * broadcast box: aluminium frame, printed fabric, translucent roof.
  *
@@ -27,18 +28,22 @@ const SHEET = {
   facade: [0, 0, 2048, 800], rear: px(0, 800, 2048, 600), outside: px(0, 1400, 704, 500), inside: px(704, 1400, 704, 500),
   start: px(1420, 1404, 600, 90), fence: px(0, 1906, 2048, 140),
 } as const;
+/** Monitors of the timing desk, as scripts/start/hut.py places them: across, turned by (radians), width. */
+const DESK_SCREENS = [[-.30, .20, .60], [.36, -.22, .50]] as const;
 const HOME: Record<string, number> = { cortina: NATION.ITA, planai: NATION.AUT, adelboden: NATION.SUI, wengen: NATION.SUI };
 
 export interface StartHouse {
   materials: pc.StandardMaterial[];
   textures: pc.Texture[];
   boards: { canvas: HTMLCanvasElement; texture: pc.Texture }[];
+  /** What stands inside. */
+  furniture?: pc.Entity;
   update(dt: number): void;
 }
 
 export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Course, quality: Quality,
   size: { halfWidth: number; backZ: number; frontZ: number }, ground: (x: number, z: number) => number,
-  people: People | null): StartHouse {
+  people: People | null, objects: StartObjects | null): StartHouse {
   const materials: pc.StandardMaterial[] = [], textures: pc.Texture[] = [], boards: StartHouse["boards"] = [];
   const mat = (name: string, hex: string, metal = 0, gloss = .3) => {
     const m = material(name, hex, metal, gloss);
@@ -131,55 +136,20 @@ export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Co
   light(-1.9, .7, .72); light(1.9, .7, .72);
 
   // --- Furniture ---------------------------------------------------------
-  const kit = new MeshBatch(), wood = new MeshBatch(), gear = new MeshBatch();
-  // Timing desk with two screens, a laptop and a printer, left of the lane.
-  const dx = -3.05, dz = 1.36;
-  gear.box(at(dx, .98, dz), [1.25, .045, .66], 0, swatch(4));
-  for (const x of [-.57, .57]) for (const z of [-.28, .28]) kit.tube(at(dx + x, 0, dz + z), at(dx + x, .96, dz + z), .02, 6);
-  gear.quad(at(dx - .62, .25, dz - .31), at(dx + .62, .25, dz - .31), at(dx + .62, .96, dz - .31), at(dx - .62, .96, dz - .31), swatch(6));
-  const lists = new MeshBatch();
-  for (const [x, turn, wide] of [[-.30, .20, .60], [.36, -.22, .50]] as const) {
-    const h = wide * .6, c = Math.cos(turn), s = Math.sin(turn), y = 1.16 + h / 2, z = dz - .10;
-    kit.box(at(dx + x, y, z), [wide + .03, h + .03, .03], turn);
-    kit.tube(at(dx + x, 1, z - .03), at(dx + x, y, z - .03), .018, 6);
-    kit.box(at(dx + x, 1.01, z), [.24, .015, .17], turn);
-    // The official reads them from the doorway side of the desk.
-    const face = (u: number, v: number): V3 => at(dx + x + c * u * wide / 2 + s * .02, y + v * h / 2, z - s * u * wide / 2 + c * .02);
-    lists.quad(face(-1, -1), face(1, -1), face(1, 1), face(-1, 1));
+  // Modelled in scripts/start; only what the screens of the timing desk show is drawn here.
+  const furniture = objects?.furnish(root, floor, EQUIPMENT[course.id], quality !== "low"), lists = new MeshBatch();
+  if (objects) {
+    const dx = -3.05, dz = 1.36, screen = (x: number, y: number, z: number, turn: number, lean: number, wide: number, high: number, out: number) => {
+      // The officials read them from the doorway side of the desk.
+      const c = Math.cos(turn), s = Math.sin(turn), face = (u: number, v: number): V3 => {
+        const across = u * wide / 2, up = v * high, deep = out - up * Math.sin(lean);
+        return at(dx + x + c * across + s * deep, y + up * Math.cos(lean), dz + z - s * across + c * deep);
+      };
+      lists.quad(face(-1, 0), face(1, 0), face(1, 1), face(-1, 1));
+    };
+    for (const [x, turn, wide] of DESK_SCREENS) screen(x, 1.16, -.10, turn, 0, wide, wide * .6, .017);
+    screen(.02, 1.0385, .0865, 0, 18 * Math.PI / 180, .325, .195, .0045);
   }
-  kit.box(at(dx + .02, 1.01, dz + .20), [.36, .02, .24]);
-  gear.pad(at(dx - .46, 1.06, dz + .18), [.24, .13, .22], swatch(9));
-  // Waxing bench of spare skis along the left wall, standing in their rack.
-  const ski = (x: number, z: number, lean: number, colour: number) => {
-    const long = 2.12;
-    for (const side of [-1, 1]) gear.grid(3, 16, (u, v) => {
-      const s = v * long, k = v * 2 - 1;
-      const width = .068 + .034 * Math.pow(Math.abs(k), 2.4) - (v > .95 ? (v - .95) * 1.4 : 0);
-      const curl = v > .9 ? Math.pow((v - .9) * 10, 2) * .055 : 0;
-      return at(x + lean * s + side * (.012 + curl), .04 + s, z + (u - .5) * width);
-    }, swatch(colour));
-    kit.box(at(x + lean * 1.02 + .05, 1.0, z), [.07, .28, .05]);
-    kit.box(at(x + lean * 1.02 - .05, 1.0, z), [.07, .28, .05]);
-  };
-  [0, 2, 3, 4, 1, 0].forEach((colour, k) => ski(-w + .62 - k % 2 * .02, a + .36 + k * .17, -.17, colour));
-  for (const y of [.42, 1.62]) kit.tube(at(-w + .30 + (y < 1 ? .28 : .08), y, a + .22), at(-w + .30 + (y < 1 ? .28 : .08), y, a + 1.38), .022, 6);
-  // Bench with the racers' bags along the right wall, jackets above it.
-  const bx = w - .36;
-  for (let k = 0; k < 3; k++) wood.box(at(bx - .13 + k * .13, .46, 1.15), [.115, .035, 2.5]);
-  for (const z of [.1, 1.15, 2.2]) for (const x of [-.15, .15]) kit.tube(at(bx + x, 0, z), at(bx + x, .44, z), .018, 6);
-  const bag = (z: number, colour: number, y: number, tall: number) => {
-    gear.pad(at(bx, y + tall / 2, z), [.30, tall, .36], swatch(colour), 0, .5);
-    gear.pad(at(bx - .13, y + tall * .34, z), [.11, tall * .44, .26], swatch(colour), 0, .5);
-    kit.box(at(bx - .02, y + tall * .72, z), [.31, .025, .365]);
-  };
-  bag(.42, 0, .48, .50); bag(.98, 2, .48, .46); bag(1.95, 3, .48, .52); bag(1.5, 6, 0, .42);
-  kit.tube(at(w - .12, 1.86, .1), at(w - .12, 1.86, 2.3), .018, 6);
-  for (const [z, colour] of [[.35, 1], [.80, 6], [1.45, 0], [1.95, 5]] as const) {
-    gear.pad(at(w - .20, 1.47, z), [.17, .78, .40], swatch(colour), 0, .55);
-    for (const s of [-1, 1]) gear.pad(at(w - .21, 1.40, z + s * .20), [.12, .66, .13], swatch(colour), 0, .6);
-  }
-  // Extinguisher by the door.
-  gear.tube(at(3.72, .06, 2.95), at(3.72, .48, 2.95), .07, 12);
 
   // --- Outside: boards, camera, cushions, flags --------------------------
   const cases = new MeshBatch();
@@ -196,13 +166,8 @@ export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Co
     face.build(app, root, name + " compact LED", m, false);
     boards.push({ canvas, texture: t });
   }
-  // Remote camera on the roof: head, long lens with its hood, three legs.
-  const cam = new MeshBatch(), cy = EAVE + .62, cx = .52, cz = b - .2;
-  for (const [x, z] of [[-.34, -.24], [.34, -.24], [0, .38]]) cam.tube(at(cx, cy - .14, cz), at(cx + x, EAVE + .18, cz + z), .018, 6);
-  cam.tube(at(cx, cy - .2, cz), at(cx, cy, cz), .06, 10);
-  cam.pad(at(cx, cy + .12, cz - .05), [.24, .27, .46], [0, 0, 1, 1], 0, .2);
-  cam.tube(at(cx, cy + .11, cz + .15), at(cx, cy + .05, cz + .55), .085, 14);
-  cam.tube(at(cx, cy + .06, cz + .5), at(cx, cy + .03, cz + .68), .108, 14);
+  // Remote camera on the roof, its legs in the snow.
+  objects?.put(root, "roofcam", "Roof-mounted television camera", at(.52, EAVE + .20, b - .2), quality !== "low");
 
   // Padded fence from the corners of the house, opening down the ramp.
   const fence = new MeshBatch();
@@ -231,24 +196,20 @@ export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Co
   beams.build(app, root, "Start house roof truss (flat navy roof)", metal, false);
   tubes.build(app, root, "Start house LED tubes (flat navy roof)", glow, false);
   cases.build(app, root, "Start house display protective case", dark, false);
-  cam.build(app, root, "Roof-mounted television camera", dark, shadows);
   rear.build(app, root, "Start house rear media wall", lining, false);
   frame.build(app, root, "Start house rear frame", metal, false);
-  kit.build(app, root, "Start house equipment", dark, shadows);
-  gear.build(app, root, "Start house bags, skis and clothes", print, shadows);
-  wood.build(app, root, "Start house bench", mat("Start house bench wood", "#8c6b48", 0, .25), shadows);
   fence.build(app, root, "Start ramp safety cushions", print, shadows);
   poles.build(app, root, "Start flag poles", metal, shadows);
   const results = mat("Start house results screens", "#050608", 0, .5), listing = texture(app, "Start list", paintResults(site, EVENT_TITLES[course.id]));
   textures.push(listing);
   results.emissiveMap = listing; results.emissive.set(1, 1, 1); results.update();
-  lists.build(app, root, "Start house results screens", results, false);
+  if (objects) lists.build(app, root, "Start house results screens", results, false);
   const wind = new WavingFlags(app, root, flags);
   materials.push(wind.material); textures.push(wind.texture);
   if (people) for (const { who, place, manner, seed } of startPublic(course, ground, w, b)) people.add(who, place, manner, seed);
 
   let time = 0;
-  return { materials, textures, boards, update(dt) {
+  return { materials, textures, boards, furniture, update(dt) {
     time += dt;
     wind.update(dt);
   } };

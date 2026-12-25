@@ -13,14 +13,15 @@ import {physioPass,staffTVClip,START_STAFF,type HumanTVClip} from "./start-human
 import type {People,Person} from "./people/people";
 import {Racer, archivedStance, bibPlace} from "./racer/racer";
 import type {Frame} from "../game/types";
-import {MeshBatch} from "./mesh-batch";
 import {buildStartHouse,type StartHouse} from "./start-house";
+import {StartObjects} from "./start-objects";
 
 
 const CAMERA_OCCLUDER=/sidewall|facade panel|doorway vertical jamb|entrance lintel|interior lip of competition doorway|flat navy roof|roof fascia|roof green perimeter|outer corner pipe|event plaque|start lane header|Queue accreditation panel|protective case|compact LED|Roof-mounted television camera|Roof camera|remote television camera|Waiting athlete/i;
 export const START_HOUSE_DIMENSIONS=Object.freeze({
   halfWidth:4.05,backZ:-1.12,frontZ:3.33,eaveHeight:3.18,ridgeHeight:3.26,
 });
+const FURNITURE_RANGE=70;
 interface Board {canvas:HTMLCanvasElement;texture:pc.Texture}
 /** Somebody of the staff, and the cue they follow. */
 interface Worker {person:Person;job:typeof START_STAFF[number];clip:HumanTVClip}
@@ -30,8 +31,9 @@ export class WorldCupStartCompound {
   readonly textures:pc.Texture[]=[];
   readonly wand:pc.Entity;
   readonly boards:Board[];
-  /** Building, equipment and people outside (start-house.ts). */
+  /** Building and people outside (start-house.ts), and what is modelled in it (start-objects.ts). */
   private readonly house:StartHouse;
+  private readonly objects:StartObjects|null;
   private readonly workers:Worker[]=[];
   private physio?:Person;
   readonly staticSkierModels:pc.Entity[]=[];
@@ -50,18 +52,21 @@ export class WorldCupStartCompound {
     readonly racerAsset:pc.Asset|null,
     private readonly folk:People|null=null,
     readonly userSkierAsset:pc.Asset|null=null,
+    objects:pc.Asset|null=null,
   ){
     parent.addChild(this.root);
     // Authored in the start frame: the house faces down the start axis.
     this.root.setLocalEulerAngles(0,startHeading(course.id)*pc.math.RAD_TO_DEG,0);
+    this.objects=objects&&new StartObjects(app,objects,racerAsset);
     this.house=buildStartHouse(app,this.root,course,quality,START_HOUSE_DIMENSIONS,
-      (x,z)=>this.h(x,z),folk);
+      (x,z)=>this.h(x,z),folk,this.objects);
     this.materials.push(...this.house.materials);
     this.textures.push(...this.house.textures);
     this.boards=this.house.boards;
     this.stats.liveClocks=this.boards.length;
     this.staff();
     this.wand=this.makeWand();
+    this.materials.push(...this.objects?.materials??[]);this.objects?.close();
     this.cameraOccluders=this.root.children.filter(c=>CAMERA_OCCLUDER.test(c.name)) as pc.Entity[];
   }
   /** Parts of the cabin between a chase camera inside it and the piste:
@@ -76,6 +81,11 @@ export class WorldCupStartCompound {
     if(inside===this.cameraInside) return;
     this.cameraInside=inside;
     for(const e of this.cameraOccluders) e.enabled=!inside;
+  }
+  /** Nobody sees what stands in the house from further than this (m). */
+  setCameraDistance(metres:number){
+    const inside=this.house.furniture;
+    if(inside) inside.enabled=metres<FURNITURE_RANGE;
   }
   /** For a camera near the cabin: whether a point is under its roof. */
   roof(eye:pc.Vec3){
@@ -165,30 +175,20 @@ export class WorldCupStartCompound {
     this.stats.waitingRacers++;
   }
 
+  /** The gate, and the hinge that carries its wand: the measures are those of the physics. */
   private makeWand(){
-    const g=ALPINE_START_GATE,x=g.postX,z=g.z;
-    const y=this.h(x,z)+g.height;
-    const metal=this.mat("Single electronic timing wand steel",
-      "#8da5b1",.75,.62);
-    const rubber=this.mat("Single start gate rubber hinge","#1c292f");
-    shape(this.root,"cylinder","Single true start post",
-      [x,this.h(x,z)+g.height*.5,z],[.068,g.height,.068],metal);
+    const g=ALPINE_START_GATE,snow=this.h(g.postX,g.z),shadows=this.quality!=="low";
     const hinge=new pc.Entity("FIS single start wand hinge");
-    hinge.setLocalPosition(x,y,z);this.root.addChild(hinge);
-    shape(hinge,"cylinder","Weatherproof launch hinge",
-      [0,0,0],[.125,.135,.125],rubber);
-    shape(hinge,"cylinder","One low athlete-contact timing bar",
-      [-g.wandLength*.5,0,0],[.035,g.wandLength,.035],metal)
-      .setLocalEulerAngles(0,0,90);
-    shape(hinge,"sphere","End rubber ski wand contact stopper",
-      [-g.wandLength,0,0],[.065,.045,.045],rubber);
-    const housing=new MeshBatch();
-    housing.pad([x+.13,y+.07,z],[.22,.18,.24],[0,0,1,1],0,.28);
-    housing.tube([x+.13,y+.15,z],[x+.13,y+.19,z],.035,10);
-    housing.build(this.app,this.root,"Protected electrical contact housing",rubber);
-    this.rod("Timing cable beneath start gate",
-      new pc.Vec3(x+.15,y+.04,z-.1),
-      new pc.Vec3(x+.27,this.h(x,z)+.06,z-.5),.015,rubber);
+    hinge.setLocalPosition(g.postX,snow+g.height,g.z);this.root.addChild(hinge);
+    if(this.objects){
+      this.objects.put(this.root,"gate","Start gate and its timing contacts",[g.postX,snow,g.z],shadows);
+      this.objects.put(hinge,"wand","Start wand",[0,0,0],shadows);
+    }else{
+      // Without the file of the start house, the wand the racer opens is still shown.
+      const steel=this.mat("Start gate steel","#8da5b1",.75,.62);
+      this.rod("Start gate post",new pc.Vec3(g.postX+.09,snow,g.z),new pc.Vec3(g.postX+.09,snow+g.height+.06,g.z),.02,steel);
+      beam(hinge,new pc.Vec3(.09,0,0),new pc.Vec3(-g.wandLength,0,0),.008,steel,"Start wand");
+    }
     return hinge;
   }
   update(startPhase:number|undefined,elapsed:number,dt:number){

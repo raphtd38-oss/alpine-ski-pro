@@ -61,7 +61,8 @@ export function takeAccent(material: pc.StandardMaterial, device: pc.GraphicsDev
 }
 /** A red keeps no more blue than green: in the sun, the tone curve of the
  * picture would turn it pink. */
-export function setAccent(material: pc.StandardMaterial, colour: string) {
+export function accentOf(colour: string) {
   const c = new pc.Color().fromString(colour).linear(), red = c.r > 4 * Math.max(c.g, c.b);
-  material.setParameter("material_accent", [c.r, c.g, red ? Math.min(c.b, 1.1 * c.g) : c.b]);
+  return [c.r, c.g, red ? Math.min(c.b, 1.1 * c.g) : c.b];
 }
+export function setAccent(material: pc.StandardMaterial, colour: string) { material.setParameter("material_accent", accentOf(colour)); }
