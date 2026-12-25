@@ -13,6 +13,7 @@ import {physioPass,staffTVClip,START_STAFF,type HumanTVClip} from "./start-human
 import type {People,Person} from "./people/people";
 import {Racer, bibPlace} from "./racer/racer";
 import {buildStartHouse,type StartHouse} from "./start-house";
+import {lettering} from "./print";
 import type {SafetyMats} from "./safety-mats";
 import {StartObjects} from "./start-objects";
 
@@ -209,13 +210,13 @@ export class WorldCupStartCompound {
         const ctx=board.canvas.getContext("2d")!;
         ctx.fillStyle="#051b2d";ctx.fillRect(0,0,1024,256);
         ctx.textAlign="center";
-        ctx.fillStyle="#86dff3";ctx.font="bold 28px Arial";
+        ctx.fillStyle="#86dff3";ctx.font=lettering(42,false);
         ctx.fillText("ALPINE SKI PRO  /  TIMING SYSTEM A+B",512,37);
         ctx.fillStyle="#ed6745";ctx.fillRect(80,53,864,6);
         ctx.fillStyle=phase<0?"#ffda82":"#f1fcff";
-        ctx.font="bold 119px monospace";
+        ctx.font=lettering(150,false);
         ctx.fillText(clock,512,177);
-        ctx.fillStyle="#c3d8e0";ctx.font="bold 25px Arial";
+        ctx.fillStyle="#c3d8e0";ctx.font=lettering(38,false);
         ctx.fillText(state+"      NEXT BIB: 41",512,225);
         board.texture.upload();
       }

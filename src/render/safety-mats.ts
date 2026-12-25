@@ -2,9 +2,9 @@ import * as pc from "playcanvas";
 import { courseSite } from "../game/course";
 import type { FinishCompound } from "../game/finish-compound";
 import type { Course } from "../game/types";
-import { EVENT_TITLES, SITE_TITLES } from "./event-titles";
 import { rng } from "./geometry";
 import type { V3 } from "./mesh-batch";
+import { EVENT_TITLES, type Paint, printed, SITE_TITLES, skyline, write } from "./print";
 
 /**
  * Safety mats along the start ramp and round the finish: blocks of foam in
@@ -187,7 +187,8 @@ export class SafetyMats {
       return { positions, normals, uvs, panels, indices };
     });
     parts.destroy();
-    this.texture = printed(app, SITE_TITLES[courseSite(course) ?? ""] ?? "ALPINE SKI PRO", EVENT_TITLES[course.id]);
+    const site = SITE_TITLES[courseSite(course) ?? ""] ?? "ALPINE SKI PRO";
+    this.texture = printed(app, "Safety mats print", PRINT.width, PRINT.height, g => paint(g, site, EVENT_TITLES[course.id]), true);
     // The sheet of the file holds what every cover has: its folds, seams, straps and wear.
     const m = this.material = (resource.materials[0].resource as pc.StandardMaterial).clone();
     m.name = "Safety mats";
@@ -236,9 +237,8 @@ export class SafetyMats {
 
 const NAVY = "#16315f", BLUE = "#1d58a6", LIME = "#a9cb3c", ICE = "#8fc4e6", WHITE = "#eef2f5";
 /** What is printed on the faces: the event in white on blue, its place in blue on white. Invented identity, no real sponsor. */
-function paint(canvas: HTMLCanvasElement, site: string, event: string) {
-  const g = canvas.getContext("2d")!, [w, h] = PRINT.cell;
-  canvas.width = PRINT.width; canvas.height = PRINT.height;
+function paint(g: Paint, site: string, event: string) {
+  const [w, h] = PRINT.cell;
   const band = (row: number, from: number, to: number, colour: string, draw: (width: number) => void) => {
     g.save(); g.beginPath(); g.rect(from * w, row * h, (to - from) * w, h); g.clip(); g.translate(from * w, row * h);
     g.fillStyle = colour; g.fillRect(0, 0, (to - from) * w, h); draw((to - from) * w); g.restore();
@@ -246,30 +246,20 @@ function paint(canvas: HTMLCanvasElement, site: string, event: string) {
   const slash = (x: number, width: number, colour: string) => {
     g.fillStyle = colour; g.beginPath(); g.moveTo(x + h * .42, 0); g.lineTo(x + h * .42 + width, 0); g.lineTo(x + width, h); g.lineTo(x, h); g.fill();
   };
-  const text = (s: string, x: number, size: number, colour: string, width: number) => {
-    g.font = `italic 700 ${size}px "Barlow Condensed", Arial, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = colour; g.fillText(s, x, h * .54, width);
-  };
+  const text = (s: string, x: number, size: number, colour: string, width: number) => write(g, s, x, h * .54, size, colour, "center", width);
   g.fillStyle = NAVY; g.fillRect(0, 0, PRINT.width, PRINT.height);
-  // Snow dust that the racers' skis threw on the foot of each face.
-  const r = rng(77), dust = (row: number) => {
-    for (let k = 0; k < 2600; k++) {
-      const x = r() * PRINT.width, y = (row + 1) * h - 3 - 62 * r() ** 2.6 * (.35 + .65 * Math.sin(x * .013 + row * 2) ** 2), size = .6 + 2.6 * r() ** 3;
-      g.fillStyle = `rgba(236,242,248,${(.25 + .6 * r()).toFixed(2)})`; g.beginPath(); g.ellipse(x, y, size * 1.3, size, 0, 0, 7); g.fill();
-    }
-  };
   band(0, 0, 3, BLUE, width => { text("ALPINE SKI PRO", width / 2 + 10, 262, WHITE, width - 90); });
   band(0, 3, 4, NAVY, () => { slash(60, 150, LIME); slash(236, 44, ICE); });
-  band(1, 0, 4, WHITE, width => { slash(-190, 130, ICE); slash(width - 96, 150, ICE); text(site, width / 2 + 10, 236, NAVY, width - 250); });
+  band(1, 0, 4, WHITE, width => {
+    skyline(g, width, h * .80, 150, "#d3e4f0", 23); skyline(g, width, h * .97, 105, "#b3d0e6", 9);
+    slash(-190, 130, ICE); slash(width - 96, 150, ICE); text(site, width / 2 + 10, 236, NAVY, width - 250);
+  });
   band(2, 0, 2, BLUE, width => { text(event, width / 2 + 6, 262, WHITE, width - 90); });
   band(2, 2, 4, NAVY, width => { slash(70, 150, LIME); slash(246, 44, ICE); text("ALPINE SKI PRO", width * .66, 128, WHITE, 520); });
-  for (let row = 0; row < PRINT.rows; row++) dust(row);
-}
-function printed(app: pc.AppBase, site: string, event: string) {
-  const canvas = document.createElement("canvas");
-  paint(canvas, site, event);
-  const texture = new pc.Texture(app.graphicsDevice, { name: "Safety mats print", mipmaps: true, anisotropy: 8, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
-  texture.setSource(canvas);
-  // The lettering of the game may still be loading: print it again then.
-  void document.fonts?.load(`italic 700 100px "Barlow Condensed"`).then(() => { if (texture.device) { paint(canvas, site, event); texture.setSource(canvas); } }, () => undefined);
-  return texture;
+  // Snow dust that the racers' skis threw on the foot of each face.
+  const r = rng(77);
+  for (let row = 0; row < PRINT.rows; row++) for (let k = 0; k < 2600; k++) {
+    const x = r() * PRINT.width, y = (row + 1) * h - 3 - 62 * r() ** 2.6 * (.35 + .65 * Math.sin(x * .013 + row * 2) ** 2), size = .6 + 2.6 * r() ** 3;
+    g.fillStyle = `rgba(236,242,248,${(.25 + .6 * r()).toFixed(2)})`; g.beginPath(); g.ellipse(x, y, size * 1.3, size, 0, 0, 7); g.fill();
+  }
 }

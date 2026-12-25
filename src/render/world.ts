@@ -40,6 +40,7 @@ import { paintRaceTracks, raceTrackPoints, TRACK_REPEAT_M } from "./race-tracks"
 import { FinishArena } from "./finish-arena";
 import { FUNNEL_M } from "../game/finish-compound";
 import { PropBatches } from "./prop-batches";
+import { printed, write } from "./print";
 import { SafetyMats } from "./safety-mats";
 import { applyTerrainShading, encodeCover, encodeEdge, terrainTextures, type TerrainTextures } from "./terrain-shading";
 import { material, meshEntity, shape, beam, rng, color } from "./geometry";
@@ -1041,25 +1042,17 @@ export class World {
   }
 
   sign(text: string, width: number, height: number, bg: string) {
-    const c = document.createElement("canvas");
-    c.width = 1024;
-    c.height = 192;
-    const ctx = c.getContext("2d")!;
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 84px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(text, 512, 128);
-    const t = new pc.Texture(this.app.graphicsDevice, { mipmaps: true });
-    t.setSource(c);
+    const t = printed(this.app, text, 1024, 192, g => {
+      g.fillStyle = bg; g.fillRect(0, 0, 1024, 192);
+      write(g, text, 512, 102, 130, "#fff", "center", 980);
+    });
     this.resources.push(t);
     const m = this.mat(text, "#ffffff");
     m.diffuseMap = t;
     m.emissiveMap = t;
     m.emissive.set(0.16, 0.16, 0.16);
     m.update();
-    return { m, width, height, canvas: c, texture: t };
+    return { m, width, height };
   }
   fences() {
     const measured=activeVenetoTerrain();

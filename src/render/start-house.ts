@@ -4,7 +4,7 @@ import { courseSite, EQUIPMENT } from "../game/course";
 import { fromStartFrame } from "../game/start-gate";
 import { material, rng } from "./geometry";
 import { MeshBatch, type Rect, type V3 } from "./mesh-batch";
-import { EVENT_TITLES, SITE_TITLES } from "./event-titles";
+import { canvasTexture, EVENT_TITLES, type Paint, printed, SITE_TITLES, skyline, write as text } from "./print";
 import { NATION, WavingFlags, type Flag } from "./waving-flags";
 import type { People } from "./people/people";
 import { RAMP_SCALE, rampRows, type SafetyMats } from "./safety-mats";
@@ -57,7 +57,7 @@ export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Co
   const floor = Math.max(...[-w, 0, w].flatMap(x => [a, 0, b].map(z => ground(x, z)))), eave = floor + EAVE;
   const at = (x: number, y: number, z: number): V3 => [x, floor + y, z];
 
-  const sheet = texture(app, "Start house printed fabric", paintSheet(site, EVENT_TITLES[course.id]));
+  const sheet = printed(app, "Start house printed fabric", PRINT, PRINT, g => paintSheet(g, site, EVENT_TITLES[course.id]));
   textures.push(sheet);
   const print = mat("Start house printed fabric", "#ffffff", 0, .2);
   print.diffuseMap = sheet; print.cull = pc.CULLFACE_NONE; print.twoSidedLighting = true; print.update();
@@ -160,7 +160,7 @@ export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Co
     cases.box(at(x, y, z), [wide + .10, .60, .08]);
     const canvas = document.createElement("canvas");
     canvas.width = 1024; canvas.height = 256;
-    const t = texture(app, name, canvas); textures.push(t);
+    const t = canvasTexture(app, name, canvas); textures.push(t);
     const m = mat(name + " compact LED", "#08090b", 0, .5);
     m.emissiveMap = t; m.emissive.set(1.1, 1.1, 1.1); m.update();
     const face = new MeshBatch();
@@ -197,7 +197,7 @@ export function buildStartHouse(app: pc.Application, root: pc.Entity, course: Co
   rear.build(app, root, "Start house rear media wall", lining, false);
   frame.build(app, root, "Start house rear frame", metal, false);
   poles.build(app, root, "Start flag poles", metal, shadows);
-  const results = mat("Start house results screens", "#050608", 0, .5), listing = texture(app, "Start list", paintResults(site, EVENT_TITLES[course.id]));
+  const results = mat("Start house results screens", "#050608", 0, .5), listing = printed(app, "Start list", 640, 384, g => paintResults(g, site, EVENT_TITLES[course.id]));
   textures.push(listing);
   results.emissiveMap = listing; results.emissive.set(1, 1, 1); results.update();
   if (objects) lists.build(app, root, "Start house results screens", results, false);
@@ -218,31 +218,7 @@ function membrane(mat: (name: string, hex: string, metal?: number, gloss?: numbe
   m.emissive.set(.34, .36, .40); m.update();
   return m;
 }
-function texture(app: pc.Application, name: string, canvas: HTMLCanvasElement) {
-  const t = new pc.Texture(app.graphicsDevice, { name, mipmaps: true, anisotropy: 8, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR });
-  t.setSource(canvas);
-  return t;
-}
-type Paint = CanvasRenderingContext2D;
-const text = (g: Paint, s: string, x: number, y: number, size: number, colour: string, align: CanvasTextAlign = "center", width?: number) => {
-  g.font = `bold ${size}px Arial, sans-serif`; g.textAlign = align; g.textBaseline = "middle"; g.fillStyle = colour;
-  if (width) g.fillText(s, x, y, width); else g.fillText(s, x, y);
-};
-/** Ridge lines of an invented dolomite skyline. */
-function skyline(g: Paint, w: number, base: number, height: number, colour: string, seed: number) {
-  const r = rng(seed);
-  g.fillStyle = colour; g.beginPath(); g.moveTo(0, base + height * 2);
-  let y = base - height * .3;
-  for (let x = 0; x <= w; x += 16 + r() * 34) {
-    y = Math.max(base - height, Math.min(base, y + (r() - .5) * height * .62));
-    g.lineTo(x, y); if (r() < .28) g.lineTo(x + 9, y + height * .22);
-  }
-  g.lineTo(w, base); g.lineTo(w, base + height * 2); g.fill();
-}
-function paintSheet(site: string, event: string) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = PRINT;
-  const g = canvas.getContext("2d")!;
+function paintSheet(g: Paint, site: string, event: string) {
   const area = (x: number, y: number, w: number, h: number, paint: () => void) => {
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); paint(); g.restore();
   };
@@ -265,8 +241,9 @@ function paintSheet(site: string, event: string) {
     slash(330, 92, 800, LIME, .42); slash(440, 26, 800, ICE, .42);
     slash(1190, 92, 800, LIME, .42); slash(1300, 26, 800, ICE, .42);
     const [first, ...rest] = site.split(" ");
-    text(g, first, 40, 105, 104, "#ffffff", "left", 440); if (rest.length) text(g, rest.join(" "), 40, 195, 62, "#ffffff", "left", 380);
-    text(g, event, 2010, 105, 104, "#ffffff", "right", 330); text(g, "ALPINE SKI PRO", 2010, 195, 50, "#ffffff", "right", 330);
+    text(g, first, 40, 105, 128, "#ffffff", "left", 440); if (rest.length) text(g, rest.join(" "), 40, 205, 84, "#ffffff", "left", 380);
+    const [kind, ...more] = event.split(" ");
+    text(g, kind, 2010, 105, 128, "#ffffff", "right", 330); text(g, more.length ? more.join(" ") : "ALPINE SKI PRO", 2010, 205, more.length ? 128 : 72, "#ffffff", "right", 330);
     seams(2048, 800, 341);
   });
   area(0, 800, 2048, 600, () => {
@@ -275,20 +252,20 @@ function paintSheet(site: string, event: string) {
     for (let y = 0; y < 5; y++) for (let x = 0; x < 9; x++) {
       const cx = 114 + x * 228 + y % 2 * 114, cy = 62 + y * 119;
       if (cx > 600 && cx < 1450 && y > 0 && y < 4) continue;
-      if ((x + y) % 2) text(g, "ALPINE SKI PRO", cx, cy, 24, "rgba(255,255,255,.72)");
-      else { g.fillStyle = "rgba(255,255,255,.88)"; g.fillRect(cx - 78, cy - 24, 156, 48); text(g, site.split(" ")[0], cx, cy + 1, 27, "#1d4482", "center", 140); }
+      if ((x + y) % 2) text(g, "ALPINE SKI PRO", cx, cy, 34, "rgba(255,255,255,.72)");
+      else { g.fillStyle = "rgba(255,255,255,.88)"; g.fillRect(cx - 78, cy - 24, 156, 48); text(g, site.split(" ")[0], cx, cy + 2, 37, "#1d4482", "center", 146); }
     }
     g.save(); g.beginPath(); g.rect(640, 130, 770, 330); g.clip(); g.fillStyle = "#12305f"; g.fillRect(640, 130, 770, 330);
     g.translate(640, 0); skyline(g, 770, 300, 130, "#3d78b8", 21); skyline(g, 770, 330, 80, "#dbe7f0", 12); g.restore();
     g.fillStyle = "#12305f"; g.fillRect(640, 330, 770, 130); g.fillStyle = LIME; g.fillRect(640, 326, 770, 7);
-    text(g, "ALPINE SKI PRO", 1025, 378, 72, "#ffffff"); text(g, `${site}  ·  ${event}`, 1025, 432, 30, "#cfe0ee");
+    text(g, "ALPINE SKI PRO", 1025, 376, 96, "#ffffff"); text(g, `${site}  ·  ${event}`, 1025, 434, 40, "#cfe0ee");
     seams(2048, 600, 512);
   });
   area(0, 1400, 704, 500, () => {
     fall(500, 704, "#1a3262", "#386697");
     skyline(g, 704, 400, 150, "#4f88c3", 31); skyline(g, 704, 470, 90, "#dfeaf2", 17);
     slash(420, 46, 500, LIME, .42); slash(474, 14, 500, ICE, .42);
-    text(g, "ALPINE SKI PRO", 30, 70, 44, "#ffffff", "left"); text(g, site, 30, 122, 28, "#cfe0ee", "left");
+    text(g, "ALPINE SKI PRO", 30, 66, 62, "#ffffff", "left"); text(g, site, 30, 124, 40, "#cfe0ee", "left");
     seams(704, 500, 234);
   });
   area(704, 1400, 704, 500, () => {
@@ -303,28 +280,17 @@ function paintSheet(site: string, event: string) {
     g.fillStyle = LIME; g.fillRect(0, 345, 704, 7);
     seams(704, 500, 352);
   });
-  area(1420, 1404, 600, 90, () => { g.fillStyle = NAVY; g.fillRect(0, 0, 600, 90); g.fillStyle = LIME; g.fillRect(0, 80, 600, 10); text(g, "START", 300, 42, 78, "#ffffff"); });
+  area(1420, 1404, 600, 90, () => { g.fillStyle = NAVY; g.fillRect(0, 0, 600, 90); g.fillStyle = LIME; g.fillRect(0, 80, 600, 10); text(g, "START", 300, 42, 90, "#ffffff"); });
   SWATCHES.forEach((c, k) => area(1420 + k % 5 * 120, 1500 + Math.floor(k / 5) * 120, 110, 110, () => { g.fillStyle = c; g.fillRect(0, 0, 110, 110); }));
-  area(0, 1906, 2048, 142, () => {
-    g.fillStyle = "#2c64ad"; g.fillRect(0, 0, 2048, 142); g.fillStyle = "#245493"; g.fillRect(0, 0, 2048, 70);
-    [[256, "ALPINE SKI PRO"], [768, site], [1280, event], [1792, "ALPINE SKI PRO"]].forEach(([x, s]) => text(g, String(s), Number(x), 107, 40, "#ffffff"));
-    g.fillStyle = LIME; for (const x of [512, 1024, 1536]) g.fillRect(x - 5, 76, 10, 66);
-    g.fillStyle = "rgba(5,14,35,.5)"; for (let k = 0; k < 16; k++) g.fillRect(k * 128 - 2, 0, 4, 142);
-  });
-  return canvas;
 }
 /** Start list on the desk screens. Bib numbers and countries only: no invented times. */
-function paintResults(site: string, event: string) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 640; canvas.height = 384;
-  const g = canvas.getContext("2d")!;
+function paintResults(g: Paint, site: string, event: string) {
   g.fillStyle = "#0b1a36"; g.fillRect(0, 0, 640, 384);
   g.fillStyle = "#1d4482"; g.fillRect(0, 0, 640, 54);
-  text(g, `START LIST  ·  ${event}`, 18, 28, 26, "#ffffff", "left"); text(g, site, 622, 28, 20, "#cfe0ee", "right");
+  text(g, `START LIST  ·  ${event}`, 18, 28, 36, "#ffffff", "left", undefined, false); text(g, site, 622, 28, 28, "#cfe0ee", "right", undefined, false);
   [[27, "ON COURSE NEXT"], [41, "IN THE START HOUSE"], [12, "WARMING UP"], [33, "WARMING UP"], [5, "WARMING UP"]].forEach(([bib, state], k) => {
     const y = 88 + k * 60;
     g.fillStyle = k ? "rgba(255,255,255,.07)" : LIME; g.fillRect(14, y - 24, 612, 50);
-    text(g, String(bib), 60, y + 1, 30, k ? "#ffffff" : "#12264d"); text(g, String(state), 130, y + 1, 22, k ? "#cfe0ee" : "#12264d", "left");
+    text(g, String(bib), 60, y + 1, 40, k ? "#ffffff" : "#12264d", "center", undefined, false); text(g, String(state), 130, y + 1, 32, k ? "#cfe0ee" : "#12264d", "left", undefined, false);
   });
-  return canvas;
 }
