@@ -1,7 +1,8 @@
 ## Mouvements et vitesse — suites possibles (25 décembre 2026)
 
 - [x] Vitesses des vraies courses, carre dosée par le skieur, jambes qui absorbent, piste lisse. [VITESSE_REELLE.md](VITESSE_REELLE.md)
-- [ ] Gestes : jambes, buste et inclinaison comme les coureurs mesurés.
+- [x] Gestes : jambes, buste et inclinaison comme les coureurs mesurés. [GESTES.md](GESTES.md)
+- [ ] Virages plus penchés (55 à 60° en géant et en super-G, comme les forces mesurées) : la jambe intérieure plierait autant.
 - [ ] Caméra et sensation de vitesse.
 - [ ] Essai par le propriétaire des nouveaux tracés, au clavier et à la souris.
 - [ ] Descente : de plus longues courbes, comme dans une vraie course (16 % du temps en virage contre 55 %).

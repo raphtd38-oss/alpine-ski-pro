@@ -14,7 +14,7 @@ import { PoleSimulation } from "../src/game/poles";
 import { raceLineControls } from "../src/game/race-line-driver";
 import { sampleSnowSurface } from "../src/game/surface";
 import { startPose, startGateImpulseFraction } from "../src/game/start-gate";
-import { POSE_TUNING, bodyGeometry, hipToAnkle, kneeAngle } from "../src/game/athlete/posture";
+import { POSE_TUNING, bodyGeometry, bootsIn, drawnKnee, type Boot } from "../src/game/athlete/posture";
 import { angleDiff } from "../src/game/types";
 import type { Discipline, SkierState } from "../src/game/types";
 globalThis.fetch = (async (url: URL) => {
@@ -25,7 +25,7 @@ globalThis.fetch = (async (url: URL) => {
 
 const DEG = 180 / Math.PI, BW = 88 * 9.81;
 interface Row { t: number; x: number; z: number; ground: number; vy: number; v: number; forceDeg: number; bankDeg: number; shift: number; bodyDeg: number; pelvisDeg: number; trunkDeg: number;
-  edgeDeg: number; share: number; kneeOut: number; kneeIn: number; hip: number; load: number; loads: number[]; knees: number[]; drawnOut: number; drawnIn: number; poseDeg: number; legacyDeg: number }
+  edgeDeg: number; share: number; kneeOut: number; kneeIn: number; hip: number; load: number; loads: number[]; knees: number[]; drawnOut: number; drawnIn: number; poseDeg: number }
 
 function descent(d: Discipline, cap: number | undefined, measured: boolean) {
   const course = COURSES[d], race = new Race(course, d), poles = new PoleSimulation(course);
@@ -45,21 +45,14 @@ function descent(d: Discipline, cap: number | undefined, measured: boolean) {
     race.update(prev, s, FIXED_DT, control.tuck);
     const m = s.mechanics!, a = s.athlete!;
     const loads = [s.normalForceLeft, s.normalForceRight], load = loads[0] + loads[1];
-    const g = bodyGeometry(a, loads), legacy = bodyGeometry({ ...a, pose: undefined }, loads);
-    const outside = s.lateralAcceleration >= 0 ? 0 : 1;
-    const compact = Math.min(1, Math.max(0, (a.trunk - .39) / .70));
-    const drawn = m.skis.map((k, i) => {
-      if (!a.pose) return k.knee * DEG;
-      const d = hipToAnkle(a.pose.shift, a.pose.hip - .01, a.pose.roll, compact,
-        { side: i === 0 ? -1 : 1, heave: a.legs[i].heave, roll: a.legs[i].roll ?? 0, pitch: a.legs[i].pitch, yaw: angleDiff(k.yaw, s.heading) });
-      return kneeAngle(Math.hypot(d.dx, d.dy, d.dz)) * DEG;
-    });
+    const pose = a.pose!, boots = m.skis.map((k, i): Boot => ({ side: i === 0 ? -1 : 1, heave: a.legs[i].heave, roll: a.legs[i].roll ?? 0, pitch: a.legs[i].pitch, yaw: angleDiff(k.yaw, s.heading) }));
+    const g = bodyGeometry(pose, boots, loads), outside = s.lateralAcceleration >= 0 ? 0 : 1, drawn = bootsIn(pose, boots).map(b => drawnKnee(pose, b) * DEG);
     rows.push({ t: tick * FIXED_DT, x: s.x, z: s.z, ground: terrainHeight(s.x, s.z, course), vy: m.vy, v: Math.hypot(s.vx, s.vz),
       forceDeg: Math.atan2(s.lateralAcceleration * 88, Math.max(load, 1)) * DEG,
-      bankDeg: a.bank * DEG, shift: a.pose?.shift ?? 0, bodyDeg: g.inclination * DEG, pelvisDeg: g.pelvisInclination * DEG, trunkDeg: g.trunkRoll * DEG,
+      bankDeg: a.bank * DEG, shift: pose.shift, bodyDeg: g.inclination * DEG, pelvisDeg: g.pelvisInclination * DEG, trunkDeg: g.trunkRoll * DEG,
       edgeDeg: s.edge * DEG, share: load > 1 ? loads[outside] / load : .5,
-      kneeOut: m.skis[outside].knee * DEG, kneeIn: m.skis[1 - outside].knee * DEG, hip: a.pose?.hip ?? a.hip, load,
-      loads, knees: m.skis.map(k => k.knee * DEG), drawnOut: drawn[outside], drawnIn: drawn[1 - outside], poseDeg: (a.pose?.incline ?? 0) * DEG, legacyDeg: legacy.inclination * DEG });
+      kneeOut: m.skis[outside].knee * DEG, kneeIn: m.skis[1 - outside].knee * DEG, hip: pose.hip, load,
+      loads, knees: m.skis.map(k => k.knee * DEG), drawnOut: drawn[outside], drawnIn: drawn[1 - outside], poseDeg: pose.incline * DEG });
   }
   const missed = race.gateStatus.map((g, i) => g === "passed" ? -1 : i).filter(i => i >= 0);
   return { rows, ok: race.result?.valid === true, time: race.result?.time ?? 0, missed };
@@ -68,14 +61,14 @@ function descent(d: Discipline, cap: number | undefined, measured: boolean) {
 function report(name: string, r: ReturnType<typeof descent>) {
   const out = [`## ${name}: ${r.ok ? "valide" : "invalide"} ${r.time.toFixed(1)} s, portes manquées [${r.missed.slice(0, 6).join(" ")}]`];
   const ground = r.rows.filter(x => x.load > 100 && x.v > 8);
-  out.push("|résultante|n|résultante|corps avant (CdM)|corps après (CdM)|bassin|tronc|carre|part ext.|genou ext.|genou int.|genou ext. dessiné|genou int. dessiné|bassin (m)|");
-  out.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+  out.push("|résultante|n|résultante|corps (CdM)|bassin|tronc|carre|part ext.|genou ext.|genou int.|genou ext. dessiné|genou int. dessiné|bassin (m)|");
+  out.push("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
   for (let lo = 0; lo < 80; lo += 10) {
     const bin = ground.filter(x => Math.abs(x.forceDeg) >= lo && Math.abs(x.forceDeg) < lo + 10);
     if (!bin.length) continue;
     const mean = (f: (x: Row) => number) => bin.reduce((acc, x) => acc + f(x), 0) / bin.length;
     const sg = (x: Row) => Math.sign(x.forceDeg) || 1;
-    out.push(`|${lo}-${lo + 10}°|${bin.length}|${mean(x => Math.abs(x.forceDeg)).toFixed(1)}|${mean(x => sg(x) * x.legacyDeg).toFixed(1)}|${mean(x => sg(x) * x.bodyDeg).toFixed(1)}|`
+    out.push(`|${lo}-${lo + 10}°|${bin.length}|${mean(x => Math.abs(x.forceDeg)).toFixed(1)}|${mean(x => sg(x) * x.bodyDeg).toFixed(1)}|`
       + `${mean(x => sg(x) * x.pelvisDeg).toFixed(1)}|${mean(x => sg(x) * x.trunkDeg).toFixed(1)}|${mean(x => sg(x) * x.edgeDeg).toFixed(1)}|`
       + `${mean(x => x.share).toFixed(2)}|${mean(x => x.kneeOut).toFixed(0)}|${mean(x => x.kneeIn).toFixed(0)}|${mean(x => x.drawnOut).toFixed(0)}|${mean(x => x.drawnIn).toFixed(0)}|${mean(x => x.hip).toFixed(2)}|`);
   }

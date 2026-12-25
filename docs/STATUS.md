@@ -1,9 +1,16 @@
+## Des gestes de coureur · 25 décembre 2026
+
+Le skieur avait l'air assis dans ses virages : ses jambes dessinées venaient du modèle qui encaisse les chocs. Elles suivent
+maintenant les angles mesurés sur des coureurs de l'équipe de France, et son corps est en équilibre sur la poussée de la
+neige. Le buste et la tête ne sautent plus. Les temps ne changent pas. La caméra suit.
+[Mesures, sources et limites](GESTES.md)
+
 ## Vraie vitesse et flèches qu'on peut tenir · 25 décembre 2026
 
 Une flèche demandait la carre à fond : il fallait la tapoter. Le skieur dose maintenant sa carre, et on tient la flèche
 pendant le virage. L'air freinait deux fois trop : le super-G passe de 98 à 83 s, comme en vrai. Les jambes absorbent les
 bosses, la piste n'a plus de cassures, et les portes de slalom, de géant et de super-G sont refaites. Les temps
-enregistrés repartent de zéro. Les gestes du skieur et la caméra suivent.
+enregistrés repartent de zéro.
 [Mesures, sources et limites](VITESSE_REELLE.md)
 
 ## Une vraie forêt · 24 décembre 2026

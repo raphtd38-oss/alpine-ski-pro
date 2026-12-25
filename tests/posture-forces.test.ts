@@ -1,4 +1,5 @@
-// Milestone 4: the drawn posture comes from the forces (docs/JALON4_BIOMECANIQUE.md).
+// The drawn posture comes from the forces, and its legs work like those of
+// measured racers (docs/JALON4_BIOMECANIQUE.md, docs/GESTES.md).
 import { readFileSync } from "fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { COURSES, EQUIPMENT, configureMeasuredCourse, terrainHeight } from "../src/game/course";
@@ -8,8 +9,9 @@ import { raceLineControls } from "../src/game/race-line-driver";
 import { sampleSnowSurface } from "../src/game/surface";
 import { startPose, startGateImpulseFraction } from "../src/game/start-gate";
 import { RAD } from "../src/game/athlete/anatomy";
-import { bodyGeometry, hipToAnkle, kneeAngle, poseState, solvePose, updatePose, type Boot, type PoseInput } from "../src/game/athlete/posture";
-import { angleDiff, type SkierState } from "../src/game/types";
+import { bodyGeometry, bootsIn, drawnKnee, poseState, updatePose, type Boot, type Pose, type PoseInput } from "../src/game/athlete/posture";
+import { angleDiff, type Discipline, type SkierState } from "../src/game/types";
+import { MEASURED_KNEES } from "./measured-racers";
 
 globalThis.fetch = (async (url: URL) => {
   const bytes = readFileSync("public/terrain/" + String(url).split("/").pop());
@@ -21,14 +23,17 @@ const flatBoots: [Boot, Boot] = [-1, 1].map(side => ({ side, heave: 0, roll: 0, 
 const input = (o: Partial<PoseInput>): PoseInput => ({ dt: FIXED_DT, lateral: 0, loads: [432, 432], steer: 0, edges: [0, 0],
   knees: [1.16, 1.16], trunk: .39, compact: 0, boots: flatBoots, ...o });
 
+const run = (p: PoseInput, ticks: number, st = poseState()) => { let pose = updatePose(st, p); for (let i = 1; i < ticks; i++) pose = updatePose(st, p); return { pose, st }; };
+/** Knee flexion of both drawn legs (deg). */
+const knees = (pose: Pose, boots: readonly Boot[] = flatBoots) => bootsIn(pose, boots).map(b => drawnKnee(pose, b) / RAD);
+const DISCIPLINES: Discipline[] = ["SL", "GS", "SG", "DH"];
+
 describe("posture solved from the forces", () => {
   it("stands upright and symmetric when running straight", () => {
-    const pose = solvePose(0, .5, input({}));
+    // Pushing on his poles, he is bent as the mechanics say.
+    const { pose } = run(input({}), 240);
     expect(Math.abs(pose.shift)).toBeLessThan(1e-3);
-    for (const b of flatBoots) {
-      const d = hipToAnkle(pose.shift, pose.hip - .01, pose.roll, 0, b);
-      expect(kneeAngle(Math.hypot(d.dx, d.dy, d.dz)) / RAD).toBeCloseTo(1.16 / RAD, 0);
-    }
+    for (const k of knees(pose)) expect(k).toBeCloseTo(1.16 / RAD, 0);
   });
 
   it("puts the centre of mass on the line of the snow reaction in a steady turn", () => {
@@ -37,53 +42,68 @@ describe("posture solved from the forces", () => {
     const support = 1700, lateral = -Math.tan(50 * RAD) * support;
     const boots = flatBoots.map(b => ({ ...b, roll: -50 * RAD })) as [Boot, Boot];
     const turn = input({ lateral, loads: [.15 * support, .85 * support], edges: [-50 * RAD, -50 * RAD], knees: [1.5, .6], boots });
-    const st = poseState();
-    let pose = updatePose(st, turn);
-    for (let i = 0; i < 240; i++) pose = updatePose(st, turn);
-    expect(pose.incline / RAD).toBeCloseTo(-50, 0);
-    const legs = boots.map(b => ({ heave: b.heave, pitch: 0, roll: b.roll, bend: 0, twist: 0, cuff: 0, shoulder: 0, elbow: 0, pronation: 0, pole: 0 }));
-    const g = bodyGeometry({ hip: 0, bank: 0, trunk: .39, counter: 0, legs: legs as never, pose }, [.15, .85]);
-    expect(g.inclination / RAD).toBeCloseTo(-50, 0);
-    // The support leg keeps the flexion of the leg mechanics.
-    const d = hipToAnkle(pose.shift, pose.hip - .01, pose.roll, 0, boots[1]);
-    expect(kneeAngle(Math.hypot(d.dx, d.dy, d.dz))).toBeCloseTo(.6, 1);
+    for (const discipline of [undefined, ...DISCIPLINES]) {
+      const { pose } = run({ ...turn, discipline }, 240), g = bodyGeometry(pose, boots, [.15, .85]);
+      expect(pose.incline / RAD).toBeCloseTo(-50, 0);
+      expect(g.inclination / RAD).toBeCloseTo(-50, 0);
+      // The support leg keeps the flexion of the leg mechanics during the push.
+      if (!discipline) expect(knees(pose, boots)[1] * RAD).toBeCloseTo(.6, 1);
+      // Racing, the shoulders lean less than the hips, and the hips less than
+      // the legs: the body is angulated over its long outside leg.
+      else { expect(g.trunkRoll).toBeGreaterThan(pose.roll + 3 * RAD); expect(pose.roll).toBeGreaterThan(g.pelvisInclination + 5 * RAD); expect(knees(pose, boots)[1]).toBeLessThan(55); }
+    }
   });
 
-  describe("slalom stance (drawn only, docs/SL_POSTURE.md)", () => {
-    const run = (p: PoseInput, ticks: number, st = poseState()) => { let pose = updatePose(st, p); for (let i = 1; i < ticks; i++) pose = updatePose(st, p); return { pose, st }; };
-    const knees = (pose: ReturnType<typeof updatePose>) => flatBoots.map(b => {
-      const d = hipToAnkle(pose.shift, pose.hip - .01, pose.roll, pose.compact ?? 0, b);
-      return kneeAngle(Math.hypot(d.dx, d.dy, d.dz)) / RAD;
-    });
-
-    it("draws the tuck on nearly flat skis only and gives it back to the guard progressively", () => {
-      const schuss = input({ discipline: "SL", compact: 1, trunk: 1.09, knees: [2.08, 2.08], forward: 0, up: 864, cuffs: [0, 0] });
-      const { pose, st } = run(schuss, 240);
+  it("draws the tuck on nearly flat skis only, longer in the fast disciplines, and leaves it progressively", () => {
+    const drawn = (discipline: Discipline, edge: number) => {
+      const schuss = input({ discipline, compact: 1, trunk: 1.09, knees: [2.08, 2.08], forward: 0, up: 864, cuffs: [0, 0] }), { pose, st } = run(schuss, 240);
       expect(pose.compact).toBeGreaterThan(.99);
-      expect(pose.guard).toBeLessThan(.01);
-      const carve: PoseInput = { ...schuss, edges: [30 * RAD, 30 * RAD] };
-      // 50 ms after the edges are set the hands are still coming forward.
-      expect(run(carve, 6, st).pose.compact).toBeGreaterThan(.7);
-      const set = run(carve, 240, st).pose;
-      expect(set.compact).toBeLessThan(.02);
-      expect(set.guard).toBeGreaterThan(.98);
-      // Other disciplines keep the mechanical tuck in the drawing.
-      expect(run({ ...carve, discipline: "GS" }, 240).pose.compact).toBeUndefined();
-    });
+      const carve: PoseInput = { ...schuss, edges: [edge * RAD, edge * RAD] };
+      return [run(carve, 6, st).pose.compact, run(carve, 240, st).pose.compact];
+    };
+    // 50 ms after the edges are set the hands are still coming forward.
+    for (const id of DISCIPLINES) { const [soon, then] = drawn(id, 45); expect(soon).toBeGreaterThan(.7); expect(then).toBeLessThan(.02); }
+    expect(drawn("SL", 30)[1]).toBeLessThan(.02); expect(drawn("GS", 30)[1]).toBeLessThan(.02);
+    for (const id of ["SG", "DH"] as const) expect(drawn(id, 20)[1]).toBeGreaterThan(.9);
+  });
 
-    it("folds both legs at the edge change instead of standing on a straight support leg", () => {
-      const change = input({ loads: [700, 160], knees: [.3, 1.4] });
-      const other = run(change, 120).pose, sl = run({ ...change, discipline: "SL" }, 120).pose;
-      expect(knees(other)[0]).toBeLessThan(35);
-      for (const k of knees(sl)) expect(k).toBeGreaterThan(85);
-      expect(sl.hip).toBeLessThan(other.hip - .1);
-    });
+  it("folds both legs as the skis pass under him, then stands on a long outside one, like measured racers", () => {
+    // Linked turns: time of one (s) and edge at its apex (deg), as in the game.
+    const TURNS: Record<Discipline, [number, number]> = { SL: [.78, 42], GS: [1.4, 48], SG: [2, 50], DH: [3.4, 36] };
+    for (const id of DISCIPLINES) {
+      const [time, most] = TURNS[id], st = poseState(), seen: { s: number; knees: number[] }[] = [];
+      for (let k = 0; k < 6 * time / FIXED_DT; k++) {
+        const s = Math.sin(Math.PI * k * FIXED_DT / time), roll = most * s * RAD, weight = 880 * (1.05 + .35 * s * s), out = weight * (.5 + .4 * s);
+        const boots = flatBoots.map(b => ({ ...b, roll })) as [Boot, Boot];
+        const pose = updatePose(st, input({ discipline: id, lateral: weight * Math.tan(roll), loads: [out, weight - out], edges: [roll, roll], boots, steer: s, forward: 0, up: weight, cuffs: [.05, .05], ground: 0 }));
+        if (k * FIXED_DT > 2 * time) seen.push({ s, knees: knees(pose, boots).map(x => 180 - x) });
+      }
+      const at = seen.filter(({ s }, i) => i > 0 && s * seen[i - 1].s < 0), turn = seen.filter(({ s }) => s > .1), measured = MEASURED_KNEES[id];
+      expect(at.length).toBeGreaterThan(1);
+      for (const { knees } of at) expect(Math.abs(.5 * (knees[0] + knees[1]) - measured.change), `${id} at the edge change`).toBeLessThan(8);
+      expect(Math.abs(Math.max(...turn.map(x => x.knees[0])) - measured.outside), `${id}, outside leg`).toBeLessThan(8);
+      expect(Math.min(...turn.map(x => x.knees[1])), `${id}, inside leg`).toBeLessThan(measured.outside - 35);
+    }
+  });
 
-    it("keeps the trunk within the slalom range outside the tuck", () => {
-      const deep = input({ knees: [2.0, 2.0], forward: 0, up: 1700, cuffs: [0, 0] });
-      expect(run(deep, 240).pose.flex! / RAD).toBeGreaterThan(50);
-      expect(run({ ...deep, discipline: "SL" }, 240).pose.flex! / RAD).toBeLessThanOrEqual(45.01);
-    });
+  it("keeps the back within the range of the discipline outside the tuck", () => {
+    // Crouched on braking snow, the balance alone would fold him in two.
+    const deep = input({ knees: [2.0, 2.0], forward: 0, up: 1700, cuffs: [0, 0] });
+    expect(run(deep, 240).pose.flex / RAD).toBeGreaterThan(50);
+    for (const [id, most] of [["SL", 45], ["GS", 49], ["SG", 55], ["DH", 63]] as const) expect(run({ ...deep, discipline: id }, 240).pose.flex / RAD, id).toBeLessThanOrEqual(most + .01);
+  });
+
+  it("lets the skis go over a bump under a body that keeps its way", () => {
+    // Two waves 5 m long and 8 cm high at 90 km/h: the ground pulls the skis up
+    // and down at 4 g, and the legs keep a good part of it from the hips.
+    const st = poseState(), hips: number[] = [], under: number[] = [], still = run(input({ discipline: "DH", forward: 0, up: 864, cuffs: [0, 0], ground: 0 }), 240).pose.hip;
+    for (let k = 0; k < 480; k++) {
+      const x = 25 * k * FIXED_DT, ground = x > 25 && x < 35 ? .04 * (1 - Math.cos(2 * Math.PI * (x - 25) / 5)) : 0;
+      under.push(ground); hips.push(ground + updatePose(st, input({ discipline: "DH", forward: 0, up: 864, cuffs: [0, 0], ground })).hip);
+    }
+    const pull = (v: number[]) => Math.max(...v.slice(1, -1).map((h, i) => Math.abs(v[i] - 2 * h + v[i + 2]) / FIXED_DT ** 2));
+    expect(pull(under)).toBeGreaterThan(38); expect(pull(hips)).toBeLessThan(.7 * pull(under));
+    expect(Math.abs(hips.at(-1)! - still)).toBeLessThan(.002);
   });
 
   describe("over the Cortina Super-G", () => {
@@ -105,12 +125,8 @@ describe("posture solved from the forces", () => {
         race.update(prev, s, FIXED_DT, control.tuck);
         const a = s.athlete!, m = s.mechanics!, pose = a.pose!;
         const load = s.normalForceLeft + s.normalForceRight;
-        const compact = Math.min(1, Math.max(0, (a.trunk - .39) / .70));
-        const knees = m.skis.map((k, i) => {
-          const d = hipToAnkle(pose.shift, pose.hip - .01, pose.roll, compact,
-            { side: i === 0 ? -1 : 1, heave: a.legs[i].heave, roll: a.legs[i].roll ?? 0, pitch: a.legs[i].pitch, yaw: angleDiff(k.yaw, s.heading) });
-          return kneeAngle(Math.hypot(d.dx, d.dy, d.dz));
-        });
+        const boots = m.skis.map((k, i): Boot => ({ side: i === 0 ? -1 : 1, heave: a.legs[i].heave, roll: a.legs[i].roll ?? 0, pitch: a.legs[i].pitch, yaw: angleDiff(k.yaw, s.heading) }));
+        const knees = bootsIn(pose, boots).map(b => drawnKnee(pose, b));
         rows.push({ force: Math.atan2(s.lateralAcceleration * 88, Math.max(load, 1)), incline: pose.incline, shift: pose.shift,
           hip: pose.hip - .5 * (a.legs[0].heave + a.legs[1].heave), world: terrainHeight(s.x, s.z, course) + pose.hip, knees, grounded: load > 100 && Math.hypot(s.vx, s.vz) > 8 });
       }

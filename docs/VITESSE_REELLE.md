@@ -2,7 +2,7 @@
 
 25 décembre 2026. Le propriétaire demandait de retravailler les mouvements et la vitesse « pour que ça paraisse encore
 plus réaliste et jouable en même temps ». Ce document décrit la première partie : la vitesse, les commandes, la neige sous
-les skis et les tracés. Les gestes du skieur et la caméra suivent dans deux changements séparés.
+les skis et les tracés. Les gestes du skieur sont dans [GESTES.md](GESTES.md). La caméra suit dans un changement séparé.
 
 ![Le même endroit, avant et après](captures/vitesse-reelle/avant-apres.jpg)
 

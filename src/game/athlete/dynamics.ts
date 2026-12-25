@@ -867,7 +867,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   writeSample(s,m,updatePose(m.pose??=poseState(),{dt,discipline:plant?undefined:discipline,lateral:sideForce,loads:[left.load,right.load],steer,
     forward:snowForward+poles.forward,up,base:poles.moment/Math.max(1,up),cuffs:[left.cuff.angle,right.cuff.angle],
     edges:[s.edgeLeft,s.edgeRight],
-    knees:[left.knee,right.knee],trunk:m.trunk.angle,compact:compactness(m),boots}),ground);
+    knees:[left.knee,right.knee],trunk:m.trunk.angle,compact:compactness(m),boots,ground}),ground);
   return {maxShock,impactSpeed};
 }
 

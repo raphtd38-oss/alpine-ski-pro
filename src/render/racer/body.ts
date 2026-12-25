@@ -1,10 +1,11 @@
 import { gradient, terrainHeight } from "../../game/course";
 import type { PhysicsDiscipline } from "../../game/discipline-physics";
 import { turningPole } from "../../game/gate-geometry";
+import { FIXED_DT } from "../../game/physics";
 import { angleDiff, clamp, type Course, type Frame } from "../../game/types";
 import { RAD, STANCE_HALF, type AthleteSample, type LimbSample } from "../../game/athlete/anatomy";
 import { finishGesture, type ArmGesture } from "../../game/athlete/finish-gesture";
-import { HIP_FORWARD, HIP_RISE, pelvisSwing, type Boot } from "../../game/athlete/posture";
+import { HIP_FORWARD, HIP_RISE, bootsIn, fromBoot, type Boot } from "../../game/athlete/posture";
 import type { RaceEquipment } from "../../game/athlete/ski";
 import { armsState, buildArms } from "./arms";
 import { headOf, legCapsules, shoulderRoom, skiBuried, skiHeight, trunkOf, type Ground } from "./clear";
@@ -58,7 +59,7 @@ export function stageOf(f: Pick<Frame, "x" | "z" | "heading">, c: Track): Stage 
 }
 export const bootsOf = (f: Frame, sample: AthleteSample) => sample.legs.map((leg, i) => ({ side: i === 0 ? -1 : 1, heave: leg.heave, pitch: leg.pitch,
   roll: leg.roll ?? (i === 0 ? f.edgeLeft : f.edgeRight) ?? f.edge, yaw: angleDiff((i === 0 ? f.skiYawLeft : f.skiYawRight) ?? f.heading, f.heading) })) as [Boot, Boot];
-export const mountOf = (b: Boot): Place => ({ at: [b.side * STANCE_HALF, b.heave, 0], turn: after(yaw(b.yaw), after(pitch(-b.pitch), roll(-b.roll))) });
+export const mountOf = (b: Boot): Place => ({ at: add([b.side * STANCE_HALF, b.heave, 0], fromBoot(b, 0, 0, b.lead ?? 0)), turn: after(yaw(b.yaw), after(pitch(-b.pitch), roll(-b.roll))) });
 
 /** Height (m) of the top sheet of a ski over the snow, at the least. */
 const SHOWS = .003;
@@ -86,11 +87,22 @@ export class Body {
     // Back on his skis or somewhere else: a replay was sought back, or a new
     // run begins. He does not come out of the gestures he was in.
     if (this.fell || this.elsewhere(f, dt)) { this.fell = false; this.reset(); }
+    // The clock of a paused game is stopped: he holds still. Another moment,
+    // as of a replay sought while it is paused, is a step of the physics away
+    // at the least: no gesture is made in no time.
+    const moment = [f.t, f.x, f.z, f.height, f.heading, f.athlete?.hip, f.athlete?.trunk];
+    if (dt <= 0 && this.drawn.length) {
+      if (moment.every((v, k) => v === this.moment[k])) return this.drawn[0].figure;
+      dt = FIXED_DT;
+    }
+    this.moment = moment;
     const figure = this.upright(f, c, dt, stage);
     this.drawn = [{ figure, stage }, ...this.drawn.slice(0, 1)];
     return figure;
   }
   private fell = false;
+  /** What tells the moment of the posture drawn last. */
+  private moment: (number | undefined)[] = [];
   /** Whether nobody can have come here from where he was drawn last. */
   private elsewhere(f: Frame, dt: number) {
     const last = this.drawn[0]?.stage;
@@ -112,24 +124,18 @@ export class Body {
   }
   private upright(f: Frame, c: Track, dt: number, stage: Stage): Figure {
     const sample = f.athlete ?? archivedStance(f, c), pose = sample.pose, id = this.equipment.id, first = this.slope === undefined;
-    const boots = bootsOf(f, sample), skis = boots.map((b, i): Place => {
+    const boots = pose ? bootsIn(pose, bootsOf(f, sample)) : bootsOf(f, sample), skis = boots.map((b, i): Place => {
       // The snow is not drawn giving way under a ski: on a bump taken hard, the
       // ski is raised until its top sheet shows, and the leg gives by as much.
       const m = mountOf(b), deep = skiBuried(m, sample.legs[i].bend, stage.ground, this.equipment) + SHOWS;
       return deep > 0 ? { ...m, at: [m.at[0], m.at[1] + deep, m.at[2]] } : m;
     }) as [Place, Place];
-    // In slalom the drawn tuck comes from the posture (on nearly flat skis
-    // only); elsewhere it is the mechanical one.
+    // The drawn tuck comes from the posture, on nearly flat skis only.
     const tuck = this.tuck = pose?.compact ?? clamp((sample.trunk - .39) / .70, 0, 1);
     const lean = pose?.roll ?? sample.bank * .71, bend = pose?.bend ?? sample.counter, incline = pose?.incline ?? sample.bank;
     // The hips: middle of both joints for a pelvis at the place solved from
-    // the forces, swung about the ankles as they ask.
-    let hips: V3 = [pose?.shift ?? .5 * Math.sin(sample.bank), (pose?.hip ?? sample.hip) - .01, -.165 - .12 * tuck];
-    const seat = turned(roll(-lean), [0, HIP_RISE, HIP_FORWARD]);
-    if (pose?.swing !== undefined) {
-      const { from, to, origin } = pelvisSwing(pose, tuck, boots);
-      hips = add(origin, turned(about(unit(sub(to, from)), pose.swing), seat));
-    } else hips = add(hips, seat);
+    // the forces.
+    const hips = add([pose?.shift ?? .5 * Math.sin(sample.bank), pose?.hip ?? sample.hip - .01, pose?.fore ?? -.165 - .12 * tuck], turned(roll(-lean), [0, HIP_RISE, HIP_FORWARD]));
     const reacting = !!f.finishMood && (f.finishReaction ?? 0) > 0;
     this.clock = reacting ? this.clock + dt : 0;
     const gesture = reacting ? finishGesture(f.finishMood!, f.finishReaction!, f.finishLookYaw ?? 0, this.clock) : undefined, by = gesture?.share ?? 0;
