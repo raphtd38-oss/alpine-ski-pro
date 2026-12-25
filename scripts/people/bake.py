@@ -32,18 +32,25 @@ def pieces(p,fin,opacity=False):
 DENSE=dict(pom=.8,jacket=1.,trousers=.75,boot=.60,glove=.85,hat=1.,neck=.65,eyes=1.,head=2.3,bell=1.,pole=.45,flag=.55,phone=1.,camera=.8,board=.7,pen=.6,radio=1.,blade=.45,pack=.8,strap=.7)
 PROP=dict(pom=90,bell=260,pole=90,flag=360,phone=90,camera=620,board=150,pen=40,radio=170,blade=260,pack=620,strap=240)
 def kind(n): return n[:-1] if n[:-1] in ('boot','glove','strap') else n
-def unfold(L,size,pad,cost=5.):
+def unfold(L,size,pad,cost=5.,tight=()):
     """a sheet for all the pieces. L: {name: P (to unfold), F}. Returns for each: corners (index in P), faces, uv in texels"""
-    def go(scale):
-        a=xatlas.Atlas(); co=xatlas.ChartOptions(); co.max_iterations=4; co.normal_deviation_weight=1.6; co.max_cost=cost; co.use_input_mesh_uvs=True; co.roundness_weight=.02; co.straightness_weight=4.; po=xatlas.PackOptions(); po.padding=pad; po.bilinear=True; po.resolution=size; po.texels_per_unit=scale; po.rotate_charts=True; po.bruteForce=size<=512
+    def go(scale,close=False):
+        a=xatlas.Atlas(); co=xatlas.ChartOptions(); co.max_iterations=4; co.normal_deviation_weight=1.6; co.max_cost=cost; co.use_input_mesh_uvs=True; co.roundness_weight=.02; co.straightness_weight=4.; po=xatlas.PackOptions(); po.padding=pad; po.bilinear=True; po.resolution=size; po.texels_per_unit=scale; po.rotate_charts=True; po.bruteForce=close or size<=512
         for n,(P,F,t) in L.items(): (a.add_mesh(P.astype(np.float32)*DENSE.get(kind(n),1.),F.astype(np.uint32)) if t is None else a.add_mesh(P.astype(np.float32)*DENSE.get(kind(n),1.),F.astype(np.uint32),None,t.astype(np.float32)))
         a.generate(co,po); return a
-    lo,hi=size*.12,size*1.2; best=None
-    for _ in range(7):
-        m=(lo*hi)**.5; a=go(m)
-        if a.atlas_count==1 and max(a.width,a.height)<=size: best,lo=a,m
-        else: hi=m
-    if best is None: best=go(lo)
+    best=None
+    # a set of large objects may need coarser texels than a person does
+    for lo,hi in ((size*.12,size*1.2),(size*.02,size*.12)):
+        for _ in range(7):
+            m=(lo*hi)**.5; a=go(m)
+            if a.atlas_count==1 and max(a.width,a.height)<=size: best,lo=a,m
+            else: hi=m
+        if best is not None: break
+    assert best is not None,'these pieces do not fit on one sheet'
+    # packed closer, which takes minutes: scales to try, the largest first
+    for k in tight:
+        a=go(lo*k,True)
+        if a.atlas_count==1 and max(a.width,a.height)<=size: best,lo=a,lo*k; break
     out={}
     for i,n in enumerate(L): v,f,uv=best[i]; out[n]=(v.astype(int),f.astype(int),uv*[best.width,best.height] if uv.max()<=1.0001 else uv)
     print('sheet',size,'texels per metre',round(lo),'charts',best.chart_count,flush=True); return out

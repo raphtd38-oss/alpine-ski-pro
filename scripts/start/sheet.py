@@ -12,19 +12,20 @@ def laid(q,dens):
     r={k:np.concatenate([q[k],q[k][v]]) for k in ('P','N','R','src')}; return dict(r,U=np.vstack([q['U'],(q['P'][v]+[0,0,50.])*dens]),F=np.vstack([F[~lost],i.reshape(-1,3)+n]))
 def light(it):
     """what the game draws of an object: places, faces, normals, place on the object, corner of the detailed one"""
+    if it['kind']=='hung': q=it['low']; return dict(q,src=np.arange(len(q['P'])),U=q[it.get('unfold','R')]*it['dens'])
     if it['kind']=='solid': v,F,N=shade(it['P'],it['F'],it.get('crease',60.)); return dict(P=it['P'][v],F=F,N=N,R=it['R'][v],src=v,U=it['P'][v]*it['dens'])
     p=it.get('S',it['P']); it['N']=paint.vn(it['P'],it['F']); NS=paint.vn(p,it['F']) if 'S' in it else it['N']; C=it['C'].mean(1) if 'C' in it else np.zeros(len(p)); A,w=np.c_[NS,C],[.35]*3+[.15]
     if 'edge' in it: A,w=np.c_[A,it['edge']],w+[3.]
     if 'inner' in it: A,w=np.c_[A,it['inner']],w+[1.5]
     u,F=lighter(p,it['F'],A,w,it['budget']); P=p[u]; N=unit(grow(P,F)*.35+NS[u]*.65); R=it.get('Rr',it['R'])[u]; q=dict(P=P,F=F,N=N,R=R,src=u,U=(R if it['kind']=='woven' else P)*it['dens']); return laid(q,it['dens']) if it['kind']=='woven' else q
-def bake(items,size,pad=4,rays=128,around=None,near=.55,cost=5.,relief=1.):
+def bake(items,size,pad=4,rays=128,around=None,near=.55,cost=5.,relief=1.,tight=()):
     """items: name → object. around: (P, F) of what stands there without being drawn (walls, floor)"""
     names=list(items); LO={n:light(items[n]) for n in names if items[n]['kind']!='back'}
     for n in names:
         # the lining of a cloth follows the light mesh of its outside, a little further in: it can never come through
         if items[n]['kind']!='back': continue
         it=items[n]; q=LO[it['of']]; o=items[it['of']]; f=q['F'][(it['keep'](q['R'],o['L'][q['src']])&(o['inner'][q['src']]<.5))[q['F']].all(1)]; g=grow(q['P'],q['F']); u,i=np.unique(f,return_inverse=True); LO[n]=laid(dict(P=q['P'][u]-g[u]*it['off'],F=i.reshape(-1,3)[:,::-1],N=-q['N'][u],R=q['R'][u],src=u,U=q['R'][u]*it['dens']),it['dens'])
-    UV=unfold({f'hut {k:03d}':(LO[n]['U'],LO[n]['F'],None) for k,n in enumerate(names)},size,pad,cost); Ps,Fs,Ns,Rs,uv,ids,span=[],[],[],[],[],[],{}; at=0
+    UV=unfold({f'hut {k:03d}':(LO[n]['U'],LO[n]['F'],None) for k,n in enumerate(names)},size,pad,cost,tight); Ps,Fs,Ns,Rs,uv,ids,span=[],[],[],[],[],[],{}; at=0
     for k,n in enumerate(names):
         v,f,t=UV[f'hut {k:03d}']; q=LO[n]; Ps.append(q['P'][v]); Ns.append(q['N'][v]); Rs.append(q['R'][v]); q['back']=q['src'][v]; Fs.append(f+at); uv.append(t); ids.append(np.full(len(f),k)); span[n]=(at,at+len(v),sum(map(len,Fs[:-1])),sum(map(len,Fs))); at+=len(v)
     P,F,N,R,uv,ids=np.vstack(Ps),np.vstack(Fs),np.vstack(Ns),np.vstack(Rs),np.vstack(uv),np.concatenate(ids); tri_,w=raster(uv,F,size); m=tri_>=0; t=tri_[m]; b=w[m]; mix=lambda A: np.einsum('nk,nkj->nj',b,A[F[t]]); X,n0,R0=mix(P),unit(mix(N)),mix(R); Tu,Bv=tangent(P,uv/size,F); gu,gv=screenframe(Tu[t],Bv[t],n0); px=np.sqrt(np.linalg.norm(Tu,axis=1)*np.linalg.norm(Bv,axis=1))/size; n=len(t); C=np.zeros((n,3)); G=np.full(n,.5); M=np.zeros(n); n1=n0.copy(); Y=X.copy()
@@ -44,7 +45,11 @@ def bake(items,size,pad=4,rays=128,around=None,near=.55,cost=5.,relief=1.):
             for sg in (1,-1): q=sc.cast_rays(o3d.core.Tensor(np.c_[x-nn*sg*1e-5,nn*sg].astype(np.float32))); th=q['t_hit'].numpy(); ok=(th<it.get('reach',.014))&(th<best)&((q['primitive_normals'].numpy()*nn).sum(1)>.1); best[ok]=th[ok]; fi[ok]=q['primitive_ids'].numpy()[ok]; bc[ok]=q['primitive_uvs'].numpy()[ok]
             z=~np.isfinite(best)
             if z.any(): q=sc.compute_closest_points(o3d.core.Tensor(x[z].astype(np.float32))); fi[z]=q['primitive_ids'].numpy(); bc[z]=q['primitive_uvs'].numpy()
-            g=it['F'][fi]; ww=np.c_[1-bc.sum(1),bc][...,None]; Y[s]=(it['P'][g]*ww).sum(1); n1[s]=unit((it['N'][g]*ww).sum(1)); C[s]=(it['C'][g]*ww).sum(1); G[s]=(it['Ro'][g]*ww[...,0]).sum(1)
+            g=it['F'][fi]; ww=np.c_[1-bc.sum(1),bc][...,None]; Y[s]=(it['P'][g]*ww).sum(1); n1[s]=unit((it['N'][g]*ww).sum(1))
+            if it['kind']=='hung':
+                # what is sewn and printed on a sheet stands on its folds
+                base=n1[s].copy(); C[s],_,G[s],M[s]=it['coat']((R0[s],base,X[s])); n1[s]=rise(lambda v: it['coat']((R0[s]+v,base,X[s]))[1],s,P,R,base,h); continue
+            C[s]=(it['C'][g]*ww).sum(1); G[s]=(it['Ro'][g]*ww[...,0]).sum(1)
             if it['kind']=='woven':
                 # seams, zips and words are drawn again texel by texel, on the cloth as it was cut
                 out=(it['inner'][g]*ww[...,0]).sum(1)<.5; j=s[out]; L0=it['L'][LO[name]['back']]; full=np.zeros((len(P),L0.shape[1])); a0,a1=span[name][:2]; full[a0:a1]=L0; L=np.einsum('nk,nkj->nj',b[j],full[F[t[j]]]); rr=R0[j]; q=it['again'](rr,L); C[j]=q[0]; G[j]=q[3]; base=unit((it['N0'][g[out]]*ww[out]).sum(1)); n1[j]=rise(lambda v: it['again'](rr+v,L)[2],j,P,R,base,h[out])
@@ -60,4 +65,4 @@ def bake(items,size,pad=4,rays=128,around=None,near=.55,cost=5.,relief=1.):
     def sheet(v): im=np.zeros((size,size,v.shape[1]),np.float32); im[m]=v; return im[fill[0],fill[1]]
     # the shade is softened a little: 128 rays leave a grain
     a=np.zeros((size,size),np.float32); a[m]=ao; u=nd.gaussian_filter(m.astype(np.float32),1.1); a=np.where(m,nd.gaussian_filter(a,1.1)/np.maximum(u,1e-6),0)[m]
-    print('texels per metre',{k:round(1/max(float(np.median(px[ids==i])),1e-6)) for i,k in enumerate(names)} if len(names)<60 else round(1/float(np.median(px))),'filled',round(m.mean(),2),flush=True); return dict(P=P,F=F,uv=uv/size,N=N,ids=ids,names=names,span=span,tex=dict(color=sheet(C),normal=sheet(L),orm=sheet(np.c_[a,G,M])))
+    print('texels per metre',{k:round(1/max(float(np.median(px[ids==i])),1e-6)) for i,k in enumerate(names)} if len(names)<60 else round(1/float(np.median(px))),'filled',round(m.mean(),2),flush=True); return dict(P=P,F=F,uv=uv/size,N=N,R=R,back=np.concatenate([LO[n]['back'] for n in names]),ids=ids,names=names,span=span,tex=dict(color=sheet(C),normal=sheet(L),orm=sheet(np.c_[a,G,M])))
