@@ -43,7 +43,11 @@ for (const type of ["webgl2", "webgpu"] as const) {
       const app = new pc.AppBase(canvas);
       app.init(options);
       const maps = terrainTextures(device, 64, 1);
-      // With the snow maps (LiDAR piste) and without any map (far relief).
+      // The shade of the trees on the ground, and what its edge turns into where the painted mountains stand.
+      const shade = new pc.Texture(device, { width: 1, height: 1, format: pc.PIXELFORMAT_RGBA8, levels: [new Uint8Array([255, 255, 255, 255])] });
+      for (const [name, value] of Object.entries({ mountainsMap: shade, mountainsEye: new Float32Array([0, 500, 0]), mountainsView: new Float32Array([0, 1, .3, .4]), mountainsScale: new Float32Array([.5, 1]) }))
+        device.scope.resolve(name).setValue(value);
+      // With the snow maps, amid the mountains (LiDAR piste), and without any map, alone.
       for (const mapped of [true, false]) {
         const mesh = new pc.Mesh(device), P = [-9, 0, 0, 9, 0, 0, -9, 9, -9, 9, 9, -9], N = [0, .7, .7, 0, .7, .7, 0, .7, .7, 0, .7, .7];
         const U = [0, 0, 1, 0, 0, 1, 1, 1], I = [0, 1, 2, 2, 1, 3];
@@ -57,7 +61,7 @@ for (const type of ["webgl2", "webgpu"] as const) {
           for (const slot of ["diffuseMap", "diffuseDetailMap", "normalMap", "normalDetailMap", "glossMap"]) material[slot] = maps.noise;
           material.bumpiness = material.normalDetailMapBumpiness = .1; // noise is no normal map: keep it faint
         }
-        applyTerrainShading(material, maps, mapped ? 1 : .24);
+        applyTerrainShading(material, maps, { window: [-400, -400, 400, 400], way: [0, 1], shade, reach: 85, dark: mapped ? 1 : 0, painted: mapped });
         const entity = new pc.Entity();
         entity.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, material)] });
         entity.setLocalPosition(mapped ? -10 : 10, 0, 0);

@@ -123,7 +123,7 @@ export function smoothPiste(terrain:VenetoTerrain, raster:Float32Array, deck?:Te
     }
     if(any) { cell[k]=blocks.length; blocks.push(block); }
   }
-  const data=new Float32Array(blocks.length*(n+1)**2);
+  const data=new Float64Array(blocks.length*(n+1)**2);
   blocks.forEach((b,i)=>data.set(b,i*(n+1)**2));
   return {split:n,cell,data};
 }

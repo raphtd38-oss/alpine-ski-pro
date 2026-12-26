@@ -1,15 +1,16 @@
 import type { VenetoTerrain } from "../../game/veneto-terrain";
-import { LOOKS, lookOf } from "./looks";
+import { LOOKS, lookOf, type ConiferKind } from "./looks";
 import type { Tree } from "./plan";
 
 /** Way to the sun, 1 long on the ground, and how much it rises meanwhile. */
 export type SunWay = readonly [x: number, rise: number, z: number];
-/** Part of the sunlight that a crown stops: there are gaps between its branches. */
-export const DENSE = .88;
+/** Light passes between the branches, all the more near their tips: a crown stops as much as a full cone this wide at its foot,
+ * against the longest branch (measured on the pictures of the trees). */
+const SOLID: Record<ConiferKind, number> = { spruce: .54, snowySpruce: .56, larch: .26, pine: .68 };
 /** Metres between two points of the map of the shade. */
 export const SHADE_STEP = 2;
 
-const crown = (tree: Tree) => { const look = LOOKS[lookOf(tree.kind, tree.seed).look]; return look.radius * tree.height / look.height; };
+const crown = (tree: Tree) => { const look = LOOKS[lookOf(tree.kind, tree.seed).look]; return SOLID[tree.kind] * look.radius * tree.height / look.height; };
 
 /** For each tree, the part of its height, from the foot, that the trees in front of it keep from the sun: beyond
  * the reach of the shadow maps, it is what tells a forest from a carpet. `mountains`: sunlight that comes past them. */
@@ -36,7 +37,7 @@ export function shadeOfTrees(trees: readonly Tree[], [sx, rise, sz]: SunWay, mou
     for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) for (let j = first[c * rows + r]; j >= 0; j = next[j]) {
       const d = along[j] - a, off = Math.abs(across[j] - b);
       if (d <= .5 || off >= wide[j]) continue;
-      const h = trees[j].y + trees[j].height * (1 - Math.max(0, off - .25 * wide[i]) / wide[j]) - d * rise;
+      const h = trees[j].y + trees[j].height * (1 - off / wide[j]) - d * rise;
       if (h > top) top = h;
     }
     // The edge of a mountain's shadow is hundreds of metres long: it is worked out every 20 m only.
@@ -72,11 +73,11 @@ export function shadeOnGround(terrain: VenetoTerrain, trees: readonly Tree[], [s
       // The light that grazes the tree at this height comes down here.
       const up = (terrain.height(x, z) - tree.y + d * rise) / tree.height;
       if (up >= 1) break;
-      const half = radius * (1 - Math.max(0, up));
-      for (let l = -half; l <= half; l += STRIDE) put(sun, u + du * d + dv * l, v + dv * d - du * l, DENSE);
+      const half = radius * (1 - Math.max(0, up)), much = Math.min(1, 2 * half / SHADE_STEP);
+      for (let l = STRIDE / 2 - Math.max(half, STRIDE / 2); l < half; l += STRIDE) put(sun, u + du * d + dv * l, v + dv * d - du * l, much);
     }
-    for (let a = -radius * 1.5; a <= radius * 1.5; a += STRIDE) for (let b = -radius * 1.5; b <= radius * 1.5; b += STRIDE)
-      put(sky, u + a / SHADE_STEP, v + b / SHADE_STEP, 1 - .6 * Math.hypot(a, b) / (radius * 1.5));
+    const under = 2.7 * radius;
+    for (let a = -under; a <= under; a += STRIDE) for (let b = -under; b <= under; b += STRIDE) put(sky, u + a / SHADE_STEP, v + b / SHADE_STEP, 1 - .6 * Math.hypot(a, b) / under);
   }
   const data = new Uint8Array(width * height * 4);
   // The edge of a shadow is not that of a point of the map: each takes a little from those around.

@@ -11,7 +11,7 @@ import { activeCortinaSurroundings } from "../game/cortina-surroundings";
 import { activeFarRelief } from "./far-relief";
 import { Forest, forestFile } from "./forest/forest";
 import { plantBeyond, plantForest, type Tree } from "./forest/plan";
-import { DENSE, shadeOfTrees, shadeOnGround, type SunWay } from "./forest/shade";
+import { shadeOfTrees, shadeOnGround, type SunWay } from "./forest/shade";
 import type { Mountains } from "./mountains/mountains";
 import { activeVenetoTerrain, type VenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
@@ -645,8 +645,8 @@ export class World {
   private plantWoods(terrain: VenetoTerrain, sun: SunWay, dark: number) {
     const file = forestFile(this.forestAsset), device = this.app.graphicsDevice;
     const near = file ? plantForest(this.course, this.quality, pistePeople(this.course).map(p => p.place)) : [];
-    const beyond = file && this.around ? plantBeyond(this.course, this.quality) : [], all = [...near, ...beyond];
-    this.planted = file && { ...file, near, beyond, sun, dark: dark * DENSE, shade: shadeOfTrees(all, sun, this.sunlight) };
+    const beyond = file && this.around ? [...plantBeyond(this.course, this.quality), ...this.around.trees(ENVIRONMENT_PROFILES[this.quality].forestShare)] : [], all = [...near, ...beyond];
+    this.planted = file && { ...file, near, beyond, sun, dark, shade: shadeOfTrees(all, sun, this.sunlight) };
     const map = near.length ? shadeOnGround(terrain, all, sun) : { width: 1, height: 1, data: new Uint8Array(4).fill(255) };
     const shade = new pc.Texture(device, { name: "Shade of the trees on the snow", width: map.width, height: map.height, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4,
       minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [map.data] });

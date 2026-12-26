@@ -9,6 +9,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
 
 from mesh import misfit, triangles
 from place import NODES, SITES, SPAN, STEP, WORK, Site
+from seen import EVERY, load, view
 
 UP = 500.0                                                            # metres over the start
 FINE = .25                                                            # milliradians: a quarter of a pixel of the game
@@ -16,6 +17,9 @@ TREES = 13000.0                                                       # metres: 
 HOUSES = 13000.0
 BAND = 130.0                                                          # metres: over the edge of the ground that the game draws itself, the picture goes on that far
 PIXEL = 10.0
+ASIDE, NEAREST, EYES = 15.0, 4000.0, 6.0                              # degrees; metres from the painter; metres over the snow: between the camera of the race and those of television
+FEWER, LARGER = .52, 1.35                                             # so far, half of the trees, a third larger, hide as much
+LOOKS = [3, 3, 2, 2]                                                  # trees of each kind in public/assets/forest/forest.glb
 
 
 def smooth(a, b, x):
@@ -103,6 +107,30 @@ def forest(site, z, seen, eye, trees, rng):
     return np.concatenate(out)
 
 
+def aside(site, z, eye, wood):
+    """The painted trees that the race would see from more than ASIDE degrees beside the painter: from there, standing trees painted on the ground look like long smears.
+    The game plants them itself, and only their shadows are painted."""
+    near = np.nonzero(np.hypot(wood[:, 0], wood[:, 1]) < NEAREST)[0]
+    x, y, h, tall = wood[near, :4].T.astype(np.float64)
+    grid, step = z[::EVERY, ::EVERY].copy(), STEP * EVERY
+    i, j = (eye[0] + x / STEP) / EVERY, (eye[1] - y / STEP) / EVERY
+    area, off = np.zeros(len(near)), np.zeros(len(near))
+    top = h + tall / 2
+    for e, n in site.course(100.0):
+        a, b = map(float, site.node(e, n, step))
+        up = float(grid[round(b), round(a)]) + EYES
+        out = np.zeros(grid.shape, np.uint8)
+        view(grid, a, b, up, out, 10.0)
+        u, v, w = (i - a) * step, (b - j) * step, top + eye[2] - up
+        flat, far = np.hypot(u, v), np.sqrt(u * u + v * v + w * w)
+        seen = (out[np.round(j).astype(int), np.round(i).astype(int)] > 0) & ((u * site.way[0] + v * site.way[1]) > .5 * flat)
+        one = seen * tall ** 2 / far ** 2
+        angle = np.degrees(np.arccos(np.clip((x * u + y * v + top * w) / (np.sqrt(x * x + y * y + top * top) * far), -1, 1)))
+        area += one
+        off += one * angle
+    return near[(area > 0) & (off > ASIDE * area)]
+
+
 def planted(site, eye, rng):
     """The trees that the game plants itself (trees.mjs), written like the others; the last number is then 100 times the kind plus the look."""
     t = np.fromfile(WORK / site.name / "trees.f64").reshape(-1, 6)
@@ -139,6 +167,16 @@ if __name__ == "__main__":
         trees, bare = matter(site, z)
         rng = np.random.default_rng(26)
         wood, shade = forest(site, z, seen, eye, trees, rng), planted(site, eye, rng)
+        # Those that the game plants on the painted ground, in any order: east, north, altitude, height, kind, and the number from 0 to 63 that gives their look.
+        gone = aside(site, z, eye, wood)
+        t = rng.permutation(gone)[:round(FEWER * len(gone))]
+        x, y, h, tall, turn, kind = wood[t].T.astype(np.float64)
+        tall *= LARGER
+        seed, kind = rng.integers(0, 64, len(t)), kind.astype(int)
+        look = np.concatenate([[0], np.cumsum(LOOKS)])[kind] + ((seed + .5) / 64 * np.array(LOOKS)[kind]).astype(int)
+        np.save(out / "stand.npy", np.stack([site.east + eye[0] * STEP + x, site.north - eye[1] * STEP + y, h + eye[2], tall, kind, seed], 1))
+        shade = np.concatenate([shade, np.stack([x, y, h, tall, turn, kind * 100 + look], 1).astype(np.float32)])
+        wood = np.delete(wood, gone, 0)
         n = trees.shape[0]
         e, s = np.meshgrid((np.arange(n) + .5) * PIXEL - eye[0] * STEP, eye[1] * STEP - (np.arange(n) + .5) * PIXEL)
         far = smooth(TREES - 300, TREES + 300, np.hypot(e, s))
@@ -154,4 +192,4 @@ if __name__ == "__main__":
         low, high = limits(site, z, seen, eye)
         np.savez(out / "scene.npz", limits=np.array([low, high]), houses=h, place=place, normal=normal.astype(np.float32), faces=faces, uv=np.stack([i / (NODES - 1), 1 - j / (NODES - 1)], 1).astype(np.float32),
                  wood=wood, shade=shade, eye=np.array(eye), sun=site.sun(), way=site.way)
-        print(name, "eye at", round(eye[2]), "m;", len(faces), "triangles;", len(wood), "trees,", len(shade), "of the game;", len(h), "houses; from", low, "to", high, "degrees;", round(time.time() - t0), "s")
+        print(name, "eye at", round(eye[2]), "m;", len(faces), "triangles;", len(wood), "trees,", len(shade), "of the game,", len(t), "of them on the painted ground;", len(h), "houses; from", low, "to", high, "degrees;", round(time.time() - t0), "s")

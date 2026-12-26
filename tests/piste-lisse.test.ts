@@ -46,6 +46,38 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("smooth piste of the %s", id =>
     expect(tilted).toBeLessThan(1e-6);
   }, 60000);
 
+  it("leaves no gap between its triangles, for the sky to show through", async () => {
+    const ground = measuredTerrain(await loadCourse(id))!, m = ground.meta, w = m.nativeWindow!;
+    // Every side of a triangle is that of another one, taken the other way: a corner of the finer snow that the
+    // edge of a larger cell runs past leaves two lines that the screen does not round alike.
+    const nodes = new Map<string, number>(), sides = new Set<number>(), MANY = 2 ** 22, border: boolean[] = [];
+    const node = (p: number[], k: number) => {
+      const key = [0, 1, 2].map(c => Math.fround(p[3 * k + c]) + 0).join(), known = nodes.get(key);
+      if (known !== undefined) return known;
+      const [e, n] = ground.unproject(p[3 * k], p[3 * k + 2]), u = (e - m.east) / 5, v = (m.north - n) / 5;
+      border.push(Math.min(Math.abs(u - w[0]), Math.abs(u - w[2]), Math.abs(v - w[1]), Math.abs(v - w[3])) < 1e-3);
+      nodes.set(key, nodes.size);
+      return nodes.size - 1;
+    };
+    let twice = 0;
+    for (const { positions, indices, native } of ground.chunks(64)) {
+      if (!native) continue;
+      const mine = Array.from({ length: positions.length / 3 }, (_, k) => node(positions, k));
+      for (let i = 0; i < indices.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+        const side = mine[indices[i + a]] * MANY + mine[indices[i + b]];
+        if (sides.has(side)) twice++;
+        sides.add(side);
+      }
+    }
+    let open = 0;
+    for (const side of sides) {
+      const a = Math.floor(side / MANY), b = side % MANY;
+      if (!sides.has(b * MANY + a) && !(border[a] && border[b])) open++;
+    }
+    expect(sides.size).toBeGreaterThan(500000);
+    expect([open, twice]).toEqual([0, 0]);
+  }, 60000);
+
   it("has no step, neither inside nor where it joins the measured ground", async () => {
     const course = await loadCourse(id), ground = measuredTerrain(course)!, m = ground.meta;
     let step = 0, edges = 0;

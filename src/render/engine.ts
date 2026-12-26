@@ -293,7 +293,7 @@ export class Renderer {
       this.folk,this.assetSmithWaitingSkierAsset,weather,this.forestAsset,this.startObjectsAsset,this.matsAsset,this.arenaAsset,
       weather === "snow" ? null : this.mountains);
     void this.mountains?.paint(weather, quality);
-    this.world.woods?.follow(this.camera);
+    for (const woods of [this.world.woods, this.world.distantWoods]) woods?.follow(this.camera, this.sun);
     this.world.people?.follow(this.camera);
     this.farRelief.setEnabled(this.world.farRelief);
     if (this.ammoEnabled) this.physics = new AmmoGateSensors(this.app, c);

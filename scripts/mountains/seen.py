@@ -13,8 +13,8 @@ ABOVE = 60.0
 
 
 @njit(parallel=True, fastmath=True, cache=True)
-def view(z, x0, y0, eye, out):
-    """Marks the nodes seen from column x0, row y0, at the height eye."""
+def view(z, x0, y0, eye, out, tall=0.0):
+    """Marks the nodes seen from column x0, row y0, at the height eye: their ground, or what stands on it, that tall."""
     n = z.shape[0]
     side = n - 1
     for r in prange(4 * side):
@@ -35,7 +35,7 @@ def view(z, x0, y0, eye, out):
                 j = int(round(y)); i = min(int(x), n - 2); f = x - i
                 a, b = z[j, i], z[j, i + 1]
             t = (a + (b - a) * f - eye) / (pace * s)
-            if t >= best - 2e-4:
+            if t + tall / (pace * s) >= best - 2e-4:
                 out[j, i] = 1
                 if flat:
                     out[j + 1, i] = 1

@@ -9,6 +9,7 @@ SITE, FROM, TO, LOW, HIGH, TURN, SAMPLES, OUT = sys.argv[1], *map(float, sys.arg
 LIGHTS = sys.argv[9:] or ["sun", "sky"]
 PAINTED = "PAINTED" in os.environ                                      # trial: no tree stands, the forests are only a colour
 LEAF = float(os.environ.get("LEAF", .085))                              # light that a forest gives back
+ALPHA = float(os.environ.get("ALPHA", .2))
 import bpy
 from mathutils import Vector
 
@@ -137,7 +138,7 @@ def leaves(image):
     picture = g.add("ShaderNodeTexImage")
     picture.image = image
     body = g.add("ShaderNodeBsdfDiffuse", inputs={"Color": picture.outputs[0]}).outputs[0]
-    mix = g.add("ShaderNodeMixShader", inputs={0: g.math("GREATER_THAN", picture.outputs[1], .5), 1: g.add("ShaderNodeBsdfTransparent").outputs[0], 2: body})
+    mix = g.add("ShaderNodeMixShader", inputs={0: g.math("GREATER_THAN", picture.outputs[1], ALPHA), 1: g.add("ShaderNodeBsdfTransparent").outputs[0], 2: body})
     return g.end(mix.outputs[0])
 
 
@@ -266,8 +267,8 @@ planted = 0
 if PAINTED:
     wood = wood[:0]
 if "ALL" in os.environ:                                                # trial: the trees of the game are painted too
-    shade[:, 5], wood = shade[:, 5] // 100, np.concatenate([wood, shade])
-    shade = shade[:0]
+    shade[:, 5] //= 100
+    wood, shade = np.concatenate([wood, shade]), shade[:0]
 for kind, names in KINDS.items():
     mine = wood[wood[:, 5] == kind]
     which = rng.integers(0, len(names), len(mine))

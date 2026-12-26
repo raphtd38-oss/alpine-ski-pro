@@ -1,6 +1,6 @@
 """pack.py <site ...>: from the paintings of Blender (paint.py) to the files of the game, in public/mountains:
 <site>.json   where the painter stood, the size of the picture, the light it was composed with
-<site>.bin    the relief: the cuts of its triangles, then the heights of the new corners (read by src/render/mountains/relief.ts)
+<site>.bin    the relief: the cuts of its triangles, then the heights of the new corners; at the end, the trees that stand on it (read by src/render/mountains/relief.ts)
 <site>-sun.webp, <site>-clouds.webp   the picture by clear weather and under the clouds"""
 import json, sys, time
 
@@ -161,12 +161,22 @@ def relief(site, base):
     return marks, met, heights, {"triangles": [count, cuts(light)[-1]], "milliradians": [round(best, 2), round(light, 2)]}
 
 
+def woods(site, base):
+    """The trees of prepare.py (aside), eight bytes each: place from the start in quarters of a metre with the height of the foot in between, their own height, their look and kind."""
+    t = np.load(WORK / site.name / "stand.npy")
+    e, n = t[:, 0] - site.start[0], t[:, 1] - site.start[1]
+    out = np.zeros(len(t), np.dtype([("x", "<i2"), ("y", "<i2"), ("z", "<i2"), ("tall", "u1"), ("look", "u1")]))
+    out["x"], out["z"] = np.round((n * site.way[0] - e * site.way[1]) * 4), np.round((e * site.way[0] + n * site.way[1]) * 4)
+    # Between two nodes of the relief the ground may be lower, by its tolerance.
+    out["y"], out["tall"], out["look"] = np.round((t[:, 2] - base - .8) / UNIT), np.round(t[:, 3] / .2), t[:, 5] * 4 + t[:, 4]
+    return out
+
+
 # ---------------------------------------------------------------- the picture
 FOLD = 25.0                                                           # degrees under the horizon: further down, the picture is half as high
 WIDTH = 8192
 # Light of the race on a white sheet, before the exposure of the camera: the sun when it faces it, the whole sky (measured in the game: docs/MONTAGNES.md).
-SUN, SKY, CLOUDS = np.array([1.0, .94, .82]), np.array([.19, .24, .33]), np.array([.55, .58, .62])
-SNOW = 1.0
+SUN, SKY, CLOUDS = np.array([.926, .861, .669]), np.array([.206, .328, .509]), np.array([.55, .58, .62])
 
 
 def fold(angle):
@@ -219,20 +229,21 @@ if __name__ == "__main__":
         t0, site = time.time(), Site(name)
         base = float(site.near["startElevation"])
         marks, met, heights, about = relief(site, base)
+        trees = woods(site, base)
         with open(OUT / f"{name}.bin", "wb") as f:
-            f.write(marks.tobytes()), f.write(heights.tobytes())
-        print(name, about, "marks", len(marks), "heights", len(heights), "bytes;", round(time.time() - t0), "s", flush=True)
+            f.write(marks.tobytes()), f.write(heights.tobytes()), f.write(trees.tobytes())
+        print(name, about, "marks", len(marks), "heights", len(heights), "trees", trees.nbytes, "bytes;", round(time.time() - t0), "s", flush=True)
         scene = np.load(WORK / name / "scene.npz")
         low, high = scene["limits"]
         eye = scene["eye"]
         meta = {"version": 1, "site": name, "crs": site.crs, "east": site.east, "north": site.north, "step": STEP, "nodes": NODES, "base": base, "unit": UNIT,
-                "marks": int(met), **about, "painter": [site.east + eye[0] * STEP, site.north - eye[1] * STEP, float(eye[2])], "low": float(low), "high": float(high), "fold": FOLD}
+                "marks": int(met), "trees": len(trees), **about, "painter": [site.east + eye[0] * STEP, site.north - eye[1] * STEP, float(eye[2])], "low": float(low), "high": float(high), "fold": FOLD}
         if "--relief" not in sys.argv:
             sun, sky = picture(site, low, high)
             size = {}
             for kind, light in (("sun", sun[..., :3] * SUN + sky[..., :3] * SKY), ("clouds", sky[..., :3] * CLOUDS)):
                 top = 1.3 if kind == "sun" else .8
-                size[kind] = save(fill(light * SNOW, sun[..., 3]), top, f"{name}-{kind}.webp")
+                size[kind] = save(fill(light, sun[..., 3]), top, f"{name}-{kind}.webp")
                 meta[kind] = top
             meta["width"], meta["height"] = WIDTH, sun.shape[0]
             print(name, "picture", WIDTH, "x", sun.shape[0], size, round(time.time() - t0), "s", flush=True)

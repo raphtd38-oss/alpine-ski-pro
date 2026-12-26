@@ -49,22 +49,38 @@ describe("the trees of the file (docs/FORET.md)", () => {
     }
   });
 
-  it("darkens the inside of the evergreen crowns; the light goes through the bare larches", () => {
+  // Light of the sky at each point of a crown, against that of an open place turned the same way, calculated by Blender
+  // (scripts/forest/light.py). It is the fourth number of the colour: the first three stay for the tint.
+  it("darkens the inside of the crowns, that of the bare larches less than that of the evergreens", () => {
     for (const [name, m] of file) {
-      const light = mean(m.c.map(c => c[0] / 255));
-      if (name.startsWith("larch")) expect(light, name).toBeGreaterThan(.9);
-      else expect(light, name).toBeLessThan(.75);
+      const radius = Math.max(...m.v.map(v => Math.hypot(v[0], v[2]))), height = Math.max(...m.v.map(v => v[1]));
+      // Half way up, near the trunk and at the ends of the branches.
+      const share = (from: number, to: number) => mean(m.c.filter((_, i) => m.v[i][1] > .15 * height && m.v[i][1] < .55 * height &&
+        Math.hypot(m.v[i][0], m.v[i][2]) >= from * radius && Math.hypot(m.v[i][0], m.v[i][2]) < to * radius).map(c => c[3] / 255));
+      expect(share(0, .15), name).toBeLessThan(.8 * share(.5, 1));
+      const light = mean(m.c.map(c => c[3] / 255));
+      if (name.startsWith("larch")) expect(light, name).toBeGreaterThan(.66);
+      else expect(light, name).toBeLessThan(.62);
+      expect(m.c.every(c => c[0] === 255 && c[1] === 255 && c[2] === 255), name).toBe(true);
     }
   });
 
   it("gives each distant tree a place of its own in the picture, at its proportions", () => {
     const seen: [number, number, number, number][] = [];
-    for (const { name, w, h, top, foot, width, pictures } of LOOKS) for (const { x, y } of pictures) {
+    for (const { name, w, h: tall, top, foot, width, pictures } of LOOKS) for (const { x, y: at } of pictures) {
+      const h = Math.abs(tall), y = Math.min(at, at + tall);
       expect(x + w <= ATLAS_SIZE && y + h <= ATLAS_SIZE, name).toBe(true);
       for (const [a, b, c, d] of seen) expect(x + w <= a || a + c <= x || y + h <= b || b + d <= y, name).toBe(true);
       seen.push([x, y, w, h]);
       expect((top - foot) / width, name).toBeCloseTo(h / w, 2);
     }
+  });
+
+  // The smaller sizes of the picture mix the rows: the foot of one tree showed as a dark dash over the top of another.
+  it("never puts the foot of a tree over the top of another in the picture", () => {
+    const tops = LOOKS.flatMap(l => l.pictures.map(p => p.y)), feet = LOOKS.flatMap(l => l.pictures.map(p => p.y + l.h));
+    expect(new Set(LOOKS.map(l => Math.sign(l.h)))).toEqual(new Set([-1, 1]));
+    for (const top of tops) expect(Math.min(...feet.map(foot => Math.abs(foot - top)))).toBeGreaterThan(500);
   });
 
   it("says the same to WebGL and to WebGPU", () => {
@@ -90,7 +106,8 @@ describe("the forest of the measured courses", () => {
       const { trees, misplaced } = woods.get(id)!, heights = trees.map(t => t.height);
       expect(misplaced, id).toBe(0);
       expect(trees.length, id).toBeGreaterThan(8000);
-      expect(trees.length, id).toBeLessThan(65000);
+      // The whole ground drawn near the piste, down to the trees of the mountains behind: 68,000 at Wengen (docs/MONTAGNES.md).
+      expect(trees.length, id).toBeLessThan(75000);
       expect(heights.reduce((a, b) => Math.min(a, b)), id).toBeGreaterThan(1.5);
       expect(heights.reduce((a, b) => Math.max(a, b)), id).toBeLessThan(33);
     }

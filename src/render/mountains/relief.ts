@@ -1,4 +1,6 @@
 import type { VenetoTerrain } from "../../game/veneto-terrain";
+import type { ConiferKind } from "../forest/looks";
+import type { Tree } from "../forest/plan";
 
 /** The mountains of a site, made by scripts/mountains (docs/MONTAGNES.md): what goes with their relief and their picture. */
 export interface MountainsFile {
@@ -7,8 +9,8 @@ export interface MountainsFile {
   east: number; north: number; step: number; nodes: number;
   /** Altitude of the zero of the game, and step of the heights in the file (m). */
   base: number; unit: number;
-  /** Triangles met on the way down the tree of cuts. */
-  marks: number;
+  /** Triangles met on the way down the tree of cuts; trees at the end of the file. */
+  marks: number; trees: number;
   /** Triangles drawn in the best qualities, then in the others. */
   triangles: [number, number]; milliradians: [number, number];
   /** Where Blender saw the mountains from: east, north, altitude. */
@@ -23,11 +25,24 @@ export interface MountainsFile {
 export interface Piece { places: Float32Array; corners: Uint16Array }
 
 const PIECE = 8000;
+/** Bytes that a tree takes in the file; their kinds, by number. */
+const TREE = 8, KINDS: ConiferKind[] = ["spruce", "snowySpruce", "larch", "pine"];
+
+/** Trees that stand on the painted ground further than those of plan.ts, where the race sees them from another side than the painter:
+ * `share` of them, spread everywhere. Their shadows are in the picture. */
+export function readTrees(file: MountainsFile, bytes: Uint8Array, share: number): Tree[] {
+  const list = new DataView(bytes.buffer, bytes.byteOffset + bytes.length - TREE * file.trees);
+  return Array.from({ length: Math.round(file.trees * share) }, (_, k) => {
+    const at = k * TREE, look = list.getUint8(at + 7);
+    return { x: list.getInt16(at, true) / 4, y: list.getInt16(at + 2, true) * file.unit, z: list.getInt16(at + 4, true) / 4,
+      height: list.getUint8(at + 6) * .2, kind: KINDS[look & 3], seed: ((look >> 2) + .5) / 64 };
+  });
+}
 
 /** Triangles of the relief, read down the tree of cuts: a right-angled triangle is cut in two from the middle of its long side, where a
  * measured node stands. `fine`: with the cuts that only the best qualities draw. Places are those of the game: metres from the start. */
 export function readRelief(file: MountainsFile, bytes: Uint8Array, terrain: Pick<VenetoTerrain, "project">, fine: boolean): Piece[] {
-  const n = file.nodes, side = n - 1, heights = bytes.subarray(Math.ceil(file.marks / 4)), known = new Map<number, number>();
+  const n = file.nodes, side = n - 1, heights = bytes.subarray(Math.ceil(file.marks / 4), bytes.length - TREE * file.trees), known = new Map<number, number>();
   const column: number[] = [], row: number[] = [], level: number[] = [], drawn: number[] = [];
   let met = 0, used = 0;
   const node = (i: number, j: number, h: number) => { known.set(j * n + i, column.length); column.push(i); row.push(j); level.push(h); return column.length - 1; };
