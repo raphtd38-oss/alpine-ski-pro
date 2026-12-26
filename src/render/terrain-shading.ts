@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { MOUNTAIN_SUN } from "./mountain-shade";
 import { shadeMountains } from "./mountains/shader";
 
 /**
@@ -10,7 +11,8 @@ import { shadeMountains } from "./mountains/shader";
  * blurred stains on the far mountains. The nodes now only store what was
  * measured there, and the fragment shader draws the border and the texture:
  *
- *   vertex colour  R  sunlight reaching the node past the mountains (0..1)
+ *   vertex colour  R  sunlight reaching the node past the mountains (0..1): by day, where the map of their
+ *                     shade does not reach (mountain-shade.ts)
  *                  G  distance outside the nets, 0 = 10 m inside, 1 = 15 m outside
  *                  B  cover: 0 closed forest, .5 snow, 1 bare rock
  *                  A  polished ice (0..1)
@@ -195,6 +197,7 @@ vec3 wallPhoto(vec3 p, vec2 w, float size) {
   return vec3(sb.x, sa.y + sb.y, sa.x);
 }
 
+${MOUNTAIN_SUN.glsl}
 void getAlbedo() {
   vec4 node = vVertexColor;
   vec3 p = vPositionW;
@@ -285,7 +288,7 @@ void getAlbedo() {
   /* Shade of a mountain: only the blue sky lights the ground. Further than the shadow maps, that of the trees too. */
   vec2 map = vec2(vPositionW.z * terrainWay.x - vPositionW.x * terrainWay.y, vPositionW.x * terrainWay.x + vPositionW.z * terrainWay.y);
   vec2 trees = texture2D(terrainShadeMap, vec2(map.x - terrainWindow.x, terrainWindow.w - map.y) / (terrainWindow.zw - terrainWindow.xy)).rg;
-  tSun = mix(1.0, node.r * mix(1.0, trees.x, smoothstep(0.7, 1.0, length(vPositionW - view_position) / terrainReach)), terrainWay.w);
+  tSun = min(mountainSun(vPositionW), mix(1.0, node.r * mix(1.0, trees.x, smoothstep(0.7, 1.0, length(vPositionW - view_position) / terrainReach)), terrainWay.w));
   if (terrainWay.w == 0.0) dAlbedo *= mix(mix(vec3(0.68, 0.75, 0.87), vec3(0.84, 0.79, 0.72), tRock), vec3(1.0), node.r);
   dAlbedo *= mix(0.45, 1.0, trees.y);
   vec4 edges = vec4(map - terrainWindow.xy, terrainWindow.zw - map);
@@ -394,6 +397,11 @@ fn wallPhoto(p: vec3f, w: vec2f, size: f32) -> vec3f {
   return vec3f(sb.x, sa.y + sb.y, sa.x);
 }
 
+${MOUNTAIN_SUN.wgsl}
+/* East and north of the start, from the game's axes. */
+fn onMap(p: vec3f) -> vec2f {
+  return vec2f(p.z * uniform.terrainWay.x - p.x * uniform.terrainWay.y, p.x * uniform.terrainWay.x + p.z * uniform.terrainWay.y);
+}
 fn getAlbedo() {
   let node: vec4f = vVertexColor;
   var p: vec3f = vPositionW;
@@ -471,10 +479,11 @@ fn getAlbedo() {
       tWild = max(tWild, tRock);
     }
   }
-  let map = vec2f(vPositionW.z * uniform.terrainWay.x - vPositionW.x * uniform.terrainWay.y, vPositionW.x * uniform.terrainWay.x + vPositionW.z * uniform.terrainWay.y);
-  let trees = textureSample(terrainShadeMap, terrainShadeMapSampler,
-    vec2f(map.x - uniform.terrainWindow.x, uniform.terrainWindow.w - map.y) / (uniform.terrainWindow.zw - uniform.terrainWindow.xy)).rg;
-  tSun = mix(1.0, node.r * mix(1.0, trees.x, smoothstep(0.7, 1.0, length(vPositionW - uniform.view_position) / uniform.terrainReach)), uniform.terrainWay.w);
+  let map = onMap(vPositionW);
+  let span = vec2f(1.0, -1.0) / (uniform.terrainWindow.zw - uniform.terrainWindow.xy);
+  let trees = textureSampleGrad(terrainShadeMap, terrainShadeMapSampler,
+    (map - uniform.terrainWindow.xw) * span, onMap(tDx) * span, onMap(tDy) * span).rg;
+  tSun = min(mountainSun(vPositionW), mix(1.0, node.r * mix(1.0, trees.x, smoothstep(0.7, 1.0, length(vPositionW - uniform.view_position) / uniform.terrainReach)), uniform.terrainWay.w));
   if (uniform.terrainWay.w == 0.0) { dAlbedo = dAlbedo * mix(mix(vec3f(0.68, 0.75, 0.87), vec3f(0.84, 0.79, 0.72), tRock), vec3f(1.0), node.r); }
   dAlbedo = dAlbedo * mix(0.45, 1.0, trees.y);
   let edges = vec4f(map - uniform.terrainWindow.xy, uniform.terrainWindow.zw - map);

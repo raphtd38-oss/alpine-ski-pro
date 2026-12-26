@@ -2,6 +2,7 @@ import * as pc from "playcanvas";
 import { ACROSS, RELIEF, slopesOf, sunlitOf, type HeightAt, type Row } from "../game/ski-track";
 import type { Quality } from "../game/types";
 import { rng } from "./geometry";
+import { fadeInShade } from "./mountain-shade";
 
 /* Lays on the piste what the skis leave on it (docs/NEIGE_PROJETEE.md): ribbons
  * whose normals carry the relief, so that the sun draws the groove and the bank.
@@ -147,7 +148,7 @@ export class SkiTracks {
       minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_REPEAT });
     m.name = "Tracks of the skis"; m.diffuse.set(1, 1, 1); m.diffuseVertexColor = true; m.diffuseMap = this.texture; m.specular.set(0, 0, 0); m.gloss = 0;
     m.opacityMap = this.texture; m.opacityMapChannel = "a"; m.opacityVertexColor = true; m.opacityVertexColorChannel = "a";
-    m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.depthBias = -1; m.slopeDepthBias = -1; m.update();
+    m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.depthBias = -1; m.slopeDepthBias = -1; fadeInShade(device, m, .5);
     const part = (semantic: string, components: number) => ({ semantic, components, type: pc.TYPE_FLOAT32 });
     const format = new pc.VertexFormat(device, [part(pc.SEMANTIC_POSITION, 3), part(pc.SEMANTIC_NORMAL, 3), part(pc.SEMANTIC_TEXCOORD0, 2), part(pc.SEMANTIC_COLOR, 4)]);
     const order = Uint16Array.from({ length: (ROWS - 1) * QUADS.length * 6 }, (_, n) => {

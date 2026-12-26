@@ -6,6 +6,7 @@ import { Racer, RACER_URL, bibPlace } from "./racer/racer";
 import { FOREST_URL } from "./forest/forest";
 import { MOTIONS_URL, PEOPLE_URL, peopleFile, type PeopleFile } from "./people/people";
 import { ARENA_URL } from "./finish-kit";
+import { installMountainShade, setMountainShade } from "./mountain-shade";
 import { Mountains } from "./mountains/mountains";
 import { MATS_URL } from "./safety-mats";
 import { HUT_URL } from "./start-objects";
@@ -106,6 +107,8 @@ export class Renderer {
   ) {
     this.app = new pc.Application(canvas, { graphicsDevice: device });
     this.app.maxDeltaTime = 0.25;
+    installMountainShade(device);
+    setMountainShade(device, null);
     this.camera = new pc.Entity("Camera");
     this.sun = new pc.Entity("Sun");
     this.app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);

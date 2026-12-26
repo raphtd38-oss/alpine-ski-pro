@@ -12,6 +12,7 @@ import { activeFarRelief } from "./far-relief";
 import { Forest, forestFile } from "./forest/forest";
 import { plantBeyond, plantForest, type Tree } from "./forest/plan";
 import { shadeOfTrees, shadeOnGround, type SunWay } from "./forest/shade";
+import { fadeInShade, MountainShade, setMountainShade } from "./mountain-shade";
 import type { Mountains } from "./mountains/mountains";
 import { activeVenetoTerrain, type VenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
@@ -63,7 +64,8 @@ export class World {
   startWands: pc.Entity[] = [];
   startBooth: pc.Entity | null = null;
   worldCupStart: WorldCupStartCompound | null = null;
-  /** Share of the sun that the mountains leave at a point of the measured terrain. */
+  /** Share of the sun that the mountains leave at a point of the measured terrain, for the colours made here:
+   * by day it is 1 everywhere, the shaders take their shade from its map (mountain-shade.ts). */
   sunlight: (x: number, z: number) => number = () => 1;
   trainingGuide: pc.Entity | null = null;
   resources: pc.Texture[] = [];
@@ -361,14 +363,17 @@ export class World {
         height:(x:number,z:number)=>measured.contains(x,z)?measured.height(x,z):
           env.elevation(...measured.unproject(x,z))-m.startElevation,
       }:measured;
-      this.sunlight=(x,z)=>mountainSunVisibility(lightSurface,x,lightSurface.height(x,z),z,sun);
       // Behind the clouds, shade only takes a part of the light that has a direction. At sunset
       // the floodlights shine everywhere: the shade of the mountains only tints the snow.
       const dark=light!=="daylight"?0:this.weather==="clear"?1:.6;
+      const corners=[[0,1],[2,1],[2,3],[0,3]].map(([i,j])=>measured.project(m.east+5*native[i],m.north-5*native[j]));
+      const mountains=dark?new MountainShade(lightSurface,corners,sun):null;
+      this.resources.push(setMountainShade(this.app.graphicsDevice,mountains,dark));
+      if(!mountains) this.sunlight=(x,z)=>mountainSunVisibility(lightSurface,x,lightSurface.height(x,z),z,sun);
       const [left,top]=[m.east-m.start[0],m.north-m.start[1]];
       const ground:Ground={
         window:[left+5*native[0],top-5*native[3],left+5*native[2],top-5*native[1]],way:m.direction,
-        shade:this.plantWoods(measured,[sun.x,sun.rise,sun.z],dark),
+        shade:this.plantWoods(measured,[sun.x,sun.rise,sun.z],dark,mountains??undefined),
         reach:this.quality==="low"?0:ENVIRONMENT_PROFILES[this.quality].shadowDistance,dark,painted:!!this.around,
       };
       for(const m of [this.snow,powder,thrown,rock]) applyTerrainShading(m,maps,ground);
@@ -402,11 +407,12 @@ export class World {
           const off=Math.max(0,Math.min(1,edge/24));
           const icy=sampleSnowSurface(x,z,this.course).ice*(1-off);
           edges.push(edge); iceField.push(icy);
-          const shadowKey=x.toFixed(3)+":"+z.toFixed(3);
-          let sunlight=shadowCache.get(shadowKey);
-          if(sunlight===undefined){
-            sunlight=mountainSunVisibility(lightSurface,x,y,z,sun);
-            shadowCache.set(shadowKey,sunlight);
+          // Near the piste the shader has the shade of the mountains from its map, by day.
+          let sunlight=mountains&&chunk.native?1:undefined;
+          if(sunlight===undefined) {
+            const shadowKey=x.toFixed(3)+":"+z.toFixed(3);
+            sunlight=shadowCache.get(shadowKey);
+            if(sunlight===undefined) shadowCache.set(shadowKey,sunlight=mountainSunVisibility(lightSurface,x,y,z,sun));
           }
           // Off the piste: the same measured cover as the regional relief
           // (WorldCover forest and bare ground, slope-driven walls), so both
@@ -642,11 +648,11 @@ export class World {
     }
   }
   /** Chooses the trees of a measured course; returns the map of their shade on the ground. */
-  private plantWoods(terrain: VenetoTerrain, sun: SunWay, dark: number) {
+  private plantWoods(terrain: VenetoTerrain, sun: SunWay, dark: number, mountains?: MountainShade) {
     const file = forestFile(this.forestAsset), device = this.app.graphicsDevice;
     const near = file ? plantForest(this.course, this.quality, pistePeople(this.course).map(p => p.place)) : [];
     const beyond = file && this.around ? [...plantBeyond(this.course, this.quality), ...this.around.trees(ENVIRONMENT_PROFILES[this.quality].forestShare)] : [], all = [...near, ...beyond];
-    this.planted = file && { ...file, near, beyond, sun, dark, shade: shadeOfTrees(all, sun, this.sunlight) };
+    this.planted = file && { ...file, near, beyond, sun, dark, shade: shadeOfTrees(all, sun, mountains && ((x, z) => mountains.top(x, z))) };
     const map = near.length ? shadeOnGround(terrain, all, sun) : { width: 1, height: 1, data: new Uint8Array(4).fill(255) };
     const shade = new pc.Texture(device, { name: "Shade of the trees on the snow", width: map.width, height: map.height, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4,
       minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [map.data] });
@@ -1036,7 +1042,7 @@ export class World {
     mat.opacityVertexColor=true;mat.opacityVertexColorChannel="a";
     mat.blendType=pc.BLEND_NORMAL;mat.depthWrite=false;mat.cull=pc.CULLFACE_NONE;
     mat.depthBias=-1;mat.slopeDepthBias=-1;
-    mat.update();
+    fadeInShade(this.app.graphicsDevice,mat,.4);
     const mesh=meshEntity(this.app.graphicsDevice,this.root,"Race line ski traces",positions,indices,mat,colors,uvs);
     mesh.render!.castShadows=false;
     mesh.render!.receiveShadows=true;
