@@ -14,7 +14,7 @@ it("rhythm", () => {
     for (let i = 0; i < 120 + n * 9; i++) {
       const steer = i < 120 ? 0 : process.env.WAVE === 'sin' ? k * Math.cos(Math.PI * (i - 120) / n) : (Math.floor((i - 120) / n + .5) % 2 ? -k : k);
       const at = (j: number) => j < 120 ? 0 : process.env.WAVE === 'sin' ? k * Math.cos(Math.PI * (j - 120) / n) : (Math.floor((j - 120) / n + .5) % 2 ? -k : k);
-      let ahead: number | undefined;
+      let ahead: number[] | undefined;
       if (process.env.PLAN) { const L = +process.env.PLAN, rate = 3.42; let sum = 0, w = 0; for (let q = 0; q < 180; q += 3) { const u = Math.exp(-rate * q * FIXED_DT), st = at(i + q - Math.round(L / FIXED_DT)); sum += u * Math.sign(st) * carveLateral(v0, Math.abs(st) * DISCIPLINE_PHYSICS[d].maxEdgeRad, EQUIPMENT[d].radius); w += u; } ahead = sum / w; }
       stepPhysics(s, { steer, tuck: false, brake: false, jump: false, ahead } as any, EQUIPMENT[d], course, FIXED_DT, 1, .3, 0, d);
       const b = s.mechanics.sway ?? { x: 0, z: 0, vx: 0, vz: 0 }, vc = Math.hypot(s.vx + b.vx, s.vz + b.vz), q = v0 / vc;

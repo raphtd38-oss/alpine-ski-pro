@@ -17,7 +17,8 @@ import type { LineSample } from "./racing-line";
  * Factor and exponent are a calibration, not a measurement: with them, and in
  * the air measured on racers, a very good player who never brakes takes 3 to
  * 5 % less than the winners of the real races (docs/VITESSE_REELLE.md). */
-export const GROOVE_CUT = 25.4, GROOVE_EXPONENT = 4 / 3;
+const tune = (k: string, d: number) => +(((globalThis as any).process?.env?.[k]) ?? d);
+export const GROOVE_CUT = tune('CUT', 4.6), GROOVE_EXPONENT = tune('CUTX', 1);
 /** Resistance along the ski, as a share of the edge's side force. */
 export const turnLoss = (length: number, sidecutRadius: number) => GROOVE_CUT * (length / (2 * sidecutRadius)) ** GROOVE_EXPONENT;
 

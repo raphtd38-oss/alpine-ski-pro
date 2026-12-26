@@ -6,7 +6,7 @@ import { measuredRacingLine, measuredRacingTargets, raceSpline } from "./race-sp
 import { indexAtZ, nearestSample, RACING_LINE_STEP_M, sampleAt, type RacingLine } from "./racing-line";
 import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
 import { fullSteerAcceleration, steerForAcceleration } from "./steer-response";
-import { FALL_RATE, PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
+import { AHEAD_STEP_S, PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
 
 type Point = { x: number; z: number };
 const tune = (k: string, d: number) => +(((globalThis as any).process?.env?.[k]) ?? d);
@@ -178,6 +178,8 @@ function ground(line: RacingLine, course: Course): Ground {
   grounds.set(line, made);
   return made;
 }
+/** Share of the most reserve any speed leaves in a tight bend that the racer is content with. */
+const NEAR_MOST = tune("NEAR", .95);
 /** Speeds tried for a bend: from, to and step (m/s). */
 const BEND_SPEEDS = [4, 45, .5] as const;
 /** Highest speed (m/s) at which the racer holds the bend at sample `i` with
@@ -197,15 +199,13 @@ function bendSpeed(course: Course, line: RacingLine, i: number, calm: number) {
   if (c > pivot.carveCurvature && c < PIVOT_MARGIN * pivot.curvature)
     return hold[i] = Math.min(pivot.top, Math.sqrt(Math.max(1, share * pivot.lateral - uphill) / c));
   const light = slope.crest[i] * Math.min(1, c * CREST_BEND_M), [from, to, step] = BEND_SPEEDS;
-  let most = -Infinity, best: number = from;
-  for (let u = to; u >= from; u -= step) {
-    const need = u * u * c + uphill;
-    if (need <= 0) return hold[i] = u;
-    const reserve = share * (1 - light * u * u) * fullSteerAcceleration(course.id, u) / need;
-    if (reserve >= 1) return hold[i] = u;
-    if (reserve > most) { most = reserve; best = u; }
-  }
-  return hold[i] = best;
+  const reserve = (u: number) => { const need = u * u * c + uphill; return need <= 0 ? Infinity : share * (1 - light * u * u) * fullSteerAcceleration(course.id, u) / need; };
+  let most = -Infinity;
+  for (let u = to; u >= from; u -= step) most = Math.max(most, reserve(u));
+  const enough = Math.min(1, NEAR_MOST * most);
+  let u: number = to;
+  while (u > from && reserve(u) < enough) u -= step;
+  return hold[i] = u;
 }
 /** Speed the racer can carry now and still hold every bend ahead. */
 export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx" | "vz">, calm = 1) {
@@ -220,23 +220,17 @@ export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx
   return allowed;
 }
 
-/** How far ahead the racer feels the line coming (s), and in what steps. */
-const FEEL_AHEAD_S = 1.2, FEEL_STEP_S = .06;
+/** How many steps ahead (AHEAD_STEP_S) the racer feels the line coming. */
+const AHEAD_STEPS = 30;
 /** Time (s) a gap between the racer's turn and the line's is expected to last. */
 const GAP_LASTS_S = tune("GAP", .4);
-/** Mean side acceleration (m/s²) of the skis along the line over the coming
- * moments, weighted as a body that tips over at FALL_RATE has to weigh them. */
-function lineAhead(line: RacingLine, from: number, v: number) {
-  let sum = 0, all = 0;
-  for (let t = 0; t <= FEEL_AHEAD_S; t += FEEL_STEP_S) {
-    const w = Math.exp(-FALL_RATE * t);
-    sum += w * sampleAt(line, from + v * (t + FEEL_LEAD)).curvature; all += w;
-  }
-  return v * v * sum / all;
+/** Side accelerations (m/s²) the racer expects of his skis over the coming
+ * moments (Controls.ahead): those of the line, and for a while the `gap` he
+ * leaves with it. */
+function feel(line: RacingLine, from: number, v: number, gap: number) {
+  return Array.from({ length: AHEAD_STEPS }, (_, k) =>
+    v * v * sampleAt(line, from + v * (k * AHEAD_STEP_S + FEEL_LEAD)).curvature + gap * Math.exp(-k * AHEAD_STEP_S / GAP_LASTS_S));
 }
-/** What the racer expects (Controls.ahead): the line's arc, and for a while the
- * gap between the arc he is setting and the one the line asks him to set. */
-export const expected = (line: number, set: number, asked: number) => line + (set - asked) * FALL_RATE / (FALL_RATE + 1 / GAP_LASTS_S);
 
 /** Test skier, explicitly enabled in the inspector. It has the same four
  * inputs as a player: it reads the racing line ahead (curvature over its
@@ -292,7 +286,7 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   // In the air the skis steer nothing: the racer holds them flat, so that
   // they do not catch an edge where they land.
   if (s.height > AIRBORNE_M) steer = 0;
-  const ahead = lineAhead(line, here.s, v) + v * v * (curvature - feedForward) * FALL_RATE / (FALL_RATE + 1 / GAP_LASTS_S);
+  const ahead = feel(line, here.s, v, v * v * (curvature - feedForward));
   return { steer, ahead, push: v < 4.5, tuck: v < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
     brake: pivoting || (v > allowed + BRAKE_MARGIN && Math.abs(steer) < BRAKE_MAX_STEER), jump: false };
 }

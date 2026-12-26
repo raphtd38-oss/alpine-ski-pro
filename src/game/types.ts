@@ -69,11 +69,10 @@ export interface Controls {
   tuck: boolean;
   brake: boolean;
   jump: boolean;
-  /** Side acceleration the racer expects his skis to take over the coming
-   * moments (m/s², positive towards +x), the nearest ones counting most: he
-   * knows the course, and brings his body over his skis ahead of the next turn
-   * (athlete/dynamics.ts). Without it he expects the turn he is in to last. */
-  ahead?: number;
+  /** Side acceleration (m/s²) the racer expects of his skis over the coming
+   * moments: now, then every AHEAD_STEP_S. Without it he expects the present
+   * arc to last. */
+  ahead?: readonly number[];
 }
 /** Authoritative contact telemetry. Left/right refer to the skier's transverse
  * simulation axes (-X/+X at heading zero), not the imported GLB bone names. */
