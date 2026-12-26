@@ -1,4 +1,6 @@
-import { AIRBORNE_M, raceLineControls } from "./race-line-driver";
+import { AHEAD_STEP_S } from "./athlete/body-path";
+import { AIRBORNE_M, GAP_LASTS_S, raceLineControls } from "./race-line-driver";
+import { fullSteerAcceleration, steerResponse } from "./steer-response";
 import { clamp, type Controls, type Course, type SkierState } from "./types";
 
 /** An arrow gives a side, not an angle. Taken as full lock it cut the turn
@@ -30,11 +32,26 @@ export class EdgeDosage {
   apply(input: Controls, s: SkierState, course: Course, nextGate: number, dt: number): Controls {
     const side = Math.sign(input.steer);
     if (side !== this.side) { this.side = side; this.alone = 0; }
-    if (!side || s.crashCause) return input;
-    const asked = side * raceLineControls(s, course, nextGate).steer;
+    if (s.crashCause) return input;
+    const racer = raceLineControls(s, course, nextGate);
+    if (!side) return { ...input, ahead: expected(racer, s, course, 0) };
+    const asked = side * racer.steer;
     if (asked > LEAST_EDGE) this.alone = Math.max(0, this.alone - dt);
     else if (s.height <= AIRBORNE_M) this.alone += dt;
     const own = LEAST_EDGE + (1 - LEAST_EDGE) * clamp((this.alone - PATIENCE_S) / GROWTH_S, 0, 1);
-    return { ...input, steer: side * Math.min(Math.abs(input.steer), clamp(asked, own, 1)) };
+    const steer = side * Math.min(Math.abs(input.steer), clamp(asked, own, 1));
+    // Too fast for what comes, he lets his skis drift in the turn the player
+    // gives him, as racers do on a tight set.
+    return { ...input, steer, drift: asked > LEAST_EDGE ? racer.drift : 0, ahead: expected(racer, s, course, steer) };
   }
+}
+
+/** The turns the racer expects while the player steers him (Controls.ahead). He
+ * knows the course: his body gets ready for the turn that is coming, as a
+ * racer's does. What the player gives more or less than this turn asks for
+ * counts too, less and less as time goes: a key that is late is about to come. */
+function expected(racer: Controls, s: SkierState, course: Course, steer: number) {
+  const v = Math.hypot(s.vx, s.vz), most = fullSteerAcceleration(course.id, v);
+  const gap = steerResponse(course.id, v, steer) - steerResponse(course.id, v, racer.steer);
+  return racer.ahead?.map((a, k) => clamp(a + gap * Math.exp(-k * AHEAD_STEP_S / GAP_LASTS_S), -most, most));
 }

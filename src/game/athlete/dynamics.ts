@@ -43,7 +43,7 @@ export interface Mechanics {
   skis:[Runner,Runner]; extension:number; speedChange:number;
   fall?: { angle:number; rate:number; legReach:number };
   /** Seconds without snow contact, and the edge intention admitted (0 flat .. 1). */
-  airTime?:number; edgeReady?:number; compression?:number;
+  airTime?:number; edgeReady?:number; compression?:number; drift?:number;
   /** Vertical acceleration of the body (m/s²). */
   heave?:number;
   /** Where the body stands from the middle of the feet, on the ground plan (m),
@@ -165,11 +165,11 @@ export function pivotSpeedLimit(sidecutRadius:number,maxEdgeRad:number){
  * the edge would carve on firm snow, PIVOT_TIGHTEN tighter at full lock. */
 export function pivotLateral(speed:number,steer:number,sidecutRadius:number,maxEdgeRad:number){
   const edge=Math.min(1.45,Math.abs(steer)*maxEdgeRad);
-  return Math.min(speed**2/(sidecutRadius*Math.cos(edge)),.89*GRAVITY*Math.tan(edge+Math.atan(BASE_FRICTION)))
-    *(1+PIVOT_TIGHTEN*clamp((Math.abs(steer)-.8)/.17,0,1));
+  return Math.min(tune("PBAL",1.9)*GRAVITY*Math.min(1,Math.abs(steer)),Math.min(speed**2/(sidecutRadius*Math.cos(edge)),.89*GRAVITY*Math.tan(edge+Math.atan(BASE_FRICTION)))
+    *(1+PIVOT_TIGHTEN*clamp((Math.abs(steer)-.8)/.17,0,1)));
 }
 /** Steer range over which braking pivots (below it, braking snowploughs). */
-export const PIVOT_STEER=[.8,.95] as const;
+export const PIVOT_STEER=[.1,.3] as const;
 /** Time (s) a pivot's skid keeps being steered out after the braking ends. */
 const PIVOT_MEMORY=.6;
 /** Forward shift of the centre of pressure (as a moment arm, m) the athlete
@@ -582,10 +582,13 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const groove=turnLoss(e.length,e.radius)*(1+depth);
     // Braking with the steer short of full lock stays the snowplough of
     // before; only braking at full lock pivots the skis.
-    const pivotLimit=pivotSpeedLimit(e.radius,profile.maxEdgeRad);
-    const pivotGoal=input.brake && grounded && oldSpeed>2 ? clamp((Math.abs(steer)-PIVOT_STEER[0])/(PIVOT_STEER[1]-PIVOT_STEER[0]),0,1)
-      *clamp((pivotLimit-oldSpeed)/(.2*pivotLimit),0,1) : 0;
-    const pivot=m.pivot=(m.pivot??0)+(pivotGoal-(m.pivot??0))*(1-Math.exp(-h/PIVOT_LAG));
+    const drifting=grounded && oldSpeed>2 ? Math.max(input.brake ? clamp((Math.abs(steer)-PIVOT_STEER[0])/(PIVOT_STEER[1]-PIVOT_STEER[0]),0,1) : 0,steer ? input.drift??0 : 0) : 0;
+    const drift=m.drift=(m.drift??0)+(drifting-(m.drift??0))*(1-Math.exp(-h/tune("DLAG",.05)));
+    // Skis already set on their edge do not start to drift: they are held there
+    // by far more than the legs can turn. It begins on flat skis, between turns.
+    const edgeSet=edgeOf(m), loose=(m.pivot??0)>.3 || edgeSet*steer<=0 || Math.abs(edgeSet)<tune("DEDGE",.4);
+    const pivotGoal=loose ? Math.min(1,drifting/tune("DFULL",.15)) : 0;
+    const pivot=m.pivot=(m.pivot??0)+(pivotGoal-(m.pivot??0))*(1-Math.exp(-h/(pivotGoal>(m.pivot??0) ? tune("PLAG",.03) : PIVOT_LAG)));
     // The skid of a pivot outlives the braking for a moment (s).
     const skidMemory=m.skidMemory=Math.max(pivot,(m.skidMemory??0)*Math.exp(-h/PIVOT_MEMORY));
     const travelRate=m.travelRate=(m.travelRate??0)+(angleDiff(travel,m.travel??travel)/h-(m.travelRate??0))*(1-Math.exp(-h/.03));
@@ -598,7 +601,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // turning part F·cos α and a braking part F·sin α. The athlete braking
     // in a turn keeps at least the angle that gives PIVOT_BRAKE·g of braking
     // with the turn's lateral acceleration, and the edge for their sum.
-    const brakeAcceleration=PIVOT_BRAKE*GRAVITY;
+    const brakeAcceleration=Math.max(tune('DLEAST',.1),drift)*PIVOT_BRAKE*GRAVITY;
     const brakeSkid=Math.atan2(brakeAcceleration,Math.max(.5,arcAcceleration));
     const pivotEdge=Math.max(0,Math.atan(Math.hypot(arcAcceleration,brakeAcceleration)/(.89*GRAVITY))-Math.atan(BASE_FRICTION));
     // Flatter skis pivot more freely: the aimed skid may lead further, up to
@@ -659,8 +662,9 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       const axial=legForce(m,ski,side,held,s.heading,h,straightBrake);
       bodySupport+=axial;
       const speedAuthority=edgeAuthority(oldSpeed);
-      const edgeGoal=edgeReady*Math.sign(steer)*Math.max(Math.abs(steer)*(speedAuthority+(1-speedAuthority)*pivot)*profile.maxEdgeRad,
-        pivot*Math.min(profile.maxEdgeRad,pivotEdge))
+      const there=clamp(Math.sign(steer)*slipAngle/(tune("THERE",.75)*Math.min(brakeSkid,skidCeiling)),0,1), entered=tune("FLAT",.2)+(1-tune("FLAT",.2))*there*there;
+      const edgeGoal=edgeReady*Math.sign(steer)*(tune("MIX",1) ? (1-pivot)*Math.abs(steer)*speedAuthority*profile.maxEdgeRad+pivot*entered*Math.min(profile.maxEdgeRad,pivotEdge)
+        : Math.max(Math.abs(steer)*(speedAuthority+(1-speedAuthority)*pivot)*profile.maxEdgeRad,pivot*Math.min(profile.maxEdgeRad,pivotEdge)))
         *(1-straightBrake*(discipline==='SL' || discipline==='GS' ? .05 : .18))*(side*steer>0?.90:1);
       const easedEdge=Math.atan(Math.tan(edgeGoal)/m.compression!);
       // A trained athlete does not tip onto the edge the skis are still

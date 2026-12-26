@@ -188,13 +188,15 @@ export function nearestSample(line: RacingLine, x: number, z: number, from = 0, 
 }
 
 /** Sample at arc length s (clamped). */
-export function sampleAt(line: RacingLine, s: number): LineSample {
+export const sampleAt = (line: RacingLine, s: number): LineSample => line.samples[indexAtS(line, s)];
+/** Index of the sample at arc length s (clamped). */
+export function indexAtS(line: RacingLine, s: number): number {
   const i = Math.max(0, Math.min(line.samples.length - 1, Math.round(s / (line.length / Math.max(1, line.samples.length - 1)))));
   // Arc length is not exactly uniform across arcs: walk to the right sample.
   let k = i;
   while (k > 0 && line.samples[k].s > s) k--;
   while (k + 1 < line.samples.length && line.samples[k + 1].s <= s) k++;
-  return line.samples[k];
+  return k;
 }
 
 /** Cache helper keyed by the gate list. */
