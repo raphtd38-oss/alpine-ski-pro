@@ -1,6 +1,6 @@
 import type { Gate } from "./types";
 import { turnSide, turningPole } from "./gate-geometry";
-import { biarcLine, cachedLine, indexAtZ, type RacingLine } from "./racing-line";
+import { biarcLine, carvedLine, cachedLine, indexAtZ, type RacingLine, type TurnShape } from "./racing-line";
 type Point={x:number;z:number;heading?:number};
 const racingTargets=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
 /**
@@ -11,10 +11,11 @@ const racingTargets=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
  * The initial gate-heading construction (unoriented gates) is unchanged.
  */
 /** Distance kept between a slalom racer's line and the turning pole. */
-export const SLALOM_POLE_CLEARANCE_M = .9;
+const tune=(k:string,d:number)=>+(((globalThis as any).process?.env?.[k])??d);
+export const SLALOM_POLE_CLEARANCE_M = tune('CL_SL',.9);
 /** Distance kept between a speed racer's line (boots) and the turning pole
  * of a panel gate. */
-export const SPEED_POLE_CLEARANCE_M = 2;
+export const SPEED_POLE_CLEARANCE_M = tune('CL',2);
 export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] {
   const cached=racingTargets.get(gates);
   if(cached?.end===end)return cached.points;
@@ -140,9 +141,10 @@ export function measuredRacingPath(gates:readonly Gate[],end:number):Point[] {
   return out;
 }
 const racingLines=new WeakMap<readonly Gate[], {end:number;line:RacingLine}>();
-/** The racing line through the racing points, carved as biarcs. */
+const TURN_SHAPE:TurnShape={roll:tune("ROLL",.6),early:tune("EARLY",.06)};
+/** The racing line through the racing points, as the racer carves it. */
 export function measuredRacingLine(gates:readonly Gate[],end:number):RacingLine {
-  return cachedLine(racingLines,gates,end,()=>biarcLine(measuredRacingPath(gates,end)));
+  return cachedLine(racingLines,gates,end,()=>carvedLine(measuredRacingPath(gates,end),TURN_SHAPE));
 }
 /** The racing line as x(z), for callers that follow the piste downhill:
  * the first point where the line reaches z, its slope dx/dz and d2x/dz2. */

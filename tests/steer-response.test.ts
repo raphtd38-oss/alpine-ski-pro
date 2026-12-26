@@ -18,18 +18,21 @@ vi.mock("../src/game/course", async (orig) => {
 
 const DISCIPLINES: Discipline[] = ["SL", "GS", "SG", "DH"];
 
-/** Mean lateral acceleration (m/s²) over the last second of a 5 s steady
- * turn on flat snow; the speed is held so the turn can settle. */
+/** Mean side acceleration (m/s²) of the skis over the last second of a 5 s
+ * steady turn on flat snow; the speed is held so the turn can settle. The body,
+ * inside the turn, is accelerated a little less (athlete/dynamics.ts). */
 function measure(d: Discipline, v0: number, steer: number) {
   const course: any = { id: d, length: 1e5, width: 1e4, gates: [] };
   const s: any = initialState(); s.z = 10; s.vz = v0;
-  let lat = 0, n = 0;
+  let turned = 0, way = 0;
   for (let i = 0; i < 600; i++) {
     stepPhysics(s, { steer: i < 120 ? 0 : steer, tuck: false, brake: false, jump: false }, EQUIPMENT[d], course, FIXED_DT, 1, .3, 0, d);
     const k = v0 / Math.hypot(s.vx, s.vz); s.vx *= k; s.vz *= k;
-    if (i >= 480) { lat += s.lateralAcceleration; n++; }
+    const now = Math.atan2(s.vx, s.vz);
+    if (i >= 480) turned += Math.atan2(Math.sin(now - way), Math.cos(now - way));
+    way = now;
   }
-  return Math.abs(lat / n);
+  return Math.abs(turned * v0);
 }
 
 describe("steady-turn response table", () => {

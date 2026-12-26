@@ -18,7 +18,7 @@ function joint(axis: JointMechanics["axis"], min: number, max: number, inertia: 
   return {axis, min: min * RAD, max: max * RAD, inertia, stiffness, damping, maxTorque};
 }
 export const JOINT = {
-  bank: joint("longitudinal", -55, 55, 5.7, 500, 94, 195),
+  bank: joint("longitudinal", -66, 66, 5.7, 500, 94, 195),
   trunk: joint("transverse", -12, 72, 4.1, 295, 64, 170),
   counter: joint("longitudinal", -32, 32, 2.8, 205, 48, 105),
   shoulder: joint("transverse", -30, 115, .31, 20, 4.6, 48),

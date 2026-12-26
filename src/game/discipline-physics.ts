@@ -43,11 +43,12 @@ export interface DisciplinePhysics {
    * slalom start on a flat ramp is won by an explosive double-pole push. */
   startPush: number;
 }
+const tune=(k:string,d:number)=>+(((globalThis as any).process?.env?.[k])??d);
 export const DISCIPLINE_PHYSICS: Readonly<Record<PhysicsDiscipline, Readonly<DisciplinePhysics>>> = {
-  SL: {maxEdgeRad:1.16,edgeResponse:1.65,maxOutsideBias:.43,loadResponse:13,gripScale:1.10,dragUprightM2:.45,dragTuckM2:.30,suspensionOmega:24,flexScale:1.15,edgeRate:3,edgeBrake:16,bankRate:2.6,bankLead:1,kneeFloor:.45,retraction:.5,startPush:1.15},
-  GS: {maxEdgeRad:1.13,edgeResponse:1.25,maxOutsideBias:.42,loadResponse:10,gripScale:1.07,dragUprightM2:.39,dragTuckM2:.25,suspensionOmega:21,flexScale:1.08,edgeRate:2,edgeBrake:10,bankRate:2,bankLead:1,kneeFloor:.35,retraction:.35,startPush:1.15},
-  SG: {maxEdgeRad:1.10,edgeResponse:1,maxOutsideBias:.40,loadResponse:8,gripScale:1,dragUprightM2:.34,dragTuckM2:.20,suspensionOmega:18,flexScale:1,edgeRate:1,edgeBrake:0,bankRate:1,bankLead:0,kneeFloor:0,retraction:0,startPush:1},
-  DH: {maxEdgeRad:1.02,edgeResponse:.80,maxOutsideBias:.36,loadResponse:6,gripScale:.96,dragUprightM2:.35,dragTuckM2:.17,suspensionOmega:16,flexScale:.94,edgeRate:1,edgeBrake:0,bankRate:1,bankLead:0,kneeFloor:0,retraction:0,startPush:1},
+  SL: {maxEdgeRad:tune('E_SL',1.24),edgeResponse:1.65,maxOutsideBias:.43,loadResponse:13,gripScale:1.10,dragUprightM2:.45,dragTuckM2:.30,suspensionOmega:24,flexScale:1.15,edgeRate:3,edgeBrake:16,bankRate:2.6,bankLead:1,kneeFloor:.45,retraction:.5,startPush:1.15},
+  GS: {maxEdgeRad:tune('E_GS',1.24),edgeResponse:1.25,maxOutsideBias:.42,loadResponse:10,gripScale:1.07,dragUprightM2:.39,dragTuckM2:.25,suspensionOmega:21,flexScale:1.08,edgeRate:2,edgeBrake:10,bankRate:2,bankLead:1,kneeFloor:.35,retraction:.35,startPush:1.15},
+  SG: {maxEdgeRad:tune('E_SG',1.19),edgeResponse:1,maxOutsideBias:.40,loadResponse:8,gripScale:1,dragUprightM2:.34,dragTuckM2:.20,suspensionOmega:18,flexScale:1,edgeRate:1,edgeBrake:0,bankRate:1,bankLead:0,kneeFloor:0,retraction:0,startPush:1},
+  DH: {maxEdgeRad:tune('E_DH',1.13),edgeResponse:.80,maxOutsideBias:.36,loadResponse:6,gripScale:.96,dragUprightM2:.35,dragTuckM2:.17,suspensionOmega:16,flexScale:.94,edgeRate:1,edgeBrake:0,bankRate:1,bankLead:0,kneeFloor:0,retraction:0,startPush:1},
 };
 const clamp = (x:number,a:number,b:number) => Math.max(a,Math.min(b,x));
 /** Signed load is the fraction on world -X ski. +edge turns to +X.

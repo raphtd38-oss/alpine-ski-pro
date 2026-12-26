@@ -76,6 +76,99 @@ export function biarcLine(points: readonly Point[]): RacingLine {
   return { samples, knots, length: s, zmax };
 }
 
+/** How a racer shapes his turns. */
+export interface TurnShape {
+  /** Share of a turn's length he takes to roll from one arc to the next. */
+  roll: number;
+  /** Share of the turn already done past its middle when he reaches the racing point. */
+  early: number;
+}
+
+/** Averages of a curve over a sliding stretch of its own length: `width[i]`
+ * metres around each sample. Straight on beyond both ends. */
+function slide(at: readonly number[], values: readonly number[], width: readonly number[]) {
+  const n = at.length, sum = new Float64Array(n);
+  for (let i = 1; i < n; i++) sum[i] = sum[i - 1] + (values[i] + values[i - 1]) / 2 * (at[i] - at[i - 1]);
+  const first = (values[1] - values[0]) / (at[1] - at[0]), last = (values[n - 1] - values[n - 2]) / (at[n - 1] - at[n - 2]);
+  let k = 0;
+  /** Integral of the curve from its first sample to `u`; `u` moves little from one call to the next. */
+  const integral = (u: number) => {
+    if (u <= at[0]) { const d = u - at[0]; return d * (values[0] + first * d / 2); }
+    if (u >= at[n - 1]) { const d = u - at[n - 1]; return sum[n - 1] + d * (values[n - 1] + last * d / 2); }
+    while (k > 0 && at[k] > u) k--;
+    while (k + 2 < n && at[k + 1] <= u) k++;
+    const d = u - at[k], slope = (values[k + 1] - values[k]) / (at[k + 1] - at[k]);
+    return sum[k] + d * (values[k] + slope * d / 2);
+  };
+  return at.map((u, i) => (integral(u + width[i] / 2) - integral(u - width[i] / 2)) / width[i]);
+}
+
+/** How many times the turns are moved so that the rolled line passes through the racing points. */
+const ROLL_PASSES = 14;
+
+/**
+ * The line as a racer can really ski it. Between two points a biarc jumps
+ * from one arc to the opposite one: the skis would have to change edges, and
+ * the body to cross over them, in no time. Here the change takes `roll` of the
+ * turn's length: the bend grows, holds and fades. The line still passes
+ * through every racing point, past the middle of the turn by `early`.
+ */
+export function carvedLine(points: readonly Point[], shape: TurnShape): RacingLine {
+  const n = points.length;
+  if (n < 3) return biarcLine(points);
+  const leg = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.z - points[i].z));
+  // The middle of each turn, `past` metres before its racing point.
+  const past = points.map((p, i) => p.heading !== undefined || i === 0 || i === n - 1 ? 0 : shape.early * (leg[i - 1] + leg[i]) / 2);
+  const aim = points.map((p, i): Point => {
+    if (!past[i]) return { ...p };
+    const way = Math.atan2(points[i + 1].x - points[i - 1].x, points[i + 1].z - points[i - 1].z);
+    return { x: p.x - past[i] * Math.sin(way), z: p.z - past[i] * Math.cos(way) };
+  });
+  for (let pass = 0; ; pass++) {
+    const { samples, knots } = biarcLine(aim);
+    // The arcs, with a sample added where each racing point is due.
+    const at: number[] = [], x: number[] = [], z: number[] = [], middle: number[] = [], passage: number[] = [];
+    let next = 0;
+    for (const [k, q] of samples.entries()) {
+      while (next < n && samples[knots[next]].s + past[next] < q.s - 1e-6) {
+        const from = samples[k - 1], due = samples[knots[next]].s + past[next], t = (due - from.s) / (q.s - from.s);
+        if (due > from.s + 1e-6) { at.push(due); x.push(from.x + (q.x - from.x) * t); z.push(from.z + (q.z - from.z) * t); }
+        passage[next++] = at.length - 1;
+      }
+      at.push(q.s); x.push(q.x); z.push(q.z);
+      if (knots[middle.length] === k) middle.push(at.length - 1);
+    }
+    while (next < n) passage[next++] = at.length - 1;
+    // The roll is a share of the whole stretch between two turns there, and of
+    // the shorter of its two neighbours in the middle of a turn.
+    const span = middle.slice(1).map((k, i) => at[k] - at[middle[i]]);
+    const near = points.map((_, i) => Math.min(span[Math.max(0, i - 1)], span[Math.min(n - 2, i)]));
+    const width: number[] = [];
+    for (let i = 0; i + 1 < n; i++) for (let k = middle[i] + (i ? 1 : 0); k <= middle[i + 1]; k++) {
+      const t = 2 * (at[k] - at[middle[i]]) / Math.max(1e-6, span[i]), u = t < 1 ? t : 2 - t, side = near[t < 1 ? i : i + 1];
+      width.push(Math.max(.5, shape.roll / 2 * (side + (span[i] - side) * u * u * (3 - 2 * u))));
+    }
+    const smooth = (values: number[]) => slide(at, slide(at, values, width), width), sx = smooth(x), sz = smooth(z);
+    if (pass === ROLL_PASSES) return lineThrough(sx, sz, passage);
+    for (let i = 0; i < n; i++) { aim[i].x += points[i].x - sx[passage[i]]; aim[i].z += points[i].z - sz[passage[i]]; }
+  }
+}
+
+/** The line through close positions, with its headings and bends. */
+function lineThrough(x: readonly number[], z: readonly number[], knots: number[]): RacingLine {
+  const n = x.length, samples: LineSample[] = [], zmax: number[] = [];
+  const leg = (i: number) => Math.hypot(x[i + 1] - x[i], z[i + 1] - z[i]), way = (i: number) => Math.atan2(x[i + 1] - x[i], z[i + 1] - z[i]);
+  let s = 0;
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(n - 2, i), before = way(a), after = way(b);
+    const bend = Math.atan2(Math.sin(after - before), Math.cos(after - before)), legs = leg(a) + leg(b);
+    samples.push({ x: x[i], z: z[i], s, heading: before + bend * leg(a) / legs, curvature: a === b ? 0 : 2 * bend / legs });
+    zmax.push(i ? Math.max(zmax[i - 1], z[i]) : z[i]);
+    if (i + 1 < n) s += leg(i);
+  }
+  return { samples, knots, length: s, zmax };
+}
+
 /** Nearest sample to (x, z) between two sample indices. */
 export function nearestSample(line: RacingLine, x: number, z: number, from = 0, to = line.samples.length - 1) {
   let best = Math.max(0, from), bestD = Infinity;

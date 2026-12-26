@@ -6,9 +6,11 @@ import { measuredRacingLine, measuredRacingTargets, raceSpline } from "./race-sp
 import { indexAtZ, nearestSample, RACING_LINE_STEP_M, sampleAt, type RacingLine } from "./racing-line";
 import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
 import { fullSteerAcceleration, steerForAcceleration } from "./steer-response";
-import { PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
+import { FALL_RATE, PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
 
 type Point = { x: number; z: number };
+const tune = (k: string, d: number) => +(((globalThis as any).process?.env?.[k]) ?? d);
+const FEEL_LEAD = tune("LEAD", 0);
 
 /** A smooth path through the gate centres, with slopes set by their neighbours. */
 function courseLine(course: Course, z: number, gate: number) {
@@ -91,10 +93,10 @@ export function steerForLateral(lateral:number,speed:number,discipline:keyof typ
  *   (1/m·m/s).
  * - `headingTime`: time constant of the heading correction, s per m/s. */
 const RACER: Record<keyof typeof DISCIPLINE_PHYSICS, { margin: number; preview: number; lineGain: number; headingTime: number }> = {
-  SL: { margin: .66, preview: .28, lineGain: 3, headingTime: .45 },
-  GS: { margin: .8, preview: .35, lineGain: 2, headingTime: .5 },
-  SG: { margin: .8, preview: .35, lineGain: 3, headingTime: .75 },
-  DH: { margin: .6, preview: .35, lineGain: 2, headingTime: .75 },
+  SL: { margin: tune("M_SL",.66), preview: tune("P_SL",.28), lineGain: tune("L_SL",3), headingTime: tune("H_SL",.45) },
+  GS: { margin: tune("M_GS",.8), preview: tune("P_GS",.35), lineGain: tune("L_GS",2), headingTime: tune("H_GS",.5) },
+  SG: { margin: tune("M_SG",.8), preview: tune("P_SG",.35), lineGain: tune("L_SG",3), headingTime: tune("H_SG",.75) },
+  DH: { margin: tune("M_DH",.6), preview: tune("P_DH",.35), lineGain: tune("L_DH",2), headingTime: tune("H_DH",.75) },
 };
 /** What the braking skis give (m/s², measured on the four courses, drag
  * included) before the slope takes its share: 9.81·sin of the pitch. On a
@@ -218,6 +220,24 @@ export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx
   return allowed;
 }
 
+/** How far ahead the racer feels the line coming (s), and in what steps. */
+const FEEL_AHEAD_S = 1.2, FEEL_STEP_S = .06;
+/** Time (s) a gap between the racer's turn and the line's is expected to last. */
+const GAP_LASTS_S = tune("GAP", .4);
+/** Mean side acceleration (m/s²) of the skis along the line over the coming
+ * moments, weighted as a body that tips over at FALL_RATE has to weigh them. */
+function lineAhead(line: RacingLine, from: number, v: number) {
+  let sum = 0, all = 0;
+  for (let t = 0; t <= FEEL_AHEAD_S; t += FEEL_STEP_S) {
+    const w = Math.exp(-FALL_RATE * t);
+    sum += w * sampleAt(line, from + v * (t + FEEL_LEAD)).curvature; all += w;
+  }
+  return v * v * sum / all;
+}
+/** What the racer expects (Controls.ahead): the line's arc, and for a while the
+ * gap between the arc he is setting and the one the line asks him to set. */
+export const expected = (line: number, set: number, asked: number) => line + (set - asked) * FALL_RATE / (FALL_RATE + 1 / GAP_LASTS_S);
+
 /** Test skier, explicitly enabled in the inspector. It has the same four
  * inputs as a player: it reads the racing line ahead (curvature over its
  * steering response time), corrects its heading towards the line, and
@@ -272,7 +292,8 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   // In the air the skis steer nothing: the racer holds them flat, so that
   // they do not catch an edge where they land.
   if (s.height > AIRBORNE_M) steer = 0;
-  return { steer, push: v < 4.5, tuck: v < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
+  const ahead = lineAhead(line, here.s, v) + v * v * (curvature - feedForward) * FALL_RATE / (FALL_RATE + 1 / GAP_LASTS_S);
+  return { steer, ahead, push: v < 4.5, tuck: v < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
     brake: pivoting || (v > allowed + BRAKE_MARGIN && Math.abs(steer) < BRAKE_MAX_STEER), jump: false };
 }
 
