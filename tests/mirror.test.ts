@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EQUIPMENT } from "../src/game/course";
+import { turnSide } from "../src/game/gate-geometry";
 import { mirrored } from "../src/game/mirror";
 import type { Frame } from "../src/game/types";
 import { Body, type Stage } from "../src/render/racer/body";
@@ -35,18 +36,26 @@ describe("a recorded picture seen in a mirror", () => {
   });
 
   it("shows the same racer, left and right exchanged", async () => {
-    const one = new Body(EQUIPMENT.SL), other = new Body(EQUIPMENT.SL), course = await loadCourse("SL"); let last = 0, off = 0, worst = "";
+    const one = new Body(EQUIPMENT.SL), other = new Body(EQUIPMENT.SL), course = await loadCourse("SL"), arms: number[] = []; let last = 0, body = 0, worst = "";
+    // The gates he looks at are on the other side too.
+    const turned = { ...course, gates: course.gates.map(g => ({ ...g, x: -g.x, heading: -(g.heading ?? 0), turnSide: -turnSide(g) as -1 | 1 })) };
     for (const f of await record()) {
-      const m = mirrored(f), a = bonesOf(one.pose(f, course, f.t - last, flat(f))), b = bonesOf(other.pose(m, course, f.t - last, flat(m)));
+      const m = mirrored(f), a = bonesOf(one.pose(f, course, f.t - last, flat(f))), b = bonesOf(other.pose(m, turned, f.t - last, flat(m)));
       last = f.t;
       if (f.t < 2) continue;
+      let arm = 0;
       for (const name of Object.keys(a)) {
         const twin = name.endsWith("L") ? name.slice(0, -1) + "R" : name.endsWith("R") ? name.slice(0, -1) + "L" : name;
         const [x, y, z] = a[name as keyof typeof a].at, d = size(sub([-x, y, z] as V3, b[twin as keyof typeof b].at));
-        if (d > off) { off = d; worst = `${name} at ${f.t.toFixed(2)} s`; }
+        if (/^(elbow|fore|hand|pole)/.test(name)) arm = Math.max(arm, d);
+        else if (d > body) { body = d; worst = `${name} at ${f.t.toFixed(2)} s`; }
       }
+      arms.push(arm);
     }
-    // His arms are placed one after the other, so not quite alike.
-    expect(off, worst).toBeLessThan(.05);
+    expect(body, worst).toBeLessThan(.01);
+    // One arm is placed after the other and makes way for it: where they cross
+    // in front of him, at a gate, he does so a little otherwise.
+    arms.sort((a, b) => a - b);
+    expect(arms[Math.floor(arms.length * .9)]).toBeLessThan(.001); expect(arms.at(-1)).toBeLessThan(.12);
   });
 });

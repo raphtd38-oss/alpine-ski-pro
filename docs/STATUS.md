@@ -1,3 +1,10 @@
+## Les montagnes à l'endroit · 26 décembre 2026
+
+Les quatre pistes mesurées étaient en miroir depuis le début : l'axe X de la carte partait du mauvais côté. Le relief, l'axe des
+pistes, les portes, la forêt et les caméras de télévision sont retournés ensemble. Huit sommets connus vérifient le bon sens. Les
+temps, les records et les fantômes sont gardés. Le ciel et la lumière des quatre sites viennent ensuite.
+[Mesures et limites](ENDROIT.md)
+
 ## Une vraie aire d'arrivée · 25 décembre 2026
 
 Tentes, tribunes, arche, cabine de chronométrage, tour des caméras et coin du meilleur temps étaient des formes simples. Ils sont

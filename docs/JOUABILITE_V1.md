@@ -13,7 +13,8 @@ Point de départ : la vidéo d'une descente du super-G de Cortina enregistrée p
 ### Cause mesurée
 
 Scénario rejoué hors navigateur (`tests/jouabilite-v1.test.ts`) : départ de Cortina, gauche tenue
-0,8 s, relâchée 0,6 s, puis droite tenue 0,8 s, avec la mise en forme clavier du jeu.
+0,8 s, relâchée 0,6 s, puis droite tenue 0,8 s, avec la mise en forme clavier du jeu. Depuis le 26 décembre 2026, la piste est
+[à l'endroit](ENDROIT.md) et le test rejoue le même geste de l'autre côté : droite, puis gauche.
 
 À l'appui sur la droite, l'athlète s'incline bien à droite (−44°), mais :
 

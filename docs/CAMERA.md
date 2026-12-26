@@ -44,6 +44,9 @@ l'image d'une course entière.
 
 Au départ, elle prend la suite du plan de lancement par un seul mouvement, sans coupure.
 
+L'arrière des skis reste toujours dans l'image. Il en sortait 0,3 s de suite dans une descente et quatre images en super-G : le
+skieur est placé 1 à 1,5 % plus haut dans ces deux disciplines depuis le 26 décembre 2026.
+
 En rythme « Calme » ou « Détente », l'objectif s'ouvre deux fois moins, et l'image ne penche pas et ne vibre pas.
 
 ## La vue du casque

@@ -99,7 +99,8 @@ l'autre. Le reste de la descente ne change pas. Le jeu pèse 1,2 Mo de plus à t
   n'est posé sur la neige des coureurs sauf l'estrade du meilleur temps, chaque pied touche la neige, les planchers sont de
   niveau, la neige rapportée n'a pas de trou, personne ne se tient dans un objet ni ne flotte, les cellules sont sur la ligne,
   les textes se lisent à l'endroit et sans être étirés.
-- `tests/finish-compound.test.ts` contrôle les places : le coin du meilleur temps reste à plus de 8 m d'un coureur qui s'arrête.
+- `tests/finish-compound.test.ts` contrôle les places : le coin du meilleur temps reste à plus de 8 m d'un coureur qui s'arrête, et
+  le talus de neige d'une tente n'entre pas dans la tente du dessous.
 - Les quatre arrivées ont été regardées une par une dans le jeu, de près et depuis la caméra de course.
 
 ## Limites
