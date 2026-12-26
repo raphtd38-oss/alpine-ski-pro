@@ -69,8 +69,9 @@ export interface Controls {
   tuck: boolean;
   brake: boolean;
   jump: boolean;
-  /** How hard (0 to 1) the racer lets his skis drift in the turn he steers, to
-   * lose speed: they point further into the turn than he travels. */
+  /** How hard (0 to 1) the racer lets his skis drift, to lose speed: they point
+   * further into the turn than he travels. The sign is the side of the turn, as
+   * for `steer`: before that turn he makes ready for it. */
   drift?: number;
   /** Side acceleration (m/s²) the racer expects of his skis over the coming
    * moments: now, then every AHEAD_STEP_S. Without it he expects the present

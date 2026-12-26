@@ -8,7 +8,7 @@ import { clamp, type Controls, type Course, type SkierState, type Gate } from ".
 import { fullSteerAcceleration, steerForAcceleration } from "./steer-response";
 import { AHEAD_STEP_S } from "./athlete/body-path";
 import { turnLoss } from "./turn-loss";
-import { ARC_WIDTH, PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
+import { ARC_WIDTH, BODY_SHARE, PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
 
 type Point = { x: number; z: number };
 const tune = (k: string, d: number) => +(((globalThis as any).process?.env?.[k]) ?? d);
@@ -170,9 +170,12 @@ interface Ground {
 interface SpeedPlan {
   /** Highest speed (m/s) at each sample from which he still holds every bend after it. */
   most: Float64Array;
-  /** Sample where the bend a turn starts with is complete; -1 out of the start of a turn. */
-  apex: Int32Array;
+  /** The turns of the line, and the one each sample is in (-1: none). */
+  turns: Turn[]; turnAt: Int32Array;
 }
+/** A turn of the line: its side, the sample where it starts, and the one up to
+ * which the racer may let his skis drift in it. */
+interface Turn { side: number; from: number; until: number }
 const grounds = new WeakMap<RacingLine, Ground>();
 /** The slope under each sample of the racing line. */
 function ground(line: RacingLine, course: Course): Ground {
@@ -221,9 +224,16 @@ function bendSpeed(course: Course, line: RacingLine, i: number, calm: number) {
   while (u > from && reserve(u) < enough) u -= step;
   return hold[i] = u;
 }
-/** Bend (1/m) under which he runs straight, and share of a turn's tightest bend
- * from which its start is over: the edges are set, and no skid can begin. */
-const STRAIGHT_BEND = 1 / 400, BEND_SET = .92;
+/** Bend (1/m) under which he runs straight, and share of a turn over which he
+ * can drift: from there on racers carve (Reid et al. 2020: up to 15° of skid
+ * early in a slalom turn, under 4° after the gate). */
+const STRAIGHT_BEND = 1 / 400, DRIFT_SHARE = tune("DSHARE", .55);
+/** Share of its tightest bend from which a turn is one, and side acceleration
+ * (m/s²) of the turns that are worth a drift. */
+const TURN_FROM = .2, DRIFT_TURN = tune("DTURNG", 7);
+/** Speed (m/s²) a full drift sheds beyond what the carved turn costs, over that
+ * part of the turn, and share of it he counts on. */
+const DRIFT_SHED = tune("DSHED", 3.4), DRIFT_COUNTS = tune("DCOUNT", .85);
 /** Side acceleration (m/s²) under which he can still brake as on a straight. */
 const LIGHT_TURN = 2.5;
 /** What the air takes (1/m) and the snow under gliding skis (m/s²). */
@@ -237,39 +247,66 @@ const carvingGain = (course: Course, slope: Ground, i: number, bend: number, v: 
 function speedPlan(course: Course, line: RacingLine, calm: number): SpeedPlan {
   const slope = ground(line, course), known = slope.plans.get(calm);
   if (known) return known;
-  const p = line.samples, n = p.length, most = new Float64Array(n), apex = new Int32Array(n).fill(-1);
-  for (let i = 0; i < n;) {
-    const side = Math.abs(p[i].curvature) < STRAIGHT_BEND ? 0 : Math.sign(p[i].curvature);
-    let j = i, top = 0;
-    while (j < n && (Math.abs(p[j].curvature) < STRAIGHT_BEND ? 0 : Math.sign(p[j].curvature)) === side) { top = Math.max(top, Math.abs(p[j].curvature)); j++; }
-    if (side) { let set = i; while (Math.abs(p[set].curvature) < BEND_SET * top) set++; for (let k = i; k < set; k++) apex[k] = set; }
-    i = j;
+  const p = line.samples, n = p.length, most = new Float64Array(n), turns: Turn[] = [], turnAt = new Int32Array(n).fill(-1);
+  const sideOf = (i: number) => Math.abs(p[i].curvature) < STRAIGHT_BEND ? 0 : Math.sign(p[i].curvature);
+  for (let i = 0, j = 0; i < n; i = j) {
+    const side = sideOf(i);
+    let top = 0;
+    for (j = i; j < n && sideOf(j) === side; j++) top = Math.max(top, Math.abs(p[j].curvature));
+    let from = i, to = j - 1;
+    while (Math.abs(p[from].curvature) < TURN_FROM * top) from++;
+    while (Math.abs(p[to].curvature) < TURN_FROM * top) to--;
+    if (!side || top * bendSpeed(course, line, from, calm) ** 2 < DRIFT_TURN) continue;
+    turnAt.fill(turns.length, from, to + 1);
+    turns.push({ side, from, until: indexAtS(line, p[from].s + DRIFT_SHARE * (p[to].s - p[from].s)) });
   }
   let square = bendSpeed(course, line, n - 1, calm) ** 2;
   most[n - 1] = Math.sqrt(square);
   for (let i = n - 2; i >= 0; i--) {
     const v = Math.sqrt(square), bend = Math.abs(p[i].curvature);
-    const shed = apex[i] >= 0 || bend * square < LIGHT_TURN ? BRAKE_FORCE : 0;
+    const shed = bend * square < LIGHT_TURN ? BRAKE_FORCE : turnAt[i] >= 0 && i < turns[turnAt[i]].until ? DRIFT_COUNTS * DRIFT_SHED : 0;
     square = Math.min(bendSpeed(course, line, i, calm) ** 2, Math.max(9, square + 2 * (shed - carvingGain(course, slope, i, bend, v)) * (p[i + 1].s - p[i].s)));
     most[i] = Math.sqrt(square);
   }
-  const plan = { most, apex };
+  const plan = { most, turns, turnAt };
   slope.plans.set(calm, plan);
   return plan;
+}
+/** Mean speed of the skis against that of the body, whose path is shorter
+ * (measured on regular sets: within a slalom turn it goes from .96 to 1.2). */
+const SKIS_LONGER: Record<Course["id"], number> = { SL: 1.065, GS: 1.025, SG: 1.01, DH: 1.005 };
+/** The speed he plans with: his body's, which does not surge at each turn as
+ * the one of his skis does, brought back to theirs. */
+function paceOf(s: SkierState, course: Course) {
+  const sway = s.mechanics?.sway;
+  return sway ? SKIS_LONGER[course.id] * Math.hypot(s.vx + BODY_SHARE * sway.vx, s.vz + BODY_SHARE * sway.vz) : Math.hypot(s.vx, s.vz);
 }
 /** Speed the racer can carry now and still hold every bend ahead. */
 export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z">, calm = 1) {
   const line = measuredRacingLine(course.gates, course.length);
   return speedPlan(course, line, calm).most[nearest(line, s)];
 }
-/** How hard (0 to 1) he lets his skis drift at this place of the line to be, at
- * the middle of the turn that starts there, at the speed he planned. */
-function driftFor(course: Course, line: RacingLine, i: number, v: number, calm: number) {
-  const plan = speedPlan(course, line, calm), apex = plan.apex[i];
-  if (apex < 0) return 0;
-  const here = line.samples[i], left = Math.max(2, line.samples[apex].s - here.s);
-  const need = (v * v - plan.most[apex] ** 2) / (2 * left) + carvingGain(course, ground(line, course), i, Math.abs(line.samples[apex].curvature) / 2, v);
-  return clamp(need / BRAKE_FORCE, 0, 1);
+/** Time (s) before a turn when he makes ready to drift in it, and time a drift
+ * takes to bite once he starts it. */
+const DRIFT_READY_S = tune("DREADY", .3), DRIFT_BITES_S = tune("DBITE", .1);
+/** Trial only: what the plan says at this place. */
+export function __plan(course: Course, s: SkierState) {
+  const line = measuredRacingLine(course.gates, course.length), i = nearest(line, s), plan = speedPlan(course, line, 1), slope = ground(line, course), turn = plan.turns[plan.turnAt[i]];
+  return [line.samples[i].s, paceOf(s, course), plan.most[i], bendSpeed(course, line, i, 1), line.samples[i].curvature, slope.fall[i], carvingGain(course, slope, i, Math.abs(line.samples[i].curvature), paceOf(s, course)), turn ? turn.side * (i < turn.until ? 1 : .5) : 0, slope.press[i]];
+}
+/** How hard (0 to 1) he lets his skis drift, and to which side: as much as it
+ * takes to leave the turn he is in, or the next one, at the speed he planned. */
+function driftFor(course: Course, line: RacingLine, from: number, lead: number, v: number, calm: number) {
+  const plan = speedPlan(course, line, calm), p = line.samples, slope = ground(line, course);
+  for (const at of [from, from + lead, from + lead + v * DRIFT_READY_S]) {
+    const i = indexAtS(line, at), turn = plan.turns[plan.turnAt[i]];
+    if (!turn || i >= turn.until) continue;
+    const start = Math.max(from + v * DRIFT_BITES_S, p[turn.from].s), left = Math.max(3, p[turn.until].s - start), mid = indexAtS(line, start + left / 2);
+    const need = (v * v - plan.most[turn.until] ** 2) / (2 * left) + carvingGain(course, slope, mid, Math.abs(p[mid].curvature), v);
+    const level = clamp(need / DRIFT_SHED, 0, 1);
+    if (level > LEAST_DRIFT) return turn.side * level;
+  }
+  return 0;
 }
 
 /** How many steps ahead (AHEAD_STEP_S) the racer feels the line coming. */
@@ -292,7 +329,7 @@ function feel(line: RacingLine, from: number, v: number, gap: number, most: numb
 export function raceLineControls(s: SkierState, course: Course, nextGate: number, calm = 1): Controls {
   if (course.gates[0]?.heading === undefined) return legacyRaceLineControls(s, course, nextGate);
   const line = measuredRacingLine(course.gates, course.length), { preview, lineGain, headingTime } = RACER[course.id];
-  const v = Math.hypot(s.vx, s.vz);
+  const v = Math.hypot(s.vx, s.vz), pace = paceOf(s, course);
   const psi = v > 1.5 ? Math.atan2(s.vx, s.vz) : s.heading;
   const first = nearest(line, s), here = line.samples[first], lead = Math.max(1.5, v * preview), step = lead / 4 / RACING_LINE_STEP_M;
   const slope = ground(line, course);
@@ -322,7 +359,7 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   // while steering, which pivots the skis (src/game/athlete/dynamics.ts).
   const allowed = plannedSpeed(course, s, calm);
   const skid = Math.abs(lateralWanted) > PIVOT_DEMAND * fullSteerAcceleration(course.id, v) && v > PIVOT_MIN_SPEED
-    && v < pivotEnvelope(course.id).top && v > PIVOT_SPEED_SHARE * allowed;
+    && v < pivotEnvelope(course.id).top && pace > PIVOT_SPEED_SHARE * allowed;
   // Same gate guard as the earlier driver: it only unwinds a steer that
   // would carry the skier out of the opening of the next gate.
   const raw = clamp(skid ? pivotSteer(course.id, v, lateralWanted) : wanted, -.97, .97);
@@ -337,15 +374,14 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   }
   // Too fast for what comes, he lets his skis drift at the start of the turn, as
   // racers do on a tight set: he goes on turning, and loses speed.
-  const over = v - allowed, turning = Math.abs(steer) > TURNING_STEER, coming = indexAtS(line, here.s + lead);
-  const check = turning && steer * line.samples[coming].curvature > 0 ? driftFor(course, line, coming, v, calm) : 0;
-  const drift = s.height > AIRBORNE_M ? 0 : pivoting ? 1 : check > LEAST_DRIFT ? check : 0;
-  if (drift > 0 && !pivoting && steer === raw) steer = pivotSteer(course.id, v, lateralWanted);
+  const over = pace - allowed, turning = Math.abs(steer) > TURNING_STEER;
+  const drift = s.height > AIRBORNE_M ? 0 : pivoting ? Math.sign(steer) : driftFor(course, line, here.s, lead, pace, calm);
+  if (drift * steer > 0 && (s.mechanics?.pivot ?? 0) > .3 && !pivoting && steer === raw) steer = pivotSteer(course.id, v, lateralWanted);
   // In the air the skis steer nothing: the racer holds them flat, so that
   // they do not catch an edge where they land.
   if (s.height > AIRBORNE_M) steer = 0;
   const ahead = feel(line, here.s, v, v * v * (curvature - feedForward), fullSteerAcceleration(course.id, v));
-  return { steer, ahead, drift, push: v < 4.5, tuck: v < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
+  return { steer, ahead, drift, push: v < 4.5, tuck: pace < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
     brake: !turning && over > BRAKE_MARGIN, jump: false };
 }
 

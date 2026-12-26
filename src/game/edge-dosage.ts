@@ -42,7 +42,7 @@ export class EdgeDosage {
     const steer = side * Math.min(Math.abs(input.steer), clamp(asked, own, 1));
     // Too fast for what comes, he lets his skis drift in the turn the player
     // gives him, as racers do on a tight set.
-    return { ...input, steer, drift: asked > LEAST_EDGE ? racer.drift : 0, ahead: expected(racer, s, course, steer) };
+    return { ...input, steer, drift: racer.drift, ahead: expected(racer, s, course, steer) };
   }
 }
 

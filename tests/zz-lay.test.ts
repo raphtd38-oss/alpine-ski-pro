@@ -8,7 +8,7 @@ import { raceSet, raceSetTable } from "../src/game/race-sets";
 import { turningPole, turnSide } from "../src/game/gate-geometry";
 import { measuredRacingLine } from "../src/game/race-spline";
 import { nearestSample, indexAtZ } from "../src/game/racing-line";
-import { raceLineControls } from "../src/game/race-line-driver";
+import { __plan, raceLineControls } from "../src/game/race-line-driver";
 import { crossings } from "./gate-crossings";
 import { SimulatedRun, type Player } from "./simulated-player";
 import type { Discipline, Gate } from "../src/game/types";
@@ -27,12 +27,13 @@ const row = (time: number, s: any, course: any, line: any): number[] => {
     const v = Math.hypot(s.vx, s.vz), sw = m.sway ?? { x: 0, z: 0, vx: 0, vz: 0 };
     const L = measuredRacingLine(course.gates, course.length), near = L.samples[nearestSample(L, s.x, s.z, indexAtZ(L, s.z - 12), indexAtZ(L, s.z + 12))], gap = (s.x - near.x) * Math.cos(near.heading) - (s.z - near.z) * Math.sin(near.heading), turnTo = Math.atan2(s.vx, s.vz) - near.heading;
     return [time, s.x, s.z, Math.hypot(s.vx, s.vz), (fx * s.vz - fz * s.vx) / Math.max(.1, v) / W, Math.hypot(fx, fy, fz) / W, s.edge, s.edgeLeft, s.edgeRight, m.bank.angle, s.pressure, s.slip, s.height, m.trunk.angle, m.skis[0].knee, m.skis[1].knee, s.lateralAcceleration, s.balance,
-      (sw.x * s.vz - sw.z * s.vx) / Math.max(.1, v), m.pelvisY - (m.skis[0].y + m.skis[1].y) / 2, fy / W, Math.hypot(s.vx + .909 * sw.vx, (s.vz + .909 * sw.vz) ), line.steer, line.ahead?.[0] ?? 0, line.brake ? 1 : line.drift ?? 0, s.normalForceLeft, s.normalForceRight, s.x + sw.x, s.heading, gap, turnTo * 57.3, near.curvature * v * v / 9.81, ...((m as any).dbg ?? [0, 0, 0, 0]), m.vy, terrainHeight(s.x, s.z, course)];
+      (sw.x * s.vz - sw.z * s.vx) / Math.max(.1, v), m.pelvisY - (m.skis[0].y + m.skis[1].y) / 2, fy / W, Math.hypot(s.vx + .909 * sw.vx, (s.vz + .909 * sw.vz) ), line.steer, line.ahead?.[0] ?? 0, line.brake ? 1 : Math.abs(line.drift ?? 0), s.normalForceLeft, s.normalForceRight, s.x + sw.x, s.heading, gap, turnTo * 57.3, near.curvature * v * v / 9.81, ...((m as any).dbg ?? [0, 0, 0, 0]), m.vy, terrainHeight(s.x, s.z, course)];
 };
 it("lay", async () => {
   (globalThis as any).fetch = async (u: URL) => { const b = readFileSync(u); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), json: async () => JSON.parse(b.toString()) }; };
   const d = process.env.D as Discipline, c = await configureMeasuredCourse(new URL("../public/terrain/", import.meta.url), d), terrain = measuredTerrain(c)!;
   const more = JSON.parse(process.env.SPEC ?? "{}"), free = process.env.FREE === "no" ? {} : JSON.parse(process.env.FREE ?? "{}"), spec = { ...GATE_SETS[d], ...more };
+  if (process.env.STEPS) (globalThis as any).SETTER_DEBUG = (w: string, g: Gate[]) => console.log(`| ${w}: ${gateStats(g, c).text}`);
   if (process.env.FROM !== "game") c.gates = process.env.FROM ? raceSet(d, JSON.parse(readFileSync(process.env.FROM, "utf8"))) : setCourse(terrain, c.corridor, process.env.FREE === "no" ? spec : { ...spec, freeRun: { ...UNBRAKED[d], ...free } });
   if (process.env.OUT) writeFileSync(process.env.OUT, raceSetTable(c.gates));
   const st = gateStats(c.gates, c), line = measuredRacingLine(c.gates, c.length), k = line.samples.map(q => Math.abs(q.curvature)).sort((a, b) => a - b);
@@ -42,10 +43,10 @@ it("lay", async () => {
   if (process.env.LIST) console.log(st.turns.map(k => `| ${k + 1}:${st.off[k].toFixed(1)}`).join(" "));
   const who: [string, Omit<Player, "seed">, number][] = [["racer", { device: "racer", reaction: 0, error: 0 }, 1], ["keys.20", { device: "keys", reaction: .2, error: .05, timing: .05, noBrake: true }, 3], ["keys.28", { device: "keys", reaction: .28, error: .05, timing: .08, noBrake: true }, 3], ["mouse", { device: "mouse", reaction: .2, error: .05, noBrake: true }, 2]];
   for (const [name, p, n] of who.slice(0, +(process.env.WHO ?? 4))) for (let seed = 1; seed <= n; seed++) {
-    const run = new SimulatedRun(d, { ...p, seed: 100 + seed }); let lean = 0, t = 0, brake = 0, F = 0; const missed: number[] = [], out: number[][] = [], plans: any[] = [];
-    while (run.running) { const line = process.env.TRACE === name ? raceLineControls(run.state, c, run.race.nextGate) : null; run.step(); if (line) { out.push(row(t / 120, run.state, c, line)); if (process.env.PLAN) { const [a, b] = process.env.PLAN.split("-").map(Number); if (t / 120 >= a && t / 120 <= b && t % 5 === 0) { const m = (run.state as any).mechanics; plans.push({ t: t / 120, d: .92 * Math.sin(m.bank.angle), rate: m.bank.speed, high: m.pelvisY - (m.skis[0].y + m.skis[1].y) / 2, arcs: line.ahead, plan: m.plan }); } } } const m = (run.state as any).mechanics; lean = Math.max(lean, Math.abs(m.bank.angle)); t++; F += (run.state.normalForceLeft + run.state.normalForceRight); }
+    const run = new SimulatedRun(d, { ...p, seed: 100 + seed }); let lean = 0, t = 0, brake = 0, F = 0; const missed: number[] = [], out: number[][] = [], plans: any[] = [], views: number[][] = [];
+    while (run.running) { const line = process.env.TRACE === name ? raceLineControls(run.state, c, run.race.nextGate) : null; run.step(); if (line) { out.push(row(t / 120, run.state, c, line)); views.push([t / 120, run.state.z, line.steer, line.drift ?? 0, line.brake ? 1 : 0, ...__plan(c, run.state)]); if (process.env.PLAN) { const [a, b] = process.env.PLAN.split("-").map(Number); if (t / 120 >= a && t / 120 <= b && t % 5 === 0) { const m = (run.state as any).mechanics; plans.push({ t: t / 120, d: .92 * Math.sin(m.bank.angle), rate: m.bank.speed, high: m.pelvisY - (m.skis[0].y + m.skis[1].y) / 2, arcs: line.ahead, plan: m.plan }); } } } const m = (run.state as any).mechanics; lean = Math.max(lean, Math.abs(m.bank.angle)); t++; F += (run.state.normalForceLeft + run.state.normalForceRight); }
     if (plans.length) writeFileSync("/tmp/claude-0/s/390654887040/scratchpad/real/lay/plans.json", JSON.stringify(plans));
-    if (out.length) writeFileSync(`${process.env.OUT ?? "/tmp/claude-0/s/390654887040/scratchpad/real/lay/t"}-${name}-${seed}.trace.json`, JSON.stringify(out.map(r => r.map(x => +(+x).toFixed(4)))));
+    if (out.length) writeFileSync(`${process.env.OUT ?? "/tmp/claude-0/s/390654887040/scratchpad/real/lay/t"}-${name}-${seed}.trace.json`, JSON.stringify(out.map(r => r.map(x => +(+x).toFixed(4))))); if (views.length) writeFileSync(`${process.env.OUT}-${name}-${seed}.plan.json`, JSON.stringify(views.map(q => q.map(x => +(+x).toFixed(4)))));
     run.race.gateStatus.forEach((g, i) => { if (g === "missed") missed.push(i + 1); });
     console.log(`|   ${d} ${name} ${run.race.phase} ${run.state.crashCause ?? ""} t ${(t / 120).toFixed(1)} s, passed ${run.race.gateStatus.filter(g => g === "passed").length}/${c.gates.length} missed [${missed.join(",")}] mean ${(run.speeds.reduce((a, b) => a + b, 0) / run.speeds.length).toFixed(0)} top ${(run.top * 3.6).toFixed(0)} km/h, lean ${(lean * 57.3).toFixed(0)}, nearest pole ${Math.min(...run.margins.filter(Number.isFinite)).toFixed(2)}`);
   }

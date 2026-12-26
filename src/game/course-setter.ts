@@ -4,7 +4,9 @@ import { axisFrame, corridorEdge, pisteAxis } from "./corridor-geometry";
 import { gatePoles, turningPole } from "./gate-geometry";
 import { SLALOM_POLE_CLEARANCE_M, SPEED_POLE_CLEARANCE_M, measuredRacingPath, measuredRacingTargets } from "./race-spline";
 import { biarcLine, nearestSample, RACING_LINE_STEP_M } from "./racing-line";
-import { freeRun, type FreeRunModel } from "./turn-loss";
+import { freeRun, turnLoss, type FreeRunModel } from "./turn-loss";
+import { fullSteerAcceleration } from "./steer-response";
+import { EQUIPMENT } from "./course";
 
 /** Course setting on measured terrain, as a World Cup course setter works
  * (FIS ICR, November 2026 edition; article numbers below):
@@ -97,6 +99,11 @@ export interface SetterSpec {
    * metres (no limit by default). */
   landingSwingM?: number;
   netClearanceM: number;
+  /** What the turns ask of the racer, when they are set by what his skis can
+   * give (`turnRadius`): the speeds (m/s) they are meant for, on slow and on
+   * fast ground, the share of the skis' best side acceleration they ask at
+   * that speed, and the least share of the widest swing this allows. */
+  turns?: { pace: readonly [number, number]; share: number; least: number };
   /** Share of the free half-width used by slow traverses of the setter line. */
   traverseShare: number;
   /** Single Pole Slalom (ICR 804): outside poles only at the first and last
@@ -148,7 +155,16 @@ interface Sample {
  * racing speed. On a side slope the turn towards the uphill side also has to
  * hold the slope's pull downhill (g times the side grade), so the load left
  * for the turn is smaller there. */
-function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers" | "grade">) {
+function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers" | "grade" | "convex">) {
+  if (S.turns) {
+    const v = clamp(p.v, S.turns.pace[0], S.turns.pace[1]), press = 1 / Math.hypot(1, p.grade, p.devers), most = fullSteerAcceleration(S.discipline, v);
+    // Over a break of the slope the skis press less, and hold less.
+    const crest = clamp(p.convex / CONVEX_OVER_M * v * v / G, 0, .6);
+    const holds = S.turns.share * most * press * (1 - crest) - .5 * G * Math.abs(p.devers) * press;
+    // On a flat stretch a turn takes speed that the slope does not give back.
+    const keeps = (G * p.grade * press - GLIDE_LOSS - AIR_LOSS * v * v) / (TURNING_SHARE * turnLoss(EQUIPMENT[S.discipline].length, EQUIPMENT[S.discipline].radius));
+    return Math.max(S.minRadiusM, BIARC_WIDER * v * v / Math.max(LEAST_TURN * most, Math.min(holds, keeps)));
+  }
   const v = clamp(p.v, .8 * S.turnSpeedMS, S.turnSpeedMS);
   if (S.pitchLoad) {
     const press = 1 / Math.hypot(1, p.grade, p.devers);
@@ -158,6 +174,14 @@ function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers" | "grade">) {
   return Math.max(S.minRadiusM, v * v / (Math.max(.5, S.aMaxG - side) * G));
 }
 
+/** Distance (m) over which `convex` reads the change of pitch. */
+const CONVEX_OVER_M = 15;
+/** What gliding skis lose (m/s²), what the air takes (1/m), the share of a turn
+ * spent turning, and the least turn of a flat stretch (share of the skis' best). */
+const GLIDE_LOSS = .18, AIR_LOSS = .0021, TURNING_SHARE = .8, LEAST_TURN = .25;
+/** Radius of the two arcs drawn through the gates against that of the line he
+ * skis through them, which takes time to enter and leave each turn. */
+const BIARC_WIDER = 1.15;
 /** Terrain along the glide line, every metre of station. */
 function survey(terrain: Terrain, corridor: CourseCorridor | undefined, S: SetterSpec) {
   const end = terrain.finishZ, line = glideLine(terrain, corridor, S.lineSigmaM, S.lineInsetM);
@@ -415,7 +439,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     const theta = Math.min(55 * Math.PI / 180, L / 2 >= radius ? Math.PI / 2 : Math.asin(L / 2 / radius));
     const clearance = S.discipline === "SL" ? SLALOM_POLE_CLEARANCE_M : SPEED_POLE_CLEARANCE_M;
     const budget = L / 2 * Math.tan(theta / 2) - clearance;
-    let swing = S.swing[slot.cls] * (.85 + .3 * rng());
+    let swing = S.turns ? budget * (S.turns.least + (1 - S.turns.least) * rng()) : S.swing[slot.cls] * (.85 + .3 * rng());
     if (p.grade > S.schussGrade) swing = Math.min(swing, S.schussSwingM);
     // The minimum swing keeps a visible direction change, but never at the
     // cost of a turn tighter than the skis carve at racing speed.
@@ -504,6 +528,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     if (S.discipline === "SL") gate.gateKind = "slalom";
     gates.push(gate); station.push(p);
   }
+  (globalThis as any).SETTER_DEBUG?.("placed", gates);
   // Repair pass: keep every pole inside the nets and every FIS distance
   // between turning poles, by moving open gates across the piste only.
   const h = (pt: { x: number; z: number }) => terrain.height(pt.x, pt.z);
@@ -556,6 +581,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     if (!changed) break;
   }
   gates.forEach((_, i) => inside(i));
+  (globalThis as any).SETTER_DEBUG?.("repaired", gates);
   // Radius check on the racer's line (biarcs through the racing points, as
   // the game builds it): a turn tighter than the skis carve at the
   // course's racing speed brings its gate towards its neighbours.
@@ -666,6 +692,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     }
     if (!changed) break;
   }
+  (globalThis as any).SETTER_DEBUG?.("radius", gates);
   // Unbraked skier: every open gate is set so that its turn loads the skis
   // alike at the speed the skier really has there when it never brakes, which
   // depends on every turn before it. Where a gate asks for too much it moves
