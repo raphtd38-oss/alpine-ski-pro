@@ -7,7 +7,7 @@ import { indexAtZ, nearestSample, RACING_LINE_STEP_M, sampleAt, type RacingLine 
 import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
 import { fullSteerAcceleration, steerForAcceleration } from "./steer-response";
 import { AHEAD_STEP_S } from "./athlete/body-path";
-import { PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
+import { ARC_WIDTH, PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
 
 type Point = { x: number; z: number };
 const tune = (k: string, d: number) => +(((globalThis as any).process?.env?.[k]) ?? d);
@@ -69,8 +69,6 @@ const BASE_FRICTION_ANGLE=Math.atan(.08);
  * once tip/tail torsion and the load spread along the ski are included
  * (measured on flat snow, docs/JALON3_PHYSIQUE.md). */
 const PLATFORM_SHARE=.89;
-/** Carved radius over the ideal R_sidecut·cos(edge) with the bend the ski reaches. */
-const CARVE_RATIO=1.2;
 /** Inverse of the athlete's steady turn: the edge angle whose snow platform
  * holds the requested lateral acceleration (balance: tan Φ = a/g), or whose
  * carved radius R_sc·cos(edge) is short enough at this speed, whichever is larger. */
@@ -78,7 +76,7 @@ export function steerForLateral(lateral:number,speed:number,discipline:keyof typ
   const a=Math.abs(lateral);
   if(a<1e-3) return 0;
   const platform=Math.max(0,Math.atan(a/(PLATFORM_SHARE*9.81))-BASE_FRICTION_ANGLE);
-  const radius=speed*speed/a, sidecut=CARVE_RATIO*EQUIPMENT[discipline].radius;
+  const radius=speed*speed/a, sidecut=ARC_WIDTH[discipline]*EQUIPMENT[discipline].radius;
   const carve=radius<sidecut?Math.acos(radius/sidecut):0;
   const edge=Math.max(platform,carve);
   return clamp(Math.sign(lateral)*edge/DISCIPLINE_PHYSICS[discipline].maxEdgeRad,-.97,.97);
@@ -129,7 +127,7 @@ const PIVOT_MARGIN = .85;
 function pivotEnvelope(d: keyof typeof DISCIPLINE_PHYSICS) {
   const radius = EQUIPMENT[d].radius, edge = DISCIPLINE_PHYSICS[d].maxEdgeRad;
   return { top: .9 * pivotSpeedLimit(radius, edge), curvature: pivotLateral(1, .97, radius, edge),
-    lateral: pivotLateral(100, .97, radius, edge), carveCurvature: 1 / (CARVE_RATIO * radius * Math.cos(.97 * edge)) };
+    lateral: pivotLateral(100, .97, radius, edge), carveCurvature: 1 / (ARC_WIDTH[d] * radius * Math.cos(.97 * edge)) };
 }
 /** Steer in the pivot range that holds this lateral acceleration (inverse of pivotLateral). */
 function pivotSteer(d: keyof typeof DISCIPLINE_PHYSICS, speed: number, lateral: number) {
@@ -228,9 +226,9 @@ const GAP_LASTS_S = tune("GAP", .4);
 /** Side accelerations (m/s²) the racer expects of his skis over the coming
  * moments (Controls.ahead): those of the line, and for a while the `gap` he
  * leaves with it. */
-function feel(line: RacingLine, from: number, v: number, gap: number) {
-  return Array.from({ length: AHEAD_STEPS }, (_, k) =>
-    v * v * sampleAt(line, from + v * (k * AHEAD_STEP_S + FEEL_LEAD)).curvature + gap * Math.exp(-k * AHEAD_STEP_S / GAP_LASTS_S));
+function feel(line: RacingLine, from: number, v: number, gap: number, most: number) {
+  return Array.from({ length: AHEAD_STEPS }, (_, k) => clamp(
+    v * v * sampleAt(line, from + v * (k * AHEAD_STEP_S + FEEL_LEAD)).curvature + gap * Math.exp(-k * AHEAD_STEP_S / GAP_LASTS_S), -most, most));
 }
 
 /** Test skier, explicitly enabled in the inspector. It has the same four
@@ -287,7 +285,7 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   // In the air the skis steer nothing: the racer holds them flat, so that
   // they do not catch an edge where they land.
   if (s.height > AIRBORNE_M) steer = 0;
-  const ahead = feel(line, here.s, v, v * v * (curvature - feedForward));
+  const ahead = feel(line, here.s, v, v * v * (curvature - feedForward), fullSteerAcceleration(course.id, v));
   return { steer, ahead, push: v < 4.5, tuck: v < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
     brake: pivoting || (v > allowed + BRAKE_MARGIN && Math.abs(steer) < BRAKE_MAX_STEER), jump: false };
 }

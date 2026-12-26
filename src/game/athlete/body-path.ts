@@ -25,6 +25,11 @@ const tune=(k:string,d:number)=>+(((globalThis as any).process?.env?.[k])??d);
 export const AHEAD_STEP_S=.04;
 /** How far the body stands from the feet, and the hips of the leg chain (m). */
 export const BODY_LEVER=.92, HIP_LEVER=.80;
+/** Share of his weight he moves to the outside leg, per sine of his lean. */
+export const OUTSIDE_SHARE=.43;
+/** Standing mostly on the outside leg, he is farther from what holds him up
+ * than from the middle of his feet: by this factor (feet .384 m apart). */
+const OUTER=tune("OUTER",1+OUTSIDE_SHARE*.384/BODY_LEVER);
 /** Most he leans (rad), and the side acceleration it holds in a long turn. */
 export const MOST_LEAN=tune("LEAN",1.12), MOST_ARC=GRAVITY*Math.tan(MOST_LEAN);
 /** How closely (1/s) his body follows the height each lean calls for: the
@@ -61,7 +66,7 @@ export function planBody(before:BodyPlan|undefined,arcs:readonly number[],d:numb
   const arc=(k:number)=>Math.max(-MOST_ARC,Math.min(MOST_ARC,arcs[Math.min(k,arcs.length-1)]));
   const plan=before ?? {high:[high],push:[gravity],p:[],q:[],wanted:0};
   // The body above the hips on the same line from the feet.
-  const stiff=(k:number)=>Math.max(2,plan.push[Math.min(k,plan.push.length-1)])/Math.max(.3,plan.high[Math.min(k,plan.high.length-1)]*BODY_LEVER/HIP_LEVER);
+  const stiff=(k:number)=>OUTER*Math.max(2,plan.push[Math.min(k,plan.push.length-1)])/Math.max(.3,plan.high[Math.min(k,plan.high.length-1)]*BODY_LEVER/HIP_LEVER);
   const p=new Array<number>(n), q=new Array<number>(n);
   let P=Math.sqrt(stiff(last)), Q=arc(last)/P;
   p[last]=P; q[last]=Q;

@@ -1,5 +1,5 @@
 import { gradient, measuredTerrain, terrainHeight } from "../course";
-import { AHEAD_STEP_S, BODY_LEVER, HIP_LEVER, LOOKS, MOST_LEAN, planBody, type BodyPlan } from "./body-path";
+import { AHEAD_STEP_S, BODY_LEVER, HIP_LEVER, LOOKS, MOST_LEAN, OUTSIDE_SHARE, planBody, type BodyPlan } from "./body-path";
 import { DISCIPLINE_PHYSICS, type PhysicsDiscipline } from "../discipline-physics";
 import { turnLoss } from "../turn-loss";
 import { START_TIP_AHEAD, waitsInGate } from "../start-gate";
@@ -66,7 +66,7 @@ export const TOTAL_MASS = ATHLETE_MASS + 2*SKI_SYSTEM_MASS;
 const tune=(k:string,d:number)=>+(((globalThis as any).process?.env?.[k])??d);
 const BODY_SHARE=ATHLETE_MASS/TOTAL_MASS, SWAY_RATE=tune("SWAY",30);
 /** How fast (s) and how hard (rad/s²) the racer changes the rate of his lean. */
-const LEAN_LAG=tune("LAG",.04), LEAN_ACC=tune("ACC",20), LONGEST=tune("LONGEST",.15), REACH_S=tune("REACH",.1);
+const HOLD_SHARE=tune("HOLDS",.9), LEAN_LAG=tune("LAG",.04), LEAN_ACC=tune("ACC",20), LONGEST=tune("LONGEST",.15), REACH_S=tune("REACH",.1);
 const stanceSign = (index:number) => index === 0 ? -1 : 1;
 const twistJoint = { ...JOINT.edge, min:-.13, max:.13, inertia:.065, stiffness:78, damping:3.3, maxTorque:13 };
 // Edge/snow platform (see docs/STABILISATION_JALON1.md). The supporting reaction of
@@ -305,17 +305,21 @@ function hipsAt(m:Mechanics,lean:number,knee:number,outside:boolean) {
   const {dx,dz,dyOffset}=legOffsets(m,LEVEL_SKI,outside?-1:1,0,.71*a,HIP_LEVER*Math.sin(a),EDGE_OVER_LEAN*a);
   return Math.sqrt(Math.max(.01,legLength(knee)**2-dx*dx-dz*dz))-dyOffset;
 }
+/** Lean (rad) of a full turn, for which the knees were measured. */
+const DEEP_LEAN=tune("DEEP",1);
 /** Bend (rad) of the outside knee the racer aims for with this lean: legs folded
  * between two turns, the outside one long in the turn. */
 function kneeAim(lean:number,between:number,turned:number) {
   const k=clamp(Math.abs(lean)/LONG_FROM,0,1);
   return clamp(between+(turned-between)*k*k*(3-2*k),JOINT.knee.min,JOINT.knee.max);
 }
-const ARC_WIDTH:Record<PhysicsDiscipline,number>={SL:tune("ARC_SL",1),GS:tune("ARC_GS",1.5),SG:tune("ARC_SG",1.5),DH:tune("ARC_DH",1.5)};
+/** Share of his edge the racer dares at this speed (m/s). */
+const edgeAuthority=(v:number)=>.20+.80*clamp((v-1)/tune('AUTH',6),0,1);
+export const ARC_WIDTH:Record<PhysicsDiscipline,number>={SL:tune("ARC_SL",1),GS:tune("ARC_GS",1.5),SG:tune("ARC_SG",1.5),DH:tune("ARC_DH",1.5)};
 const HOLD_K=tune("HOLDK",300), HOLD_C=tune("HOLDC",30), HOLD_MOST=tune("HOLDM",90);
 const LEVEL_SKI={yaw:0,pitch:0,roll:{angle:0}} as unknown as Runner;
 /** Share of the support each leg takes: the outside one most of it. */
-const shareOf=(m:Mechanics,side:number,braking:number)=>.5-side*(.43-.24*braking)*Math.sin(m.bank.angle);
+const shareOf=(m:Mechanics,side:number,braking:number)=>.5-side*(OUTSIDE_SHARE-.24*braking)*Math.sin(m.bank.angle);
 
 function legForce(m:Mechanics, ski:Runner, side:number, support:number, heading:number, dt:number,braking:number) {
   // Coupled knee coordinate. Virtual work: F_axial * dL = -tau_knee * dtheta.
@@ -429,7 +433,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   s.jumpHeld=input.jump;
   // Where he takes his body over the coming moments (body-path.ts): the turns he
   // expects of his skis, the snow on their way, and the height each lean calls for.
-  const authority=.20+.80*clamp((oldSpeed-1)/8,0,1);
+  const authority=edgeAuthority(oldSpeed);
   const arcs=input.ahead??[Math.sign(steer)*carveLateral(oldSpeed,Math.abs(steer)*authority*profile.maxEdgeRad,arcRadius)];
   const travelNow=oldSpeed>2 ? Math.atan2(s.vx,s.vz) : s.heading, snow=[0];
   for(let k=1,way=travelNow,x=s.x,z=s.z,base=terrainHeight(x,z,c),run=oldSpeed*AHEAD_STEP_S;k<=LOOKS;k++) {
@@ -442,10 +446,11 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   const straightBraking=input.brake ? 1-(m.pivot??0) : 0, feetShare=m.skis.map((_,i)=>shareOf(m,stanceSign(i),straightBraking));
   const [between,turned]=KNEES[discipline], fold=between+.24*tuck+(plant?pushPosture(m)[1]:0), lag=muscleLag(m), late=(m.heave??0)-settle;
   const above=m.pelvisY-feetShare[0]*m.skis[0].y-feetShare[1]*m.skis[1].y, rising=m.vy-feetShare[0]*m.skis[0].vy-feetShare[1]*m.skis[1].vy;
+  const tall=hipsAt(m,0,fold,true), deep=hipsAt(m,DEEP_LEAN,turned,true);
   const plan=m.plan=planBody(m.plan,arcs,BODY_LEVER*Math.sin(m.bank.angle),above+rising*lag+.5*late*lag*lag,rising+late*lag+(snow[1]-snow[0])/AHEAD_STEP_S,
     snow,d=>{
       const lean=Math.asin(clamp(d/BODY_LEVER,-1,1)), low=hipsAt(m,lean,LEG_SHORT,false), most=hipsAt(m,lean,LEG_LONG,true);
-      return [clamp(hipsAt(m,lean,kneeAim(lean,fold,turned),true),Math.min(low,most),most),low,most];
+      return [clamp(tall+(deep-tall)*Math.min(1.2,(Math.sin(lean)/Math.sin(DEEP_LEAN))**2),Math.min(low,most),most),low,most];
     },weight);
   const steps=Math.max(1,Math.ceil(dt*360-1e-8)), h=dt/steps;
   let sideForce=0, slip=0, maxShock=0, impactSpeed=0, snowForward=0, snowUp=0, poles={forward:0,up:0,moment:0};
@@ -592,7 +597,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       const meteredBrake=input.brake ? 1-pivot*clamp(Math.sign(steer)*slipAngle/Math.max(.05,brakeSkid),0,1) : 0;
       const axial=legForce(m,ski,side,held,s.heading,h,straightBrake);
       bodySupport+=axial;
-      const speedAuthority=.20+.80*clamp((oldSpeed-1)/8,0,1);
+      const speedAuthority=edgeAuthority(oldSpeed);
       const edgeGoal=edgeReady*Math.sign(steer)*Math.max(Math.abs(steer)*(speedAuthority+(1-speedAuthority)*pivot)*profile.maxEdgeRad,
         pivot*Math.min(profile.maxEdgeRad,pivotEdge))
         *(1-straightBrake*(discipline==='SL' || discipline==='GS' ? .05 : .18))*(side*steer>0?.90:1);
@@ -811,8 +816,15 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const cda=profile.dragUprightM2+(profile.dragTuckM2-profile.dragUprightM2)*compact;
     const speed=Math.hypot(s.vx,s.vz);
     const drag=.5*AIR_DENSITY*cda*speed;
-    s.vx+=(fx-drag*(s.vx+sway.vx))*h/TOTAL_MASS-BODY_SHARE*(sway.vx-swayX);
-    s.vz+=(fz-drag*(s.vz+sway.vz))*h/TOTAL_MASS-BODY_SHARE*(sway.vz-swayZ);
+    // Moving his body to one side pushes his skis to the other, as far as their
+    // edges hold there: an edged ski does not slide out from under him, nor in.
+    const cosWay=Math.cos(way), sinWay=Math.sin(way), weight=m.skis[0].load+m.skis[1].load, edged=weight>1 ? m.skis.reduce((sum,k)=>sum+(k.roll.angle-k.neutralRoll)*k.load,0)/weight : 0;
+    const hold=(edge:number)=>HOLD_SHARE*grip*e.grip*weight/TOTAL_MASS*Math.min(PLATFORM_LIMIT,Math.tan(clamp(edge,0,1.4)+Math.atan(BASE_FRICTION)));
+    const pushX=-BODY_SHARE*(sway.vx-swayX)/h, pushZ=-BODY_SHARE*(sway.vz-swayZ)/h, out0=pushX*cosWay-pushZ*sinWay, along0=pushX*sinWay+pushZ*cosWay;
+    const carved=oldSpeed*.5*(m.skis[0].yawRate+m.skis[1].yawRate), kept=weight>1 && HOLD_SHARE>0 ? clamp(out0,Math.min(0,carved-hold(edged)),Math.max(0,carved+hold(-edged))) : out0;
+    (m as any).lost=out0-kept;
+    s.vx+=(fx-drag*(s.vx+sway.vx))*h/TOTAL_MASS+h*(kept*cosWay+along0*sinWay);
+    s.vz+=(fz-drag*(s.vz+sway.vz))*h/TOTAL_MASS+h*(-kept*sinWay+along0*cosWay);
     s.x+=s.vx*h; s.z+=s.vz*h;
     m.heave=bodySupport/ATHLETE_MASS-GRAVITY;
     m.vy+=m.heave*h;
