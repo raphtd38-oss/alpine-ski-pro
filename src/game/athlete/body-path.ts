@@ -30,8 +30,11 @@ export const OUTSIDE_SHARE=.43;
 /** Standing mostly on the outside leg, he is farther from what holds him up
  * than from the middle of his feet: by this factor (feet .384 m apart). */
 const OUTER=tune("OUTER",1+OUTSIDE_SHARE*.384/BODY_LEVER);
-/** Most he leans (rad), and the side acceleration it holds in a long turn. */
-export const MOST_LEAN=tune("LEAN",1.12), MOST_ARC=GRAVITY*Math.tan(MOST_LEAN);
+/** Most he leans (rad) from the perpendicular of the snow. */
+export const MOST_LEAN=tune("LEAN",1.12);
+/** Lean (rad) from the vertical no slope takes him past, and least weight
+ * (m/s²) the snow is thought to leave him over a crest. */
+const VERTICAL_MOST=1.36, LEAST_WEIGHT=tune("LEASTW",2.5);
 /** How closely (1/s) his body follows the height each lean calls for: the
  * lower, the less effort and the smoother. */
 const EFFORT=tune("OM",8);
@@ -56,17 +59,35 @@ export interface BodyPlan {
   wanted:number;
 }
 
+/** What he knows of the snow on his way, now and at each moment ahead. */
+export interface SnowAhead {
+  /** Height (m) from the present one. */
+  high:readonly number[];
+  /** Vertical acceleration (m/s²) it gives a body that follows it: under 0 over
+   * a crest, where it falls away under him. */
+  lifts:readonly number[];
+  /** How far (rad) its perpendicular leans from the vertical, to the + side. */
+  tilt:readonly number[];
+}
+
 /** Plans the body's way. `arcs`: side accelerations of the skis (m/s²) from now
  * on; `d`: where the body is beside the feet (m); `high`, `rate`: height of the
- * hips over the skis (m) and its rate (m/s); `snow`: height of the snow ahead
- * from the present one (m); `aim`: height of the hips a slant of the body calls
- * for (side distance over height), once balanced on it; `reach`: the lowest and
- * highest his legs allow at a side distance; `gravity`: what holds the body up
- * on this slope (m/s²). */
+ * hips over the skis (m) and its rate (m/s); `aim`: height of the hips a slant of
+ * the body (side distance over height) calls for once balanced on it, the snow
+ * tilted this much toward the side he leans to; `reach`: the lowest and highest
+ * his legs allow at a side distance, on the same snow; `gravity`: what holds the
+ * body up on this slope (m/s²). */
 export function planBody(before:BodyPlan|undefined,arcs:readonly number[],d:number,high:number,rate:number,
-  snow:readonly number[],aim:(slant:number)=>number,reach:(d:number)=>readonly [number,number],gravity:number):BodyPlan {
+  snow:SnowAhead,aim:(slant:number,tilt:number)=>number,reach:(d:number,tilt:number)=>readonly [number,number],gravity:number):BodyPlan {
   const n=Math.max(arcs.length,2), h=AHEAD_STEP_S, last=n-1;
-  const arc=(k:number)=>Math.max(-MOST_ARC,Math.min(MOST_ARC,arcs[Math.min(k,arcs.length-1)]));
+  const tilt=(k:number)=>snow.tilt[Math.min(k,snow.tilt.length-1)] ?? 0;
+  // Over a crest the snow falls away under him, and leaves him little weight to
+  // turn with; in a hollow it gives him more.
+  const weight=(k:number)=>Math.max(LEAST_WEIGHT,gravity+(snow.lifts[Math.min(k,snow.lifts.length-1)] ?? 0));
+  /** Lean from the vertical he can go to on a side, and the side acceleration of
+   * the skis a body so far over balances. */
+  const leanMost=(k:number,side:number)=>Math.min(VERTICAL_MOST,MOST_LEAN+side*tilt(k));
+  const arc=(k:number)=>{ const a=arcs[Math.min(k,arcs.length-1)], side=Math.sign(a); return side*Math.min(Math.abs(a),OUTER*weight(k)*Math.tan(leanMost(k,side))); };
   const plan=before ?? {high:[high],push:[gravity],p:[],q:[],wanted:0};
   // The body above the hips on the same line from the feet.
   const stiff=(k:number)=>OUTER*Math.max(2,plan.push[Math.min(k,plan.push.length-1)])/Math.max(.3,plan.high[Math.min(k,plan.high.length-1)]*BODY_LEVER/HIP_LEVER);
@@ -80,25 +101,33 @@ export function planBody(before:BodyPlan|undefined,arcs:readonly number[],d:numb
     Q=Q*keep+.5*(arc(k)+arc(k+1))/mean*(1-keep);
     p[k]=P; q[k]=Q;
   }
-  // How the body will slant, from the turns alone (a pendulum of even height).
-  // The heights follow from it. Taking them from the side distance itself went
-  // round in circles, for the lower the hips, the nearer the body has to be:
-  // he bobbed up and down through a long turn.
-  const even=Math.sqrt(OUTER*gravity/EVEN_HEIGHT), fades=Math.exp(-even*h), ways=new Array<number>(n);
-  ways[last]=arc(last)/even;
-  for(let k=last-1;k>=0;k--) ways[k]=ways[k+1]*fades+.5*(arc(k)+arc(k+1))/even*(1-fades);
+  // How the body will slant, from the turns and the snow alone (a pendulum of
+  // even height). The heights follow from it. Taking them from the side distance
+  // itself went round in circles, for the lower the hips, the nearer the body has
+  // to be: he bobbed up and down through a long turn.
+  const evenP=new Array<number>(n), evenQ=new Array<number>(n), even=(k:number)=>OUTER*weight(k)/EVEN_HEIGHT;
+  let E=Math.sqrt(even(last)), F=arc(last)/E;
+  evenP[last]=E; evenQ[last]=F;
+  for(let k=last-1;k>=0;k--) {
+    const w=Math.sqrt(.5*(even(k)+even(k+1))), t=Math.tanh(w*h), was=E;
+    E=w*(E+w*t)/(w+E*t);
+    const mean=.5*(was+E), keep=Math.exp(-mean*h);
+    F=F*keep+.5*(arc(k)+arc(k+1))/mean*(1-keep);
+    evenP[k]=E; evenQ[k]=F;
+  }
   let slant=d/Math.max(.3,high*BODY_LEVER/HIP_LEVER)*EVEN_HEIGHT;
-  const most=BODY_LEVER*Math.sin(MOST_LEAN), heights:number[]=[], low:number[]=[], top:number[]=[], sides:number[]=[];
+  const heights:number[]=[], low:number[]=[], top:number[]=[], sides:number[]=[];
   // On an even slope the way goes down at a steady rate, which costs nothing.
-  const slope=snow.length>1 ? (snow.at(-1)!-snow[0])/((snow.length-1)*h) : 0;
-  const ground=(k:number)=>snow.length ? snow[Math.min(k,snow.length-1)]-slope*h*Math.min(k,snow.length-1) : 0;
+  const slope=snow.high.length>1 ? (snow.high.at(-1)!-snow.high[0])/((snow.high.length-1)*h) : 0;
+  const ground=(k:number)=>snow.high.length ? snow.high[Math.min(k,snow.high.length-1)]-slope*h*Math.min(k,snow.high.length-1) : 0;
   let side=d;
   for(let k=0;k<n;k++) {
-    const seek=aim(slant/EVEN_HEIGHT), [least,longest]=reach(Math.max(-most,Math.min(most,side))), under=ground(k);
+    const toward=side<0 ? -1 : 1, most=BODY_LEVER*Math.sin(leanMost(k,toward)), under=ground(k);
+    const seek=aim(Math.abs(slant)/EVEN_HEIGHT,Math.sign(slant)*tilt(k)), [least,longest]=reach(Math.min(most,Math.abs(side)),toward*tilt(k));
     sides.push(side); heights.push(under+seek); low.push(under+least); top.push(under+longest);
     if(k<last) {
       const m=.5*(p[k]+p[k+1]), keep=Math.exp(-m*h); side=side*keep+.5*(q[k]+q[k+1])/m*(1-keep);
-      slant=slant*fades+.5*(ways[k]+ways[k+1])/even*(1-fades);
+      const e=.5*(evenP[k]+evenP[k+1]), kept=Math.exp(-e*h); slant=slant*kept+.5*(evenQ[k]+evenQ[k+1])/e*(1-kept);
     }
   }
   const sought=(k:number)=>{ let y=0; for(let j=0;j<=LOOKS;j++) y+=WEIGHTS[j]*heights[Math.min(k+j,last)]; return y; };

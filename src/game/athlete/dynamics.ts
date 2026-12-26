@@ -1,5 +1,5 @@
 import { gradient, measuredTerrain, terrainHeight } from "../course";
-import { AHEAD_STEP_S, BODY_LEVER, HIP_LEVER, LOOKS, MOST_LEAN, OUTSIDE_SHARE, planBody, type BodyPlan } from "./body-path";
+import { AHEAD_STEP_S, BODY_LEVER, HIP_LEVER, LOOKS, MOST_LEAN, OUTSIDE_SHARE, planBody, type BodyPlan, type SnowAhead } from "./body-path";
 import { DISCIPLINE_PHYSICS, type PhysicsDiscipline } from "../discipline-physics";
 import { turnLoss } from "../turn-loss";
 import { START_TIP_AHEAD, waitsInGate } from "../start-gate";
@@ -309,14 +309,32 @@ const INSIDE_ANGLE=tune("INSIDE",1), LONG_FROM=tune("KL",.85), HIP_LOW=tune("HLO
 const KNEES:Record<PhysicsDiscipline,readonly [number,number]>={SL:[tune("K0_SL",1.52),tune("K1_SL",.89)],GS:[tune("K0_GS",1.36),tune("K1_GS",.84)],SG:[tune("K0_SG",1.43),tune("K1_SG",.92)],DH:[tune("K0_DH",1.48),tune("K1_DH",.91)]};
 const EDGE_OVER_LEAN=1.15;
 /** Height (m) of the hips over the skis with this lean and this knee (rad): the
- * outside one, or the inside one. */
-function hipsAt(m:Mechanics,lean:number,knee:number,outside:boolean) {
-  const a=Math.min(MOST_LEAN,Math.abs(lean));
-  const {dx,dz,dyOffset}=legOffsets(m,LEVEL_SKI,outside?-1:1,0,.71*a,HIP_LEVER*Math.sin(a),EDGE_OVER_LEAN*a);
-  return Math.sqrt(Math.max(.01,legLength(knee)**2-dx*dx-dz*dz))-dyOffset;
+ * outside one, or the inside one. `tilt`: how far (rad) the perpendicular of the
+ * snow leans to the side he leans to; the outside foot then stands higher. */
+function hipsAt(m:Mechanics,lean:number,knee:number,outside:boolean,tilt=0) {
+  const {dx,dz,dyOffset}=legOffsets(m,LEVEL_SKI,outside?-1:1,0,.71*lean,HIP_LEVER*Math.sin(lean),EDGE_OVER_LEAN*lean);
+  return Math.sqrt(Math.max(.01,legLength(knee)**2-dx*dx-dz*dz))-dyOffset+(outside?1:-1)*STANCE_HALF*Math.tan(tilt);
 }
 /** Time (s) he takes to feel how much of their arc his skis give. */
 const GIVES_S=tune("GIVES",.25);
+/** Moments on each side of one over which he reads how the snow curves, and
+ * moments between two looks at its slope. */
+const CURVE_LOOKS=4, SLOPE_LOOKS=4;
+/** The snow on his way, on the arcs he expects of his skis. */
+function snowAhead(s:SkierState,c:Track,arcs:readonly number[],speed:number,course:number):SnowAhead {
+  const run=speed*AHEAD_STEP_S, all:number[]=[], tilt:number[]=[], base=terrainHeight(s.x,s.z,c);
+  for(let k=CURVE_LOOKS;k>0;k--) all.push(terrainHeight(s.x-k*run*Math.sin(course),s.z-k*run*Math.cos(course),c)-base);
+  let gx=0,gz=0;
+  for(let k=0,way=course,x=s.x,z=s.z;k<=LOOKS+CURVE_LOOKS;k++) {
+    if(k) { way+=arcs[Math.min(k-1,arcs.length-1)]/Math.max(3,speed)*AHEAD_STEP_S; x+=run*Math.sin(way); z+=run*Math.cos(way); }
+    all.push(terrainHeight(x,z,c)-base);
+    if(k>LOOKS) continue;
+    if(k%SLOPE_LOOKS===0) [gx,gz]=gradient(x,z,c);
+    tilt.push(-Math.atan(gx*Math.cos(way)-gz*Math.sin(way)));
+  }
+  const span=(CURVE_LOOKS*AHEAD_STEP_S)**2;
+  return {high:all.slice(CURVE_LOOKS,CURVE_LOOKS+LOOKS+1),lifts:tilt.map((_,k)=>(all[k]+all[k+2*CURVE_LOOKS]-2*all[k+CURVE_LOOKS])/span),tilt};
+}
 /** Edge angle (rad) of the skis, the loaded one counting most. */
 const edgeOf=(m:Mechanics)=>{
   const load=m.skis[0].load+m.skis[1].load;
@@ -479,11 +497,8 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   if(geometric>3 && setEdge*steer>0 && Math.abs(setEdge)>.7*Math.abs(steer)*authority*profile.maxEdgeRad)
     m.gives=(m.gives??1)+(clamp(Math.sign(setEdge)*oldSpeed*(m.travelRate??0)/geometric,.5,1.1)-(m.gives??1))*(1-Math.exp(-dt/GIVES_S));
   const arcs=input.ahead??[Math.sign(steer)*(m.gives??1)*carveLateral(oldSpeed,Math.abs(steer)*authority*profile.maxEdgeRad,arcRadius)];
-  const travelNow=oldSpeed>2 ? Math.atan2(s.vx,s.vz) : s.heading, snow=[0];
-  for(let k=1,way=travelNow,x=s.x,z=s.z,base=terrainHeight(x,z,c),run=oldSpeed*AHEAD_STEP_S;k<=LOOKS;k++) {
-    way+=arcs[Math.min(k-1,arcs.length-1)]/Math.max(3,oldSpeed)*AHEAD_STEP_S;
-    x+=run*Math.sin(way); z+=run*Math.cos(way); snow.push(terrainHeight(x,z,c)-base);
-  }
+  const travelNow=oldSpeed>2 ? Math.atan2(s.vx,s.vz) : s.heading;
+  const snow=snowAhead(s,c,arcs,oldSpeed,travelNow);
   m.gain=(m.gain??0)+(m.speedChange-(m.gain??0))*(1-Math.exp(-dt/.1));
   // Speeding up down the slope, he weighs less on his skis.
   const settle=clamp((gx*Math.sin(travelNow)+gz*Math.cos(travelNow))*m.gain,-4,4), weight=GRAVITY+settle;
@@ -491,9 +506,13 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   const [between,turned]=KNEES[discipline], fold=between+.24*tuck+(plant?pushPosture(m)[1]:0), lag=muscleLag(m), late=(m.heave??0)-settle;
   const above=m.pelvisY-feetShare[0]*m.skis[0].y-feetShare[1]*m.skis[1].y, rising=m.vy-feetShare[0]*m.skis[0].vy-feetShare[1]*m.skis[1].vy;
   const aims=balancedHeights(m,fold,turned);
-  const plan=m.plan=planBody(m.plan,arcs,BODY_LEVER*Math.sin(m.bank.angle),above+rising*lag+.5*late*lag*lag,rising+late*lag+(snow[1]-snow[0])/AHEAD_STEP_S,
-    snow,slant=>{ const at=Math.min(Math.abs(slant)/SLANT_STEP,aims.length-1.001), i=Math.floor(at); return aims[i]+(aims[i+1]-aims[i])*(at-i); },
-    d=>{ const lean=Math.asin(clamp(d/BODY_LEVER,-1,1)); return [hipsAt(m,lean,LEG_SHORT,false),hipsAt(m,lean,LEG_LONG,true)]; },weight);
+  const plan=m.plan=planBody(m.plan,arcs,BODY_LEVER*Math.sin(m.bank.angle),above+rising*lag+.5*late*lag*lag,rising+late*lag+snow.high[1]/AHEAD_STEP_S,
+    snow,(slant,tilt)=>{
+      // The same posture as on level snow, turned with it.
+      const lean=Math.atan(slant), over=lean-tilt, at=Math.min(Math.tan(Math.min(1.4,Math.abs(over)))/SLANT_STEP,aims.length-1.001), i=Math.floor(at);
+      return (aims[i]+(aims[i+1]-aims[i])*(at-i))*Math.cos(lean)/Math.cos(Math.min(1.4,Math.abs(over)));
+    },
+    (d,tilt)=>{ const lean=Math.asin(Math.min(1,d/BODY_LEVER)); return [hipsAt(m,lean,LEG_SHORT,false,tilt),hipsAt(m,lean,LEG_LONG,true,tilt)]; },weight);
   const steps=Math.max(1,Math.ceil(dt*360-1e-8)), h=dt/steps;
   let sideForce=0, slip=0, maxShock=0, impactSpeed=0, snowForward=0, snowUp=0, poles={forward:0,up:0,moment:0};
   for(let n=0;n<steps;n++) {
