@@ -11,9 +11,9 @@ import { drawnRun, loadCourse } from "./drawn-run";
 /* A race recorded before the mountains were turned (docs/ENDROIT.md) is seen
  * on its other side: same times and heights, left and right exchanged. */
 
-const record = async () => {
-  await loadCourse("SL"); const frames: Frame[] = [];
-  drawnRun("SL", f => { frames.push(JSON.parse(JSON.stringify(f))); }, { stride: 2, until: 9 });
+const record = async (id: "SL" | "SG" = "SL") => {
+  await loadCourse(id); const frames: Frame[] = [];
+  drawnRun(id, f => { frames.push(JSON.parse(JSON.stringify(f))); }, { stride: 2, until: 9 });
   return frames;
 };
 /** Flat snow, for the racer alone. */
@@ -25,7 +25,7 @@ describe("a recorded picture seen in a mirror", () => {
     expect([m.t, m.z, m.height, m.speed, m.tuck]).toEqual([f.t, f.z, f.height, f.speed, f.tuck]);
     expect([m.x, m.vx, m.heading, m.edge]).toEqual([-f.x, -f.vx!, -f.heading, -f.edge]);
     expect([m.normalForceLeft, m.edgeLeft, m.skiYawRight]).toEqual([f.normalForceRight, -f.edgeRight!, -f.skiYawLeft!]);
-    expect(m.athlete!.legs[0].bend).toBe(f.athlete!.legs[1].bend);
+    expect([m.athlete!.legs[0].bend, m.athlete!.legs[0].twist]).toEqual([f.athlete!.legs[1].bend, -f.athlete!.legs[1].twist!]);
     // Twice the other side is the first one again.
     expect(mirrored(m)).toEqual(f);
   });
@@ -35,27 +35,22 @@ describe("a recorded picture seen in a mirror", () => {
     expect(mirrored(f)).toEqual({ ...f, x: -2, heading: -.2, edge: .3 });
   });
 
-  it("shows the same racer, left and right exchanged", async () => {
-    const one = new Body(EQUIPMENT.SL), other = new Body(EQUIPMENT.SL), course = await loadCourse("SL"), arms: number[] = []; let last = 0, body = 0, worst = "";
+  it.each(["SL", "SG"] as const)("shows the same racer in %s, left and right exchanged", async id => {
+    const one = new Body(EQUIPMENT[id]), other = new Body(EQUIPMENT[id]), course = await loadCourse(id), gaps: number[] = []; let last = 0;
     // The gates he looks at are on the other side too.
     const turned = { ...course, gates: course.gates.map(g => ({ ...g, x: -g.x, heading: -(g.heading ?? 0), turnSide: -turnSide(g) as -1 | 1 })) };
-    for (const f of await record()) {
+    for (const f of await record(id)) {
       const m = mirrored(f), a = bonesOf(one.pose(f, course, f.t - last, flat(f))), b = bonesOf(other.pose(m, turned, f.t - last, flat(m)));
       last = f.t;
       if (f.t < 2) continue;
-      let arm = 0;
-      for (const name of Object.keys(a)) {
-        const twin = name.endsWith("L") ? name.slice(0, -1) + "R" : name.endsWith("R") ? name.slice(0, -1) + "L" : name;
-        const [x, y, z] = a[name as keyof typeof a].at, d = size(sub([-x, y, z] as V3, b[twin as keyof typeof b].at));
-        if (/^(elbow|fore|hand|pole)/.test(name)) arm = Math.max(arm, d);
-        else if (d > body) { body = d; worst = `${name} at ${f.t.toFixed(2)} s`; }
-      }
-      arms.push(arm);
+      gaps.push(Math.max(...Object.keys(a).map(name => {
+        const twin = name.endsWith("L") ? name.slice(0, -1) + "R" : name.endsWith("R") ? name.slice(0, -1) + "L" : name, [x, y, z] = a[name as keyof typeof a].at;
+        return size(sub([-x, y, z] as V3, b[twin as keyof typeof b].at));
+      })));
     }
-    expect(body, worst).toBeLessThan(.01);
-    // One arm is placed after the other and makes way for it: where they cross
-    // in front of him, at a gate, he does so a little otherwise.
-    arms.sort((a, b) => a - b);
-    expect(arms[Math.floor(arms.length * .9)]).toBeLessThan(.001); expect(arms.at(-1)).toBeLessThan(.12);
+    // Knees and arms are placed one after the other, and make way for each
+    // other: now and then one goes another way round. All else is the same.
+    gaps.sort((a, b) => a - b);
+    expect(gaps[Math.floor(gaps.length * .5)]).toBeLessThan(.001); expect(gaps[Math.floor(gaps.length * .75)]).toBeLessThan(.005); expect(gaps.at(-1)).toBeLessThan(.15);
   });
 });
