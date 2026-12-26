@@ -20,7 +20,8 @@ import type { LineSample } from "./racing-line";
 const tune = (k: string, d: number) => +(((globalThis as any).process?.env?.[k]) ?? d);
 export const GROOVE_CUT = tune('CUT', 4.6), GROOVE_EXPONENT = tune('CUTX', 1);
 /** Resistance along the ski, as a share of the edge's side force. */
-export const turnLoss = (length: number, sidecutRadius: number) => GROOVE_CUT * (length / (2 * sidecutRadius)) ** GROOVE_EXPONENT;
+const GROOVE_MOST = tune('CUTM', .17);
+export const turnLoss = (length: number, sidecutRadius: number) => Math.min(GROOVE_MOST, GROOVE_CUT * (length / (2 * sidecutRadius)) ** GROOVE_EXPONENT);
 
 /** Skier who never brakes, as the setter sees them. */
 export interface FreeRunModel {

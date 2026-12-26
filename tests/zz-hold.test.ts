@@ -17,9 +17,11 @@ it("hold", () => {
       let fx = 0, fy = 0, fz = 0; for (const r of m.skis) for (const q of r.contacts) { fy += q.fy; fx += q.fx; fz += q.fz; }
       rows.push([i / 120 - .5, turn(w, way), turn(s.heading, psi), (fx * Math.cos(w) - fz * Math.sin(w)) / 88, (fx * Math.sin(w) + fz * Math.cos(w)) / 88, fy / 863, m.bank.angle, m.bank.speed, m.lost ?? 0,
         m.pelvisY - (m.skis[0].y + m.skis[1].y) / 2, m.vy, s.edgeLeft, s.edgeRight, m.skis[0].knee, m.skis[1].knee, m.skis[0].load, m.skis[1].load, Math.atan2(Math.sin(s.heading - w), Math.cos(s.heading - w)), s.slip, m.skis[0].bend, m.skis[1].bend,
-        m.plan?.q[0] ?? 0, m.plan?.p[0] ?? 0, m.plan?.wanted ?? 0, s.balance, m.compression, m.skis[0].roll.goal ?? 0]);
+        m.plan?.q[0] ?? 0, m.plan?.p[0] ?? 0, m.plan?.wanted ?? 0, s.balance, m.compression, m.skis[0].roll.goal ?? 0, m.plan?.aims?.[0] ?? 0, m.plan?.aims?.[10] ?? 0, m.plan?.lift ?? 0, m.plan?.drop ?? 0, m.held ?? 0, m.skis[0].compression ?? 0, ...(m.dbg ?? [])]);
       way = w; psi = s.heading;
     }
-    writeFileSync((process.env.OUT ?? "/tmp/") + "hold-" + d + "-" + v0 + ".json", JSON.stringify(rows));
+    if (process.env.STATION) for (const k of s.mechanics.skis) console.log(d, v0, "station: normal/shear/limit/slide/depth mm", k.contacts.map((q: any) => [q.normal.toFixed(0), q.shear.toFixed(0), (q.normal * q.limit).toFixed(0), q.vSide.toFixed(2), (q.penetration * 1000).toFixed(0)].join("/")).join("  "));
+    if (process.env.AIMS) console.log(d, "aims by slant", (s.mechanics.aims?.high ?? []).map((q: number) => q.toFixed(3)).join(" "));
+    writeFileSync((process.env.OUT ?? "/tmp/") + "hold-" + d + "-" + v0 + "-" + st + ".json", JSON.stringify(rows));
   }
 });

@@ -27,6 +27,9 @@ export interface Runner {
   tip?:[number,number,number];
   knee:number; kneeTorque:number; axialForce:number; load:number;
   quadricepsMoment:number; hamstringMoment:number; tendonForce:number; tendonStretch:number;
+  /** Push along the leg its muscles are giving (N, negative: they fold it), and
+   * the moment (N·m) with which they tense against each other. */
+  effort?:number; tone?:number;
   contacts:Contact[];
   /** Deepest recent compaction of the snow under this ski (m). */
   crush?:number;
@@ -48,6 +51,10 @@ export interface Mechanics {
   sway?:{x:number;z:number;vx:number;vz:number};
   /** Where the racer takes his body over the coming moments (body-path.ts). */
   plan?:BodyPlan;
+  /** Share of the arc of their edge the skis give, as he feels it. */
+  gives?:number;
+  /** Heights of the hips he aims for (balancedHeights), kept while they hold. */
+  aims?:{between:number;turned:number;high:number[]};
   /** Smoothed gain of speed (m/s²). */
   gain?:number;
   /** Pivoted-turn intensity (0 carving .. 1 skidded turn), see PIVOT_SLIP. */
@@ -74,7 +81,10 @@ const twistJoint = { ...JOINT.edge, min:-.13, max:.13, inertia:.065, stiffness:7
 // classic friction-cone limit of an inclined platform; the plateau stands
 // for snow fracture under the edge.
 const BASE_FRICTION=.08;
-const PLATFORM_LIMIT=2.6;
+/** Stiffness (N/m) of the packed snow that keeps a ski from bending past the
+ * contact of its whole edge. */
+const PACKED_SNOW=tune("PACK",60000);
+const PLATFORM_LIMIT=tune("PLAT",2.6);
 /** Lateral friction of a base sliding slowly toward its low edge. */
 const FREE_SIDE_FRICTION=.12;
 /** Side-slip speed (m/s) over which the platform switches sides. */
@@ -305,8 +315,31 @@ function hipsAt(m:Mechanics,lean:number,knee:number,outside:boolean) {
   const {dx,dz,dyOffset}=legOffsets(m,LEVEL_SKI,outside?-1:1,0,.71*a,HIP_LEVER*Math.sin(a),EDGE_OVER_LEAN*a);
   return Math.sqrt(Math.max(.01,legLength(knee)**2-dx*dx-dz*dz))-dyOffset;
 }
-/** Lean (rad) of a full turn, for which the knees were measured. */
-const DEEP_LEAN=tune("DEEP",1);
+/** Time (s) he takes to feel how much of their arc his skis give. */
+const GIVES_S=tune("GIVES",.25);
+/** Edge angle (rad) of the skis, the loaded one counting most. */
+const edgeOf=(m:Mechanics)=>{
+  const load=m.skis[0].load+m.skis[1].load;
+  return load>1 ? m.skis.reduce((sum,k)=>sum+(k.roll.angle-k.neutralRoll)*k.load,0)/load : 0;
+};
+/** Slants of the body (side distance over height) between two entries below. */
+const SLANT_STEP=.1, SLANTS=25;
+/** Slant from which the outside leg is as long as in the middle of a turn. */
+const LONG_SLANT=tune("KS",1.1);
+/** Height (m) of the hips over the skis for each slant of the body: the one
+ * where, balanced on this slant, his outside knee has the bend he aims for. */
+function balancedHeights(m:Mechanics,between:number,turned:number) {
+  const kept=m.aims;
+  if(kept && Math.abs(kept.between-between)<.002 && kept.turned===turned) return kept.high;
+  const high=Array.from({length:SLANTS},(_,i)=>{
+    const slant=i*SLANT_STEP, k=clamp(slant/LONG_SLANT,0,1), knee=clamp(between+(turned-between)*k*k*(3-2*k),JOINT.knee.min,JOINT.knee.max);
+    let low=.2, top=1;
+    for(let n=0;n<14;n++) { const h=.5*(low+top); if(hipsAt(m,Math.asin(Math.min(Math.sin(MOST_LEAN),slant*h/HIP_LEVER)),knee,true)>h) low=h; else top=h; }
+    return .5*(low+top);
+  });
+  m.aims={between,turned,high};
+  return high;
+}
 /** Bend (rad) of the outside knee the racer aims for with this lean: legs folded
  * between two turns, the outside one long in the turn. */
 function kneeAim(lean:number,between:number,turned:number) {
@@ -346,8 +379,14 @@ function legForce(m:Mechanics, ski:Runner, side:number, support:number, heading:
   const tonic=Math.min(14,ski.load*.018);
   // He sees the snow come up under a jump and tenses his legs beforehand.
   const activation=1-Math.exp(-dt/muscleLag(m));
-  ski.quadricepsMoment+=(Math.max(0,requested)+tonic-ski.quadricepsMoment)*activation;
-  ski.hamstringMoment+=(Math.max(0,-requested)+tonic-ski.hamstringMoment)*activation;
+  // The lag is on the push he wants, not on the moment: he knows his own leg,
+  // and as the knee bends the same push takes more and more moment. Left to the
+  // lag, each leg gave way as it folded and overshot as it stretched, and a long
+  // turn went up and down without end.
+  const effort=ski.effort=(ski.effort??requested/lever)+(requested/lever-(ski.effort??requested/lever))*activation;
+  const tone=ski.tone=(ski.tone??tonic)+(tonic-(ski.tone??tonic))*activation;
+  ski.quadricepsMoment=Math.min(JOINT.knee.maxTorque,Math.max(0,effort*lever))+tone;
+  ski.hamstringMoment=Math.min(64,Math.max(0,-effort*lever))+tone;
   const patellarArm=.036+.012*Math.sin(knee);
   // Extensor force rises with lengthening velocity on compression. The
   // bounded multiplier is a calibration parameter for the whole muscle group.
@@ -434,7 +473,12 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   // Where he takes his body over the coming moments (body-path.ts): the turns he
   // expects of his skis, the snow on their way, and the height each lean calls for.
   const authority=edgeAuthority(oldSpeed);
-  const arcs=input.ahead??[Math.sign(steer)*carveLateral(oldSpeed,Math.abs(steer)*authority*profile.maxEdgeRad,arcRadius)];
+  // With no line in mind, he expects the turn of the edge he asks for, less what
+  // he feels the skis hold back of it.
+  const setEdge=edgeOf(m), geometric=carveLateral(oldSpeed,Math.abs(setEdge),arcRadius);
+  if(geometric>3 && setEdge*steer>0 && Math.abs(setEdge)>.7*Math.abs(steer)*authority*profile.maxEdgeRad)
+    m.gives=(m.gives??1)+(clamp(Math.sign(setEdge)*oldSpeed*(m.travelRate??0)/geometric,.5,1.1)-(m.gives??1))*(1-Math.exp(-dt/GIVES_S));
+  const arcs=input.ahead??[Math.sign(steer)*(m.gives??1)*carveLateral(oldSpeed,Math.abs(steer)*authority*profile.maxEdgeRad,arcRadius)];
   const travelNow=oldSpeed>2 ? Math.atan2(s.vx,s.vz) : s.heading, snow=[0];
   for(let k=1,way=travelNow,x=s.x,z=s.z,base=terrainHeight(x,z,c),run=oldSpeed*AHEAD_STEP_S;k<=LOOKS;k++) {
     way+=arcs[Math.min(k-1,arcs.length-1)]/Math.max(3,oldSpeed)*AHEAD_STEP_S;
@@ -446,12 +490,10 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   const straightBraking=input.brake ? 1-(m.pivot??0) : 0, feetShare=m.skis.map((_,i)=>shareOf(m,stanceSign(i),straightBraking));
   const [between,turned]=KNEES[discipline], fold=between+.24*tuck+(plant?pushPosture(m)[1]:0), lag=muscleLag(m), late=(m.heave??0)-settle;
   const above=m.pelvisY-feetShare[0]*m.skis[0].y-feetShare[1]*m.skis[1].y, rising=m.vy-feetShare[0]*m.skis[0].vy-feetShare[1]*m.skis[1].vy;
-  const tall=hipsAt(m,0,fold,true), deep=hipsAt(m,DEEP_LEAN,turned,true);
+  const aims=balancedHeights(m,fold,turned);
   const plan=m.plan=planBody(m.plan,arcs,BODY_LEVER*Math.sin(m.bank.angle),above+rising*lag+.5*late*lag*lag,rising+late*lag+(snow[1]-snow[0])/AHEAD_STEP_S,
-    snow,d=>{
-      const lean=Math.asin(clamp(d/BODY_LEVER,-1,1)), low=hipsAt(m,lean,LEG_SHORT,false), most=hipsAt(m,lean,LEG_LONG,true);
-      return [clamp(tall+(deep-tall)*Math.min(1.2,(Math.sin(lean)/Math.sin(DEEP_LEAN))**2),Math.min(low,most),most),low,most];
-    },weight);
+    snow,slant=>{ const at=Math.min(Math.abs(slant)/SLANT_STEP,aims.length-1.001), i=Math.floor(at); return aims[i]+(aims[i+1]-aims[i])*(at-i); },
+    d=>{ const lean=Math.asin(clamp(d/BODY_LEVER,-1,1)); return [hipsAt(m,lean,LEG_SHORT,false),hipsAt(m,lean,LEG_LONG,true)]; },weight);
   const steps=Math.max(1,Math.ceil(dt*360-1e-8)), h=dt/steps;
   let sideForce=0, slip=0, maxShock=0, impactSpeed=0, snowForward=0, snowUp=0, poles={forward:0,up:0,moment:0};
   for(let n=0;n<steps;n++) {
@@ -765,11 +807,16 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       slip+=support*Math.abs(across);
       drive(ski.twist,twistJoint,0,edgeTorque,h);
       // First symmetric Ritz bending mode and pitch about the mounted boot.
-      const bendK=18500*e.stiffness;
+      const bendK=tune("FLEX",18500)*e.stiffness;
       // Semi-implicit in the contact damping (bendForce already holds it at
       // the current rate, so it is added back before the implicit divide).
-      ski.bendRate=(ski.bendRate+h*(bendForce+bendDamping*ski.bendRate-bendK*ski.bend)/1.2)
-        /(1+h*(105+bendDamping)/1.2);
+      // Once its whole edge touches the snow, the packed snow under the foot
+      // carries the ski: it bends little more, however hard it is pressed. The
+      // arc then stays the one of its sidecut and edge angle.
+      const half=.5*e.length*RUNNING_FRACTION, touching=CAMBER+half*half*Math.tan(Math.min(1.4,Math.abs(ski.roll.angle-ski.neutralRoll)))/(2*arcRadius);
+      const packed=ski.bend>touching ? PACKED_SNOW : 0;
+      ski.bendRate=(ski.bendRate+h*(bendForce+bendDamping*ski.bendRate-bendK*ski.bend-packed*(ski.bend-touching))/1.2)
+        /(1+h*(105+bendDamping+h*packed)/1.2);
       ski.bend+=h*ski.bendRate;
       const pitchI=SKI_SYSTEM_MASS*e.length**2/12;
       // In flight the boot/leg connection damps pitch relative to the terrain at takeoff.
@@ -818,7 +865,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const drag=.5*AIR_DENSITY*cda*speed;
     // Moving his body to one side pushes his skis to the other, as far as their
     // edges hold there: an edged ski does not slide out from under him, nor in.
-    const cosWay=Math.cos(way), sinWay=Math.sin(way), weight=m.skis[0].load+m.skis[1].load, edged=weight>1 ? m.skis.reduce((sum,k)=>sum+(k.roll.angle-k.neutralRoll)*k.load,0)/weight : 0;
+    const cosWay=Math.cos(way), sinWay=Math.sin(way), weight=m.skis[0].load+m.skis[1].load, edged=edgeOf(m);
     const hold=(edge:number)=>HOLD_SHARE*grip*e.grip*weight/TOTAL_MASS*Math.min(PLATFORM_LIMIT,Math.tan(clamp(edge,0,1.4)+Math.atan(BASE_FRICTION)));
     const pushX=-BODY_SHARE*(sway.vx-swayX)/h, pushZ=-BODY_SHARE*(sway.vz-swayZ)/h, out0=pushX*cosWay-pushZ*sinWay, along0=pushX*sinWay+pushZ*cosWay;
     const carved=oldSpeed*.5*(m.skis[0].yawRate+m.skis[1].yawRate), kept=weight>1 && HOLD_SHARE>0 ? clamp(out0,Math.min(0,carved-hold(edged)),Math.max(0,carved+hold(-edged))) : out0;

@@ -12,6 +12,7 @@ const racingTargets=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
  */
 /** Distance kept between a slalom racer's line and the turning pole. */
 const tune=(k:string,d:number)=>+(((globalThis as any).process?.env?.[k])??d);
+const OFF_CENTRE = tune('OFFW',.34);
 export const SLALOM_POLE_CLEARANCE_M = tune('CL_SL',.9);
 /** Distance kept between a speed racer's line (boots) and the turning pole
  * of a panel gate. */
@@ -52,7 +53,7 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
       const slalom=g.gateKind==="slalom";
       // Towards the outside pole the racer keeps to the middle two thirds of
       // the opening: it never needs the outside pole's margin.
-      const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:1),.34*g.width));
+      const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:1),OFF_CENTRE*g.width));
       const inward=Math.max(0,g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:SPEED_POLE_CLEARANCE_M));
       const towardPole=turnSide(g);
       const old=offsets[k];
@@ -77,7 +78,7 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
   for(const [k,g] of gates.entries()){
     if(g.combination?.kind!=="delay"||g.vertical)continue;
     const i=k+1,slalom=g.gateKind==="slalom";
-    const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:1),.34*g.width));
+    const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:1),OFF_CENTRE*g.width));
     const inward=Math.max(0,g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:SPEED_POLE_CLEARANCE_M));
     const window=points.slice(Math.max(0,i-2),Math.min(points.length,i+3));
     const at=i-Math.max(0,i-2);
