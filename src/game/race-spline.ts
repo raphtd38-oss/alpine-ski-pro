@@ -3,6 +3,13 @@ import { turnSide, turningPole } from "./gate-geometry";
 import { biarcLine, carvedLine, cachedLine, indexAtZ, type RacingLine, type TurnShape } from "./racing-line";
 type Point={x:number;z:number;heading?:number};
 const racingTargets=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
+/** Where the racer of a set of gates waits, and the way he faces: his line
+ * starts there. Without one it starts at the origin of the course. */
+const racerStarts=new WeakMap<readonly Gate[], Point>();
+export function startLine<G extends readonly Gate[]>(gates:G,at:Point|undefined):G {
+  if(at)racerStarts.set(gates,{x:at.x,z:at.z,heading:at.heading});
+  return gates;
+}
 /**
  * A racer is not required to cross the centre of every 18–20 m opening.
  * Find a smoother sequence of crossing points INSIDE the actual oriented
@@ -20,7 +27,7 @@ export const SPEED_POLE_CLEARANCE_M = tune('CL',.8);
 export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] {
   const cached=racingTargets.get(gates);
   if(cached?.end===end)return cached.points;
-  const points:Point[]=[{x:0,z:0},...gates.map(g=>({x:g.x,z:g.z})),{x:0,z:end}];
+  const points:Point[]=[racerStarts.get(gates)??{x:0,z:0},...gates.map(g=>({x:g.x,z:g.z})),{x:0,z:end}];
   if(!gates.length||!gates.every(g=>g.estimated&&Number.isFinite(g.heading)))return points;
   const offsets=gates.map(()=>0);
   const localCost=(i:number)=>{

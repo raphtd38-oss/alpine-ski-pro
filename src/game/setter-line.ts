@@ -18,7 +18,7 @@ export function glideSpeed(drops: readonly { ds: number; dh: number }[], v0 = 4,
   });
 }
 
-export type Terrain = { finishZ: number; center(z: number): number; height(x: number, z: number): number };
+export type Terrain = { finishZ: number; startHeading?: number; center(z: number): number; height(x: number, z: number): number };
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
 export function halfWidthAt(corridor: CourseCorridor | undefined, z: number, side: number, fallback = 36) {

@@ -4,7 +4,8 @@ import { CORRIDOR_LIMITS, loadCortinaSurroundings, measuredCorridor } from "./co
 import { halfWidthAt } from "./setter-line";
 import { corridorEdge, corridorNetX, pisteAxis, type PisteAxis } from "./corridor-geometry";
 import { raceSet } from "./race-sets";
-import { registerStartHouse, setStartHeading } from "./start-gate";
+import { registerStartHouse, setStartHeading, startPose } from "./start-gate";
+import { startLine } from "./race-spline";
 import {
   CORTINA_2026, SUPER_G_GATE_COUNT, superGRelief, superGCenterX,
   superGGateZ, superGGateCenterX, superGGateWidth, cortinaReferenceElevation,
@@ -181,6 +182,7 @@ export async function configureMeasuredCourse(base: URL, discipline: Discipline)
   // The start house faces the measured piste, not the start-finish chord.
   registerStartHouse(c.id);
   setStartHeading(c.id,terrain.startHeading);
+  startLine(c.gates,startPose(c.id));
   const turns=c.gates.filter(g=>g.turning!==false).length;
   c.subtitle=`${SOURCE[site]} · ${c.gates.length} portes FIS · ${turns} changements de direction`;
   return c;

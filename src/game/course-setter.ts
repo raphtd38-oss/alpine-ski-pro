@@ -2,11 +2,10 @@ import { angleDiff, type CourseCorridor, type Discipline, type Gate } from "./ty
 import { glideLine, glideSpeed, halfWidthAt, type GlideModel, type Terrain } from "./setter-line";
 import { axisFrame, corridorEdge, pisteAxis } from "./corridor-geometry";
 import { gatePoles, turningPole } from "./gate-geometry";
-import { SLALOM_POLE_CLEARANCE_M, SPEED_POLE_CLEARANCE_M, measuredRacingPath, measuredRacingTargets } from "./race-spline";
+import { SLALOM_POLE_CLEARANCE_M, SPEED_POLE_CLEARANCE_M, measuredRacingLine, measuredRacingPath, measuredRacingTargets, startLine } from "./race-spline";
+import { START_STANCE_Z } from "./start-gate";
 import { biarcLine, nearestSample, RACING_LINE_STEP_M } from "./racing-line";
-import { freeRun, turnLoss, type FreeRunModel } from "./turn-loss";
-import { fullSteerAcceleration } from "./steer-response";
-import { EQUIPMENT } from "./course";
+import { freeRun, type FreeRunModel } from "./turn-loss";
 
 /** Course setting on measured terrain, as a World Cup course setter works
  * (FIS ICR, November 2026 edition; article numbers below):
@@ -99,11 +98,12 @@ export interface SetterSpec {
    * metres (no limit by default). */
   landingSwingM?: number;
   netClearanceM: number;
-  /** What the turns ask of the racer, when they are set by what his skis can
-   * give (`turnRadius`): the speeds (m/s) they are meant for, on slow and on
-   * fast ground, the share of the skis' best side acceleration they ask at
-   * that speed, and the least share of the widest swing this allows. */
-  turns?: { pace: readonly [number, number]; share: number; least: number };
+  /** How the turns are set to the slope, as measured on World Cup courses
+   * (Gilgien et al. 2015): `offset` [a, b] makes the swing go with a + b times
+   * the slope in degrees (1 at 18°), `distance` does the same for the distance
+   * between gates; `radius` (m) is the least one of the line through the poles
+   * on an even slope, `holds` (m/s²) the side acceleration the racer has there. */
+  turns?: { offset: readonly [number, number]; distance: readonly [number, number]; radius: number; holds: number };
   /** Share of the free half-width used by slow traverses of the setter line. */
   traverseShare: number;
   /** Single Pole Slalom (ICR 804): outside poles only at the first and last
@@ -157,13 +157,11 @@ interface Sample {
  * for the turn is smaller there. */
 function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers" | "grade" | "convex">) {
   if (S.turns) {
-    const v = clamp(p.v, S.turns.pace[0], S.turns.pace[1]), press = 1 / Math.hypot(1, p.grade, p.devers), most = fullSteerAcceleration(S.discipline, v);
-    // Over a break of the slope the skis press less, and hold less.
-    const crest = clamp(p.convex / CONVEX_OVER_M * v * v / G, 0, .6);
-    const holds = S.turns.share * most * press * (1 - crest) - .5 * G * Math.abs(p.devers) * press;
-    // On a flat stretch a turn takes speed that the slope does not give back.
-    const keeps = (G * p.grade * press - GLIDE_LOSS - AIR_LOSS * v * v) / (TURNING_SHARE * turnLoss(EQUIPMENT[S.discipline].length, EQUIPMENT[S.discipline].radius));
-    return Math.max(S.minRadiusM, BIARC_WIDER * v * v / Math.max(LEAST_TURN * most, Math.min(holds, keeps)));
+    const press = 1 / Math.hypot(1, p.grade, p.devers), v = S.turnSpeedMS;
+    // Over a break of the slope the skis press less; across a side slope one
+    // turn in two also holds its pull.
+    const crest = clamp(p.convex / CONVEX_OVER_M * v * v / G, -.2, .6), side = .5 * Math.abs(p.devers) * press * G / S.turns.holds;
+    return S.turns.radius / clamp(press * (1 - crest) / EVEN_PRESS - side, .45, 1.1);
   }
   const v = clamp(p.v, .8 * S.turnSpeedMS, S.turnSpeedMS);
   if (S.pitchLoad) {
@@ -176,12 +174,13 @@ function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers" | "grade" | "c
 
 /** Distance (m) over which `convex` reads the change of pitch. */
 const CONVEX_OVER_M = 15;
-/** What gliding skis lose (m/s²), what the air takes (1/m), the share of a turn
- * spent turning, and the least turn of a flat stretch (share of the skis' best). */
-const GLIDE_LOSS = .18, AIR_LOSS = .0021, TURNING_SHARE = .8, LEAST_TURN = .25;
-/** Radius of the two arcs drawn through the gates against that of the line he
- * skis through them, which takes time to enter and leave each turn. */
-const BIARC_WIDER = 1.15;
+/** The racer takes time to enter and leave his turns: the arc between is tighter
+ * than the two arcs drawn through the same poles by this much. */
+const CARVED_TIGHTER = .8;
+/** Share of the weight that presses the skis on an even race slope (18°). */
+const EVEN_PRESS = .95;
+/** How a measure that goes with a + b × slope stands to its value at 18°. */
+const bySlope = ([a, b]: readonly [number, number], p: Pick<Sample, "fall">) => (a + b * Math.atan(p.fall) * 180 / Math.PI) / (a + b * 18);
 /** Terrain along the glide line, every metre of station. */
 function survey(terrain: Terrain, corridor: CourseCorridor | undefined, S: SetterSpec) {
   const end = terrain.finishZ, line = glideLine(terrain, corridor, S.lineSigmaM, S.lineInsetM);
@@ -342,6 +341,7 @@ const netAxis = (terrain: Terrain) => pisteAxis(z => terrain.center(clamp(z, 0, 
 export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined, S: SetterSpec): Gate[] {
   const { at, total, samples } = survey(terrain, corridor, S);
   const dz = minCentreDz(S);
+  const facing = terrain.startHeading, start = S.turns && facing !== undefined ? { x: START_STANCE_Z * Math.sin(facing), z: START_STANCE_Z * Math.cos(facing), heading: facing } : undefined;
   const first = S.firstGateM, last = total - S.lastGateBeforeFinishM;
   if (last - first < (S.gates - 1) * S.poleGapM[0] * .9) throw new Error(`Course too short for a ${S.gates}-gate ${S.label}`);
   // Lips and jumps: separated maxima of the change of pitch.
@@ -355,6 +355,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
   const delayGap = S.delayGapM ? S.delayGapM[0] + .45 * (Math.min(S.delayGapM[1], S.delayGapM[0] + 6) - S.delayGapM[0]) : 0;
   const base = (cls: TurnClass, s: number) => {
     const p = at(s), r = S.rhythm[cls];
+    if (S.turns && S.rhythm.kind === "distance") return r * bySlope(S.turns.distance, p);
     if (S.rhythm.kind === "time") return r * clamp(p.v, 14, S.turnSpeedMS * 1.25);
     // Slalom and giant slalom: tighter on steep pitches, longer on flats.
     return r * clamp(1.12 - .35 * (p.grade - .3), .9, 1.12);
@@ -439,7 +440,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     const theta = Math.min(55 * Math.PI / 180, L / 2 >= radius ? Math.PI / 2 : Math.asin(L / 2 / radius));
     const clearance = S.discipline === "SL" ? SLALOM_POLE_CLEARANCE_M : SPEED_POLE_CLEARANCE_M;
     const budget = L / 2 * Math.tan(theta / 2) - clearance;
-    let swing = S.turns ? budget * (S.turns.least + (1 - S.turns.least) * rng()) : S.swing[slot.cls] * (.85 + .3 * rng());
+    let swing = S.swing[slot.cls] * (.85 + .3 * rng()) * (S.turns ? bySlope(S.turns.offset, p) : 1);
     if (p.grade > S.schussGrade) swing = Math.min(swing, S.schussSwingM);
     // The minimum swing keeps a visible direction change, but never at the
     // cost of a turn tighter than the skis carve at racing speed.
@@ -668,9 +669,9 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
   }
   const required = (i: number) => turnRadius(S, station[i]);
   for (let pass = 0; pass < 60; pass++) {
-    const snapshot = gates.map(g => ({ ...g }));
+    const snapshot = startLine(gates.map(g => ({ ...g })), start);
     const targets = measuredRacingTargets(snapshot, terrain.finishZ);
-    const line = biarcLine(measuredRacingPath(snapshot, terrain.finishZ));
+    const line = S.turns ? measuredRacingLine(snapshot, terrain.finishZ) : biarcLine(measuredRacingPath(snapshot, terrain.finishZ));
     let changed = false;
     for (let i = 1; i + 1 < gates.length; i++) {
       if (gates[i].vertical || gates[i].combination?.kind === "delay") continue;
@@ -679,7 +680,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
       let radius = Infinity;
       for (let j = Math.max(0, k - span); j <= Math.min(line.samples.length - 1, k + span); j++)
         radius = Math.min(radius, 1 / Math.max(1e-9, Math.abs(line.samples[j].curvature)));
-      if (radius >= required(i) * .97) continue;
+      if (radius >= required(i) * (S.turns ? CARVED_TIGHTER : .97)) continue;
       // Towards the chord between the neighbouring racing points.
       const a = targets[i], b = targets[i + 2], p = station[i];
       const f = clamp(((t.x - a.x) * (b.x - a.x) + (t.z - a.z) * (b.z - a.z)) / Math.max(1e-9, (b.x - a.x) ** 2 + (b.z - a.z) ** 2), 0, 1);
@@ -703,7 +704,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
   // of a net between two gates (it cuts a bend of the piste), the setter
   // moves the gates on either side away from that net, as on the hill.
   for (let pass = 0; pass < 80; pass++) {
-    const snapshot = gates.map(g => ({ ...g }));
+    const snapshot = startLine(gates.map(g => ({ ...g })), start);
     const targets = measuredRacingTargets(snapshot, terrain.finishZ);
     const line = biarcLine(measuredRacingPath(snapshot, terrain.finishZ));
     const at = targets.slice(1, gates.length + 1).map(t => line.samples[nearestSample(line, t.x, t.z)].s);

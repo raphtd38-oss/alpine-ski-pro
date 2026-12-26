@@ -40,9 +40,9 @@ export class EdgeDosage {
     else if (s.height <= AIRBORNE_M) this.alone += dt;
     const own = LEAST_EDGE + (1 - LEAST_EDGE) * clamp((this.alone - PATIENCE_S) / GROWTH_S, 0, 1);
     const steer = side * Math.min(Math.abs(input.steer), clamp(asked, own, 1));
-    // Too fast for what comes, he lets his skis drift in the turn the player
-    // gives him, as racers do on a tight set.
-    return { ...input, steer, drift: racer.drift, ahead: expected(racer, s, course, steer) };
+    // Too fast for what comes, he sets his skis a little across his way in the
+    // turn the player gives him, as racers do on a tight set.
+    return { ...input, steer, check: racer.check, ahead: expected(racer, s, course, steer) };
   }
 }
 
