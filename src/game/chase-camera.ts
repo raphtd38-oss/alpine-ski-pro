@@ -44,8 +44,8 @@ export interface ChaseStyle {
 export const CHASE: Record<Discipline, ChaseStyle> = {
   SL: { back: 3.8, stretch: .01, over: 2.55, close: .3, duck: .3, low: -.44, lens: SLALOM_FOV, foresight: 1.9, turn: .2, around: 3.5, aside: 8, bank: .05 },
   GS: { back: 4.0, stretch: .01, over: 2.3, close: .5, duck: .4, low: -.42, lens: { baseDeg: 52, gainDeg: 13, scaleMs: 18 }, foresight: 2, turn: .3, around: 4, aside: 8, bank: .1 },
-  SG: { back: 4.0, stretch: .01, over: 2.3, close: .7, duck: .5, low: -.41, lens: { baseDeg: 52, gainDeg: 15, scaleMs: 24 }, foresight: 2, turn: .35, around: 4, aside: 8, bank: .1 },
-  DH: { back: 4.0, stretch: .01, over: 2.4, close: .7, duck: .45, low: -.39, lens: { baseDeg: 52, gainDeg: 16, scaleMs: 26 }, foresight: 2, turn: .35, around: 4, aside: 8, bank: .1 },
+  SG: { back: 4.0, stretch: .01, over: 2.3, close: .7, duck: .5, low: -.39, lens: { baseDeg: 52, gainDeg: 15, scaleMs: 24 }, foresight: 2, turn: .35, around: 4, aside: 8, bank: .1 },
+  DH: { back: 4.0, stretch: .01, over: 2.4, close: .7, duck: .45, low: -.36, lens: { baseDeg: 52, gainDeg: 16, scaleMs: 26 }, foresight: 2, turn: .35, around: 4, aside: 8, bank: .1 },
 };
 /** The sketched super-G, that the game shows when it cannot load the measured
  * one: its racer is nearer and seen through a longer lens. */

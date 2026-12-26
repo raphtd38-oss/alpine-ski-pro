@@ -1,3 +1,13 @@
+## Les montagnes à l'endroit — 26 décembre 2026
+
+- Les quatre pistes étaient affichées comme dans un miroir. Elles sont remises dans le bon sens : à Cortina, l'Antelao est à droite
+  quand on descend, le Cristallo à gauche. [Avant et après](captures/endroit/sommets.jpg)
+- Les virages à gauche et à droite sont donc échangés. Les temps, les records et les fantômes sont gardés.
+- Les adversaires ont recouru les quatre pistes ; leurs temps bougent de 0,2 à 0,4 s en moyenne.
+- La pointe d'un bâton ne passe plus sous la neige quand le bras est au bout de sa course.
+- L'arrière des skis ne sort plus de l'image en super-G et en descente.
+  [Détails, mesures et limites](ENDROIT.md)
+
 ## Une vraie aire d'arrivée, éclairée par Blender — 25 décembre 2026
 
 - Les tentes ont une toile tendue, des parois lacées, des rideaux, et dedans des tables, des chauffages, des caisses et des gens

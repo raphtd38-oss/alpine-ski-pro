@@ -1,4 +1,5 @@
 import { isCircuit, type Circuit } from "./circuits";
+import { mirrored } from "./mirror";
 import type { Discipline, Frame, Result } from "./types";
 // Every layout has its own times and ghost. Career totals follow the skier.
 const PROFILE_KEY = "alpine-ski-pro:cortina-2026:profil-v1";
@@ -59,7 +60,8 @@ const PREVIOUS_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v3";
 const OLDER_LAYOUT_KEY = "alpine-ski-pro:cortina-2026:42g-v2";
 const PREVIOUS_CORTINA_KEY = "alpine-ski-pro:cortina-2026:v1";
 const LEGACY_KEY = "alpine-ski-pro:v1";
-type Ghost = { time: number; frames: Frame[] };
+/** `turned`: recorded since the measured mountains are the right way round. */
+type Ghost = { time: number; frames: Frame[]; turned?: true };
 export interface Save {
   version: 1;
   name: string;
@@ -97,6 +99,11 @@ function validGhost(g: Ghost | undefined): g is Ghost {
       (f.flex === undefined || Number.isFinite(f.flex)) &&
       [f.t, f.x, f.z, f.heading, f.edge, f.height, f.tuck, f.fallen].every(Number.isFinite));
 }
+/** Whether the course of this archive was measured, and so seen in a mirror
+ * before docs/ENDROIT.md. */
+const measured = () => KEY.startsWith(VENETO) || KEY.includes("-measured:v");
+/** The race of before is the same one on the other side: its time stands. */
+const rightWayRound = (g: Ghost): Ghost => g.turned || !measured() ? g : { ...g, frames: g.frames.map(mirrored), turned: true };
 
 // Long replays can fill Web Storage while the previous layout is archived.
 // IndexedDB holds at most one overflow ghost per course layout.
@@ -153,14 +160,14 @@ export class Progress {
               : [];
             if (fromOldCourse) continue;
             const g = d.ghosts?.[id];
-            if (validGhost(g)) this.data.ghosts[id] = g;
+            if (validGhost(g)) this.data.ghosts[id] = rightWayRound(g);
             else if (g?.external === true && Number.isFinite(g.time)) {
               // Retain the pointer if a profile edit happens before the read finishes.
               const placeholder: Ghost = { time: g.time, frames: [] };
               this.externalGhost = this.data.ghosts[id] = placeholder;
               this.replayReady = overflowGhost(id).then(stored => {
                 if (this.data.ghosts[id] === placeholder && validGhost(stored) && stored.time === placeholder.time)
-                  this.externalGhost = this.data.ghosts[id] = stored;
+                  this.externalGhost = this.data.ghosts[id] = rightWayRound(stored);
               }).catch(() => { /* Profile and times remain available offline. */ });
             }
           }
@@ -208,6 +215,7 @@ export class Progress {
       this.data.ghosts[r.course] = {
         time: r.time,
         frames: frames.slice(0, 30000),
+        turned: true,
       };
     this.save();
     return best;

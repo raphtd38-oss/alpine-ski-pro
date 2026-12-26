@@ -77,6 +77,9 @@ membre au corps, à l'autre jambe, aux skis, aux bâtons et à la neige. Une dis
 
 Les distances comptent l'épaisseur du corps habillé, moins un centimètre que la chair cède.
 
+Quand une articulation du bras arrive au bout de sa course, le calcul la laisse là et demande le reste du geste aux autres. Avant, il
+continuait à la pousser et la pointe du bâton pouvait passer 3 mm sous la neige.
+
 Un ski reste toujours visible sur la neige : s'il passait dessous entre ses appuis, il remonte d'autant et la jambe plie
 ([détails](NEIGE_PROJETEE.md)).
 

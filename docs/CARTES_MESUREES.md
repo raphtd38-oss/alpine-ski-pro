@@ -47,6 +47,12 @@ compétition en deux manches sont conservés (`src/game/slalom/gates.ts`,
   `data/terrain/<site>/SHA256SUMS` et `OUTPUTS.SHA256`.
 - Licences : `public/terrain/NOTICE.txt` et le pied du menu Réglages.
 
+### Le repère du jeu
+
+L'origine est au départ. L'axe Z va droit vers l'arrivée et l'axe X part vers la **gauche** de celui qui descend, parce que le
+moteur 3D a un repère droitier. `VenetoTerrain.project` et `unproject` passent de la carte au jeu et retour. Jusqu'au 26 décembre
+2026, X était pris vers la droite et les quatre sites étaient en miroir : [ENDROIT.md](ENDROIT.md).
+
 ### Wengen : le tunnel sous la piste
 
 À 770 m de course, le relevé creuse un fossé de 2,5 m là où un chemin passe sous la piste. Depuis le 23 décembre 2026, le

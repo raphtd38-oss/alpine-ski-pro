@@ -221,7 +221,8 @@ def align(points, height, start_elevation, finish_elevation):
     length = float(np.linalg.norm(vector))
     de, dn = vector / length
     delta = line - start
-    z, x = delta @ np.array([de, dn]), delta @ np.array([dn, -de])
+    # x grows to the racer's left: the game's axes are right-handed, y up.
+    z, x = delta @ np.array([de, dn]), delta @ np.array([-dn, de])
     axis = [[0.0, 0.0]]
     for station, lateral in zip(z[1:-1], x[1:-1]):
         if station < axis[-1][0] - 15 or station > length + 15:
@@ -377,7 +378,7 @@ def export(site, cache):
     for z in np.arange(-90, axis[-1][0] + 131, 5):
         x0 = float(np.interp(z, zs, xs, left=0, right=0))
         for x in (x0 - 70, x0 + 70):
-            sample(data, east, north, start + np.array([x * dn + z * de, -x * de + z * dn]))
+            sample(data, east, north, start + np.array([z * de - x * dn, x * de + z * dn]))
     meta = dict(version=1, site=site, crs=spec["crs"], spacing=5, columns=columns, rows=rows,
                 east=east, north=north, start=start.tolist(), direction=direction,
                 nativeWindow=[c0, r0, c1 - 1, r1 - 1],

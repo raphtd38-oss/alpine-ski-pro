@@ -21,13 +21,14 @@ beforeAll(async () => {
   await configureVenetoCourse(new URL("../public/terrain/", import.meta.url));
 });
 
-/** The player leaves the start, carves left (key held 0.8 s), lets go,
- * then holds right: the case recorded in the owner's video. */
+/** The player leaves the start, carves right (key held 0.8 s), lets go, then
+ * holds left: the case recorded in the owner's video, on the other side since
+ * the mountains were turned the right way round (docs/ENDROIT.md). */
 function reversal() {
   const course = COURSES.SG, race = new Race(course, "SG"), s = Object.assign(initialState(), startPose("SG"));
   race.start(true); while (race.phase === "countdown") race.tickCountdown(FIXED_DT);
   const shaper = new SteerShaper();
-  const key = (t: number) => t >= 6 && t < 6.8 ? 1 : t >= 7.4 && t < 8.2 ? -1 : 0;
+  const key = (t: number) => t >= 6 && t < 6.8 ? -1 : t >= 7.4 && t < 8.2 ? 1 : 0;
   const trace: { t: number; heading: number; outside: number }[] = [];
   for (let tick = 0, t = 0; tick < 120 * 8.2; tick++) {
     const k = key(t);
@@ -40,9 +41,9 @@ function reversal() {
     race.update(prev, s, FIXED_DT, c.tuck);
     t += FIXED_DT;
     const m = s.mechanics!;
-    // Ski 1 is the outside ski of the right turn (the one the physics
+    // Ski 0 is the outside ski of the left turn (the one the physics
     // does not reduce to 90 % of the edge goal).
-    trace.push({ t, heading: s.heading, outside: m.skis[1].roll.angle - m.skis[1].neutralRoll });
+    trace.push({ t, heading: s.heading, outside: m.skis[0].roll.angle - m.skis[0].neutralRoll });
   }
   expect(s.crashCause).toBeUndefined();
   return trace;
@@ -52,18 +53,18 @@ describe("Keyboard reversal after a turn (Super-G, Cortina)", () => {
   it("sets the new outside edge within 0.25 s instead of keeping the ski flat", () => {
     const trace = reversal();
     const at = (t: number) => trace.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a);
-    // Outside ski, measured before: -0.3° at +0.25 s and at most -9.5° in
+    // Outside ski, measured before: 0.3° at +0.25 s and at most 9.5° in
     // the first 0.5 s. The inside ski keeps the old rule (see the doc).
-    expect(at(7.65).outside).toBeLessThan(-25 * Math.PI / 180);
-    expect(Math.min(...trace.filter(p => p.t > 7.4 && p.t < 7.9).map(p => p.outside))).toBeLessThan(-45 * Math.PI / 180);
+    expect(at(7.65).outside).toBeGreaterThan(25 * Math.PI / 180);
+    expect(Math.max(...trace.filter(p => p.t > 7.4 && p.t < 7.9).map(p => p.outside))).toBeGreaterThan(45 * Math.PI / 180);
   }, 60000);
 
   it("turns the skis the commanded way, not further into the old turn", () => {
     const trace = reversal();
     const at = (t: number) => trace.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a);
-    // Right is -heading. Measured before: +6.9° (the skis kept pivoting left).
-    expect(at(7.9).heading - at(7.4).heading).toBeLessThan(0);
-    expect(at(8.2).heading - at(7.4).heading).toBeLessThan(-4 * Math.PI / 180);
+    // Left is +heading. Measured before: -6.9° (the skis kept pivoting right).
+    expect(at(7.9).heading - at(7.4).heading).toBeGreaterThan(0);
+    expect(at(8.2).heading - at(7.4).heading).toBeGreaterThan(4 * Math.PI / 180);
   }, 60000);
 });
 

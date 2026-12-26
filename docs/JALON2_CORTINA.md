@@ -106,7 +106,8 @@ la porte fautive le long de la ligne de glisse (ici de 0,6 m).
 
 **Cause du problème « le départ n'a pas de rapport avec le tracé ».** Le
 repère du jeu a son axe z sur la corde départ-arrivée. La piste mesurée (OSM,
-premier segment droit de 22 m) quitte le départ à **−41,6°** de cette corde.
+premier segment droit de 22 m) quitte le départ à **−41,6°** de cette corde
+(+41,6° depuis le 26 décembre 2026 : [les pistes sont à l'endroit](ENDROIT.md)).
 L'ancienne cabane regardait droit vers +z, c'est-à-dire vers la paroi du
 Schuss, à 30 m. Le skieur devait virer de 42° à basse vitesse, et après le
 creusement du palier il manquait la porte 2 dans les trois styles de test.
@@ -134,7 +135,8 @@ continuait à plat 3 m plus loin. Voir [DEPART.md](DEPART.md).
 
 ### 6. Arrêt dans l'aire d'arrivée mesurée
 
-L'aire d'arrivée du LiDAR n'est pas nivelée : 6 m à droite de l'axe, elle tombe
+L'aire d'arrivée du LiDAR n'est pas nivelée : 6 m à droite de l'axe (à gauche
+depuis que les pistes sont [à l'endroit](ENDROIT.md)), elle tombe
 de 3,5 m sur 8 m (pente latérale de 50 %). Le pilote de test passait la ligne
 en piquant vers la droite et le contrôleur le ramenait vers l'axe. À basse
 vitesse, il se retrouvait skis tournés vers l'amont sur ce talus et reculait de

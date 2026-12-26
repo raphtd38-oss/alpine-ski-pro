@@ -19,7 +19,9 @@ describe("Native Veneto geometry",()=>{
     expect(terrain.height(0,0)).toBe(0);
     expect(terrain.height(0,10)).toBe(-635);
     expect(terrain.unproject(...terrain.project(2.5,7.5))).toEqual([2.5,7.5]);
-    expect(terrain.height(1,2)).toBeCloseTo(-156,8);
+    // Looking east down this course, the south is on the right: toward -x.
+    expect(terrain.height(-1,2)).toBeCloseTo(-156,8);
+    expect(terrain.project(2,9)).toEqual([-1,2]);
   });
   it("samples exactly the rendered triangles on both sides of their diagonal",()=>{
     const terrain=new VenetoTerrain(meta,values);

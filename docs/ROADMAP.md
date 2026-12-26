@@ -6,7 +6,9 @@
 - [x] Matelas du départ et de l'arrivée. [MATELAS.md](MATELAS.md)
 - [x] Arrivée : tribunes, arche, tentes, coin du meilleur temps, cabine de chronométrage et tour des caméras.
   [ARRIVEE.md](ARRIVEE.md)
+- [x] Montagnes à l'endroit : les quatre sites étaient en miroir. [ENDROIT.md](ENDROIT.md)
 - [ ] Ciel et montagnes : le ciel est un bruit peint, les pentes lointaines manquent de relief.
+- [ ] Caméras de télévision et ralentis : le coureur est trop petit et des arbres passent devant.
 - [ ] Neige piétinée là où les gens se tiennent et traces de freinage après la ligne.
 - [ ] Matelas au pied des filets et des pylônes, le long de la piste.
 - [ ] Mesurer la fluidité devant les tribunes, en 1080p, sur la machine du propriétaire.

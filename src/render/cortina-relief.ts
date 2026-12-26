@@ -83,9 +83,8 @@ export function buildCortinaRelief(app: pc.Application, parent: pc.Entity, layer
   terrain: VenetoTerrain, env: CortinaSurroundings, quality: Quality,
   sun: ReturnType<typeof measuredSun>, maps: TerrainTextures) {
   const m = env.meta, inner = m.lidarInner, base = terrain.meta.startElevation;
-  const [de, dn] = terrain.meta.direction;
   // Sun direction in east/north.
-  const se = sun.x * dn + sun.z * de, sn = -sun.x * de + sun.z * dn;
+  const [se, sn] = terrain.compass(sun.x, sun.z);
   const height = (i: number, j: number) => env.node(
     Math.max(0, Math.min(m.columns - 1, i)), Math.max(0, Math.min(m.rows - 1, j))).h;
   const visibility = (e: number, n: number, h: number) => {
@@ -104,8 +103,7 @@ export function buildCortinaRelief(app: pc.Application, parent: pc.Entity, layer
     const p = env.node(i, j);
     const ge = (height(i + 1, j) - height(i - 1, j)) / (2 * m.spacing);
     const gn = (height(i, j - 1) - height(i, j + 1)) / (2 * m.spacing);
-    // Game-frame gradient (x = east-ish lateral, z = along the course).
-    const gx = ge * dn - gn * de, gz = ge * de + gn * dn;
+    const [gx, gz] = terrain.turn(ge, gn);
     const length = Math.hypot(gx, 1, gz);
     const { bare, forest } = reliefCover({ slope: Math.hypot(ge, gn), tree: p.tree, rock: p.rock, elevation: p.h });
     // Even the great walls keep snow on their ledges: never quite bare.
@@ -162,7 +160,7 @@ export function buildCortinaRelief(app: pc.Application, parent: pc.Entity, layer
       // A cell is drawn unless all of it lies in the LiDAR rectangle.
       if (inside(i0, j0, inner) && inside(i1, j1, inner)) continue;
       const p = vertex(i0, j0), q = vertex(i1, j0), r = vertex(i0, j1), t = vertex(i1, j1);
-      indices.push(p, r, q, q, r, t);
+      indices.push(p, q, r, q, t, r);
     }
     // Skirts: along every chunk edge and along the LiDAR border, hanging by
     // the largest height change between the coarse edge and the fine nodes.

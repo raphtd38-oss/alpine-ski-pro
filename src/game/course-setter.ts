@@ -205,7 +205,7 @@ function survey(terrain: Terrain, corridor: CourseCorridor | undefined, S: Sette
 
 /** Side of the setter line of the first turning pole; every open gate then
  * changes it. */
-const firstSide = (S: SetterSpec): -1 | 1 => random(S.seed + 3)() < .5 ? -1 : 1;
+const firstSide = (S: SetterSpec): -1 | 1 => random(S.seed + 3)() < .5 ? 1 : -1;
 
 interface Slot { kind: "open" | ComboKind; cls: TurnClass; combo?: Gate["combination"]; s: number }
 
