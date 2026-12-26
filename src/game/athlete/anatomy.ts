@@ -24,7 +24,7 @@ export const JOINT = {
   shoulder: joint("transverse", -30, 115, .31, 20, 4.6, 48),
   elbow: joint("transverse", 4, 145, .09, 9.8, 1.8, 34),
   forearm: joint("forearm", -78, 78, .019, 1.4, .29, 7),
-  edge: joint("longitudinal", -72, 72, .68, 96, 13, 69),
+  edge: joint("longitudinal", -75, 75, .68, 96, 13, 69),
   // 330 N.m, 4.1 per kg: what 3.2 body weights, the most measured on giant slalom
   // racers (Gilgien et al. 2018), ask of an outside knee bent at 45 deg.
   knee: joint("transverse", 5, 135, .37, 105, 10, 330),
@@ -38,14 +38,17 @@ export const motor = (angle = 0): Motor => ({angle, speed: 0, torque: 0});
 /** `anticipation` (N·m·s) is active braking in the command: the muscles
  * start decelerating the joint before it reaches its target, so a fast
  * movement stops there instead of overshooting into the joint stop. */
-export function drive(m: Motor, p: JointMechanics, intention: number, external: number, dt: number, anticipation = 0) {
-  const command = clamp(p.stiffness * (clamp(intention,p.min,p.max) - m.angle) - anticipation * m.speed, -p.maxTorque, p.maxTorque);
+/** `about`: where the joint's range has its middle (rad), for a joint that goes
+ * with something that moves: the edges, set against the snow. */
+export function drive(m: Motor, p: JointMechanics, intention: number, external: number, dt: number, anticipation = 0, about = 0) {
+  const least = about + p.min, most = about + p.max;
+  const command = clamp(p.stiffness * (clamp(intention,least,most) - m.angle) - anticipation * m.speed, -p.maxTorque, p.maxTorque);
   const tau = Math.abs(command) > Math.abs(m.torque) ? .035 : .055;
   m.torque += (command - m.torque) * (1 - Math.exp(-dt / tau));
   m.speed = (m.speed + (m.torque + external) * dt / p.inertia) / (1 + p.damping * dt / p.inertia);
   m.angle += m.speed * dt;
-  if (m.angle < p.min || m.angle > p.max) {
-    m.angle = clamp(m.angle, p.min, p.max);
+  if (m.angle < least || m.angle > most) {
+    m.angle = clamp(m.angle, least, most);
     m.speed = 0;
   }
 }

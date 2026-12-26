@@ -4,7 +4,7 @@ import { DISCIPLINE_PHYSICS } from "./discipline-physics";
 import { gateLocal } from "./gate-frame";
 import { measuredRacingLine, measuredRacingTargets, raceSpline } from "./race-spline";
 import { indexAtZ, nearestSample, RACING_LINE_STEP_M, sampleAt, indexAtS, type RacingLine } from "./racing-line";
-import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
+import { clamp, type Controls, type Course, type Gate, type SkierState } from "./types";
 import { fullSteerAcceleration, steerForAcceleration } from "./steer-response";
 import { AHEAD_STEP_S } from "./athlete/body-path";
 import { turnLoss } from "./turn-loss";
@@ -308,11 +308,14 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   const allowed = plannedSpeed(course, s, calm);
   // Same gate guard as the earlier driver: it only unwinds a steer that
   // would carry the skier out of the opening of the next gate.
-  let steer = guardGateSteer(clamp(wanted, -.97, .97), course.gates[nextGate], s);
+  let steer = clamp(wanted, -.97, .97);
   // Too fast for what comes, he sets his skis a little across his way in the
   // turn, as racers do on a tight set: he goes on turning, and loses speed.
   const over = pace - allowed, turning = Math.abs(steer) > TURNING_STEER;
-  const check = tune("NOCHECK", 0) ? 0 : clamp(over / CHECK_OVER, 0, 1);
+  // Late on his line, he asks for more than his skis can turn: he checks his
+  // speed too, and loses time rather than the gate.
+  const asks = Math.abs(lateralWanted) / Math.max(1, fullSteerAcceleration(course.id, v));
+  const check = tune("NOCHECK", 0) ? 0 : clamp(Math.max(over / CHECK_OVER, (asks - tune("LATE_FROM", .9)) / tune("LATE_OVER", .3)), 0, 1);
   // In the air the skis steer nothing: the racer holds them flat, so that
   // they do not catch an edge where they land.
   if (s.height > AIRBORNE_M) steer = 0;

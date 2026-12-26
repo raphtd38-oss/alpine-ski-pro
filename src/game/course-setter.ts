@@ -160,7 +160,7 @@ function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers" | "grade" | "c
     // Over a break of the slope the skis press less; across a side slope one
     // turn in two also holds its pull.
     const v = S.turnSpeedMS, crest = clamp(p.convex / CONVEX_OVER_M * v * v / G, 0, .5);
-    return (S.turns.radius[0] + S.turns.radius[1] * Math.atan(p.fall) * 180 / Math.PI) / (1 - crest - Math.min(.25, .3 * Math.abs(p.devers)));
+    return (S.turns.radius[0] + S.turns.radius[1] * Math.atan(p.fall) * 180 / Math.PI) / (1 - crest - Math.min(.3, +((globalThis as any).process?.env?.DEVERS ?? .3) * Math.abs(p.devers)));
   }
   const v = clamp(p.v, .8 * S.turnSpeedMS, S.turnSpeedMS);
   if (S.pitchLoad) {

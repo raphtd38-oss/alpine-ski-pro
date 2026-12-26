@@ -35,6 +35,6 @@ export class PlayerSteer {
     // The shaping starts an arrow below full lock: there is nothing to soften
     // when the racer doses it.
     if (edge === "racer") c = this.dosage.apply(analog ? c : input, s, course, nextGate, dt);
-    return analog ? c : { ...c, steer: this.ease.apply(c.steer, ARROW_RATE, dt) };
+    return analog ? c : { ...c, steer: this.ease.apply(c.steer, +((globalThis as any).process?.env?.ARATE ?? (discipline === "SL" ? 25 : ARROW_RATE)), dt) };
   }
 }

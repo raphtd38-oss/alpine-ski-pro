@@ -542,13 +542,14 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const travel=Math.atan2(s.vx,s.vz);
     const facing=angleDiff(travel,m.course);
     if(oldSpeed>2) m.course+=facing*(1-Math.exp(-h/COURSE_LAG[discipline]));
-    const swing=short*angleDiff(s.heading,m.course), goal=grounded ? clamp(swing,-.52,.52) : 0;
+    const share=discipline==='SL' ? tune('SHARE_SL',1) : discipline==='GS' ? tune('SHARE_GS',.55) : tune('SHARE_SP',.12);
+    const swing=share*angleDiff(s.heading,m.course), goal=grounded ? clamp(swing,-.52,.52) : 0;
     const skew=angleDiff(s.heading,m.axial.angle);
     // How fast the hips turn against the skis, beyond what keeps them facing the
     // rhythm: damped whole, they were dragged along by each turn, and stood at
     // their stop, across the way, when the next one asked for them.
     const skisTurn=(m.skis[0].yawRate+m.skis[1].yawRate)*.5;
-    const rate=skisTurn-m.axial.speed-(tune('QUIET',1) && grounded && Math.abs(swing)<.52 ? short*(skisTurn-facing/COURSE_LAG[discipline]) : 0);
+    const rate=skisTurn-m.axial.speed-(tune('QUIET',1) && grounded && Math.abs(swing)<.52 ? share*(skisTurn-facing/COURSE_LAG[discipline]) : 0);
     // The skid is the one of the loaded ski: a light inside ski can splay
     // apart without the athlete's pivot reading it as a skid.
     const loadShare=(m.skis[0].load+20)/(m.skis[0].load+m.skis[1].load+40);
@@ -588,7 +589,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // dragged the light skis 10 to 20° further into the old turn. The athlete
     // who lets go of the turn stops that swing (critical damping).
     const settling=HIP_DAMPING+(2*Math.sqrt(HIP_STIFFNESS*PELVIS_INERTIA)-HIP_DAMPING)*(1-Math.min(1,Math.abs(steer)/RELEASED_STEER));
-    const yawDemand=clamp(!grounded?flightAlign:HIP_STIFFNESS*(1-leftover)*(goal-skew)-settling*rate+steeringMoment,-95,95);
+    const yawDemand=clamp(!grounded?flightAlign:HIP_STIFFNESS*(1-leftover)*(goal-skew)-settling*rate*(1-tune('LOOSE',.8)*leftover)+steeringMoment,-95,95);
     m.axial.torque+=(yawDemand-m.axial.torque)*(1-Math.exp(-h/.035));
     m.axial.speed-=h*m.axial.torque/PELVIS_INERTIA;
     // Skis left across the travel, flat, with the hips already at their stop:
@@ -628,7 +629,8 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       const [catchStart,catchSpan]=angleCatch ? CATCH_SLIDE_ANGLE : [.3,1.2];
       // Even held flat, the inside ski follows the lean of its leg a little.
       const catchGuard=1-(1-clamp(1-(slide-catchStart)/catchSpan,angleCatch?0:INSIDE_LEAN,1))*(1-straightBrake);
-      drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*easedEdge, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h,profile.edgeBrake);
+      (globalThis as any).EDGEDBG?.(i,{goal:edgeGoal,eased:easedEdge,compression:m.compression,guard:catchGuard,slide,toward:towardEdge,ready:edgeReady,load:ski.load,roll:ski.roll.angle-ski.neutralRoll,neutral:ski.neutralRoll,authority:speedAuthority});
+      drive(ski.roll,edgeDrive[discipline],ski.neutralRoll+catchGuard*easedEdge, -(ski.roll.angle-ski.neutralRoll)*ski.load*.003,h,profile.edgeBrake,tune('EDGEREL',1)*ski.neutralRoll);
       drive(ski.cuff,JOINT.cuff,.013+.000048*ski.axialForce+.035*tuck,0,h);
       if(!plant) {
         drive(ski.shoulder,skiingShoulder(ski.shoulder.angle),.57+.30*tuck-side*.24*m.bank.angle,clamp(-m.speedChange*.032,-1,1),h);
