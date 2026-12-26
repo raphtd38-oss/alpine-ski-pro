@@ -141,7 +141,7 @@ export function measuredRacingPath(gates:readonly Gate[],end:number):Point[] {
   return out;
 }
 const racingLines=new WeakMap<readonly Gate[], {end:number;line:RacingLine}>();
-const TURN_SHAPE:TurnShape={roll:tune("ROLL",.6),early:tune("EARLY",.06)};
+const TURN_SHAPE:TurnShape={fade:tune("FADE",4),grow:tune("GROW",8),most:[tune("FMOST",.12),tune("GMOST",.34)],early:tune("EARLY",.03)};
 /** The racing line through the racing points, as the racer carves it. */
 export function measuredRacingLine(gates:readonly Gate[],end:number):RacingLine {
   return cachedLine(racingLines,gates,end,()=>carvedLine(measuredRacingPath(gates,end),TURN_SHAPE));

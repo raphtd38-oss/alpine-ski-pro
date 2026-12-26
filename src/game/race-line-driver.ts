@@ -6,7 +6,8 @@ import { measuredRacingLine, measuredRacingTargets, raceSpline } from "./race-sp
 import { indexAtZ, nearestSample, RACING_LINE_STEP_M, sampleAt, type RacingLine } from "./racing-line";
 import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
 import { fullSteerAcceleration, steerForAcceleration } from "./steer-response";
-import { AHEAD_STEP_S, PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
+import { AHEAD_STEP_S } from "./athlete/body-path";
+import { PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
 
 type Point = { x: number; z: number };
 const tune = (k: string, d: number) => +(((globalThis as any).process?.env?.[k]) ?? d);

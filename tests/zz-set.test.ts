@@ -29,7 +29,7 @@ for (const name of (process.env.D ?? "SL,GS,SG,DH").split(",")) it(name, { timeo
     const v = Math.hypot(s.vx, s.vz), sw = m.sway ?? { x: 0, z: 0, vx: 0, vz: 0 };
     const L = measuredRacingLine(course.gates, course.length), near = L.samples[nearestSample(L, s.x, s.z, indexAtZ(L, s.z - 12), indexAtZ(L, s.z + 12))], gap = (s.x - near.x) * Math.cos(near.heading) - (s.z - near.z) * Math.sin(near.heading), turnTo = Math.atan2(s.vx, s.vz) - near.heading;
     out.push([i * FIXED_DT, s.x, s.z / c, Math.hypot(s.vx, s.vz / c), (fx * s.vz - fz * s.vx) / Math.max(.1, v) / W, Math.hypot(fx, fy, fz) / W, s.edge, s.edgeLeft, s.edgeRight, m.bank.angle, s.pressure, s.slip, s.height, m.trunk.angle, m.skis[0].knee, m.skis[1].knee, s.lateralAcceleration, s.balance,
-      (sw.x * s.vz - sw.z * s.vx) / Math.max(.1, v), m.pelvisY - (m.skis[0].y + m.skis[1].y) / 2, fy / W, Math.hypot(s.vx + .909 * sw.vx, (s.vz + .909 * sw.vz) / c), line.steer, line.ahead?.[0] ?? 0, line.brake ? 1 : 0, s.normalForceLeft, s.normalForceRight, s.x + sw.x, s.heading, gap, turnTo * 57.3, near.curvature * v * v / 9.81]);
+      (sw.x * s.vz - sw.z * s.vx) / Math.max(.1, v), m.pelvisY - (m.skis[0].y + m.skis[1].y) / 2, fy / W, Math.hypot(s.vx + .909 * sw.vx, (s.vz + .909 * sw.vz) / c), line.steer, line.ahead?.[0] ?? 0, line.brake ? 1 : 0, s.normalForceLeft, s.normalForceRight, s.x + sw.x, s.heading, gap, turnTo * 57.3, near.curvature * v * v / 9.81, ...((m as any).dbg ?? [0, 0, 0, 0]), m.vy]);
   }
   writeFileSync(`${OUT}-set-${name}.json`, JSON.stringify(out.map(r => r.map(x => +(+x).toFixed(4)))));
   console.log("| " + name, "t", (out.length * FIXED_DT).toFixed(1), s.crashCause ?? "", "missed", missed, "clear of the pole", past.join(" "), "end speed", out.at(-1)![3].toFixed(1));

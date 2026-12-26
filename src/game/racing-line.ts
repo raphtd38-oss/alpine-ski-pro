@@ -78,15 +78,16 @@ export function biarcLine(points: readonly Point[]): RacingLine {
 
 /** How a racer shapes his turns. */
 export interface TurnShape {
-  /** Share of a turn's length he takes to roll from one arc to the next. */
-  roll: number;
+  /** Length (m) over which the bend fades at the end of a turn, and grows at the
+   * start of the next, and the most each takes of a turn's length. */
+  fade: number; grow: number; most: readonly [number, number];
   /** Share of the turn already done past its middle when he reaches the racing point. */
   early: number;
 }
 
-/** Averages of a curve over a sliding stretch of its own length: `width[i]`
- * metres around each sample. Straight on beyond both ends. */
-function slide(at: readonly number[], values: readonly number[], width: readonly number[]) {
+/** Averages of a curve over a sliding stretch of its own length: from `from(i)`
+ * to `to(i)` metres past each sample. Straight on beyond both ends. */
+function slide(at: readonly number[], values: readonly number[], from: (i: number) => number, to: (i: number) => number) {
   const n = at.length, sum = new Float64Array(n);
   for (let i = 1; i < n; i++) sum[i] = sum[i - 1] + (values[i] + values[i - 1]) / 2 * (at[i] - at[i - 1]);
   const first = (values[1] - values[0]) / (at[1] - at[0]), last = (values[n - 1] - values[n - 2]) / (at[n - 1] - at[n - 2]);
@@ -100,7 +101,7 @@ function slide(at: readonly number[], values: readonly number[], width: readonly
     const d = u - at[k], slope = (values[k + 1] - values[k]) / (at[k + 1] - at[k]);
     return sum[k] + d * (values[k] + slope * d / 2);
   };
-  return at.map((u, i) => (integral(u + width[i] / 2) - integral(u - width[i] / 2)) / width[i]);
+  return at.map((u, i) => (integral(u + to(i)) - integral(u + from(i))) / (to(i) - from(i)));
 }
 
 /** How many times the turns are moved so that the rolled line passes through the racing points. */
@@ -109,16 +110,19 @@ const ROLL_PASSES = 14;
 /**
  * The line as a racer can really ski it. Between two points a biarc jumps
  * from one arc to the opposite one: the skis would have to change edges, and
- * the body to cross over them, in no time. Here the change takes `roll` of the
- * turn's length: the bend grows, holds and fades. The line still passes
- * through every racing point, past the middle of the turn by `early`.
+ * the body to cross over them, in no time. Here the bend grows, holds and
+ * fades. The line still passes through every racing point, past the middle of
+ * the turn by `early`.
  */
 export function carvedLine(points: readonly Point[], shape: TurnShape): RacingLine {
   const n = points.length;
   if (n < 3) return biarcLine(points);
   const leg = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.z - points[i].z));
-  // The middle of each turn, `past` metres before its racing point.
-  const past = points.map((p, i) => p.heading !== undefined || i === 0 || i === n - 1 ? 0 : shape.early * (leg[i - 1] + leg[i]) / 2);
+  const least = (i: number) => Math.min(leg[Math.max(0, i - 1)], leg[Math.min(n - 2, i)]);
+  const fades = points.map((_, i) => Math.min(shape.fade, shape.most[0] * least(i))), grows = points.map((_, i) => Math.min(shape.grow, shape.most[1] * least(i)));
+  // The racing point is due `past` metres after the middle of the turn: the
+  // averages below also carry the line along by a quarter of their difference.
+  const past = points.map((p, i) => i === 0 || i === n - 1 ? 0 : (grows[i] - fades[i]) / 4 + (p.heading !== undefined ? 0 : shape.early * (leg[i - 1] + leg[i]) / 2));
   const aim = points.map((p, i): Point => {
     if (!past[i]) return { ...p };
     const way = Math.atan2(points[i + 1].x - points[i - 1].x, points[i + 1].z - points[i - 1].z);
@@ -139,16 +143,20 @@ export function carvedLine(points: readonly Point[], shape: TurnShape): RacingLi
       if (knots[middle.length] === k) middle.push(at.length - 1);
     }
     while (next < n) passage[next++] = at.length - 1;
-    // The roll is a share of the whole stretch between two turns there, and of
-    // the shorter of its two neighbours in the middle of a turn.
-    const span = middle.slice(1).map((k, i) => at[k] - at[middle[i]]);
-    const near = points.map((_, i) => Math.min(span[Math.max(0, i - 1)], span[Math.min(n - 2, i)]));
-    const width: number[] = [];
+    // Between two turns the lengths go smoothly from those of one to the other's.
+    const fade: number[] = [], grow: number[] = [];
     for (let i = 0; i + 1 < n; i++) for (let k = middle[i] + (i ? 1 : 0); k <= middle[i + 1]; k++) {
-      const t = 2 * (at[k] - at[middle[i]]) / Math.max(1e-6, span[i]), u = t < 1 ? t : 2 - t, side = near[t < 1 ? i : i + 1];
-      width.push(Math.max(.5, shape.roll / 2 * (side + (span[i] - side) * u * u * (3 - 2 * u))));
+      const t = (at[k] - at[middle[i]]) / Math.max(1e-6, at[middle[i + 1]] - at[middle[i]]), u = t * t * (3 - 2 * t);
+      fade.push(Math.max(.3, fades[i] + (fades[i + 1] - fades[i]) * u)); grow.push(Math.max(.3, grows[i] + (grows[i + 1] - grows[i]) * u));
     }
-    const smooth = (values: number[]) => slide(at, slide(at, values, width), width), sx = smooth(x), sz = smooth(z);
+    // What lies ahead over `fade` and what lies behind over `grow` count for a
+    // half each: a turn's bend fades over the first, grows over the second, and
+    // is nil where the arcs meet. A short even average rounds the corners.
+    const smooth = (values: number[]) => {
+      const ahead = slide(at, values, () => 0, i => fade[i]), behind = slide(at, values, i => -grow[i], () => 0);
+      return slide(at, ahead.map((v, i) => (v + behind[i]) / 2), i => -fade[i] / 4, i => fade[i] / 4);
+    };
+    const sx = smooth(x), sz = smooth(z);
     if (pass === ROLL_PASSES) return lineThrough(sx, sz, passage);
     for (let i = 0; i < n; i++) { aim[i].x += points[i].x - sx[passage[i]]; aim[i].z += points[i].z - sz[passage[i]]; }
   }
