@@ -12,11 +12,11 @@ const racingTargets=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
  */
 /** Distance kept between a slalom racer's line and the turning pole. */
 const tune=(k:string,d:number)=>+(((globalThis as any).process?.env?.[k])??d);
-const OFF_CENTRE = tune('OFFW',.34);
-export const SLALOM_POLE_CLEARANCE_M = tune('CL_SL',.9);
+const OFF_CENTRE = tune('OFFW',.45);
+export const SLALOM_POLE_CLEARANCE_M = tune('CL_SL',.45);
 /** Distance kept between a speed racer's line (boots) and the turning pole
  * of a panel gate. */
-export const SPEED_POLE_CLEARANCE_M = tune('CL',2);
+export const SPEED_POLE_CLEARANCE_M = tune('CL',.8);
 export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] {
   const cached=racingTargets.get(gates);
   if(cached?.end===end)return cached.points;
@@ -143,9 +143,10 @@ export function measuredRacingPath(gates:readonly Gate[],end:number):Point[] {
 }
 const racingLines=new WeakMap<readonly Gate[], {end:number;line:RacingLine}>();
 const TURN_SHAPE:TurnShape={fade:tune("FADE",4),grow:tune("GROW",8),most:[tune("FMOST",.12),tune("GMOST",.34)],early:tune("EARLY",.03)};
+const SLALOM_SHAPE:TurnShape={...TURN_SHAPE,most:[tune("FMOST",.12),tune("GMOST_SL",.3)]};
 /** The racing line through the racing points, as the racer carves it. */
 export function measuredRacingLine(gates:readonly Gate[],end:number):RacingLine {
-  return cachedLine(racingLines,gates,end,()=>carvedLine(measuredRacingPath(gates,end),TURN_SHAPE));
+  return cachedLine(racingLines,gates,end,()=>carvedLine(measuredRacingPath(gates,end),gates[0]?.gateKind==='slalom'?SLALOM_SHAPE:TURN_SHAPE));
 }
 /** The racing line as x(z), for callers that follow the piste downhill:
  * the first point where the line reaches z, its slope dx/dz and d2x/dz2. */

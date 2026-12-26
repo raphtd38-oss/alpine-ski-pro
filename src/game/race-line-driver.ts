@@ -92,10 +92,10 @@ export function steerForLateral(lateral:number,speed:number,discipline:keyof typ
  *   (1/m·m/s).
  * - `headingTime`: time constant of the heading correction, s per m/s. */
 const RACER: Record<keyof typeof DISCIPLINE_PHYSICS, { margin: number; preview: number; lineGain: number; headingTime: number }> = {
-  SL: { margin: tune("M_SL",.66), preview: tune("P_SL",.28), lineGain: tune("L_SL",3), headingTime: tune("H_SL",.45) },
-  GS: { margin: tune("M_GS",.8), preview: tune("P_GS",.35), lineGain: tune("L_GS",2), headingTime: tune("H_GS",.5) },
-  SG: { margin: tune("M_SG",.8), preview: tune("P_SG",.35), lineGain: tune("L_SG",3), headingTime: tune("H_SG",.75) },
-  DH: { margin: tune("M_DH",.6), preview: tune("P_DH",.35), lineGain: tune("L_DH",2), headingTime: tune("H_DH",.75) },
+  SL: { margin: tune("M_SL",.9), preview: tune("P_SL",.24), lineGain: tune("L_SL",1.5), headingTime: tune("H_SL",.45) },
+  GS: { margin: tune("M_GS",.9), preview: tune("P_GS",.28), lineGain: tune("L_GS",1), headingTime: tune("H_GS",.5) },
+  SG: { margin: tune("M_SG",.9), preview: tune("P_SG",.28), lineGain: tune("L_SG",1.5), headingTime: tune("H_SG",.75) },
+  DH: { margin: tune("M_DH",.8), preview: tune("P_DH",.28), lineGain: tune("L_DH",1), headingTime: tune("H_DH",.75) },
 };
 /** What the braking skis give (m/s², measured on the four courses, drag
  * included) before the slope takes its share: 9.81·sin of the pitch. On a

@@ -34,7 +34,7 @@ const OUTER=tune("OUTER",1+OUTSIDE_SHARE*.384/BODY_LEVER);
 export const MOST_LEAN=tune("LEAN",1.12), MOST_ARC=GRAVITY*Math.tan(MOST_LEAN);
 /** How closely (1/s) his body follows the height each lean calls for: the
  * lower, the less effort and the smoother. */
-const EFFORT=tune("OM",5);
+const EFFORT=tune("OM",8);
 /** Height (m) of the even pendulum that foresees how the body will slant. */
 const EVEN_HEIGHT=.62;
 /** Moments ahead he moves his hips for. */

@@ -83,8 +83,8 @@ const twistJoint = { ...JOINT.edge, min:-.13, max:.13, inertia:.065, stiffness:7
 const BASE_FRICTION=.08;
 /** Stiffness (N/m) of the packed snow that keeps a ski from bending past the
  * contact of its whole edge. */
-const PACKED_SNOW=tune("PACK",60000);
-const PLATFORM_LIMIT=tune("PLAT",2.6);
+const PACKED_SNOW=tune("PACK",400000);
+const PLATFORM_LIMIT=tune("PLAT",3.2);
 /** Lateral friction of a base sliding slowly toward its low edge. */
 const FREE_SIDE_FRICTION=.12;
 /** Side-slip speed (m/s) over which the platform switches sides. */
@@ -287,7 +287,7 @@ const ABSORB_AHEAD_S=.5, ABSORB_LOOKS=8;
 const ABSORB_FROM_MS=4;
 /** Knee angles (rad) the racer keeps his legs between: the outside one at its
  * longest, behind a crest, and the inside one at its shortest, on a bump. */
-const LEG_LONG=tune("LONG",.35), LEG_SHORT=2.35;
+const LEG_LONG=tune("LONG",.7), LEG_SHORT=2.35;
 /** Vertical acceleration of his body he accepts for it (m/s²): from legs that
  * give way under him to legs at their strongest. */
 const LEAST_PUSH=-8, MOST_PUSH=45;
@@ -348,7 +348,7 @@ function kneeAim(lean:number,between:number,turned:number) {
 }
 /** Share of his edge the racer dares at this speed (m/s). */
 const edgeAuthority=(v:number)=>.20+.80*clamp((v-1)/tune('AUTH',6),0,1);
-export const ARC_WIDTH:Record<PhysicsDiscipline,number>={SL:tune("ARC_SL",1),GS:tune("ARC_GS",1.5),SG:tune("ARC_SG",1.5),DH:tune("ARC_DH",1.5)};
+export const ARC_WIDTH:Record<PhysicsDiscipline,number>={SL:tune("ARC_SL",1),GS:tune("ARC_GS",1.5),SG:tune("ARC_SG",1.9),DH:tune("ARC_DH",1.8)};
 const HOLD_K=tune("HOLDK",300), HOLD_C=tune("HOLDC",30), HOLD_MOST=tune("HOLDM",90);
 const LEVEL_SKI={yaw:0,pitch:0,roll:{angle:0}} as unknown as Runner;
 /** Share of the support each leg takes: the outside one most of it. */
@@ -807,7 +807,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       slip+=support*Math.abs(across);
       drive(ski.twist,twistJoint,0,edgeTorque,h);
       // First symmetric Ritz bending mode and pitch about the mounted boot.
-      const bendK=tune("FLEX",18500)*e.stiffness;
+      const bendK=tune("FLEX",6000)*e.stiffness;
       // Semi-implicit in the contact damping (bendForce already holds it at
       // the current rate, so it is added back before the implicit divide).
       // Once its whole edge touches the snow, the packed snow under the foot
@@ -816,7 +816,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       const half=.5*e.length*RUNNING_FRACTION, touching=CAMBER+half*half*Math.tan(Math.min(1.4,Math.abs(ski.roll.angle-ski.neutralRoll)))/(2*arcRadius);
       const packed=ski.bend>touching ? PACKED_SNOW : 0;
       ski.bendRate=(ski.bendRate+h*(bendForce+bendDamping*ski.bendRate-bendK*ski.bend-packed*(ski.bend-touching))/1.2)
-        /(1+h*(105+bendDamping+h*packed)/1.2);
+        /(1+h*(105+bendDamping+packed*tune('PDAMP',0)+h*packed)/1.2);
       ski.bend+=h*ski.bendRate;
       const pitchI=SKI_SYSTEM_MASS*e.length**2/12;
       // In flight the boot/leg connection damps pitch relative to the terrain at takeoff.
