@@ -45,13 +45,13 @@ def tiles(site, zoom, e0, e1, n0, n1):
     return whole, x0 * size - HALF, HALF - y0 * size, size / SIDE, to
 
 
-def read(site, zoom, i0, i1, j0, j1):
-    """Heights of the nodes [i0, i1) x [j0, j1) of the grid."""
-    whole, left, top, pixel, to = tiles(site, zoom, site.east + STEP * i0, site.east + STEP * i1, site.north - STEP * j1, site.north - STEP * j0)
+def read(site, zoom, i0, i1, j0, j1, step=STEP):
+    """Heights of the nodes [i0, i1) x [j0, j1) of the grid (of a finer one that has the same corner, with another step)."""
+    whole, left, top, pixel, to = tiles(site, zoom, site.east + step * i0, site.east + step * i1, site.north - step * j1, site.north - step * j0)
     out = np.empty((j1 - j0, i1 - i0), np.float32)
     # The projection is smooth: known every 16 nodes, straight in between.
     ci, cj = np.arange(i0, i1 + 16, 16), np.arange(j0, j1 + 16, 16)
-    e, n = np.meshgrid(site.east + STEP * ci, site.north - STEP * cj)
+    e, n = np.meshgrid(site.east + step * ci, site.north - step * cj)
     x, y = to.transform(e, n)
     cx, cy = (np.asarray(x) - left) / pixel - .5, (top - np.asarray(y)) / pixel - .5
     for j in range(0, j1 - j0, 512):

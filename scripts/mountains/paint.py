@@ -16,6 +16,7 @@ from mathutils import Vector
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 WORK = os.path.join(os.environ.get("MOUNTAINS_WORK", os.path.join(ROOT, ".cache/mountains")), SITE)
 t0 = time.time()
+HOLDS = 48.0                                                            # degrees: snow does not hold on a steeper ground
 # The rock of each region: its colour, near what the satellite reads on sunlit walls (red, green, blue), and how much its level beds show.
 ROCK = {"cortina": (.330, .297, .262, .42), "adelboden": (.297, .275, .246, .30), "planai": (.300, .278, .250, .30), "wengen": (.292, .272, .246, .20)}
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -82,7 +83,8 @@ class Graph:
         return self.material
 
 
-def ground():
+def ground(near=False):
+    """near: close to the piste, where a finer survey (close.py) says on which ledges and in which gullies the snow holds."""
     g = Graph("ground")
     cover = g.add("ShaderNodeTexImage", interpolation="Cubic", extension="EXTEND")
     cover.image = bpy.data.images.load(os.path.join(WORK, "cover.png"))
@@ -99,19 +101,42 @@ def ground():
     cracks = g.noise(g.stretch(at, .045, .045, .0065), 1.0, 5.0, .6, .5)
     blocks = g.noise(at, .035, 8.0, .62)
     ribs = g.noise(at, .012, 7.0, .6, .8)
-    r, v, b, level = ROCK[SITE]
-    wall = g.math("ADD", g.math("ADD", g.math("MULTIPLY", beds, level), g.math("MULTIPLY", cracks, .60 - level * .72)), g.math("MULTIPLY", blocks, .40 - level * .28))
+    r, v, b, beds_ = ROCK[SITE]
+    wall = g.math("ADD", g.math("ADD", g.math("MULTIPLY", beds, beds_), g.math("MULTIPLY", cracks, .60 - beds_ * .72)), g.math("MULTIPLY", blocks, .40 - beds_ * .28))
     open_ = g.math("ADD", g.math("MULTIPLY", ribs, .55), g.math("MULTIPLY", blocks, .45))
     upright = g.step(.86, .66, up)
     grain = g.math("ADD", g.math("MULTIPLY", wall, upright), g.math("MULTIPLY", open_, g.math("SUBTRACT", 1.0, upright)))
-    # The satellite says how much of ten metres is bare: the beds, the cracks and the blocks say where. Snow stays on the ledges.
-    steep = g.step(.80, .52, up)                                     # 37 to 59 degrees
-    share = g.math("ADD", g.math("MULTIPLY", bare, .92), g.math("MULTIPLY", steep, .34), clamp=True)
-    stone = g.step(-.10, .10, g.math("SUBTRACT", share, g.math("SUBTRACT", 1.0, grain)))
     streaks = g.noise(g.stretch(at, .030, .030, .0022), 1.0, 5.0, .6, .4)   # what water and falling snow draw on the walls
-    tone = g.math("ADD", g.math("MULTIPLY", g.noise(at, .006, 5.0, .6), .55), g.math("MULTIPLY", streaks, .45))
-    rock = g.mix(tone, (r * .70, v * .70, b * .70, 1), (r * 1.36, v * 1.36, b * 1.36, 1))
-    rock = g.mix(g.math("MULTIPLY", g.step(.40, .80, blocks), .45), rock, (r * .45, v * .45, b * .47, 1))
+    tone = g.step(.15, .85, g.math("ADD", g.math("MULTIPLY", g.noise(at, .010, 6.0, .65), .45), g.math("MULTIPLY", streaks, .55)))
+    if near:
+        # Snow slides off where the ground is steeper than HOLDS, a little before on what stands out and where the satellite saw rock, a little after in the hollows.
+        picture = g.add("ShaderNodeTexImage", interpolation="Cubic", extension="EXTEND")
+        picture.image = bpy.data.images.load(os.path.join(WORK, "holds.png"))
+        picture.image.colorspace_settings.name = "Non-Color"
+        west, north, side = map(float, data["square"])
+        place_ = g.add("ShaderNodeVectorMath", operation="MULTIPLY_ADD", inputs={0: at, 1: (1 / side, 1 / side, 0), 2: (-west / side, 1 - north / side, 0)})
+        g.put(picture.inputs[0], place_.outputs[0])
+        holds = g.add("ShaderNodeSeparateColor", inputs={0: picture.outputs[0]})
+        out = g.math("SUBTRACT", holds.outputs[1], .5)
+        level = g.math("ADD", g.math("MULTIPLY", holds.outputs[0], 90.0), g.math("MULTIPLY", out, 16.0))
+        level = g.math("ADD", level, g.math("MULTIPLY", g.math("SUBTRACT", g.noise(at, .16, 6.0, .65), .5), 12.0))
+        level = g.math("ADD", level, g.math("MULTIPLY", g.math("SUBTRACT", bare, .5), 8.0))
+        stone = g.step(HOLDS - 1.5, HOLDS + 1.5, level)
+        tone = g.math("ADD", tone, g.math("MULTIPLY", out, 1.5), clamp=True)
+    else:
+        # The satellite says how much of ten metres is bare: the beds, the cracks and the blocks say where. Snow stays on the ledges.
+        steep = g.step(.80, .52, up)                                 # 37 to 59 degrees
+        share = g.math("ADD", g.math("MULTIPLY", bare, .92), g.math("MULTIPLY", steep, .34), clamp=True)
+        stone = g.step(-.10, .10, g.math("SUBTRACT", share, g.math("SUBTRACT", 1.0, grain)))
+
+    def joints(n, wide):
+        """Thin lines, where a noise crosses its middle."""
+        return g.step(wide, 0.0, g.math("ABSOLUTE", g.math("SUBTRACT", n, .5)))
+
+    upright_ = joints(g.noise(g.stretch(at, .040, .040, .010), 1.0, 3.0, .55, .6), .07)
+    level_ = g.math("MULTIPLY", joints(g.noise(g.stretch(at, .006, .006, .11), 1.0, 3.0, .5, .3), .10), .8)
+    rock = g.mix(tone, (r * .42, v * .43, b * .46, 1), (r * 1.55, v * 1.53, b * 1.48, 1))
+    rock = g.mix(g.math("MULTIPLY", g.math("MAXIMUM", upright_, level_), .75), rock, (r * .22, v * .23, b * .25, 1))
     snow = (.90, .905, .92, 1)
     # Between the trees the snow is strewn with needles; far away the trees themselves are only a colour.
     floor = g.mix(g.math("MULTIPLY", under, .30), snow, (.38, .37, .34, 1))
@@ -165,11 +190,16 @@ def surface(name, place, faces, normal=None, uv=None):
 faces, place = data["faces"], data["place"]
 # Rows go down to the south: turned so that the triangles look up.
 a, b, c = place[faces[0, 0]], place[faces[0, 1]], place[faces[0, 2]]
-if np.cross(b - a, c - a)[2] < 0:
+turned = np.cross(b - a, c - a)[2] < 0
+if turned:
     faces = faces[:, ::-1]
 land = surface("ground", place, faces, data["normal"], data["uv"])
 land.data.materials.append(ground())
 land.cycles.shadow_terminator_geometry_offset = .2
+if "close_faces" in data:
+    faces = data["close_faces"]
+    land = surface("close", data["close_place"], faces[:, ::-1] if turned else faces, None, data["close_uv"])
+    land.data.materials.append(ground(True))
 print("ground", len(faces), round(time.time() - t0, 1), "s", flush=True)
 
 # ---------------------------------------------------------------- the houses: walls, and a roof under the snow

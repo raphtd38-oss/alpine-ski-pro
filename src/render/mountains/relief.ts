@@ -11,6 +11,8 @@ export interface MountainsFile {
   base: number; unit: number;
   /** Triangles met on the way down the tree of cuts; trees at the end of the file. */
   marks: number; trees: number;
+  /** Trees of plan.ts whose shadows are in the picture, and the mark of their plan (scripts/mountains/mark.mjs). */
+  woods: { trees: number; mark: number };
   /** Triangles drawn in the best qualities, then in the others. */
   triangles: [number, number]; milliradians: [number, number];
   /** Where Blender saw the mountains from: east, north, altitude. */

@@ -8,17 +8,17 @@ from place import NODES, STEP
 
 
 @njit(cache=True, fastmath=True)
-def _distance(i, j, line):
-    """Metres from a node to the straight line start - finish, not under 600 m."""
+def _distance(i, j, line, step):
+    """Metres from a node to a straight line (start - finish), not under 600 m."""
     x0, y0, x1, y1 = line
     dx, dy = x1 - x0, y1 - y0
     t = ((i - x0) * dx + (j - y0) * dy) / (dx * dx + dy * dy)
     t = min(1., max(0., t))
-    return max(600., STEP * np.sqrt((i - x0 - t * dx) ** 2 + (j - y0 - t * dy) ** 2))
+    return max(600., step * np.sqrt((i - x0 - t * dx) ** 2 + (j - y0 - t * dy) ** 2))
 
 
 @njit(cache=True, fastmath=True, parallel=True)
-def misfit(z, weight, line):
+def misfit(z, weight, line, metres=STEP):
     """For each node, the largest angle (milliradians) by which the ground leaves the triangles that would lack it, itself and all that depends on it."""
     n = z.shape[0]
     side = n - 1
@@ -37,7 +37,7 @@ def misfit(z, weight, line):
                     e = abs((z[j, i - step] + z[j, i + step]) * .5 - m)
                 else:
                     e = abs((z[j - step, i] + z[j + step, i]) * .5 - m)
-                e = e / _distance(i, j, line) * 1000. * weight[min(j // q, k), min(i // q, k)]
+                e = e / _distance(i, j, line, metres) * 1000. * weight[min(j // q, k), min(i // q, k)]
                 h = step // 2
                 if h:                                                # the four middles of the finer slanted edges around
                     if i >= h and j >= h: e = max(e, out[j - h, i - h])
@@ -57,7 +57,7 @@ def misfit(z, weight, line):
                     e = abs((z[c, a] + z[d, b]) * .5 - m)
                 else:
                     e = abs((z[c, b] + z[d, a]) * .5 - m)
-                e = e / _distance(i, j, line) * 1000. * weight[min(j // q, k), min(i // q, k)]
+                e = e / _distance(i, j, line, metres) * 1000. * weight[min(j // q, k), min(i // q, k)]
                 e = max(e, out[j, a], out[j, b], out[c, i], out[d, i])
                 out[j, i] = e
         step *= 2

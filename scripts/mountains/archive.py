@@ -1,5 +1,5 @@
 """Reads single tiles of a PMTiles archive (version 3) over HTTP, by ranges."""
-import bisect, gzip, struct, time, urllib.request
+import bisect, gzip, http.client, struct, time, urllib.request
 
 
 def _numbers(data):
@@ -43,7 +43,7 @@ class Archive:
         for turn in range(5):
             try:
                 return urllib.request.urlopen(urllib.request.Request(self.url, headers={"Range": f"bytes={at}-{at + size - 1}"}), timeout=90).read()
-            except OSError as error:
+            except (OSError, http.client.HTTPException) as error:
                 last = error
                 time.sleep(1 + turn)
         raise last

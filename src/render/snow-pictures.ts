@@ -17,22 +17,35 @@ export function paintSnow() {
   };
   const cloud = (x: number, y: number) => .5 * noise(x * 3, y * 3) + .27 * noise(x * 7, y * 7) + .15 * noise(x * 15, y * 15) + .08 * noise(x * 31, y * 31);
   const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const spread = () => Math.sqrt(-2 * Math.log(1 - .97 * r())) * Math.cos(2 * Math.PI * r());
   for (let tile = 0; tile < TILES * TILES; tile++) {
     const row = Math.floor(tile / TILES), left = (tile % TILES) * TILE, top = row * TILE, own = tile * 11.7, a = new Float32Array(TILE * TILE);
-    if (row !== CRUMB) for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+    if (row > 1) for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
       const px = (x + .5) / TILE * 2 - 1, py = (y + .5) / TILE * 2 - 1, d = Math.hypot(px, py), c = cloud(px + own, py - own), veil = smooth(1.02, .3, d + (c - .5) * .8);
-      a[y * TILE + x] = veil * smooth(.18, .72, veil * .55 + c * .5) * (row === 1 ? .5 : 1);
+      a[y * TILE + x] = veil * smooth(.18, .72, veil * .55 + c * .5);
     }
+    // Grains fly in wisps, with a mist of finer ones around them: a round cloud of them shows as a ball.
+    const wisps = row === 1 ? [[0, 0, 0, .34, .34], ...Array.from({ length: 8 }, () => [.25 * spread(), .25 * spread(), 2 * Math.PI * r(), .10 + .20 * r(), .05 + .08 * r()])] : [], mist = new Float32Array(TILE * TILE);
     // Crumbs: irregular lumps, large ones and the small ones around them.
     const lumps = row === CRUMB ? 5 + Math.floor(r() * 4) : row === 1 ? 520 : 0;
     for (let n = 0; n < lumps; n++) {
-      const main = row === CRUMB && n === 0, spread = Math.sqrt(-2 * Math.log(1 - .97 * r())) * (row === CRUMB ? .34 : .40), turn = r() * 2 * Math.PI, size = main ? .42 + .12 * r() : row === CRUMB ? .06 + .12 * r() ** 2 : .008 + .05 * r() ** 4;
-      const cx = main ? 0 : Math.cos(turn) * spread, cy = main ? 0 : Math.sin(turn) * spread, reach = Math.ceil((size * 1.5 + .02) * TILE / 2), own2 = r() * 90, whole = row === CRUMB ? 1 : .5 + .5 * r();
+      const main = row === CRUMB && n === 0, away = Math.sqrt(-2 * Math.log(1 - .97 * r())), turn = r() * 2 * Math.PI, size = main ? .42 + .12 * r() : row === CRUMB ? .06 + .12 * r() ** 2 : .008 + .05 * r() ** 4;
+      let cx = main ? 0 : .34 * Math.cos(turn) * away, cy = main ? 0 : .34 * Math.sin(turn) * away;
+      if (row === 1) {
+        const [x, y, way, long, wide] = wisps[Math.floor(wisps.length * r() ** 1.3)], p = long * Math.cos(turn) * away, q = wide * Math.sin(turn) * away;
+        cx = x + Math.cos(way) * p - Math.sin(way) * q; cy = y + Math.sin(way) * p + Math.cos(way) * q;
+        for (let v = 0; v < TILE; v += 1) for (let u = 0; u < TILE; u += 1) mist[v * TILE + u] += .04 * Math.exp(-60 * (((u + .5) / TILE * 2 - 1 - cx) ** 2 + ((v + .5) / TILE * 2 - 1 - cy) ** 2));
+      }
+      const reach = Math.ceil((size * 1.5 + .02) * TILE / 2), own2 = r() * 90, whole = row === CRUMB ? 1 : .5 + .5 * r();
       const mx = (cx + 1) / 2 * TILE, my = (cy + 1) / 2 * TILE;
       for (let y = Math.max(0, Math.floor(my - reach)); y <= Math.min(TILE - 1, my + reach); y++) for (let x = Math.max(0, Math.floor(mx - reach)); x <= Math.min(TILE - 1, mx + reach); x++) {
         const dx = (x + .5 - mx) / TILE * 2, dy = (y + .5 - my) / TILE * 2, way = Math.atan2(dy, dx), edge = size * (.72 + .55 * noise(own2 + 2 * Math.cos(way), own2 + 2 * Math.sin(way))), v = whole * smooth(edge + .012, edge - .012 - .2 * size, Math.hypot(dx, dy));
         if (v > a[y * TILE + x]) a[y * TILE + x] = v;
       }
+    }
+    if (row === 1) for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+      const k = y * TILE + x, c = cloud(x / TILE * 2 + own, y / TILE * 2 - own);
+      a[k] = Math.max(a[k], .62 * (1 - Math.exp(-mist[k])) * smooth(.2, .7, c));
     }
     for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
       const rim = Math.min(x, y, TILE - 1 - x, TILE - 1 - y);

@@ -130,6 +130,17 @@ def write(corners, cut, after, kept, fine, z, base):
     return marks[:(met + 3) // 4], met, heights[:used]
 
 
+@njit(cache=True)
+def few(cut, after, kept, fine):
+    """How many triangles are drawn without the cuts of the best qualities."""
+    k = count = 0
+    while k < len(cut):
+        if kept[k] and (not cut[k] or fine[k]):
+            count += 1
+        k = k + 1 if kept[k] and cut[k] and not fine[k] else after[k]
+    return count
+
+
 def relief(site, base):
     z, seen = np.load(WORK / site.name / "heights.npy"), np.load(WORK / site.name / "seen.npy")
     c = site.course()
@@ -158,7 +169,7 @@ def relief(site, base):
     corners, cut, after, kept, count = cuts(best)
     fine = (error[(corners[:, 1].astype(int) + corners[:, 3]) >> 1, (corners[:, 0].astype(int) + corners[:, 2]) >> 1] <= light).astype(np.uint8)
     marks, met, heights = write(corners, cut, after, kept, fine, z, base)
-    return marks, met, heights, {"triangles": [count, cuts(light)[-1]], "milliradians": [round(best, 2), round(light, 2)]}
+    return marks, met, heights, {"triangles": [count, few(cut, after, kept, fine)], "milliradians": [round(best, 2), round(light, 2)]}
 
 
 def woods(site, base):
@@ -176,7 +187,7 @@ def woods(site, base):
 FOLD = 25.0                                                           # degrees under the horizon: further down, the picture is half as high
 WIDTH = 8192
 # Light of the race on a white sheet, before the exposure of the camera: the sun when it faces it, the whole sky (measured in the game: docs/MONTAGNES.md).
-SUN, SKY, CLOUDS = np.array([.926, .861, .669]), np.array([.206, .328, .509]), np.array([.55, .58, .62])
+SUN, SKY, CLOUDS = np.array([.926, .861, .669]), np.array([.206, .328, .509]), np.array([.98, 1.10, 1.23])
 
 
 def fold(angle):
@@ -237,12 +248,12 @@ if __name__ == "__main__":
         low, high = scene["limits"]
         eye = scene["eye"]
         meta = {"version": 1, "site": name, "crs": site.crs, "east": site.east, "north": site.north, "step": STEP, "nodes": NODES, "base": base, "unit": UNIT,
-                "marks": int(met), "trees": len(trees), **about, "painter": [site.east + eye[0] * STEP, site.north - eye[1] * STEP, float(eye[2])], "low": float(low), "high": float(high), "fold": FOLD}
+                "marks": int(met), "trees": len(trees), "woods": json.loads((WORK / name / "trees.json").read_text()), **about, "painter": [site.east + eye[0] * STEP, site.north - eye[1] * STEP, float(eye[2])], "low": float(low), "high": float(high), "fold": FOLD}
         if "--relief" not in sys.argv:
             sun, sky = picture(site, low, high)
             size = {}
             for kind, light in (("sun", sun[..., :3] * SUN + sky[..., :3] * SKY), ("clouds", sky[..., :3] * CLOUDS)):
-                top = 1.3 if kind == "sun" else .8
+                top = 1.3 if kind == "sun" else 1.1
                 size[kind] = save(fill(light, sun[..., 3]), top, f"{name}-{kind}.webp")
                 meta[kind] = top
             meta["width"], meta["height"] = WIDTH, sun.shape[0]

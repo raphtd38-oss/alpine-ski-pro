@@ -12,6 +12,9 @@ WORK = Path(os.environ.get("MOUNTAINS_WORK", ROOT / ".cache/mountains"))
 SITES = ("cortina", "adelboden", "planai", "wengen")
 STEP, NODES = 6.25, 8193
 SPAN = STEP * (NODES - 1)
+# Close to the piste the survey of three sites is much finer: a grid of its own for the picture, FINER times as fine, REACH nodes on each side of the middle one.
+CLOSE = ("adelboden", "planai", "wengen")
+MIDDLE, REACH, FINER = (NODES - 1) // 2, 1024, 4
 # Sun of the race, degrees: where it stands on the map (from the north, clockwise) and over the horizon.
 SUN = {"cortina": (170.0, 33.0), "adelboden": (145.0, 33.0), "planai": (220.0, 33.0), "wengen": (220.0, 33.0)}
 

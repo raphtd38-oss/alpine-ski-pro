@@ -31,7 +31,7 @@ for (const type of ["webgl2", "webgpu"] as const) {
           return create.call(this, descriptor);
         };
       }
-      const module = "/src/render/terrain-shading.ts";
+      const module = "/src/render/terrain-shading.ts", shadeModule = "/src/render/mountain-shade.ts";
       const source = await fetch(module).then(r => r.text());
       const pc = await import(/* @vite-ignore */ source.match(/from "(\/[^"]*playcanvas[^"]*)"/)![1]);
       const { applyTerrainShading, terrainTextures } = await import(/* @vite-ignore */ module);
@@ -47,6 +47,10 @@ for (const type of ["webgl2", "webgpu"] as const) {
       const shade = new pc.Texture(device, { width: 1, height: 1, format: pc.PIXELFORMAT_RGBA8, levels: [new Uint8Array([255, 255, 255, 255])] });
       for (const [name, value] of Object.entries({ mountainsMap: shade, mountainsEye: new Float32Array([0, 500, 0]), mountainsView: new Float32Array([0, 1, .3, .4]), mountainsScale: new Float32Array([.5, 1]) }))
         device.scope.resolve(name).setValue(value);
+      // The shade of the mountains covers the left half of the scene, up to a height of two metres.
+      const { fadeInShade, installMountainShade, MountainShade, setMountainShade } = await import(/* @vite-ignore */ shadeModule);
+      installMountainShade(device);
+      setMountainShade(device, new MountainShade({ contains: () => true, height: (x: number, z: number) => x < 0 && z > 40 ? 40 : -5 }, [[-60, -60], [60, 60]], { x: 0, z: 1, rise: .65 }), 1);
       // With the snow maps, amid the mountains (LiDAR piste), and without any map, alone.
       for (const mapped of [true, false]) {
         const mesh = new pc.Mesh(device), P = [-9, 0, 0, 9, 0, 0, -9, 9, -9, 9, 9, -9], N = [0, .7, .7, 0, .7, .7, 0, .7, .7, 0, .7, .7];
@@ -66,6 +70,13 @@ for (const type of ["webgl2", "webgpu"] as const) {
         entity.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, material)] });
         entity.setLocalPosition(mapped ? -10 : 10, 0, 0);
         app.root.addChild(entity);
+      }
+      // What stands on the snow takes that shade by the light of the engine, and a painted relief by its opacity.
+      const plain = new pc.StandardMaterial(), track = new pc.StandardMaterial();
+      plain.update(); track.blendType = pc.BLEND_NORMAL; track.opacity = .5; fadeInShade(device, track, .4);
+      for (const [k, material] of [plain, track].entries()) {
+        const box = new pc.Entity(); box.addComponent("render", { meshInstances: [new pc.MeshInstance(pc.Mesh.fromGeometry(device, new pc.BoxGeometry()), material)] });
+        box.setLocalPosition(4 * k - 2, 3, 6); app.root.addChild(box);
       }
       const sun = new pc.Entity(); sun.addComponent("light", { type: "directional" }); sun.setEulerAngles(40, 20, 0); app.root.addChild(sun);
       const camera = new pc.Entity(); camera.addComponent("camera", { clearColor: new pc.Color(0, 0, 0) });
@@ -89,8 +100,8 @@ for (const type of ["webgl2", "webgpu"] as const) {
     else {
       // Software adapters lose the device when they draw: compile the code the
       // engine generated on its own, in a fresh browser.
-      const codes = [...new Set(result.codes)].filter(code => code.includes("terrainStockGlossiness"));
-      expect(codes.length).toBeGreaterThanOrEqual(2);
+      const codes = [...new Set(result.codes)].filter(code => code.includes("terrainStockGlossiness") || code.includes("fn mountainSun"));
+      expect(codes.length).toBeGreaterThanOrEqual(4);
       const compiler = await browser.browserType().launch(launchOptions);
       try {
         const tab = await compiler.newPage();
