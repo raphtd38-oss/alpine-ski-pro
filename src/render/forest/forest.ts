@@ -2,13 +2,14 @@ import * as pc from "playcanvas";
 import type { Quality } from "../../game/types";
 import { ATLAS_SIZE, LOOKS, lookOf } from "./looks";
 import type { Tree } from "./plan";
+import { DENSE, type SunWay } from "./shade";
 import { shadeForest } from "./shader";
 
 export const FOREST_URL = "assets/forest/forest.glb";
 /** How far from the camera (m) the trees are drawn branch by branch. */
 export const NEAR_RANGE: Record<Quality, number> = { low: 0, medium: 32, high: 44, ultra: 70 };
-/** Metres of course, along Z, that one batch of distant trees covers. */
-const BATCH = 180;
+/** Metres of course, along Z, that one batch of distant trees covers; side of the squares of those on the painted ground. */
+const BATCH = 180, SQUARE = 600;
 /** The near trees are chosen again when the camera has moved this far (m), or turned this much (cosine). */
 const MOVED = 2.5, TURNED = Math.cos(.06);
 const FLOATS = 16;
@@ -33,11 +34,13 @@ export class Forest {
   private stop: (() => void) | null = null;
 
   /** `meshes`: the trees of the file by name; `skin`: its material, with the atlas;
-   * `sun`: the way to it, 1 long on the ground; `from`: the place on the piste that one sees a tree from. */
+   * `sun`: the way to it, 1 long on the ground; `from`: the place on the piste that one sees a tree from.
+   * `shade`: part of the height of each tree that has no sun (shade.ts), `dark`: how much of the sunlight that takes;
+   * `layer`: that of the mountains, for the trees on the painted ground: they are pictures only, and their shadows are painted. */
   constructor(private readonly app: pc.AppBase, readonly trees: Tree[], quality: Quality, meshes: Map<string, pc.Mesh>, skin: pc.StandardMaterial,
-    sun: readonly [x: number, rise: number, z: number], from: (z: number) => readonly [number, number]) {
+    sun: SunWay, from: (z: number) => readonly [number, number], { shade, dark = DENSE, layer }: { shade?: Float32Array; dark?: number; layer?: pc.Layer } = {}) {
     const device = app.graphicsDevice, smooth = device.samples > 1;
-    this.range = NEAR_RANGE[quality];
+    this.range = layer ? 0 : NEAR_RANGE[quality];
     this.look[2] = sun[0]; this.look[3] = sun[2];
     const make = (name: string, far: boolean) => {
       const m = skin.clone();
@@ -57,6 +60,7 @@ export class Forest {
     };
     this.far = make("Distant conifers", true);
     this.far.setParameter("forest_rise", sun[1]);
+    this.far.setParameter("forest_dark", dark);
     this.looks = new Uint8Array(trees.length);
     this.tints = new Float32Array(trees.length * 3);
     this.turns = new Float32Array(trees.length);
@@ -68,10 +72,10 @@ export class Forest {
       // The side that its picture shows is the one a racer comes to.
       const [x, z] = from(tree.z - 55);
       this.turns[i] = Math.atan2(x - tree.x, z - tree.z) - Math.atan2(Math.cos(LOOKS[look].pictures[picture].turn), -Math.sin(LOOKS[look].pictures[picture].turn));
-      const key = Math.floor(tree.z / BATCH), list = batches.get(key);
+      const key = layer ? Math.floor(tree.z / SQUARE) * 1000 + Math.floor(tree.x / SQUARE) : Math.floor(tree.z / BATCH), list = batches.get(key);
       if (list) list.push(i); else batches.set(key, [i]);
     });
-    this.root.addComponent("render", { castShadows: quality !== "low", receiveShadows: true });
+    this.root.addComponent("render", layer ? { castShadows: false, receiveShadows: false, layers: [layer.id] } : { castShadows: quality !== "low", receiveShadows: true });
     const instances: pc.MeshInstance[] = [], boxes: pc.BoundingBox[] = [], card = this.card(device);
     for (const list of batches.values()) {
       // Down the course, those in front hide the others: drawn first.
@@ -80,7 +84,7 @@ export class Forest {
       list.forEach((i, n) => {
         const tree = trees[i], look = LOOKS[this.looks[i]], p = look.pictures[pictures[i]], size = tree.height / look.height, wide = look.width * size / 2;
         data.set([tree.x, tree.y, tree.z, size, p.x / ATLAS_SIZE, p.y / ATLAS_SIZE, look.w / ATLAS_SIZE, look.h / ATLAS_SIZE,
-          look.width, look.foot, look.top, look.radius * size * .55, ...this.tints.subarray(i * 3, i * 3 + 3), 1], n * FLOATS);
+          look.width, look.foot, look.top, look.radius * size * .55, ...this.tints.subarray(i * 3, i * 3 + 3), shade?.[i] ?? 0], n * FLOATS);
         low.min(new pc.Vec3(tree.x - wide, tree.y - 1, tree.z - wide)); high.max(new pc.Vec3(tree.x + wide, tree.y + tree.height + 1, tree.z + wide));
       });
       const buffer = new pc.VertexBuffer(device, format, list.length, { usage: pc.BUFFER_STATIC, data: data.buffer });

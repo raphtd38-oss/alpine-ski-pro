@@ -1,0 +1,95 @@
+import type { VenetoTerrain } from "../../game/veneto-terrain";
+import { LOOKS, lookOf } from "./looks";
+import type { Tree } from "./plan";
+
+/** Way to the sun, 1 long on the ground, and how much it rises meanwhile. */
+export type SunWay = readonly [x: number, rise: number, z: number];
+/** Part of the sunlight that a crown stops: there are gaps between its branches. */
+export const DENSE = .88;
+/** Metres between two points of the map of the shade. */
+export const SHADE_STEP = 2;
+
+const crown = (tree: Tree) => { const look = LOOKS[lookOf(tree.kind, tree.seed).look]; return look.radius * tree.height / look.height; };
+
+/** For each tree, the part of its height, from the foot, that the trees in front of it keep from the sun: beyond
+ * the reach of the shadow maps, it is what tells a forest from a carpet. `mountains`: sunlight that comes past them. */
+export function shadeOfTrees(trees: readonly Tree[], [sx, rise, sz]: SunWay, mountains: (x: number, z: number) => number = () => 1): Float32Array {
+  const n = trees.length, along = new Float32Array(n), across = new Float32Array(n), wide = new Float32Array(n), out = new Float32Array(n);
+  if (!n) return out;
+  let low = Infinity, left = Infinity, high = -Infinity, right = -Infinity, tallest = 0;
+  trees.forEach((t, i) => {
+    along[i] = t.x * sx + t.z * sz; across[i] = t.x * sz - t.z * sx; wide[i] = crown(t);
+    low = Math.min(low, along[i]); high = Math.max(high, along[i]); left = Math.min(left, across[i]); right = Math.max(right, across[i]);
+    tallest = Math.max(tallest, t.height);
+  });
+  // Cells of 8 m, their rows towards the sun.
+  const CELL = 8, rows = Math.floor((high - low) / CELL) + 1, columns = Math.floor((right - left) / CELL) + 1;
+  const first = new Int32Array(rows * columns).fill(-1), next = new Int32Array(n);
+  for (let i = 0; i < n; i++) { const k = Math.floor((across[i] - left) / CELL) * rows + Math.floor((along[i] - low) / CELL); next[i] = first[k]; first[k] = i; }
+  // On a slope that faces away from the sun, a shadow goes further than on the level.
+  const reach = Math.min(90, 1.6 * tallest / rise), WIDE = 20, valleys = new Map<number, number>();
+  for (let i = 0; i < n; i++) {
+    const a = along[i], b = across[i], foot = trees[i].y;
+    let top = foot;
+    const c0 = Math.max(0, Math.floor((b - 5 - left) / CELL)), c1 = Math.min(columns - 1, Math.floor((b + 5 - left) / CELL));
+    const r0 = Math.floor((a - low) / CELL), r1 = Math.min(rows - 1, Math.floor((a + reach - low) / CELL));
+    for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) for (let j = first[c * rows + r]; j >= 0; j = next[j]) {
+      const d = along[j] - a, off = Math.abs(across[j] - b);
+      if (d <= .5 || off >= wide[j]) continue;
+      const h = trees[j].y + trees[j].height * (1 - Math.max(0, off - .25 * wide[i]) / wide[j]) - d * rise;
+      if (h > top) top = h;
+    }
+    // The edge of a mountain's shadow is hundreds of metres long: it is worked out every 20 m only.
+    const p = Math.round(trees[i].x / WIDE), q = Math.round(trees[i].z / WIDE), key = p * 100003 + q;
+    let sun = valleys.get(key);
+    if (sun === undefined) valleys.set(key, sun = mountains(p * WIDE, q * WIDE));
+    out[i] = Math.max(1.2 * (1 - sun), Math.min(1.2, (top - foot) / trees[i].height));
+  }
+  return out;
+}
+
+/** The shadows of the trees on the ground that the camera of the race draws, seen from above: a map of its window
+ * (north at the top), 255 where the sun comes. The second number of each point is the light of the sky under the crowns. */
+export function shadeOnGround(terrain: VenetoTerrain, trees: readonly Tree[], [sx, rise, sz]: SunWay) {
+  const m = terrain.meta, w = m.nativeWindow ?? [0, 0, m.columns - 1, m.rows - 1];
+  const west = m.east + m.spacing * w[0], north = m.north - m.spacing * w[1];
+  const width = Math.round((w[2] - w[0]) * m.spacing / SHADE_STEP), height = Math.round((w[3] - w[1]) * m.spacing / SHADE_STEP);
+  const sun = new Float32Array(width * height), sky = new Float32Array(width * height);
+  const [e0, n0] = terrain.unproject(0, 0), [ex, nx] = terrain.unproject(1, 0).map((v, k) => v - [e0, n0][k]), [ez, nz] = terrain.unproject(0, 1).map((v, k) => v - [e0, n0][k]);
+  // One metre away from the sun, and one metre across, on the map.
+  const du = -(sx * ex + sz * ez) / SHADE_STEP, dv = (sx * nx + sz * nz) / SHADE_STEP;
+  const put = (map: Float32Array, u: number, v: number, much: number) => {
+    const i = Math.floor(u), j = Math.floor(v);
+    if (i >= 0 && j >= 0 && i < width && j < height && map[j * width + i] < much) map[j * width + i] = much;
+  };
+  const STRIDE = 1.5;
+  for (const tree of trees) {
+    const radius = crown(tree), u = (e0 + tree.x * ex + tree.z * ez - west) / SHADE_STEP, v = (north - n0 - tree.x * nx - tree.z * nz) / SHADE_STEP;
+    if (u < -60 || v < -60 || u > width + 60 || v > height + 60) continue;
+    for (let d = 0; d < 90; d += STRIDE) {
+      const x = tree.x - sx * d, z = tree.z - sz * d;
+      if (!terrain.contains(x, z)) break;
+      // The light that grazes the tree at this height comes down here.
+      const up = (terrain.height(x, z) - tree.y + d * rise) / tree.height;
+      if (up >= 1) break;
+      const half = radius * (1 - Math.max(0, up));
+      for (let l = -half; l <= half; l += STRIDE) put(sun, u + du * d + dv * l, v + dv * d - du * l, DENSE);
+    }
+    for (let a = -radius * 1.5; a <= radius * 1.5; a += STRIDE) for (let b = -radius * 1.5; b <= radius * 1.5; b += STRIDE)
+      put(sky, u + a / SHADE_STEP, v + b / SHADE_STEP, 1 - .6 * Math.hypot(a, b) / (radius * 1.5));
+  }
+  const data = new Uint8Array(width * height * 4);
+  // The edge of a shadow is not that of a point of the map: each takes a little from those around.
+  [sun, sky].forEach((map, k) => {
+    for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+      let sum = 0;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const p = Math.max(0, Math.min(width - 1, i + a)), q = Math.max(0, Math.min(height - 1, j + b));
+        sum += map[q * width + p] * (a ? 1 : 2) * (b ? 1 : 2);
+      }
+      data[(j * width + i) * 4 + k] = Math.round(255 * (1 - sum / 16));
+    }
+  });
+  for (let k = 3; k < data.length; k += 4) data[k] = 255;
+  return { width, height, data };
+}

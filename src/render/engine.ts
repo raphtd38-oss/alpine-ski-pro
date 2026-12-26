@@ -6,6 +6,7 @@ import { Racer, RACER_URL, bibPlace } from "./racer/racer";
 import { FOREST_URL } from "./forest/forest";
 import { MOTIONS_URL, PEOPLE_URL, peopleFile, type PeopleFile } from "./people/people";
 import { ARENA_URL } from "./finish-kit";
+import { Mountains } from "./mountains/mountains";
 import { MATS_URL } from "./safety-mats";
 import { HUT_URL } from "./start-objects";
 import { readMotions } from "./people/motion";
@@ -61,6 +62,8 @@ export class Renderer {
   private cheer = 0;
   assetSmithWaitingSkierAsset: pc.Asset | null = null;
   forestAsset: pc.Asset | null = null;
+  /** The mountains around the measured course. */
+  mountains: Mountains | null = null;
   readonly racerVariant = "MHR";
   course!: Course;
   cameraMode = 0;
@@ -165,7 +168,7 @@ export class Renderer {
     window.addEventListener("resize", () => this.app.resizeCanvas());
     this.app.resizeCanvas();
   }
-  async load(quality: Quality = "high") {
+  async load(quality: Quality = "high", weather: Weather = "clear") {
     this.asset = new pc.Asset("Original competition athlete", "container", {
       url: import.meta.env.BASE_URL + RACER_URL,
     });
@@ -198,7 +201,8 @@ export class Renderer {
     // Keep an explicit opt-in for asset inspection / future rigging.
     const inspectAssetSmith = import.meta.env.DEV && new URLSearchParams(
       window.location.search).has("debug-assetsmith");
-    const [people,motions,statue,forest,startObjects,mats,arena] = await Promise.all([
+    const measured = activeVenetoTerrain();
+    const [people,motions,statue,forest,startObjects,mats,arena,mountains] = await Promise.all([
       loadStartActor("People around the piste",PEOPLE_URL),
       fetch(import.meta.env.BASE_URL + MOTIONS_URL).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null),
       inspectAssetSmith
@@ -208,7 +212,9 @@ export class Renderer {
       loadStartActor("Objects of the start house", HUT_URL),
       loadStartActor("Safety mats", MATS_URL),
       loadStartActor("Finish area", ARENA_URL),
+      measured && Mountains.load(this.app, measured, weather, quality),
     ]);
+    this.mountains = mountains ?? null;
     this.assetSmithWaitingSkierAsset = statue;
     this.forestAsset = forest;
     this.startObjectsAsset = startObjects;
@@ -284,7 +290,9 @@ export class Renderer {
       ? (day ? "#fff3db" : "#ffd5ad") : "#dce4f5");
     this.world = new World(this.app, c, quality, this.alpineAssets,
       this.asset,
-      this.folk,this.assetSmithWaitingSkierAsset,weather,this.forestAsset,this.startObjectsAsset,this.matsAsset,this.arenaAsset);
+      this.folk,this.assetSmithWaitingSkierAsset,weather,this.forestAsset,this.startObjectsAsset,this.matsAsset,this.arenaAsset,
+      weather === "snow" ? null : this.mountains);
+    void this.mountains?.paint(weather, quality);
     this.world.woods?.follow(this.camera);
     this.world.people?.follow(this.camera);
     this.farRelief.setEnabled(this.world.farRelief);
@@ -293,6 +301,7 @@ export class Renderer {
     this.ghost = new Racer(this.app, this.asset, e, { ghost: true });
     this.ghost.root.enabled = false;
     const sun = measuredSun(cortinaLightingMode(window.location.search, !!activeVenetoTerrain()));
+    this.sun.setEulerAngles(sun.pitch, sun.yaw, 0);
     this.effects = new SnowEffects(this.app, c, quality, this.camera, new pc.Vec3(sun.x, sun.rise, sun.z).normalize(), weather, this.world.sunlight,
       eye => this.world.worldCupStart?.roof(eye));
     configureWeather(this.app, this.camera, weather);
@@ -645,7 +654,7 @@ async function usableWebGpu(): Promise<boolean> {
     probe?.destroy();
   }
 }
-export async function createRenderer(canvas: HTMLCanvasElement, quality: Quality = "high") {
+export async function createRenderer(canvas: HTMLCanvasElement, quality: Quality = "high", weather: Weather = "clear") {
   const params = new URLSearchParams(location.search),
     antialias = params.get("quality") !== "low";
   const useWebGpu =
@@ -674,7 +683,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, quality: Quality
   const ammoEnabled = await loadAmmoPhysics();
   const r = new Renderer(canvas, device);
   r.ammoEnabled = ammoEnabled;
-  await r.load(quality);
+  await r.load(quality, weather);
   if (device.isWebGPU) {
     let recovering = false;
     const recover = () => {

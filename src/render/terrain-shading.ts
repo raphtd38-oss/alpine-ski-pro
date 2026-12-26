@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { shadeMountains } from "./mountains/shader";
 
 /**
  * Per-pixel surface of the measured terrain: dolomite, snow ledges, wind-worn
@@ -132,13 +133,20 @@ export function terrainTextures(device: pc.GraphicsDevice, size: number, anisotr
 }
 
 /* ---------- shader ---------- */
+/** Metres before the edge of this ground over which it turns into the painted mountains. */
+export const PAINTED_EDGE = 120;
+
 const albedoGLSL = /* glsl */`
 uniform vec3 material_diffuse;
 uniform sampler2D terrainNoiseMap;
 uniform sampler2D terrainGradientMap;
 uniform sampler2D terrainRockMap;
-uniform float terrainScale;   // 1 on the LiDAR, smaller on the 50 m relief
+uniform sampler2D terrainShadeMap;  // seen from above: sun between the trees, sky between their crowns
 uniform float terrainOchre;
+uniform vec4 terrainWindow;   // edges of this ground: west, south, east, north, metres from the start
+uniform vec4 terrainWay;      // way of the course (east, north); 1 where the edge of this ground turns
+                              // into the painted mountains; sunlight that the shade of a mountain takes
+uniform float terrainReach;   // metres from the eye where the shadow maps end
 #ifdef STD_DIFFUSEDETAIL_TEXTURE
   #include "detailModesPS"
 #endif
@@ -146,6 +154,8 @@ uniform float terrainOchre;
 float tRock = 0.0;            // bare rock share of the pixel
 float tWild = 0.0;            // 0 groomed piste, 1 natural snow
 float tIce = 0.0;
+float tPainted = 0.0;         // 1 where the picture of the mountains has taken over
+float tSun = 1.0;             // sunlight that the mountains and the distant trees let through
 vec3 tSlope = vec3(0.0);      // world gradient of the fine relief (m per m)
 float tBedLod;                // finest level read in the stretched noises
 vec2 tPhoto;                  // tone and open sky of the last wallPhoto
@@ -187,7 +197,7 @@ vec3 wallPhoto(vec3 p, vec2 w, float size) {
 
 void getAlbedo() {
   vec4 node = vVertexColor;
-  vec3 p = vPositionW * terrainScale;
+  vec3 p = vPositionW;
   float edge = node.g * 25.0 - 10.0;
   float bare = saturate(node.b * 2.0 - 1.0);
   float forest = saturate(1.0 - node.b * 2.0);
@@ -272,8 +282,15 @@ void getAlbedo() {
       tWild = max(tWild, tRock);
     }
   }
-  /* Mountain shadow: only the blue sky lights the ground. */
-  dAlbedo *= mix(mix(vec3(0.68, 0.75, 0.87), vec3(0.84, 0.79, 0.72), tRock), vec3(1.0), node.r);
+  /* Shade of a mountain: only the blue sky lights the ground. Further than the shadow maps, that of the trees too. */
+  vec2 map = vec2(vPositionW.z * terrainWay.x - vPositionW.x * terrainWay.y, vPositionW.x * terrainWay.x + vPositionW.z * terrainWay.y);
+  vec2 trees = texture2D(terrainShadeMap, vec2(map.x - terrainWindow.x, terrainWindow.w - map.y) / (terrainWindow.zw - terrainWindow.xy)).rg;
+  tSun = mix(1.0, node.r * mix(1.0, trees.x, smoothstep(0.7, 1.0, length(vPositionW - view_position) / terrainReach)), terrainWay.w);
+  if (terrainWay.w == 0.0) dAlbedo *= mix(mix(vec3(0.68, 0.75, 0.87), vec3(0.84, 0.79, 0.72), tRock), vec3(1.0), node.r);
+  dAlbedo *= mix(0.45, 1.0, trees.y);
+  vec4 edges = vec4(map - terrainWindow.xy, terrainWindow.zw - map);
+  tPainted = terrainWay.z * (1.0 - smoothstep(0.0, ${PAINTED_EDGE.toFixed(1)}, min(min(edges.x, edges.y), min(edges.z, edges.w))));
+  dAlbedo *= 1.0 - tPainted;
 }
 `;
 
@@ -312,14 +329,18 @@ void getNormal() {
  * explicit derivatives of the world position (tDx, tDy). Keep both in step. */
 const albedoWGSL = /* wgsl */`
 uniform material_diffuse: vec3f;
-uniform terrainScale: f32;
 uniform terrainOchre: f32;
+uniform terrainWindow: vec4f;
+uniform terrainWay: vec4f;
+uniform terrainReach: f32;
 var terrainNoiseMap: texture_2d<f32>;
 var terrainNoiseMapSampler: sampler;
 var terrainGradientMap: texture_2d<f32>;
 var terrainGradientMapSampler: sampler;
 var terrainRockMap: texture_2d<f32>;
 var terrainRockMapSampler: sampler;
+var terrainShadeMap: texture_2d<f32>;
+var terrainShadeMapSampler: sampler;
 #ifdef STD_DIFFUSEDETAIL_TEXTURE
   #include "detailModesPS"
 #endif
@@ -327,6 +348,8 @@ var terrainRockMapSampler: sampler;
 var<private> tRock: f32 = 0.0;
 var<private> tWild: f32 = 0.0;
 var<private> tIce: f32 = 0.0;
+var<private> tPainted: f32 = 0.0;
+var<private> tSun: f32 = 1.0;
 var<private> tSlope: vec3f = vec3f(0.0);
 var<private> tBedLod: f32;
 var<private> tPhoto: vec2f;
@@ -373,7 +396,7 @@ fn wallPhoto(p: vec3f, w: vec2f, size: f32) -> vec3f {
 
 fn getAlbedo() {
   let node: vec4f = vVertexColor;
-  var p: vec3f = vPositionW * uniform.terrainScale;
+  var p: vec3f = vPositionW;
   tDx = dpdx(p);
   tDy = dpdy(p);
   let edge = node.g * 25.0 - 10.0;
@@ -405,13 +428,12 @@ fn getAlbedo() {
   }
 
   if (forest > 0.004) {
-    let f = 1.0 / uniform.terrainScale;
-    let stand = groundNoise(p.xz, 0.0031 * f, 0.0);
-    let crowns = groundNoise(p.xz, 0.0135 * f, 0.17).a;
+    let stand = groundNoise(p.xz, 0.0031, 0.0);
+    let crowns = groundNoise(p.xz, 0.0135, 0.17).a;
     let cover = smoothstep(0.40, 0.60, forest * 0.80 + (stand.r - 0.5) * 0.75 + (crowns - 0.5) * 0.55);
     let spruce = mix(vec3f(0.010, 0.019, 0.015), vec3f(0.075, 0.100, 0.100), smoothstep(0.30, 0.75, crowns * 0.55 + stand.a * 0.45));
     dAlbedo = mix(dAlbedo, spruce, cover * 0.95);
-    let canopy = groundSlope(p.xz, 0.0031 * f, 0.0).xy * 0.0031 * 7.0 + groundSlope(p.xz, 0.0135 * f, 0.17).zw * 0.0135 * 1.8;
+    let canopy = groundSlope(p.xz, 0.0031, 0.0).xy * 0.0031 * 7.0 + groundSlope(p.xz, 0.0135, 0.17).zw * 0.0135 * 1.8;
     tSlope = mix(tSlope, vec3f(canopy.x, 0.0, canopy.y), cover);
   }
 
@@ -449,7 +471,15 @@ fn getAlbedo() {
       tWild = max(tWild, tRock);
     }
   }
-  dAlbedo = dAlbedo * mix(mix(vec3f(0.68, 0.75, 0.87), vec3f(0.84, 0.79, 0.72), tRock), vec3f(1.0), node.r);
+  let map = vec2f(vPositionW.z * uniform.terrainWay.x - vPositionW.x * uniform.terrainWay.y, vPositionW.x * uniform.terrainWay.x + vPositionW.z * uniform.terrainWay.y);
+  let trees = textureSample(terrainShadeMap, terrainShadeMapSampler,
+    vec2f(map.x - uniform.terrainWindow.x, uniform.terrainWindow.w - map.y) / (uniform.terrainWindow.zw - uniform.terrainWindow.xy)).rg;
+  tSun = mix(1.0, node.r * mix(1.0, trees.x, smoothstep(0.7, 1.0, length(vPositionW - uniform.view_position) / uniform.terrainReach)), uniform.terrainWay.w);
+  if (uniform.terrainWay.w == 0.0) { dAlbedo = dAlbedo * mix(mix(vec3f(0.68, 0.75, 0.87), vec3f(0.84, 0.79, 0.72), tRock), vec3f(1.0), node.r); }
+  dAlbedo = dAlbedo * mix(0.45, 1.0, trees.y);
+  let edges = vec4f(map - uniform.terrainWindow.xy, uniform.terrainWindow.zw - map);
+  tPainted = uniform.terrainWay.z * (1.0 - smoothstep(0.0, ${PAINTED_EDGE.toFixed(1)}, min(min(edges.x, edges.y), min(edges.z, edges.w))));
+  dAlbedo = dAlbedo * (1.0 - tPainted);
 }
 `;
 
@@ -501,32 +531,67 @@ fn getGlossiness() {
 }
 `;
 
+/** The sun, where the shade of a mountain or of distant trees lets it through. */
+const sunGLSL = /* glsl */`
+float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
+  return max(dot(worldNormal, -lightDirNorm), 0.0) * tSun;
+}
+`;
+
+const sunWGSL = /* wgsl */`
+fn getLightDiffuse(worldNormal: vec3f, viewDir: vec3f, lightDirNorm: vec3f) -> f32 {
+  return max(dot(worldNormal, -lightDirNorm), 0.0) * tSun;
+}
+`;
+
 /** Both versions of each chunk; the unit tests check that they stay in step. */
 export const TERRAIN_CHUNKS = {
+  sun: { glsl: sunGLSL, wgsl: sunWGSL },
   albedo: { glsl: albedoGLSL, wgsl: albedoWGSL },
   normal: { glsl: normalGLSL, wgsl: normalWGSL },
   gloss: { glsl: glossGLSL, wgsl: glossWGSL },
 };
 
+/** Where the ground lies that the camera of the race draws, and what shades it. */
+export interface Ground {
+  /** Its edges: west, south, east, north, in metres from the start. */
+  window: readonly [number, number, number, number];
+  /** Way of the course: east, north. */
+  way: readonly [number, number];
+  /** Shadows of its trees and sky between their crowns, seen from above (forest/shade.ts). */
+  shade: pc.Texture;
+  /** Metres from the eye where the shadow maps end. */
+  reach: number;
+  /** Sunlight that the shade of a mountain takes, 0..1; 0: it only tints the snow, the floodlights reach it. */
+  dark: number;
+  /** Its edge turns into the painted mountains. */
+  painted: boolean;
+}
+
 /** Shades `material` as measured terrain, on WebGL2 (GLSL) and WebGPU (WGSL). */
-export function applyTerrainShading(material: pc.StandardMaterial, { noise, gradient, rock, ochre }: TerrainTextures, scale = 1) {
+export function applyTerrainShading(material: pc.StandardMaterial, { noise, gradient, rock, ochre }: TerrainTextures, ground: Ground) {
   const languages = [
-    [pc.SHADERLANGUAGE_GLSL, albedoGLSL, normalGLSL, glossGLSL],
-    [pc.SHADERLANGUAGE_WGSL, albedoWGSL, normalWGSL, glossWGSL],
+    [pc.SHADERLANGUAGE_GLSL, albedoGLSL, normalGLSL, glossGLSL, sunGLSL],
+    [pc.SHADERLANGUAGE_WGSL, albedoWGSL, normalWGSL, glossWGSL, sunWGSL],
   ] as const;
-  for (const [language, albedo, normal, gloss] of languages) {
+  for (const [language, albedo, normal, gloss, sun] of languages) {
     const chunks = material.getShaderChunks(language);
     const stock = pc.ShaderChunks.get(noise.device, language).get("glossPS")!;
     chunks.set("diffusePS", albedo);
     chunks.set("normalMapPS", normal);
     chunks.set("glossPS", stock.replace("getGlossiness()", "terrainStockGlossiness()") + gloss);
+    chunks.set("lightDiffuseLambertPS", sun);
   }
+  if (ground.painted) shadeMountains(material, "near");
   material.shaderChunksVersion = "2.24";
   material.diffuseVertexColor = true;
   material.setParameter("terrainNoiseMap", noise);
   material.setParameter("terrainGradientMap", gradient);
   material.setParameter("terrainRockMap", rock);
-  material.setParameter("terrainScale", scale);
+  material.setParameter("terrainShadeMap", ground.shade);
+  material.setParameter("terrainWindow", [...ground.window]);
+  material.setParameter("terrainWay", [...ground.way, ground.painted ? 1 : 0, ground.dark]);
+  material.setParameter("terrainReach", Math.max(1, ground.reach));
   material.setParameter("terrainOchre", ochre);
   material.update();
 }

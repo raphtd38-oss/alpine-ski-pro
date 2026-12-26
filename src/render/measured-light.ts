@@ -1,3 +1,4 @@
+import { activeVenetoTerrain, type MeasuredSite, type VenetoTerrain } from "../game/veneto-terrain";
 import type { CortinaLightMode } from "./cortina-sky-profile";
 
 export interface TerrainLightSurface {
@@ -5,9 +6,15 @@ export interface TerrainLightSurface {
   height(x:number,z:number):number;
 }
 const clamp01=(n:number)=>Math.max(0,Math.min(1,n));
-/** Artistic solar position for the two lighting modes. Not an astronomical survey. */
-export function measuredSun(mode:CortinaLightMode) {
-  const pitch=mode==="daylight"?57:74, yaw=-54;
+/** Where the sun stands on the map during the race, in degrees clockwise from the
+ * north, 33 degrees high as in February or early March: the mountains around the
+ * pistes are painted under that same sun (scripts/mountains/place.py). */
+export const SUN_AZIMUTH:Record<MeasuredSite,number>={cortina:170,adelboden:145,planai:220,wengen:220};
+/** The sun of the race over a measured course: a real one, never in the north. The
+ * schematic course keeps one ahead on the right. */
+export function measuredSun(mode:CortinaLightMode,terrain:VenetoTerrain|undefined=activeVenetoTerrain()) {
+  const pitch=mode==="daylight"?57:74;
+  const yaw=terrain?Math.atan2(...terrain.meta.direction)*180/Math.PI-SUN_AZIMUTH[terrain.site]:-54;
   const p=pitch*Math.PI/180,a=yaw*Math.PI/180;
   // PlayCanvas directional lights point along local -Y. This is the
   // opposite vector, from the ground towards the light source.

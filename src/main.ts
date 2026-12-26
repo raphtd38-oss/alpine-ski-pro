@@ -87,7 +87,7 @@ async function boot(discipline: Discipline = "SG") {
       const printed = map.get("KeyA");
       if (printed) { input.layout = printed.toLowerCase() === "q" ? "azerty" : "qwerty"; ui.setKeyboardLayout(input.layout); }
     }).catch(() => {});
-  const renderer = await createRenderer(document.querySelector("#game")!, settings.quality);
+  const renderer = await createRenderer(document.querySelector("#game")!, settings.quality, settings.weather);
   const speedBlur = new SpeedBlur(document.querySelector("#game")!);
   renderer.build(
     COURSES[settings.course],

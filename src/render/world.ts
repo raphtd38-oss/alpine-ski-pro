@@ -8,15 +8,16 @@ import type { Place } from "../game/rivals";
 import { AlpineAssets } from "./alpine-assets";
 import { terrainHeight, courseCenterX, courseSite, courseEdgeDistance, courseHalfWidth, courseNetX } from "../game/course";
 import { activeCortinaSurroundings } from "../game/cortina-surroundings";
-import { buildCortinaRelief, reliefBareness } from "./cortina-relief";
 import { activeFarRelief } from "./far-relief";
 import { Forest, forestFile } from "./forest/forest";
-import { plantForest } from "./forest/plan";
-import { activeVenetoTerrain } from "../game/veneto-terrain";
+import { plantBeyond, plantForest, type Tree } from "./forest/plan";
+import { DENSE, shadeOfTrees, shadeOnGround, type SunWay } from "./forest/shade";
+import type { Mountains } from "./mountains/mountains";
+import { activeVenetoTerrain, type VenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
 import { snowTexel } from "./snow-texture";
-import { ENVIRONMENT_PROFILES, TERRAIN_MAP_ANISOTROPY, winterSurface, limestoneTint, rockExposure } from "./environment-profile";
+import { ENVIRONMENT_PROFILES, TERRAIN_MAP_ANISOTROPY, reliefBareness, winterSurface, limestoneTint, rockExposure } from "./environment-profile";
 import { graniteTexel } from "./studio-rock-texel";
 import { gatePoleCanvas, gateBannerCanvas } from "./gate-textures";
 import { gateFlagFlutter } from "../game/gates-visual";
@@ -42,7 +43,7 @@ import { FUNNEL_M } from "../game/finish-compound";
 import { PropBatches } from "./prop-batches";
 import { printed, write } from "./print";
 import { SafetyMats, type Snow } from "./safety-mats";
-import { applyTerrainShading, encodeCover, encodeEdge, terrainTextures, type TerrainTextures } from "./terrain-shading";
+import { applyTerrainShading, encodeCover, encodeEdge, terrainTextures, type Ground } from "./terrain-shading";
 import { material, meshEntity, shape, beam, rng, color } from "./geometry";
 import { cortinaLightingMode, cortinaHorizonHex, mistHex } from "./cortina-sky-profile";
 import { measuredSun, mountainSunVisibility, terrainLightTint } from "./measured-light";
@@ -83,7 +84,8 @@ export class World {
   gateVisualTime = 0;
   private propBatches: PropBatches | null = null;
   /** Shared by the LiDAR terrain and the regional relief. */
-  private terrainMaps: TerrainTextures | null = null;
+  /** The trees of a measured course, chosen before the ground they shade. */
+  private planted: { meshes: Map<string, pc.Mesh>; skin: pc.StandardMaterial; near: Tree[]; beyond: Tree[]; sun: SunWay; dark: number; shade: Float32Array } | null = null;
   private cortinaLightUpdate: ((z: number) => void) | null = null;
   private cortinaLightDiagnostics: (() => {
     total: number; active: number; shadows: number;
@@ -94,6 +96,8 @@ export class World {
   readonly people: People | null;
   /** The trees of a measured course. */
   woods: Forest | null = null;
+  /** Trees on the painted ground, drawn with the mountains. */
+  distantWoods: Forest | null = null;
   blueBorderDye = false;
   /** True when the measured regional relief is drawn by the far camera. */
   farRelief = false;
@@ -112,6 +116,8 @@ export class World {
     private readonly startObjectsAsset: pc.Asset | null = null,
     private readonly matsAsset: pc.Asset | null = null,
     private readonly arenaAsset: pc.Asset | null = null,
+    /** The mountains around the measured course: none in a snowfall, which hides them. */
+    private readonly around: Mountains | null = null,
   ) {
     app.root.addChild(this.root);
     this.people = peopleFile && new People(app, quality, peopleFile);
@@ -145,12 +151,10 @@ export class World {
     this.snow.update();
     this.terrain();
     if(activeVenetoTerrain()) {
-      // Measured Dolomites beyond the LiDAR, drawn by the far relief camera.
-      const env=activeCortinaSurroundings(), far=activeFarRelief();
-      if(env&&far) {
-        const relief=buildCortinaRelief(this.app,this.root,far.layer,activeVenetoTerrain()!,env,this.quality,
-          measuredSun(cortinaLightingMode(window.location.search,true)),this.terrainMaps!);
-        this.materials.push(relief.material);
+      // The mountains beyond the ground of the race and the sky have a camera of their own.
+      const far=activeFarRelief();
+      if(far) {
+        if(this.around) this.materials.push(this.around.build(this.root,far.layer,this.quality).material);
         this.farRelief=true;
       }
       // No synthetic cliffs, floating ridge groups, or schematic landmarks.
@@ -333,16 +337,18 @@ export class World {
       const thrown=this.thrownSnow=natural("Snow banked up against the mats",5.5);
       // One per-pixel surface for all terrain materials: the border between
       // piste, powder, forest and rock no longer follows the 5 m triangles.
-      const maps=this.terrainMaps=terrainTextures(this.app.graphicsDevice,this.quality==="low"?256:512,
+      const maps=terrainTextures(this.app.graphicsDevice,this.quality==="low"?256:512,
         TERRAIN_MAP_ANISOTROPY[this.quality],this.alpineAssets?.rockPhoto(this.quality==="low"?512:1024),
         courseSite(this.course)==="cortina"?1:.2);
       this.resources.push(maps.noise,maps.gradient,maps.rock);
-      for(const m of [this.snow,powder,thrown,rock]) applyTerrainShading(m,maps);
-      // Preserve native 5 m geometry and refine distant mountains on high quality.
-      const farStep={low:9,medium:6,high:5,ultra:4}[this.quality];
-      const sun=measuredSun(cortinaLightingMode(window.location.search,true));
+      const light=cortinaLightingMode(window.location.search,true), sun=measuredSun(light);
       const env=activeCortinaSurroundings();
       const m=measured.meta;
+      const native=m.nativeWindow??[0,0,m.columns-1,m.rows-1];
+      // Preserve native 5 m geometry. Around it stand the painted mountains; without them,
+      // the rest of the measured ground is drawn, coarser. A snowfall hides both.
+      const farStep={low:9,medium:6,high:5,ultra:4}[this.quality];
+      const alone=!this.around&&this.weather!=="snow";
       // With the regional relief, the LiDAR strips end on whole 50 m cells.
       const extent:[number,number]|undefined=env?[10*(env.meta.lidarInner[2]-env.meta.lidarInner[0]),
         10*(env.meta.lidarInner[3]-env.meta.lidarInner[1])]:undefined;
@@ -356,11 +362,20 @@ export class World {
           env.elevation(...measured.unproject(x,z))-m.startElevation,
       }:measured;
       this.sunlight=(x,z)=>mountainSunVisibility(lightSurface,x,lightSurface.height(x,z),z,sun);
-      const reach=ENVIRONMENT_PROFILES[this.quality].forestReach;
-      const native=m.nativeWindow??[0,0,m.columns-1,m.rows-1];
+      // Behind the clouds, shade only takes a part of the light that has a direction. At sunset
+      // the floodlights shine everywhere: the shade of the mountains only tints the snow.
+      const dark=light!=="daylight"?0:this.weather==="clear"?1:.6;
+      const [left,top]=[m.east-m.start[0],m.north-m.start[1]];
+      const ground:Ground={
+        window:[left+5*native[0],top-5*native[3],left+5*native[2],top-5*native[1]],way:m.direction,
+        shade:this.plantWoods(measured,[sun.x,sun.rise,sun.z],dark),
+        reach:this.quality==="low"?0:ENVIRONMENT_PROFILES[this.quality].shadowDistance,dark,painted:!!this.around,
+      };
+      for(const m of [this.snow,powder,thrown,rock]) applyTerrainShading(m,maps,ground);
       // Cache shared edge vertices so adjacent chunks use identical shadows.
       const shadowCache=new Map<string,number>();
       for(const chunk of measured.chunks(64,farStep,extent)) {
+        if(!chunk.native&&!alone) continue;
         const colors:number[]=[], snowIndices:number[]=[],rockIndices:number[]=[];
         const exposure:number[]=[], surfaceNormals:number[]=[], edges:number[]=[], iceField:number[]=[];
         const powderIndices:number[]=[];
@@ -395,12 +410,9 @@ export class World {
           }
           // Off the piste: the same measured cover as the regional relief
           // (WorldCover forest and bare ground, slope-driven walls), so both
-          // surfaces meet without a seam. Where spruce cards stand (native
-          // window, forest reach) the ground stays snowy.
+          // surfaces meet without a seam. Where the trees stand (native
+          // window) the ground stays snowy.
           const [east,north]=measured.unproject(x,z);
-          const u=(east-m.east)/5,v=(m.north-north)/5;
-          const treesHere=u>native[0]&&u<native[2]&&v>native[1]&&v<native[3]&&
-            Math.abs(x-measured.center(z))<reach-30;
           const forest=env?env.forest(east,north):0, rock=env?env.rockFraction(east,north):0;
           // Gentle ground beside the nets is still prepared snow; a rock wall
           // (steeper than 45 deg, where the measured nets now stop) shows
@@ -410,7 +422,7 @@ export class World {
           // On the 5 m grid a 45 deg slope is still a snow slope: only the 50 m
           // relief, which flattens its walls, has to call it rock.
           const bare=reliefBareness(chunk.native?slope-SNOW_HOLDS:slope,rock)*pastNet;
-          const crowns=forest*(treesHere?.18:1)*Math.max(0,Math.min(1,(edge-4)/10));
+          const crowns=forest*(chunk.native?.18:1)*Math.max(0,Math.min(1,(edge-4)/10));
           colors.push(sunlight,encodeEdge(edge),encodeCover(crowns,bare),icy);
           // Textured limestone only on true walls (> ~51 deg): its edge then
           // follows the cliff tops and feet, as on the real Tofane faces.
@@ -629,13 +641,27 @@ export class World {
         );
     }
   }
+  /** Chooses the trees of a measured course; returns the map of their shade on the ground. */
+  private plantWoods(terrain: VenetoTerrain, sun: SunWay, dark: number) {
+    const file = forestFile(this.forestAsset), device = this.app.graphicsDevice;
+    const near = file ? plantForest(this.course, this.quality, pistePeople(this.course).map(p => p.place)) : [];
+    const beyond = file && this.around ? plantBeyond(this.course, this.quality) : [], all = [...near, ...beyond];
+    this.planted = file && { ...file, near, beyond, sun, dark: dark * DENSE, shade: shadeOfTrees(all, sun, this.sunlight) };
+    const map = near.length ? shadeOnGround(terrain, all, sun) : { width: 1, height: 1, data: new Uint8Array(4).fill(255) };
+    const shade = new pc.Texture(device, { name: "Shade of the trees on the snow", width: map.width, height: map.height, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [map.data] });
+    this.resources.push(shade);
+    return shade;
+  }
   forest() {
     if (activeVenetoTerrain()) {
-      const file = forestFile(this.forestAsset);
-      if (!file) return;
-      const trees = plantForest(this.course, this.quality, pistePeople(this.course).map(p => p.place)), sun = measuredSun(cortinaLightingMode(window.location.search, true));
-      this.woods = new Forest(this.app, trees, this.quality, file.meshes, file.skin, [sun.x, sun.rise, sun.z], z => [courseCenterX(z, this.course), z]);
-      this.forestTreeCount = trees.length;
+      const woods = this.planted, far = activeFarRelief();
+      if (!woods) return;
+      const from = (z: number) => [courseCenterX(z, this.course), z] as const;
+      this.woods = new Forest(this.app, woods.near, this.quality, woods.meshes, woods.skin, woods.sun, from, { shade: woods.shade, dark: woods.dark });
+      if (woods.beyond.length && far) this.distantWoods = new Forest(this.app, woods.beyond, this.quality, woods.meshes, woods.skin, woods.sun, from,
+        { shade: woods.shade.subarray(woods.near.length), dark: woods.dark, layer: far.layer });
+      this.forestTreeCount = woods.near.length;
       return;
     }
     const random = rng(406);
@@ -1369,7 +1395,8 @@ export class World {
     this.cortinaLightUpdate = null;
     this.cortinaLightDiagnostics = null;
     this.woods?.destroy();
-    this.woods = null;
+    this.distantWoods?.destroy();
+    this.woods = this.distantWoods = null;
     this.people?.destroy();
     this.realGateRigs.forEach((rig) => rig.destroy());
     this.root.destroy();
