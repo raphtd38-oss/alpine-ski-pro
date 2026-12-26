@@ -8,7 +8,7 @@ import { clamp, type Controls, type Course, type SkierState, type Gate } from ".
 import { fullSteerAcceleration, steerForAcceleration } from "./steer-response";
 import { AHEAD_STEP_S } from "./athlete/body-path";
 import { turnLoss } from "./turn-loss";
-import { ARC_WIDTH, BODY_SHARE, PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
+import { ARC_WIDTH, ATTACK_EARLY, ATTACK_LATE, ATTACK_S, BODY_SHARE, PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
 
 type Point = { x: number; z: number };
 const tune = (k: string, d: number) => +(((globalThis as any).process?.env?.[k]) ?? d);
@@ -93,7 +93,7 @@ export function steerForLateral(lateral:number,speed:number,discipline:keyof typ
  *   (1/m·m/s).
  * - `headingTime`: time constant of the heading correction, s per m/s. */
 const RACER: Record<keyof typeof DISCIPLINE_PHYSICS, { margin: number; preview: number; lineGain: number; headingTime: number }> = {
-  SL: { margin: tune("M_SL",.9), preview: tune("P_SL",.24), lineGain: tune("L_SL",1.5), headingTime: tune("H_SL",.45) },
+  SL: { margin: tune("M_SL",.8), preview: tune("P_SL",.24), lineGain: tune("L_SL",1.5), headingTime: tune("H_SL",.45) },
   GS: { margin: tune("M_GS",.9), preview: tune("P_GS",.28), lineGain: tune("L_GS",1), headingTime: tune("H_GS",.5) },
   SG: { margin: tune("M_SG",.9), preview: tune("P_SG",.28), lineGain: tune("L_SG",1.5), headingTime: tune("H_SG",.75) },
   DH: { margin: tune("M_DH",.8), preview: tune("P_DH",.28), lineGain: tune("L_DH",1), headingTime: tune("H_DH",.75) },
@@ -234,8 +234,11 @@ const TURN_FROM = .2, DRIFT_TURN = tune("DTURNG", 7);
 /** Speed (m/s²) a full drift sheds beyond what the carved turn costs, over that
  * part of the turn, and share of it he counts on. */
 const DRIFT_SHED = tune("DSHED", 3.4), DRIFT_COUNTS = tune("DCOUNT", .85);
-/** Side acceleration (m/s²) under which he can still brake as on a straight. */
-const LIGHT_TURN = 2.5;
+/** Share he counts on of the speed his skis can shed in a turn when he turns them
+ * across his way, and speed (m/s) over the planned one that makes him do it fully. */
+const CHECK_COUNTS = tune("CCOUNT", .45), CHECK_OVER = tune("COVER", 1);
+/** Share of the speed a turn holds under which he does not slow down for it. */
+const LEAST_PACE = tune("LPACE", .92);
 /** What the air takes (1/m) and the snow under gliding skis (m/s²). */
 const AIR_LOSS = .0021, GLIDE_LOSS = .18;
 /** What a carving racer gains (m/s²) at this speed at a sample of the line. */
@@ -260,12 +263,17 @@ function speedPlan(course: Course, line: RacingLine, calm: number): SpeedPlan {
     turnAt.fill(turns.length, from, to + 1);
     turns.push({ side, from, until: indexAtS(line, p[from].s + DRIFT_SHARE * (p[to].s - p[from].s)) });
   }
+  // Slower than this no turn asks him to be: where the slope gives more than he
+  // can shed, he takes the turns as fast as they come, on a wider line.
+  const least = new Float64Array(n), holds = turns.map(t => { let v = Infinity; for (let i = t.from; turnAt[i] === turnAt[t.from] && i < n; i++) v = Math.min(v, bendSpeed(course, line, i, calm)); return v; });
+  for (let i = n - 1, next = Infinity; i >= 0; i--) { if (turnAt[i] >= 0) next = holds[turnAt[i]]; least[i] = Number.isFinite(next) ? LEAST_PACE * next : 0; }
   let square = bendSpeed(course, line, n - 1, calm) ** 2;
   most[n - 1] = Math.sqrt(square);
   for (let i = n - 2; i >= 0; i--) {
     const v = Math.sqrt(square), bend = Math.abs(p[i].curvature);
-    const shed = bend * square < LIGHT_TURN ? BRAKE_FORCE : turnAt[i] >= 0 && i < turns[turnAt[i]].until ? DRIFT_COUNTS * DRIFT_SHED : 0;
-    square = Math.min(bendSpeed(course, line, i, calm) ** 2, Math.max(9, square + 2 * (shed - carvingGain(course, slope, i, bend, v)) * (p[i + 1].s - p[i].s)));
+    const turn = turns[turnAt[i]], early = turn ? 1 - clamp((p[i].s - p[turn.from].s) / Math.max(6, ATTACK_S[course.id] * v), 0, 1) : 0;
+    const shed = !turn ? 0 : CHECK_COUNTS * bend * square * Math.sin(ATTACK_LATE + (ATTACK_EARLY[course.id] - ATTACK_LATE) * early * early * (3 - 2 * early));
+    square = Math.min(bendSpeed(course, line, i, calm) ** 2, Math.max(9, least[i] ** 2, square + 2 * (shed - carvingGain(course, slope, i, bend, v)) * (p[i + 1].s - p[i].s)));
     most[i] = Math.sqrt(square);
   }
   const plan = { most, turns, turnAt };
@@ -297,6 +305,7 @@ export function __plan(course: Course, s: SkierState) {
 /** How hard (0 to 1) he lets his skis drift, and to which side: as much as it
  * takes to leave the turn he is in, or the next one, at the speed he planned. */
 function driftFor(course: Course, line: RacingLine, from: number, lead: number, v: number, calm: number) {
+  if (tune("NODRIFT", 0) || course.id === "SL" && !tune("SLDRIFT", 0)) return 0;
   const plan = speedPlan(course, line, calm), p = line.samples, slope = ground(line, course);
   for (const at of [from, from + lead, from + lead + v * DRIFT_READY_S]) {
     const i = indexAtS(line, at), turn = plan.turns[plan.turnAt[i]];
@@ -304,7 +313,7 @@ function driftFor(course: Course, line: RacingLine, from: number, lead: number, 
     const start = Math.max(from + v * DRIFT_BITES_S, p[turn.from].s), left = Math.max(3, p[turn.until].s - start), mid = indexAtS(line, start + left / 2);
     const need = (v * v - plan.most[turn.until] ** 2) / (2 * left) + carvingGain(course, slope, mid, Math.abs(p[mid].curvature), v);
     const level = clamp(need / DRIFT_SHED, 0, 1);
-    if (level > LEAST_DRIFT) return turn.side * level;
+    if (level > LEAST_DRIFT) return turn.side * Math.max(tune("DFLOOR", 0), level);
   }
   return 0;
 }
@@ -375,13 +384,13 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   // Too fast for what comes, he lets his skis drift at the start of the turn, as
   // racers do on a tight set: he goes on turning, and loses speed.
   const over = pace - allowed, turning = Math.abs(steer) > TURNING_STEER;
-  const drift = s.height > AIRBORNE_M ? 0 : pivoting ? Math.sign(steer) : driftFor(course, line, here.s, lead, pace, calm);
+  const drift = s.height > AIRBORNE_M || !pivoting ? 0 : Math.sign(steer), check = tune("NOCHECK", 0) ? 0 : clamp(over / CHECK_OVER, 0, 1);
   if (drift * steer > 0 && (s.mechanics?.pivot ?? 0) > .3 && !pivoting && steer === raw) steer = pivotSteer(course.id, v, lateralWanted);
   // In the air the skis steer nothing: the racer holds them flat, so that
   // they do not catch an edge where they land.
   if (s.height > AIRBORNE_M) steer = 0;
   const ahead = feel(line, here.s, v, v * v * (curvature - feedForward), fullSteerAcceleration(course.id, v));
-  return { steer, ahead, drift, push: v < 4.5, tuck: pace < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
+  return { steer, ahead, drift, check, push: v < 4.5, tuck: pace < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
     brake: !turning && over > BRAKE_MARGIN, jump: false };
 }
 

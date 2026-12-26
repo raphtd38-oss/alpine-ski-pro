@@ -16,11 +16,12 @@ const SETS: Record<string, [Discipline, number, number, number, number, number]>
 };
 const OUT = process.env.OUT ?? "/tmp/claude-0/s/390654887040/scratchpad/real/run", N = +(process.env.N ?? 18);
 for (const name of (process.env.D ?? "SL,GS,SG,DH").split(",")) it(name, { timeout: 200000 }, () => {
+  if (name.includes(":")) { const [q, ...n] = name.split(":"); SETS[name] = [q as Discipline, +n[0], +n[1], +n[2], +n[3], { SL: 4.5, GS: 6, SG: 7, DH: 9 }[q as Discipline]]; }
   const [d, l, h, deg, v0, w] = SETS[name]; slope = Math.tan(deg * Math.PI / 180);
   const c = Math.cos(deg * Math.PI / 180), dz = Math.sqrt(l * l - h * h) * c, rows: number[][] = [];
   for (let i = 0; i < N; i++) { const sg = i % 2 ? -1 : 1, k = [.6][i] ?? 1, pole = sg * h / 2 * k; rows.push([pole + sg * w / 2, 30 + dz * (i + 1), w, 0, -sg, 1, 0]); }
   const course: any = { id: d, length: 30 + dz * (N + 1.5), width: 1e4, gates: raceSet(d, rows) }, s: any = initialState();
-  s.z = 3; s.vz = v0 * c * +(process.env.V0 ?? .85); const out: number[][] = [], W = 88 * 9.81; let gate = 0, missed = 0; const past: string[] = [];
+  const st0 = measuredRacingLine(course.gates, course.length).samples[indexAtZ(measuredRacingLine(course.gates, course.length), 30 - .2 * dz)], V = v0 * +(process.env.V0 ?? .85); s.x = st0.x; s.z = st0.z; s.heading = s.skiYawLeft = s.skiYawRight = st0.heading; s.vx = V * Math.sin(st0.heading); s.vz = V * c * Math.cos(st0.heading); const out: number[][] = [], W = 88 * 9.81; let gate = 0, missed = 0; const past: string[] = [];
   for (let i = 0; i < 120 * 90 && s.z < course.length && !s.crashCause; i++) {
     const oz = s.z, ox = s.x, line = raceLineControls(s, course, Math.min(gate, N - 1));
     stepPhysics(s, { ...line, brake: process.env.NOBRAKE ? false : line.brake }, EQUIPMENT[d], course, FIXED_DT, 1, .3, 0, d);
@@ -31,8 +32,8 @@ for (const name of (process.env.D ?? "SL,GS,SG,DH").split(",")) it(name, { timeo
     const v = Math.hypot(s.vx, s.vz), sw = m.sway ?? { x: 0, z: 0, vx: 0, vz: 0 };
     const L = measuredRacingLine(course.gates, course.length), near = L.samples[nearestSample(L, s.x, s.z, indexAtZ(L, s.z - 12), indexAtZ(L, s.z + 12))], gap = (s.x - near.x) * Math.cos(near.heading) - (s.z - near.z) * Math.sin(near.heading), turnTo = Math.atan2(s.vx, s.vz) - near.heading;
     out.push([i * FIXED_DT, s.x, s.z / c, Math.hypot(s.vx, s.vz / c), (fx * s.vz - fz * s.vx) / Math.max(.1, v) / W, Math.hypot(fx, fy, fz) / W, s.edge, s.edgeLeft, s.edgeRight, m.bank.angle, s.pressure, s.slip, s.height, m.trunk.angle, m.skis[0].knee, m.skis[1].knee, s.lateralAcceleration, s.balance,
-      (sw.x * s.vz - sw.z * s.vx) / Math.max(.1, v), m.pelvisY - (m.skis[0].y + m.skis[1].y) / 2, fy / W, Math.hypot(s.vx + .909 * sw.vx, (s.vz + .909 * sw.vz) / c), line.steer, line.ahead?.[0] ?? 0, line.brake ? 1 : Math.abs(line.drift ?? 0), s.normalForceLeft, s.normalForceRight, s.x + sw.x, s.heading, gap, turnTo * 57.3, near.curvature * v * v / 9.81, ...((m as any).dbg ?? [0, 0, 0, 0]), m.vy]);
+      (sw.x * s.vz - sw.z * s.vx) / Math.max(.1, v), m.pelvisY - (m.skis[0].y + m.skis[1].y) / 2, fy / W, Math.hypot(s.vx + .909 * sw.vx, (s.vz + .909 * sw.vz) / c), line.steer, line.ahead?.[0] ?? 0, line.brake ? 1 : line.check ? line.check : Math.abs(line.drift ?? 0), s.normalForceLeft, s.normalForceRight, s.x + sw.x, s.heading, gap, turnTo * 57.3, near.curvature * v * v / 9.81, ...((m as any).dbg ?? [0, 0, 0, 0]), m.vy]);
   }
-  writeFileSync(`${OUT}-set-${name}.json`, JSON.stringify(out.map(r => r.map(x => +(+x).toFixed(4)))));
-  console.log("| " + name, "t", (out.length * FIXED_DT).toFixed(1), s.crashCause ?? "", "missed", missed, "clear of the pole", past.join(" "), "end speed", out.at(-1)![3].toFixed(1));
+  writeFileSync(`${OUT}-set-${name.replaceAll(":", "_")}.json`, JSON.stringify(out.map(r => r.map(x => +(+x).toFixed(4)))));
+  console.log("| " + name, "t", (out.length * FIXED_DT).toFixed(1), s.crashCause ?? "", "missed", missed, "clear of the pole", past.join(" "), "end speed", out.at(-1)![3].toFixed(1), "| later half: mean", (() => { const q = out.slice(out.length >> 1), n = q.length; return `${(q.reduce((a, r) => a + r[21], 0) / n).toFixed(1)} m/s, drift ${(q.reduce((a, r) => a + Math.abs(r[24]), 0) / n * 100).toFixed(0)} %, force ${(q.reduce((a, r) => a + r[5], 0) / n).toFixed(2)} BW, lean ${Math.max(...q.map(r => Math.abs(r[9]))).toFixed(2)}, off the line ${Math.max(...q.map(r => Math.abs(r[29]))).toFixed(2)}`; })());
 });

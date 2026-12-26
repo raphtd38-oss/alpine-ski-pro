@@ -69,6 +69,9 @@ export interface Controls {
   tuck: boolean;
   brake: boolean;
   jump: boolean;
+  /** How hard (0 to 1) the racer checks his speed in the turn, by turning his
+   * skis further than he travels. */
+  check?: number;
   /** How hard (0 to 1) the racer lets his skis drift, to lose speed: they point
    * further into the turn than he travels. The sign is the side of the turn, as
    * for `steer`: before that turn he makes ready for it. */

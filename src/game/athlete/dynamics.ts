@@ -61,6 +61,9 @@ export interface Mechanics {
   pivot?:number;
   /** Skid angle (heading to travel) of the last sub-step and its filtered rate. */
   slip?:number; slipRate?:number;
+  /** Angle (rad) the racer turns his skis further than he travels, to check his
+   * speed; side of the turn on the edges, and time (s) since they changed. */
+  attack?:number; turnedTo?:number; turning?:number;
   /** Direction of travel of the last sub-step, its filtered rate, and the
    * skid angle the athlete aims for in a pivoted turn. */
   travel?:number; travelRate?:number; skidAngle?:number; skidMemory?:number;
@@ -170,6 +173,14 @@ export function pivotLateral(speed:number,steer:number,sidecutRadius:number,maxE
 }
 /** Steer range over which braking pivots (below it, braking snowploughs). */
 export const PIVOT_STEER=[.1,.3] as const;
+/** Angle (rad) between the skis and the way of a racer who checks his speed, as
+ * the turn starts and once it is loaded, and time (s) from one to the other.
+ * Slalom racers were measured up to 15° early in the turn and under 4° after
+ * the gate (Reid et al. 2020), giant slalom racers 2 to 4° after the gate
+ * (Spörri et al. 2016). */
+export const ATTACK_EARLY:Record<Course['id'],number>={SL:.35,GS:.30,SG:.26,DH:.26};
+export const ATTACK_LATE=.2;
+export const ATTACK_S:Record<Course['id'],number>={SL:.38,GS:.6,SG:.9,DH:1.2};
 /** Time (s) a pivot's skid keeps being steered out after the braking ends. */
 const PIVOT_MEMORY=.6;
 /** Forward shift of the centre of pressure (as a moment arm, m) the athlete
@@ -580,6 +591,13 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const leftover=grounded ? clamp(-Math.sign(steer)*slipAngle/LEFTOVER_ANGLE,0,1)*Math.min(1,Math.abs(steer)/LEFTOVER_STEER) : 0;
     // Soft snow is cut deeper for the same side force.
     const groove=turnLoss(e.length,e.radius)*(1+depth);
+    // Too fast for what comes, he turns his skis a little further than he
+    // travels: wide open as the turn starts, almost closed once it is loaded.
+    const onEdge=edgeOf(m), turnedTo=Math.sign(onEdge);
+    m.turning=turnedTo===m.turnedTo ? (m.turning??0)+h : 0; m.turnedTo=turnedTo;
+    const opened=1-clamp((m.turning-tune("ATT0",.0))/(ATTACK_S[discipline]*tune("ATTS",1)),0,1);
+    const attackGoal=grounded ? turnedTo*clamp(input.check??0,0,1)*clamp((Math.abs(onEdge)-.12)/.3,0,1)*(tune("ALATE",ATTACK_LATE)+(ATTACK_EARLY[discipline]*tune("AEARLY",1)-tune("ALATE",ATTACK_LATE))*opened*opened*(3-2*opened)) : 0;
+    const attack=m.attack=(m.attack??0)+(attackGoal-(m.attack??0))*(1-Math.exp(-h/.05)), tilt=Math.sin(Math.abs(attack));
     // Asked to drift (or braking in a turn), the racer lets go of his edges
     // as one turn gives way to the next, turns his skis further than he
     // travels, and sets them again across his way. In the turn before he
@@ -801,7 +819,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
         // costs speed, the more so as it is loaded and as the ski is curved
         // (turn-loss.ts). The athlete balances it over both feet, so it slows
         // the whole system without turning the skis out of the arc.
-        const cut=-Math.tanh(vLong/.4)*groove*Math.abs(shear)*invT;
+        const cut=-Math.tanh(vLong/.4)*(groove*Math.abs(shear)+tilt*Math.max(0,shear*Math.sign(attack)))*invT;
         fx+=tx*cut; fz+=tz*cut;
         const contactFx=nx*normal+lx*shear+tx*invT*longitudinal;
         const contactFy=ny*normal+ly*shear+ty*invT*longitudinal;
@@ -912,9 +930,9 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   s.load=force>.1 ? left.load/force : .5;
   s.edgeLeft=left.roll.angle-left.neutralRoll;s.edgeRight=right.roll.angle-right.neutralRoll;
   s.edge=s.edgeLeft*s.load+s.edgeRight*(1-s.load);
-  s.skiYawLeft=left.yaw;s.skiYawRight=right.yaw;s.yawRate=.5*(left.yawRate+right.yawRate);
+  s.skiYawLeft=left.yaw+(m.attack??0);s.skiYawRight=right.yaw+(m.attack??0);s.yawRate=.5*(left.yawRate+right.yawRate);
   s.lateralAcceleration=sideForce/TOTAL_MASS;
-  s.slip=force>.1 ? slip/force : 0;
+  s.slip=force>.1 ? slip/force+Math.hypot(s.vx,s.vz)*Math.sin(Math.abs(m.attack??0)) : 0;
   s.skid+= ((force>.1 ? clamp(s.slip/3+(input.brake ? .46 : 0),0,1) : 0)-s.skid)*(1-Math.exp(-7*dt));
   // Tactile amplitude depends on load, edge and the bending-mode velocity.
   const hardness=Math.max(ice,Math.sqrt(Math.max(0,1-grip)));
