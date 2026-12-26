@@ -540,10 +540,15 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     // command made it reverse at every edge change and saturate the 36° stop,
     // whose impulse then yawed the skis out of the new turn.
     const travel=Math.atan2(s.vx,s.vz);
-    if(oldSpeed>2) m.course+=angleDiff(travel,m.course)*(1-Math.exp(-h/COURSE_LAG[discipline]));
-    const goal=grounded ? clamp(short*angleDiff(s.heading,m.course),-.52,.52) : 0;
+    const facing=angleDiff(travel,m.course);
+    if(oldSpeed>2) m.course+=facing*(1-Math.exp(-h/COURSE_LAG[discipline]));
+    const swing=short*angleDiff(s.heading,m.course), goal=grounded ? clamp(swing,-.52,.52) : 0;
     const skew=angleDiff(s.heading,m.axial.angle);
-    const rate=(m.skis[0].yawRate+m.skis[1].yawRate)*.5-m.axial.speed;
+    // How fast the hips turn against the skis, beyond what keeps them facing the
+    // rhythm: damped whole, they were dragged along by each turn, and stood at
+    // their stop, across the way, when the next one asked for them.
+    const skisTurn=(m.skis[0].yawRate+m.skis[1].yawRate)*.5;
+    const rate=skisTurn-m.axial.speed-(tune('QUIET',1) && grounded && Math.abs(swing)<.52 ? short*(skisTurn-facing/COURSE_LAG[discipline]) : 0);
     // The skid is the one of the loaded ski: a light inside ski can splay
     // apart without the athlete's pivot reading it as a skid.
     const loadShare=(m.skis[0].load+20)/(m.skis[0].load+m.skis[1].load+40);
@@ -792,6 +797,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
       ski.pitchRate=(ski.pitchRate+h*(pitchMoment+bootMoment)/pitchI)/(1+h*13/pitchI);
       ski.pitch+=h*ski.pitchRate;
       const yawI=pitchI+1.25;
+      (globalThis as any).YAWDBG?.(i,{yaw:yawMoment,hip:axialShare*m.axial.torque,hold:side*(1-straightBrake)*clamp(HOLD_K*separation+HOLD_C*relativeRate,-HOLD_MOST,HOLD_MOST),cuff:cuffMoment,load:support,steer:steeringMoment,skew,goal,rate:ski.yawRate,damp:yawDamping,sep:separation,slip:slipAngle,left:leftover,edge:ski.roll.angle-ski.neutralRoll,bend:ski.bend,touch:touching});
       ski.yawRate=(ski.yawRate+h*(yawMoment+yawDamping*ski.yawRate)/yawI)/(1+h*(.65+yawDamping/yawI));
 
       ski.vy+=(vertical-axial-SKI_SYSTEM_MASS*GRAVITY)*h/SKI_SYSTEM_MASS;

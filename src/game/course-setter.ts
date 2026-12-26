@@ -2,7 +2,7 @@ import { angleDiff, type CourseCorridor, type Discipline, type Gate } from "./ty
 import { glideLine, glideSpeed, halfWidthAt, type GlideModel, type Terrain } from "./setter-line";
 import { axisFrame, corridorEdge, pisteAxis } from "./corridor-geometry";
 import { gatePoles, turningPole } from "./gate-geometry";
-import { SLALOM_POLE_CLEARANCE_M, SPEED_POLE_CLEARANCE_M, measuredRacingLine, measuredRacingPath, measuredRacingTargets, startLine } from "./race-spline";
+import { SLALOM_POLE_CLEARANCE_M, SPEED_POLE_CLEARANCE_M, measuredRacingPath, measuredRacingTargets, startLine } from "./race-spline";
 import { START_STANCE_Z } from "./start-gate";
 import { biarcLine, nearestSample, RACING_LINE_STEP_M } from "./racing-line";
 import { freeRun, type FreeRunModel } from "./turn-loss";
@@ -98,12 +98,12 @@ export interface SetterSpec {
    * metres (no limit by default). */
   landingSwingM?: number;
   netClearanceM: number;
-  /** How the turns are set to the slope, as measured on World Cup courses
-   * (Gilgien et al. 2015): `offset` [a, b] makes the swing go with a + b times
-   * the slope in degrees (1 at 18°), `distance` does the same for the distance
-   * between gates; `radius` (m) is the least one of the line through the poles
-   * on an even slope, `holds` (m/s²) the side acceleration the racer has there. */
-  turns?: { offset: readonly [number, number]; distance: readonly [number, number]; radius: number; holds: number };
+  /** How tight the turns are set: `radius` [a, b] gives a + b times the slope
+   * (degrees) as the radius (m) of the line drawn as arcs from pole to pole;
+   * each gate takes from the `least` share of the swing this allows to all of
+   * it. `distance` [a, b] makes the distance between gates go with the slope in
+   * the same way (its value at 18° is the one of `rhythm`). */
+  turns?: { radius: readonly [number, number]; distance: readonly [number, number]; least: number };
   /** Share of the free half-width used by slow traverses of the setter line. */
   traverseShare: number;
   /** Single Pole Slalom (ICR 804): outside poles only at the first and last
@@ -155,13 +155,12 @@ interface Sample {
  * racing speed. On a side slope the turn towards the uphill side also has to
  * hold the slope's pull downhill (g times the side grade), so the load left
  * for the turn is smaller there. */
-function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers" | "grade" | "convex">) {
+function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers" | "grade" | "convex" | "fall">) {
   if (S.turns) {
-    const press = 1 / Math.hypot(1, p.grade, p.devers), v = S.turnSpeedMS;
     // Over a break of the slope the skis press less; across a side slope one
     // turn in two also holds its pull.
-    const crest = clamp(p.convex / CONVEX_OVER_M * v * v / G, -.2, .6), side = .5 * Math.abs(p.devers) * press * G / S.turns.holds;
-    return S.turns.radius / clamp(press * (1 - crest) / EVEN_PRESS - side, .45, 1.1);
+    const v = S.turnSpeedMS, crest = clamp(p.convex / CONVEX_OVER_M * v * v / G, 0, .5);
+    return (S.turns.radius[0] + S.turns.radius[1] * Math.atan(p.fall) * 180 / Math.PI) / (1 - crest - Math.min(.25, .3 * Math.abs(p.devers)));
   }
   const v = clamp(p.v, .8 * S.turnSpeedMS, S.turnSpeedMS);
   if (S.pitchLoad) {
@@ -174,11 +173,10 @@ function turnRadius(S: SetterSpec, p: Pick<Sample, "v" | "devers" | "grade" | "c
 
 /** Distance (m) over which `convex` reads the change of pitch. */
 const CONVEX_OVER_M = 15;
-/** The racer takes time to enter and leave his turns: the arc between is tighter
- * than the two arcs drawn through the same poles by this much. */
-const CARVED_TIGHTER = .8;
-/** Share of the weight that presses the skis on an even race slope (18°). */
-const EVEN_PRESS = .95;
+/** Share of the radius wanted from which a turn is left as it is, and moves tried
+ * to open a tighter one: across and along the piste (m). */
+const EASED = +((globalThis as any).process?.env?.EASED ?? .85);
+const EASE_MOVES = [[.3, 0], [-.3, 0], [0, .5], [0, -.5], [.3, .5], [-.3, .5], [.3, -.5], [-.3, -.5], [1, 0], [-1, 0], [0, 2], [0, -2]] as const;
 /** How a measure that goes with a + b × slope stands to its value at 18°. */
 const bySlope = ([a, b]: readonly [number, number], p: Pick<Sample, "fall">) => (a + b * Math.atan(p.fall) * 180 / Math.PI) / (a + b * 18);
 /** Terrain along the glide line, every metre of station. */
@@ -440,7 +438,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     const theta = Math.min(55 * Math.PI / 180, L / 2 >= radius ? Math.PI / 2 : Math.asin(L / 2 / radius));
     const clearance = S.discipline === "SL" ? SLALOM_POLE_CLEARANCE_M : SPEED_POLE_CLEARANCE_M;
     const budget = L / 2 * Math.tan(theta / 2) - clearance;
-    let swing = S.swing[slot.cls] * (.85 + .3 * rng()) * (S.turns ? bySlope(S.turns.offset, p) : 1);
+    let swing = S.turns ? budget * (S.turns.least + (1 - S.turns.least) * rng()) : S.swing[slot.cls] * (.85 + .3 * rng());
     if (p.grade > S.schussGrade) swing = Math.min(swing, S.schussSwingM);
     // The minimum swing keeps a visible direction change, but never at the
     // cost of a turn tighter than the skis carve at racing speed.
@@ -668,10 +666,66 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
     }
   }
   const required = (i: number) => turnRadius(S, station[i]);
-  for (let pass = 0; pass < 60; pass++) {
+  if (S.turns) easeTurns();
+  /** Where the piste bends, or a net holds a gate, a turn can come out tighter
+   * than it is meant to be: its gate, or one beside it, moves across or along
+   * the piste, a little at a time, as long as that opens it. */
+  function easeTurns() {
+    const n = gates.length, clear = S.discipline === "SL" ? SLALOM_POLE_CLEARANCE_M : SPEED_POLE_CLEARANCE_M;
+    const inNets = (g: Gate) => gatePoles(g).every(pole => edge(pole.x, pole.z).edge <= -S.netClearanceM);
+    /** Where the racer passes: beside the turning pole; in a gate without a turn,
+     * as near to his way as the opening lets him. */
+    const passes = (k: number) => {
+      const g = gates[k], tp = turningPole(g), l = Math.hypot(g.x - tp.x, g.z - tp.z) || 1, ux = (g.x - tp.x) / l, uz = (g.z - tp.z) / l;
+      let off = clear;
+      if (!g.turning && k > 0 && k + 1 < n) {
+        const a = gates[k - 1], b = gates[k + 1], cross = (b.x - a.x) * uz - (b.z - a.z) * ux;
+        off = Math.abs(cross) < 1e-6 ? g.width / 2 : clamp(((b.x - a.x) * (tp.z - a.z) - (b.z - a.z) * (tp.x - a.x)) / -cross, clear, g.width - 1);
+      }
+      return { x: tp.x + ux * off, z: tp.z + uz * off };
+    };
+    /** How much tighter than wanted the turn of gate `i` is (0: not at all). */
+    const lacks = (i: number) => {
+      if (i < 1 || i + 1 >= n) return 0;
+      const from = Math.max(0, i - 3), to = Math.min(n - 1, i + 3), way = [];
+      if (!from && start) way.push(start);
+      for (let k = from; k <= to; k++) way.push(passes(k));
+      const at = i - from + (!from && start ? 1 : 0), line = biarcLine(way), middle = nearestSample(line, way[at].x, way[at].z), s = line.samples[middle].s;
+      const back = Math.hypot(way[at].x - way[at - 1].x, way[at].z - way[at - 1].z) / 2, on = Math.hypot(way[at + 1].x - way[at].x, way[at + 1].z - way[at].z) / 2;
+      let bend = 0;
+      for (const q of line.samples) if (q.s > s - back && q.s < s + on) bend = Math.max(bend, Math.abs(q.curvature));
+      return Math.max(0, EASED * required(i) * bend - 1);
+    };
+    const home = gates.map(g => ({ x: g.x, z: g.z })), stuck = new Set<number>();
+    const cost = (j: number) => {
+      let sum = .002 * ((gates[j].x - home[j].x) ** 2 + (gates[j].z - home[j].z) ** 2);
+      for (let k = j - 2; k <= j + 2; k++) sum += lacks(k) ** 2;
+      return sum;
+    };
+    for (let pass = 0; pass < 3000; pass++) {
+      let worst = -1, most = .03;
+      for (let i = 1; i + 1 < n; i++) { const l = stuck.has(i) ? 0 : lacks(i); if (l > most) { most = l; worst = i; } }
+      if (worst < 0) break;
+      let best: { j: number; gate: Gate } | undefined, gain = 1e-4;
+      for (const j of [worst, worst - 1, worst + 1]) {
+        if (j < 1 || gates[j].vertical) continue;
+        const was = gates[j], before = cost(j), p = station[j];
+        for (const [across, along] of EASE_MOVES) {
+          gates[j] = { ...was, x: was.x + across * p.nx + along * p.tx, z: was.z + across * p.nz + along * p.tz };
+          const fits = ordered(gates[j - 1], gates[j], dz) && (j + 1 >= n || ordered(gates[j], gates[j + 1], dz)) && fisOk(j) && inNets(gates[j]);
+          if (fits) { const better = before - cost(j); if (better > gain) { gain = better; best = { j, gate: gates[j] }; } }
+        }
+        gates[j] = was;
+      }
+      if (!best) { stuck.add(worst); continue; }
+      gates[best.j] = best.gate;
+      for (let k = -4; k <= 4; k++) stuck.delete(worst + k);
+    }
+  }
+  for (let pass = 0; pass < (S.turns ? 0 : 60); pass++) {
     const snapshot = startLine(gates.map(g => ({ ...g })), start);
     const targets = measuredRacingTargets(snapshot, terrain.finishZ);
-    const line = S.turns ? measuredRacingLine(snapshot, terrain.finishZ) : biarcLine(measuredRacingPath(snapshot, terrain.finishZ));
+    const line = biarcLine(measuredRacingPath(snapshot, terrain.finishZ));
     let changed = false;
     for (let i = 1; i + 1 < gates.length; i++) {
       if (gates[i].vertical || gates[i].combination?.kind === "delay") continue;
@@ -680,7 +734,7 @@ export function setCourse(terrain: Terrain, corridor: CourseCorridor | undefined
       let radius = Infinity;
       for (let j = Math.max(0, k - span); j <= Math.min(line.samples.length - 1, k + span); j++)
         radius = Math.min(radius, 1 / Math.max(1e-9, Math.abs(line.samples[j].curvature)));
-      if (radius >= required(i) * (S.turns ? CARVED_TIGHTER : .97)) continue;
+      if (radius >= required(i) * .97) continue;
       // Towards the chord between the neighbouring racing points.
       const a = targets[i], b = targets[i + 2], p = station[i];
       const f = clamp(((t.x - a.x) * (b.x - a.x) + (t.z - a.z) * (b.z - a.z)) / Math.max(1e-9, (b.x - a.x) ** 2 + (b.z - a.z) ** 2), 0, 1);
