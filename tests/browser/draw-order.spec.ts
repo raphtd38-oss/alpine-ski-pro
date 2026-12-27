@@ -11,7 +11,10 @@ test("drawing from near to far gives the same image as grouping by material", as
   await page.setViewportSize({ width: 640, height: 360 });
   await page.goto("/?terrain=veneto&quality=medium&renderer=webgl2&racer=mobile&lighting=daylight");
   await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120_000 });
-  await page.waitForFunction(() => !!(window as any).__ski, null, { timeout: 15_000 });
+  // The page hands its test access over as it takes the loading screen away, then
+  // draws its first pictures: in software they take 8 to 10 s, more than 15 s on a CI
+  // machine. A call waits for them; a wait with a limit of its own gave up.
+  expect(await page.evaluate(() => !!(window as any).__ski)).toBe(true);
   const result = await page.evaluate(async () => {
     const api = (window as any).__ski, app = api.getApp();
     api.start(); api.freezeSimulation(true);

@@ -1,3 +1,9 @@
+## Contrôle de l'ordre de dessin : il attend les premières images — 27 décembre 2026
+
+- La publication des montagnes s'est arrêtée deux fois sur ce contrôle. Il donnait 15 secondes au jeu pour répondre. Sans carte
+  graphique, la première image complète en demande 9,5 (8,1 avant les montagnes), et plus de 15 sur les machines de vérification.
+- Il attend maintenant la réponse, sans limite à lui. Ce qu'il vérifie n'a pas changé : la même image dans les deux ordres.
+
 ## Les vraies montagnes, peintes par Blender — 27 décembre 2026
 
 - Autour des quatre pistes, les pentes lisses et grises ont laissé place aux vraies montagnes : relief des relevés officiels, neige,
