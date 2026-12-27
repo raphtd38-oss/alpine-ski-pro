@@ -29,6 +29,22 @@ simplifiés (`src/render/waving-flags.ts`). Le public, le personnel et les objet
 - Les mots utilisent la police Barlow Condensed, déjà livrée avec le jeu (licence OFL 1.1).
 - [Fabrication, mesures et limites](CABANE_DEPART.md)
 
+## Montagnes et maisons autour des pistes (27 décembre 2026)
+
+- `public/mountains/<site>.json`, `.bin` (relief, arbres et maisons, 1,2 Mo par site) et `<site>-sun.webp`, `<site>-clouds.webp`
+  (images peintes par Cycles, 1,2 à 1,7 Mo) : fabriqués par `scripts/mountains/` à partir de relevés publics. Aucune photo n'est
+  livrée : les images satellite servent seulement à savoir où sont la neige, la forêt et la roche.
+  - Relief : tuiles [Mapterhorn](https://github.com/mapterhorn/mapterhorn), d'après swissALTI3D (© swisstopo), le modèle de terrain
+    ALS du BEV et ceux des Länder autrichiens (CC BY 4.0), le modèle de terrain de la Province de Bolzano (CC0), le LiDAR de la
+    Province de Trente (CC BY 2.5) et TINITALY 1.1 (INGV, CC BY 4.0).
+  - Couverture du sol : [Sentinel-2](https://registry.opendata.aws/sentinel-2-l2a-cogs/), « Contains modified Copernicus Sentinel data 2021 and 2023 » ;
+    [ESA WorldCover 2021](https://esa-worldcover.org) (CC BY 4.0).
+  - Place et taille des maisons, routes : [Overture Maps](https://docs.overturemaps.org/attribution), version 2026-12-16.0,
+    © OpenStreetMap contributors, Overture Maps Foundation (ODbL).
+- `public/assets/village/houses.webp` (105 Kio) et `src/render/village-houses.json` : huit maisons, œuvres originales du projet,
+  modelées et éclairées dans Blender par `scripts/village/build.py`. Aucun fichier extérieur.
+- [Fabrication, mesures et limites](MONTAGNES.md)
+
 ## Aire d'arrivée (25 décembre 2026)
 
 - `public/assets/finish/arena.glb` (1,2 Mo) : tribunes, échafaudages, arche, écran géant, tentes et mobilier, cabine de

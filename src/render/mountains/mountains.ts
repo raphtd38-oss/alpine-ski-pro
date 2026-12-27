@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
 import type { Quality, Weather } from "../../game/types";
 import type { VenetoTerrain } from "../../game/veneto-terrain";
-import { readRelief, readTrees, type MountainsFile } from "./relief";
+import { readRelief, readHouses, readTrees, type MountainsFile } from "./relief";
 import { shadeMountains } from "./shader";
 
 export const MOUNTAINS_URL = "mountains/";
@@ -72,6 +72,9 @@ export class Mountains {
 
   /** The trees that stand on them, for the game to draw. */
   trees(share: number) { return readTrees(this.file, this.relief, share); }
+
+  /** The houses near the course, that the painting leaves out. */
+  houses() { return readHouses(this.file, this.relief); }
 
   /** The relief, for the camera of the far layer. */
   build(parent: pc.Entity, layer: pc.Layer, quality: Quality) {

@@ -19,5 +19,6 @@ for site in "$@"; do
   for from in 0 45 90 135 180 225 270 315; do
     [ -f "$work/parts/$from-sky.npy" ] || $PYTHON "$here/paint.py" "$site" $from $((from + 45)) "$low" "$high" ${TURN:-8192} ${SAMPLES:-16} "$work/parts/$from" | grep -E "^(sun|sky) " | sed "s/^/$site $from /"
   done
+  [ -f "$work/standing.npy" ] || $PYTHON "$here/standing.py" "$site"
   [ -n "$ONLY_PAINT" ] || $PYTHON "$here/pack.py" "$site"
 done

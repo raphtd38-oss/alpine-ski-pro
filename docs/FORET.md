@@ -26,8 +26,9 @@ Dix arbres : trois épicéas, trois épicéas chargés de neige, deux mélèzes,
 - **La neige.** Elle tient là où les rameaux sont serrés, laisse les pointes libres et tombe des pentes trop raides.
 - **L'arbre.** Un tronc et 190 à 245 branches. Elles descendent en bas de l'arbre, montent en haut, plient et se
   redressent au bout. Des rameaux pendants cachent le tronc des épicéas.
-- **La lumière.** Le jour qui arrive à chaque point est calculé à travers la couronne : l'intérieur est sombre, les
-  pointes sont claires. Un mélèze nu laisse passer la lumière.
+- **La lumière.** Blender (Cycles) la calcule depuis le 27 décembre 2026 (`light.py`). Pour les branches proches : le jour qui arrive à
+  chaque point, à travers la couronne et renvoyé par la neige. Pour la photo d'un arbre lointain : huit soleils tout autour, à 33° de
+  hauteur, puis le ciel seul. Le jeu retrouve ainsi le bon côté éclairé, quelle que soit la direction du soleil.
 - **Les tailles.** Les couronnes ont été comparées à des arbres mesurés dans les Alpes, tirés de la base Tallo :
 
 | Arbre du jeu | Hauteur | Rayon le plus long | Arbres mesurés de cette taille : rayon médian, et du 10e au 90e centile |
@@ -42,8 +43,9 @@ La base donne un rayon moyen. Celui du jeu est le plus long de l'arbre, donc un 
 
 ## Dans le jeu
 
-`src/render/forest/` contient quatre fichiers.
+`src/render/forest/` contient cinq fichiers.
 
+- `shade.ts` calcule au chargement l'ombre des arbres et des maisons sur la neige, pour ce qui est au-delà des cartes d'ombre.
 - `plan.ts` place les arbres. L'emplacement du bois vient toujours de la couverture mesurée (ESA WorldCover) et l'espèce de
   l'altitude. La forêt est presque deux fois plus dense en qualité haute : un arbre tous les 5,6 m au lieu de 7,5 m. Un
   arbre sur six est jeune.
@@ -63,8 +65,9 @@ Trois détails qui comptent :
 
 - **Le côté photographié est celui que voit un coureur qui arrive.** Au passage de la photo à l'arbre, la silhouette ne
   tourne pas.
-- **L'ombre d'un arbre lointain** vient de sa photo tournée vers le soleil et reculée le long de la lumière : l'ombre reste à
-  sa place sur la neige, et l'arbre ne se met pas à l'ombre de lui-même.
+- **L'ombre d'un arbre proche** vient de sa photo tournée vers le soleil et reculée le long de la lumière : l'ombre reste à sa place
+  sur la neige, et l'arbre ne se met pas à l'ombre de lui-même. Au-delà des cartes d'ombre (180 m en qualité haute), elle vient d'une
+  carte vue de haut : la forêt lointaine n'avait pas d'ombre.
 - **Des rameaux plus fins qu'un pixel** disparaîtraient avec la distance. Leur couverture est renforcée à mesure que l'image
   rétrécit.
 
@@ -90,7 +93,7 @@ deux fois plus d'arbres. Le fichier des arbres pèse 4,9 Mo, chargés une fois.
 PYTHON=python3 scripts/forest/build.sh /tmp/foret
 ```
 
-Il faut Python 3 avec numpy, scipy et pillow, 4 Go de mémoire et environ trois minutes. Regarder ensuite
+Il faut Python 3 avec numpy, scipy, pillow et bpy (Blender 5.3), 4 Go de mémoire et environ une demi-heure. Regarder ensuite
 `branches.jpg` et `atlas.jpg` dans le dossier donné. Le tirage au sort est fixe : le même code redonne les mêmes arbres.
 
 ## Contrôles

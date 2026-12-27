@@ -42,6 +42,16 @@ manifest.set("public/assets/finish/arena.glb", {
   license: "Original project work; docs/ASSETS.md, docs/ARRIVEE.md",
   max: 1_600_000,
 });
+manifest.set("public/assets/village/houses.webp", {
+  source: "Eight houses modelled for this game and lit with Blender's Cycles (scripts/village)",
+  license: "Original project work; docs/ASSETS.md, docs/MONTAGNES.md",
+  max: 200_000,
+});
+for (const site of ["cortina", "adelboden", "planai", "wengen"]) for (const light of ["sun", "clouds"]) manifest.set(
+  `public/mountains/${site}-${light}.webp`,
+  { source: "Mountains round the course painted with Blender's Cycles (scripts/mountains) from public surveys, Sentinel-2, ESA WorldCover and Overture Maps",
+    license: "Original rendering; sources and their licences in docs/ASSETS.md and public/mountains/NOTICE.txt", max: 1_900_000 },
+);
 manifest.set("artwork/references/waiting-skier-assetsmith.glb", {
   source: "User-provided AssetSmith static skier 22/11/2026; floor trimmed & texture reduced, no skeleton",
   license: "Owner-provided; verify AssetSmith distribution terms before commercial sale",

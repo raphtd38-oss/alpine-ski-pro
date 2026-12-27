@@ -8,6 +8,7 @@ import { MOTIONS_URL, PEOPLE_URL, peopleFile, type PeopleFile } from "./people/p
 import { ARENA_URL } from "./finish-kit";
 import { installMountainShade, setMountainShade } from "./mountain-shade";
 import { Mountains } from "./mountains/mountains";
+import { Village, VILLAGE_URL } from "./village";
 import { MATS_URL } from "./safety-mats";
 import { HUT_URL } from "./start-objects";
 import { readMotions } from "./people/motion";
@@ -65,6 +66,7 @@ export class Renderer {
   forestAsset: pc.Asset | null = null;
   /** The mountains around the measured course. */
   mountains: Mountains | null = null;
+  private village: Village | null = null;
   readonly racerVariant = "MHR";
   course!: Course;
   cameraMode = 0;
@@ -205,7 +207,7 @@ export class Renderer {
     const inspectAssetSmith = import.meta.env.DEV && new URLSearchParams(
       window.location.search).has("debug-assetsmith");
     const measured = activeVenetoTerrain();
-    const [people,motions,statue,forest,startObjects,mats,arena,mountains] = await Promise.all([
+    const [people,motions,statue,forest,startObjects,mats,arena,mountains,village] = await Promise.all([
       loadStartActor("People around the piste",PEOPLE_URL),
       fetch(import.meta.env.BASE_URL + MOTIONS_URL).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null),
       inspectAssetSmith
@@ -216,8 +218,10 @@ export class Renderer {
       loadStartActor("Safety mats", MATS_URL),
       loadStartActor("Finish area", ARENA_URL),
       measured && Mountains.load(this.app, measured, weather, quality),
+      measured && Village.load(this.app, import.meta.env.BASE_URL + VILLAGE_URL),
     ]);
     this.mountains = mountains ?? null;
+    this.village = village ?? null;
     this.assetSmithWaitingSkierAsset = statue;
     this.forestAsset = forest;
     this.startObjectsAsset = startObjects;
@@ -294,7 +298,7 @@ export class Renderer {
     this.world = new World(this.app, c, quality, this.alpineAssets,
       this.asset,
       this.folk,this.assetSmithWaitingSkierAsset,weather,this.forestAsset,this.startObjectsAsset,this.matsAsset,this.arenaAsset,
-      weather === "snow" ? null : this.mountains);
+      weather === "snow" ? null : this.mountains, this.village);
     void this.mountains?.paint(weather, quality);
     for (const woods of [this.world.woods, this.world.distantWoods]) woods?.follow(this.camera, this.sun);
     this.world.people?.follow(this.camera);

@@ -14,6 +14,8 @@ import { plantBeyond, plantForest, type Tree } from "./forest/plan";
 import { shadeOfTrees, shadeOnGround, type SunWay } from "./forest/shade";
 import { fadeInShade, MountainShade, setMountainShade } from "./mountain-shade";
 import type { Mountains } from "./mountains/mountains";
+import type { House } from "./mountains/relief";
+import { clearOfHouses, housesOf, type Village } from "./village";
 import { activeVenetoTerrain, type VenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
@@ -98,6 +100,8 @@ export class World {
   readonly people: People | null;
   /** The trees of a measured course. */
   woods: Forest | null = null;
+  /** Houses near the course, that the painting leaves out. */
+  private houses: House[] = [];
   /** Trees on the painted ground, drawn with the mountains. */
   distantWoods: Forest | null = null;
   blueBorderDye = false;
@@ -120,6 +124,8 @@ export class World {
     private readonly arenaAsset: pc.Asset | null = null,
     /** The mountains around the measured course: none in a snowfall, which hides them. */
     private readonly around: Mountains | null = null,
+    /** What the houses beside the course look like. */
+    private readonly village: Village | null = null,
   ) {
     app.root.addChild(this.root);
     this.people = peopleFile && new People(app, quality, peopleFile);
@@ -151,12 +157,18 @@ export class World {
     // detail/IBL samples on snow, which covers most pixels during a race.
     this.snow.useSkybox = this.quality !== "low";
     this.snow.update();
+    if(this.around&&this.village) this.houses=housesOf(this.course,this.around.houses());
     this.terrain();
     if(activeVenetoTerrain()) {
       // The mountains beyond the ground of the race and the sky have a camera of their own.
       const far=activeFarRelief();
       if(far) {
         if(this.around) this.materials.push(this.around.build(this.root,far.layer,this.quality).material);
+        // Those that stand on the ground of the race are drawn with it, the others with the mountains.
+        const measured=activeVenetoTerrain()!, [a,b,c,d]=measured.meta.nativeWindow??[0,0,0,0], {east,north}=measured.meta;
+        const here=(h:House)=>{const [e,n]=measured.unproject(h.x,h.z);return e>east+5*a&&e<east+5*c&&n<north-5*b&&n>north-5*d;};
+        if(this.village&&this.houses.length) for(const [list,layer] of [[this.houses.filter(here),pc.LAYERID_WORLD],[this.houses.filter(h=>!here(h)),far.layer.id]] as const)
+          if(list.length) this.materials.push(this.village.build(this.root,list,this.course,this.quality,layer).material);
         this.farRelief=true;
       }
       // No synthetic cliffs, floating ridge groups, or schematic landmarks.
@@ -650,10 +662,10 @@ export class World {
   /** Chooses the trees of a measured course; returns the map of their shade on the ground. */
   private plantWoods(terrain: VenetoTerrain, sun: SunWay, dark: number, mountains?: MountainShade) {
     const file = forestFile(this.forestAsset), device = this.app.graphicsDevice;
-    const near = file ? plantForest(this.course, this.quality, pistePeople(this.course).map(p => p.place)) : [];
-    const beyond = file && this.around ? [...plantBeyond(this.course, this.quality), ...this.around.trees(ENVIRONMENT_PROFILES[this.quality].forestShare)] : [], all = [...near, ...beyond];
+    const near = file ? clearOfHouses(plantForest(this.course, this.quality, pistePeople(this.course).map(p => p.place)), this.houses) : [];
+    const beyond = file && this.around ? clearOfHouses([...plantBeyond(this.course, this.quality), ...this.around.trees(ENVIRONMENT_PROFILES[this.quality].forestShare)], this.houses) : [], all = [...near, ...beyond];
     this.planted = file && { ...file, near, beyond, sun, dark, shade: shadeOfTrees(all, sun, mountains && ((x, z) => mountains.top(x, z))) };
-    const map = near.length ? shadeOnGround(terrain, all, sun) : { width: 1, height: 1, data: new Uint8Array(4).fill(255) };
+    const map = near.length ? shadeOnGround(terrain, all, sun, this.houses) : { width: 1, height: 1, data: new Uint8Array(4).fill(255) };
     const shade = new pc.Texture(device, { name: "Shade of the trees on the snow", width: map.width, height: map.height, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4,
       minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [map.data] });
     this.resources.push(shade);
