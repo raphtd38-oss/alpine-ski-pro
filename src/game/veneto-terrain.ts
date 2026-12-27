@@ -91,7 +91,7 @@ export class VenetoTerrain {
       throw new Error("Invalid terrain patch");
     for(let j=0;j<h;j++) for(let i=0;i<w;i+=j===0||j===h-1?1:w-1) {
       const u=p.column+i/p.split, v=p.row+j/p.split;
-      if(!(Math.abs(p.data[j*w+i]-this.coarse(u,v))<.002)) throw new Error("Terrain patch does not meet the raster");
+      if(!(Math.abs(p.data[j*w+i]-this.elevation(u,v))<.002)) throw new Error("Terrain patch does not meet the snow around it");
     }
   }
   /** Whether raster coordinates lie on the finer patch. */
@@ -161,7 +161,13 @@ export class VenetoTerrain {
     return 2*(j*m.columns+i)+(u-i+v-j>1?1:0);
   }
   height(x: number,z: number): number {
-    const [u,v] = this.grid(x,z), p = this.patch, block = p&&this.onPatch(u,v) ? -1 : this.block(u,v);
+    const [u,v] = this.grid(x,z);
+    return this.elevation(u,v,this.patch)-this.meta.startElevation;
+  }
+  /** Elevation of the snow at raster coordinates; without the start deck `p`,
+   * that of the snow it is dug into. */
+  private elevation(u: number,v: number,p?: TerrainPatch): number {
+    const block = p&&this.onPatch(u,v) ? -1 : this.block(u,v);
     let fu=u,fv=v,w=0,first=0,last=0,data:Float32Array|Float64Array=this.data;
     if(block>=0) {
       const s=this.piste!; last=s.split-1; w=s.split+1; first=block*w*w; data=s.data;
@@ -169,11 +175,11 @@ export class VenetoTerrain {
     } else if(p&&this.onPatch(u,v)) {
       last=p.columns*p.split-1; w=last+2; data=p.data;
       fu=(u-p.column)*p.split; fv=(v-p.row)*p.split;
-    } else return this.coarse(u,v)-this.meta.startElevation;
+    } else return this.coarse(u,v);
     const i=Math.min(last,Math.floor(fu)),j=Math.min((block>=0?last:p!.rows*p!.split-1),Math.floor(fv));
     fu-=i; fv-=j;
     const k=first+j*w+i,a=data[k],b=data[k+1],c=data[k+w],d=data[k+w+1];
-    return (fu+fv<=1 ? a+fu*(b-a)+fv*(c-a) : d+(1-fu)*(c-d)+(1-fv)*(b-d))-this.meta.startElevation;
+    return fu+fv<=1 ? a+fu*(b-a)+fv*(c-a) : d+(1-fu)*(c-d)+(1-fv)*(b-d);
   }
   /** Elevation of the 5 m raster at raster coordinates. */
   private coarse(u: number,v: number): number {
@@ -369,8 +375,9 @@ export async function loadVenetoTerrain(base: URL, site: MeasuredSite = "cortina
   const raw = new VenetoTerrain(metadata, values);
   const prepared = groomV4Raster(raw, values), under = UNDERPASSES[site];
   const groomed = under ? coverUnderpasses(new VenetoTerrain(metadata, prepared), prepared, under) : prepared;
-  const prepped = new VenetoTerrain(metadata, groomed), deck = startDeck(prepped);
-  const candidate = new VenetoTerrain(metadata, groomed, START_PLATFORM.maxCutM, deck, smoothPiste(prepped, groomed, deck));
+  const piste = smoothPiste(new VenetoTerrain(metadata, groomed), groomed);
+  const deck = startDeck(new VenetoTerrain(metadata, groomed, START_PLATFORM.maxCutM, undefined, piste));
+  const candidate = new VenetoTerrain(metadata, groomed, START_PLATFORM.maxCutM, deck, piste);
   // Never start the measured experiment with a truncated racing corridor.
   for(let z=-90;z<=candidate.finishZ+130;z+=5) for(const offset of [-70,70])
     if(!candidate.contains(candidate.center(z)+offset,z)) throw new Error(`MNT ${site} : couverture insuffisante du corridor`);
@@ -396,10 +403,11 @@ export async function loadVenetoTerrain(base: URL, site: MeasuredSite = "cortina
  * offset (deck minus measured snow at its nearest point) fades out
  * quadratically over `bankM`. */
 export const START_PLATFORM = Object.freeze({
-  backZ: -9.6, edgeZ: 4.3, halfWidth: 11.1, roundM: 1.5, bankM: 8, maxCutM: 2.5, split: 10,
+  backZ: -9.6, edgeZ: 4.3, halfWidth: 11.1, roundM: 1.5, bankM: 8, maxCutM: 2.5, split: 12,
 });
 
-/** The deck and its ramp on a 0.5 m patch: on the 5 m raster the deck had to
+/** The deck and its ramp on a patch of 0.42 m cells, three to a cell of the
+ * smooth piste, so that their edges are the same: on the 5 m raster the deck had to
  * run on level 3 m past the wand, and racers crawled there for 3 to 4 s. */
 export function startDeck(terrain: VenetoTerrain): TerrainPatch {
   const p = START_PLATFORM, m = terrain.meta, heading = terrain.startHeading;

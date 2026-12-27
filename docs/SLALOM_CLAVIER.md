@@ -1,5 +1,8 @@
 # Slalom au clavier : pouvoir ralentir en tournant
 
+> **Depuis le 27 décembre 2026**, le skieur ne pivote plus pour ralentir. Il met ses skis un peu en travers au début du virage, comme les coureurs, et
+> le frein laisse la carre que donne la flèche (`tests/freiner-en-virage.test.ts`) : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 22 décembre 2026.
 
 ## Correction d'une explication fausse

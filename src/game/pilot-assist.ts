@@ -1,7 +1,7 @@
 import { assistStrength, type AssistLevel } from "./assist-level";
 import { raceLineControls, plannedSpeed } from "./race-line-driver";
 import { gateLocal } from "./gate-frame";
-import { courseNet } from "./course";
+import { safetyNet } from "./finish-compound";
 import { clamp, type Controls, type Course, type Gate, type SkierState } from "./types";
 
 /** Shared-control layer. No direct writes to position, velocity, joints,
@@ -80,13 +80,13 @@ export class PilotAssist {
       const calm=level==="expert" ? 1 : ASSIST_CALM[course.id];
       const recommended=raceLineControls(s,course,nextGate,calm);
       const speed=Math.hypot(s.vx,s.vz);
-      const net=courseNet(s.x+s.vx*.6,s.z+s.vz*.6,course);
+      const net=safetyNet(s.x+s.vx*.6,s.z+s.vz*.6,course);
       const gateRisk=gatePredictionRisk(course.gates[nextGate],s);
       const edgeRisk=clamp((finite(s.skid)-.45)/.45,0,1);
       const balanceRisk=clamp((.7-finite(s.balance,1))/.55,0,1);
       const boundaryRisk=clamp((net.edge+4)/4,0,1);
       const risk=Math.max(gateRisk,edgeRisk,balanceRisk,boundaryRisk);
-      const cap=course.gates[0]?.heading!==undefined ? plannedSpeed(course,s,calm)*Math.sqrt(clamp(finite(grip,1),.55,1)) : Infinity;
+      const cap=course.gates[0]?.heading!==undefined ? plannedSpeed(course,s,calm)*Math.sqrt(clamp(finite(grip,1)/(s.snowHold??1),.55,1)) : Infinity;
       const overspeed=speed>cap+1.5;
       const brake=recommended.brake || (overspeed && Math.abs(recommended.steer)<.8);
       this.advice={steer:finite(recommended.steer),brake,tuck:recommended.tuck&&!overspeed,risk,airborne:false,overspeed};

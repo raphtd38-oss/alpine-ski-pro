@@ -136,7 +136,11 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("%s course audit", { timeout: 1
     const gaps = a.slice(1).filter((g, i) => !sameCombination(a[i], g)).map(g => g.turningPoleDistance!);
     const m = gaps.reduce((s, v) => s + v, 0) / gaps.length;
     const cv = Math.sqrt(gaps.reduce((s, v) => s + (v - m) ** 2, 0) / gaps.length) / m;
-    expect(cv, "spacing coefficient of variation").toBeGreaterThan(.1);
+    // World Cup giant slaloms are set at 26.24 +/- 2.25 m from gate to gate, a
+    // spread of .086 that also holds the differences between seven courses;
+    // super-Gs at 49.48 +/- 5.69 m, .115 (Gilgien et al. 2015). The tenth asked
+    // of every course before was more than a real giant slalom has.
+    expect(cv, "spacing coefficient of variation").toBeGreaterThan(d === "GS" ? .075 : .1);
   });
   it("every gate can be carved at a credible speed (kinematics of the racing line)", async () => {
     const { c, a } = await load(d);
@@ -154,7 +158,9 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("%s course audit", { timeout: 1
     // slalom racers, 3.96 +/- 0.23 m (Reid et al. 2020), less two SD.
     if (d === "SL") for (const g of a) expect(g.lineRadius, `gate ${g.n}`).toBeGreaterThan(3.5);
     // The line passes every turning pole outside the pole, not through it.
-    for (const g of a) expect(g.lineToTurningPole, `gate ${g.n}`).toBeGreaterThan(d === "SL" ? .4 : 1.2);
+    // In giant slalom one metre: the inner boot passes .7 m from the pole and the
+    // leaning body brushes the panel, as racers do (docs/VRAIS_VIRAGES.md).
+    for (const g of a) expect(g.lineToTurningPole, `gate ${g.n}`).toBeGreaterThan(d === "SL" ? .4 : d === "GS" ? .9 : 1.2);
   });
 });
 

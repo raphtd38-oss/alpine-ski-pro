@@ -6,8 +6,9 @@ const PROFILE_KEY = "alpine-ski-pro:cortina-2026:profil-v1";
 const VENETO = "alpine-ski-pro:cortina-2026:veneto-lidar-";
 /** Layouts of the measured Super-G, latest first. V7 has the gates of V6, run
  * from the start ramp (docs/DEPART.md); V8 has gates that all turn, on a smooth
- * piste, at the speed of the real races (docs/VITESSE_REELLE.md). */
-const VENETO_LAYOUTS = ["v8", "v7", "v6", "v5", "v4", "v2", "v1"] as const;
+ * piste, at the speed of the real races (docs/VITESSE_REELLE.md); V9 has gates
+ * set wider, with the skis and the body of docs/VRAIS_VIRAGES.md. */
+const VENETO_LAYOUTS = ["v9", "v8", "v7", "v6", "v5", "v4", "v2", "v1"] as const;
 /** The one raced today. */
 export const VENETO_TODAY = VENETO_LAYOUTS[0];
 const venetoLayout = () => VENETO_LAYOUTS.findIndex(v => KEY === VENETO + v);
@@ -27,8 +28,9 @@ export function useFinishTimingNamespace() {
  * (docs/VIRAGES_SANS_FREIN.md), for the giant slalom before they were set again
  * (docs/APPUI_CONTINU.md) and, for the downhill, from the start at 1870 m
  * before it moved to 1814 m (docs/DEPART_DESCENTE.md); then, for the three of
- * them, at the speed the game had before docs/VITESSE_REELLE.md. */
-const MEASURED_ARCHIVE = { SL: 4, GS: 5, DH: 5 } as const;
+ * them, at the speed the game had before docs/VITESSE_REELLE.md, and on the
+ * straighter gates it had before docs/VRAIS_VIRAGES.md. */
+const MEASURED_ARCHIVE = { SL: 5, GS: 6, DH: 6 } as const;
 type MeasuredCourse = keyof typeof MEASURED_ARCHIVE;
 const measuredKey = (course: MeasuredCourse, archive: number = MEASURED_ARCHIVE[course]) =>
   `alpine-ski-pro:${course.toLowerCase()}-measured:v${archive}`;

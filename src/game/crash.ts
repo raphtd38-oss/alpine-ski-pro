@@ -1,4 +1,4 @@
-import { clamp, type CrashCause, type SkierState } from "./types";
+import { clamp, massVelocity, type CrashCause, type SkierState } from "./types";
 
 /** Gameplay tuning, not measured injury thresholds or FIS rules. */
 export type ContactLevel = "light" | "medium" | "violent";
@@ -30,6 +30,8 @@ export function contactLevel(speed: number, normalSpeed: number, penetration: nu
 /** One-way latch: only an explicit new run resets a major crash. */
 export function beginMajorCrash(s: SkierState, cause: CrashCause, side: number, severity: number): void {
   if (s.crashCause) return;
+  // What goes on sliding is the whole racer, not his skis under him.
+  [s.vx, s.vz] = massVelocity(s); s.overVx = s.overVz = 0;
   s.crashCause = cause;
   s.crashSecondaryImpacts=0; s.crashSecondaryShock=0; s.crashSecondaryCooldown=0;
   s.gateCrashElapsed = .001;

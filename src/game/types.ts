@@ -69,10 +69,25 @@ export interface Controls {
   tuck: boolean;
   brake: boolean;
   jump: boolean;
+  /** How hard (0 to 1) the racer checks his speed in the turn, by turning his
+   * skis further than he travels. */
+  check?: number;
+  /** How far across his way (rad) he sets his skis when he brakes in a turn. */
+  across?: number;
+  /** How far (0 to 1) he stands up out of his racing stance. */
+  stand?: number;
+  /** Side acceleration (m/s²) the racer expects of his skis over the coming
+   * moments: now, then every AHEAD_STEP_S. Without it he expects the present
+   * arc to last. */
+  ahead?: readonly number[];
 }
 /** Authoritative contact telemetry. Left/right refer to the skier's transverse
  * simulation axes (-X/+X at heading zero), not the imported GLB bone names. */
 export interface SkiContactTelemetry {
+  /** Velocity (m/s) of the racer's centre of mass over his skis, along X and Z:
+   * `vx, vz` are those of the skis, which go from side to side under him. */
+  overVx?: number;
+  overVz?: number;
   athlete?: AthleteSample;
   edgeLeft: number;
   edgeRight: number;
@@ -104,6 +119,9 @@ export interface SkierState extends SkiContactTelemetry {
   poleImpactSide: number;
   /** Persistent loss of edge grip (0 gripping, 1 skidding). */
   skid: number;
+  /** What the edges hold on the snow of the day, as a share of what they hold on
+   * race snow (`snowHold`): the racer knows it, and plans his run with it. */
+  snowHold?: number;
   /** Normal force relative to level ground (crests/compressions). */
   pressure: number;
   /** Signed lateral snow contact acceleration in m/s² (120Hz signal). */
@@ -196,3 +214,7 @@ export const smooth = (a: number, b: number, k: number, dt: number) =>
   a + (b - a) * (1 - Math.exp(-k * dt));
 export const angleDiff = (a: number, b: number) =>
   Math.atan2(Math.sin(a - b), Math.cos(a - b));
+/** Velocity (m/s) of the racer's centre of mass, along X and Z. */
+export const massVelocity = (s: { vx?: number; vz?: number; overVx?: number; overVz?: number }): [number, number] =>
+  [(s.vx ?? 0) + (s.overVx ?? 0), (s.vz ?? 0) + (s.overVz ?? 0)];
+export const massSpeed = (s: Parameters<typeof massVelocity>[0]) => Math.hypot(...massVelocity(s));

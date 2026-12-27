@@ -1,5 +1,8 @@
 # L'aire d'arrivée
 
+> **Depuis le 27 décembre 2026**, la neige derrière la ligne est damée (au plus 1,9 m déplacé en descente, 1,2 m ailleurs), les filets de la physique sont
+> ceux qu'on voit, et le coureur s'arrête skis en travers avant de se redresser : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 Mise à jour : 25 décembre 2026. Ce document couvre ce qui entoure la ligne d'arrivée : arche, montants des cellules, tribunes,
 écran géant, tentes, cabine de chronométrage, tour des caméras et coin du meilleur temps. Le chronométrage, la physique, les
 temps et les records ne changent pas. Les personnes ont [leur propre document](PERSONNES.md), les matelas [aussi](MATELAS.md).

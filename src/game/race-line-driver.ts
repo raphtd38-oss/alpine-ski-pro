@@ -4,9 +4,11 @@ import { DISCIPLINE_PHYSICS } from "./discipline-physics";
 import { gateLocal } from "./gate-frame";
 import { measuredRacingLine, measuredRacingTargets, raceSpline } from "./race-spline";
 import { indexAtZ, nearestSample, RACING_LINE_STEP_M, sampleAt, type RacingLine } from "./racing-line";
-import { clamp, type Controls, type Course, type SkierState, type Gate } from "./types";
+import { clamp, massSpeed, type Controls, type Course, type Gate, type SkierState } from "./types";
 import { fullSteerAcceleration, steerForAcceleration } from "./steer-response";
-import { PIVOT_STEER, pivotLateral, pivotSpeedLimit } from "./athlete/dynamics";
+import { AHEAD_STEP_S } from "./athlete/body-path";
+import { turnLoss } from "./turn-loss";
+import { ARC_WIDTH, ATTACK_EARLY, ATTACK_LATE, ATTACK_S } from "./athlete/dynamics";
 
 type Point = { x: number; z: number };
 
@@ -66,8 +68,6 @@ const BASE_FRICTION_ANGLE=Math.atan(.08);
  * once tip/tail torsion and the load spread along the ski are included
  * (measured on flat snow, docs/JALON3_PHYSIQUE.md). */
 const PLATFORM_SHARE=.89;
-/** Carved radius over the ideal R_sidecut·cos(edge) with the bend the ski reaches. */
-const CARVE_RATIO=1.2;
 /** Inverse of the athlete's steady turn: the edge angle whose snow platform
  * holds the requested lateral acceleration (balance: tan Φ = a/g), or whose
  * carved radius R_sc·cos(edge) is short enough at this speed, whichever is larger. */
@@ -75,7 +75,7 @@ export function steerForLateral(lateral:number,speed:number,discipline:keyof typ
   const a=Math.abs(lateral);
   if(a<1e-3) return 0;
   const platform=Math.max(0,Math.atan(a/(PLATFORM_SHARE*9.81))-BASE_FRICTION_ANGLE);
-  const radius=speed*speed/a, sidecut=CARVE_RATIO*EQUIPMENT[discipline].radius;
+  const radius=speed*speed/a, sidecut=ARC_WIDTH[discipline]*EQUIPMENT[discipline].radius;
   const carve=radius<sidecut?Math.acos(radius/sidecut):0;
   const edge=Math.max(platform,carve);
   return clamp(Math.sign(lateral)*edge/DISCIPLINE_PHYSICS[discipline].maxEdgeRad,-.97,.97);
@@ -89,17 +89,20 @@ export function steerForLateral(lateral:number,speed:number,discipline:keyof typ
  * - `preview`: steering response time it anticipates (edge set-up, s).
  * - `lineGain`: heading correction per metre off the line, scaled by speed
  *   (1/m·m/s).
- * - `headingTime`: time constant of the heading correction, s per m/s. */
-const RACER: Record<keyof typeof DISCIPLINE_PHYSICS, { margin: number; preview: number; lineGain: number; headingTime: number }> = {
-  SL: { margin: .66, preview: .28, lineGain: 3, headingTime: .45 },
-  GS: { margin: .8, preview: .35, lineGain: 2, headingTime: .5 },
-  SG: { margin: .8, preview: .35, lineGain: 3, headingTime: .75 },
-  DH: { margin: .6, preview: .35, lineGain: 2, headingTime: .75 },
+ * - `headingTime`: time constant of the heading correction, s per m/s.
+ * - `lively`: what the same edge gives in his turns against the long steady turn
+ *   it was measured in: a slalom turn is over before the load of its start has
+ *   gone. */
+const RACER: Record<keyof typeof DISCIPLINE_PHYSICS, { margin: number; preview: number; lineGain: number; headingTime: number; lively: number }> = {
+  SL: { margin: .9, preview: .24, lineGain: 1.5, headingTime: .45, lively: 1.2 },
+  GS: { margin: .95, preview: .32, lineGain: 1.5, headingTime: .5, lively: 1 },
+  SG: { margin: .95, preview: .28, lineGain: 2, headingTime: .75, lively: 1 },
+  DH: { margin: .8, preview: .28, lineGain: 2, headingTime: .75, lively: 1 },
 };
-/** What the braking skis give (m/s², measured on the four courses, drag
- * included) before the slope takes its share: 9.81·sin of the pitch. On a
- * 27° wall 1 m/s² is left. */
-const BRAKE_FORCE = 5, BRAKE_LEAST = .4;
+/** Share of this margin counted on for a player whose edges the game doses
+ * (edge-dosage.ts): his keys come a little early or late, and what the skis can
+ * still give then has to bring him back on his line. */
+export const FOR_A_PLAYER: Record<keyof typeof DISCIPLINE_PHYSICS, number> = { SL: .89, GS: .95, SG: .85, DH: 1 };
 /** Heading error gain; its time constant is `headingTime` above. The
  * edges take a few tenths of a second to change sides: a shorter constant
  * made the racer swing from full steer to full steer across the line
@@ -110,32 +113,13 @@ const HEADING_GAIN = 1.1;
 const LATERAL_PREVIEW_S = .35;
 /** Speeds (m/s) between which the pull of a side slope starts to count: in the
  * first pushes the skis still run straight. */
-const PULL_FROM = 3, PULL_OVER = 5;
+const PULL_FROM = 1, PULL_OVER = 3;
 /** Speed margins (m/s): tuck below the planned speed, brake above it (only
  * while not at full steer: braking skids the skis and spends grip). */
-const TUCK_MARGIN = 1, BRAKE_MARGIN = .3, BRAKE_MAX_STEER = .85;
-/** Pivoted turn (brake while steering): when the line asks this many times
- * the full-steer carve, above this speed (m/s) and above this share of the
- * planned speed (a slow racer keeps its speed and carves wide instead). */
-const PIVOT_DEMAND = 1.3, PIVOT_MIN_SPEED = 6, PIVOT_SPEED_SHARE = .75;
-/** Share of the pivot's tightest arc the racer plans to use. */
-const PIVOT_MARGIN = .85;
-/** The discipline's pivot: highest speed it is used at (m/s), tightest
- * curvature it holds (1/m), most lateral acceleration (m/s²), and the
- * tightest curvature the carve itself holds. */
-function pivotEnvelope(d: keyof typeof DISCIPLINE_PHYSICS) {
-  const radius = EQUIPMENT[d].radius, edge = DISCIPLINE_PHYSICS[d].maxEdgeRad;
-  return { top: .9 * pivotSpeedLimit(radius, edge), curvature: pivotLateral(1, .97, radius, edge),
-    lateral: pivotLateral(100, .97, radius, edge), carveCurvature: 1 / (CARVE_RATIO * radius * Math.cos(.97 * edge)) };
-}
-/** Steer in the pivot range that holds this lateral acceleration (inverse of pivotLateral). */
-function pivotSteer(d: keyof typeof DISCIPLINE_PHYSICS, speed: number, lateral: number) {
-  const radius = EQUIPMENT[d].radius, edge = DISCIPLINE_PHYSICS[d].maxEdgeRad;
-  let lo: number = PIVOT_STEER[1], hi = .97;
-  if (pivotLateral(speed, lo, radius, edge) >= Math.abs(lateral)) return Math.sign(lateral) * lo;
-  for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (pivotLateral(speed, mid, radius, edge) < Math.abs(lateral)) lo = mid; else hi = mid; }
-  return Math.sign(lateral) * hi;
-}
+const TUCK_MARGIN = 1, BRAKE_MARGIN = .3;
+/** Steer from which he is in a turn: there he checks his speed with his skis
+ * (Controls.check), elsewhere by braking. */
+const TURNING_STEER = .25;
 /** The sample of the racing line nearest to the skier, searched around
  * the skier's z (the line can run across the downhill axis). */
 function nearest(line: RacingLine, s: Pick<SkierState, "x" | "z">) {
@@ -144,40 +128,63 @@ function nearest(line: RacingLine, s: Pick<SkierState, "x" | "z">) {
 /** Height of the skis above the snow from which the racer is in the air (m). */
 export const AIRBORNE_M = .05;
 /** Half length over which a crest is measured (m), and the bend radius (m)
- * from which it fully counts: a straight run over it may fly. */
-const CREST_HALF_M = 6, CREST_BEND_M = 300;
+ * from which it fully counts: a straight run over it may fly; and how far on
+ * each side (m) the snow around counts too. */
+const CREST_HALF_M = 6, CREST_BEND_M = 300, CREST_OVER_M = 20;
 interface Ground {
   /** Pull of the slope across the line, m/s², positive towards its +x side. */
   pull: Float64Array;
   /** Share of the weight pressing the skis on the snow. */
   press: Float64Array;
-  /** Deceleration left to a braking racer along the line, m/s². */
-  brake: Float64Array;
   /** Share of the weight a crest takes off the skis, per (m/s)². */
   crest: Float64Array;
+  /** What the slope gives him along the line, m/s². */
+  fall: Float64Array;
   /** Speed at which the racer holds the bend (`bendSpeed`), m/s, by calmness. */
   hold: Map<number, Float64Array>;
+  /** His speeds along the line (`speedPlan`), by calmness. */
+  plans: Map<number, SpeedPlan>;
 }
+interface SpeedPlan {
+  /** Highest speed (m/s) at each sample from which he still holds every bend after it. */
+  most: Float64Array;
+  /** The turns of the line, and the one each sample is in (-1: none). */
+  turns: Turn[]; turnAt: Int32Array;
+}
+/** A turn of the line: its side and the sample where it starts. */
+interface Turn { side: number; from: number }
 const grounds = new WeakMap<RacingLine, Ground>();
 /** The slope under each sample of the racing line. */
 function ground(line: RacingLine, course: Course): Ground {
   const cached = grounds.get(line);
   if (cached) return cached;
-  const n = line.samples.length, pull = new Float64Array(n), press = new Float64Array(n), crest = new Float64Array(n), brake = new Float64Array(n);
+  const n = line.samples.length, pull = new Float64Array(n), press = new Float64Array(n), crest = new Float64Array(n), fall = new Float64Array(n), round = new Float64Array(n);
   line.samples.forEach((p, i) => {
     const [gx, gz] = gradient(p.x, p.z, course), sin = Math.sin(p.heading), cos = Math.cos(p.heading);
     const height = (d: number) => terrainHeight(p.x + sin * d, p.z + cos * d, course);
     press[i] = 1 / Math.hypot(1, gx, gz);
     pull[i] = -9.81 * (gx * cos - gz * sin) * press[i];
-    brake[i] = Math.max(BRAKE_LEAST, BRAKE_FORCE + 9.81 * (gx * sin + gz * cos) / Math.hypot(1, gx * sin + gz * cos));
-    crest[i] = Math.max(0, (2 * height(0) - height(CREST_HALF_M) - height(-CREST_HALF_M)) / CREST_HALF_M ** 2) * press[i] ** 2 / 9.81;
+    fall[i] = -9.81 * (gx * sin + gz * cos) / Math.hypot(1, gx * sin + gz * cos);
+    round[i] = (2 * height(0) - height(CREST_HALF_M) - height(-CREST_HALF_M)) / CREST_HALF_M ** 2 * press[i] ** 2 / 9.81;
   });
-  const made = { pull, press, brake, crest, hold: new Map() };
+  // A short crest leaves him light for a moment only, and he hardly drifts: what
+  // counts is the whole of what he goes over.
+  const over = CREST_OVER_M;
+  for (let i = 0; i < n; i++) {
+    let sum = 0, seen = 0;
+    for (let j = i; j >= 0 && line.samples[i].s - line.samples[j].s <= over; j--, seen++) sum += round[j];
+    for (let j = i + 1; j < n && line.samples[j].s - line.samples[i].s <= over; j++, seen++) sum += round[j];
+    crest[i] = Math.max(0, sum / seen);
+  }
+  const made = { pull, press, crest, fall, hold: new Map(), plans: new Map() };
   grounds.set(line, made);
   return made;
 }
-/** Speeds tried for a bend: from, to and step (m/s). */
-const BEND_SPEEDS = [4, 45, .5] as const;
+/** Share of the most reserve any speed leaves in a tight bend that the racer is content with. */
+const NEAR_MOST = .95;
+/** Speeds tried for a bend (m/s): from the slowest at which his skis still carve
+ * (slower, his legs turn them and they skid: no racer plans that), by steps. */
+const SLOWEST_BEND = { SL: 7, GS: 11, SG: 16, DH: 16 } as const, BEND_SPEEDS = [45, .5] as const;
 /** Highest speed (m/s) at which the racer holds the bend at sample `i` with
  * its margin: the skis give v²·c plus, uphill, the pull of the slope, and
  * they grip in proportion to what presses them on the snow. A carved arc has
@@ -189,33 +196,95 @@ function bendSpeed(course: Course, line: RacingLine, i: number, calm: number) {
   let hold = slope.hold.get(calm);
   if (!hold) slope.hold.set(calm, hold = new Float64Array(line.samples.length));
   if (hold[i]) return hold[i];
-  const bend = line.samples[i].curvature, c = Math.max(1e-4, Math.abs(bend)), pivot = pivotEnvelope(course.id);
+  const bend = line.samples[i].curvature, c = Math.max(1e-4, Math.abs(bend));
   const uphill = -Math.sign(bend) * slope.pull[i], share = RACER[course.id].margin * calm * slope.press[i];
-  // A bend tighter than the carve's arc is pivoted, below the pivot's top speed.
-  if (c > pivot.carveCurvature && c < PIVOT_MARGIN * pivot.curvature)
-    return hold[i] = Math.min(pivot.top, Math.sqrt(Math.max(1, share * pivot.lateral - uphill) / c));
-  const light = slope.crest[i] * Math.min(1, c * CREST_BEND_M), [from, to, step] = BEND_SPEEDS;
-  let most = -Infinity, best: number = from;
-  for (let u = to; u >= from; u -= step) {
-    const need = u * u * c + uphill;
-    if (need <= 0) return hold[i] = u;
-    const reserve = share * (1 - light * u * u) * fullSteerAcceleration(course.id, u) / need;
-    if (reserve >= 1) return hold[i] = u;
-    if (reserve > most) { most = reserve; best = u; }
-  }
-  return hold[i] = best;
+  const light = slope.crest[i] * Math.min(1, c * CREST_BEND_M), from = SLOWEST_BEND[course.id], [to, step] = BEND_SPEEDS;
+  const reserve = (u: number) => { const need = u * u * c + uphill; return need <= 0 ? Infinity : share * (1 - light * u * u) * fullSteerAcceleration(course.id, u) / need; };
+  let most = -Infinity;
+  for (let u = to; u >= from; u -= step) most = Math.max(most, reserve(u));
+  const enough = Math.min(1, NEAR_MOST * most);
+  let u: number = to;
+  while (u > from && reserve(u) < enough) u -= step;
+  return hold[i] = u;
 }
-/** Speed the racer can carry now and still hold every bend ahead. */
-export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx" | "vz">, calm = 1) {
-  const line = measuredRacingLine(course.gates, course.length), k = nearest(line, s);
-  const v = Math.hypot(s.vx, s.vz), from = line.samples[k].s, slope = ground(line, course);
-  let allowed = Infinity, i = k, shed = 0;
-  for (let d = 2; d <= Math.max(30, v * 3); d += 2) {
-    while (i + 1 < line.samples.length && line.samples[i + 1].s <= from + d) i++;
-    shed += 2 * 2 * slope.brake[i];
-    allowed = Math.min(allowed, Math.sqrt(bendSpeed(course, line, i, calm) ** 2 + shed));
+/** Bend (1/m) under which he runs straight. */
+const STRAIGHT_BEND = 1 / 400;
+/** Share of its tightest bend from which a turn is one, and side acceleration
+ * (m/s²) of the turns that count as such. */
+const TURN_FROM = .2, LEAST_TURN = 7;
+/** Share he counts on of the speed his skis can shed in a turn when he turns them
+ * across his way, and speed (m/s) over the planned one that makes him do it fully. */
+const CHECK_COUNTS = .45, CHECK_OVER = 1;
+/** Share of the speed a turn holds under which he does not slow down for it. */
+const LEAST_PACE = .92;
+/** What the air takes (1/m) and the snow under gliding skis (m/s²). */
+const AIR_LOSS = .0021, GLIDE_LOSS = .18;
+/** What a carving racer gains (m/s²) at this speed at a sample of the line. */
+const carvingGain = (course: Course, slope: Ground, i: number, bend: number, v: number) =>
+  slope.fall[i] - GLIDE_LOSS - turnLoss(EQUIPMENT[course.id].length, EQUIPMENT[course.id].radius) * bend * v * v - AIR_LOSS * v * v;
+/** His speeds for the whole line. He sheds speed in the turns, by setting his
+ * skis a little across his way (ATTACK_EARLY); between them he only gathers it. */
+function speedPlan(course: Course, line: RacingLine, calm: number): SpeedPlan {
+  const slope = ground(line, course), known = slope.plans.get(calm);
+  if (known) return known;
+  const p = line.samples, n = p.length, most = new Float64Array(n), turns: Turn[] = [], turnAt = new Int32Array(n).fill(-1);
+  const sideOf = (i: number) => Math.abs(p[i].curvature) < STRAIGHT_BEND ? 0 : Math.sign(p[i].curvature);
+  for (let i = 0, j = 0; i < n; i = j) {
+    const side = sideOf(i);
+    let top = 0;
+    for (j = i; j < n && sideOf(j) === side; j++) top = Math.max(top, Math.abs(p[j].curvature));
+    let from = i, to = j - 1;
+    while (Math.abs(p[from].curvature) < TURN_FROM * top) from++;
+    while (Math.abs(p[to].curvature) < TURN_FROM * top) to--;
+    if (!side || top * bendSpeed(course, line, from, calm) ** 2 < LEAST_TURN) continue;
+    turnAt.fill(turns.length, from, to + 1);
+    turns.push({ side, from });
   }
-  return allowed;
+  // Slower than this no turn asks him to be: where the slope gives more than he
+  // can shed, he takes the turns as fast as they come, on a wider line.
+  const least = new Float64Array(n), holds = turns.map(t => { let v = Infinity; for (let i = t.from; turnAt[i] === turnAt[t.from] && i < n; i++) v = Math.min(v, bendSpeed(course, line, i, calm)); return v; });
+  for (let i = n - 1, next = Infinity; i >= 0; i--) { if (turnAt[i] >= 0) next = holds[turnAt[i]]; least[i] = Number.isFinite(next) ? LEAST_PACE * next : 0; }
+  let square = bendSpeed(course, line, n - 1, calm) ** 2;
+  most[n - 1] = Math.sqrt(square);
+  for (let i = n - 2; i >= 0; i--) {
+    const v = Math.sqrt(square), bend = Math.abs(p[i].curvature);
+    const turn = turns[turnAt[i]], early = turn ? 1 - clamp((p[i].s - p[turn.from].s) / Math.max(6, ATTACK_S[course.id] * v), 0, 1) : 0;
+    const shed = !turn ? 0 : CHECK_COUNTS * bend * square * Math.sin(ATTACK_LATE + (ATTACK_EARLY[course.id] - ATTACK_LATE) * early * early * (3 - 2 * early));
+    square = Math.min(bendSpeed(course, line, i, calm) ** 2, Math.max(9, least[i] ** 2, square + 2 * (shed - carvingGain(course, slope, i, bend, v)) * (p[i + 1].s - p[i].s)));
+    most[i] = Math.sqrt(square);
+  }
+  const plan = { most, turns, turnAt };
+  slope.plans.set(calm, plan);
+  return plan;
+}
+/** Mean speed of the skis against that of the body, whose path is shorter
+ * (measured on regular sets: within a slalom turn it goes from .96 to 1.2). */
+const SKIS_LONGER: Record<Course["id"], number> = { SL: 1.065, GS: 1.025, SG: 1.01, DH: 1.005 };
+/** The speed he plans with: his body's, which does not surge at each turn as
+ * the one of his skis does, brought back to theirs. */
+function paceOf(s: SkierState, course: Course) {
+  return s.mechanics?.sway ? SKIS_LONGER[course.id] * massSpeed(s) : Math.hypot(s.vx, s.vz);
+}
+/** Speed the racer can carry now and still hold every bend ahead, on the snow of
+ * the day: where it holds less, he plans each bend for what it holds. */
+export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "snowHold">, calm = 1) {
+  const line = measuredRacingLine(course.gates, course.length);
+  return speedPlan(course, line, calm * (s.snowHold ?? 1)).most[nearest(line, s)];
+}
+/** Share of the most his skis can turn from which he is late on his line, and
+ * the further share over which he checks his speed for it: he loses time rather
+ * than the gate. */
+const LATE_FROM = .9, LATE_OVER = .3;
+/** How many steps ahead (AHEAD_STEP_S) the racer feels the line coming. */
+const AHEAD_STEPS = 30;
+/** Time (s) a gap between the racer's turn and the line's is expected to last. */
+export const GAP_LASTS_S = .4;
+/** Side accelerations (m/s²) the racer expects of his skis over the coming
+ * moments (Controls.ahead): those of the line, and for a while the `gap` he
+ * leaves with it. */
+function feel(line: RacingLine, from: number, v: number, gap: number, most: number) {
+  return Array.from({ length: AHEAD_STEPS }, (_, k) => clamp(
+    v * v * sampleAt(line, from + v * k * AHEAD_STEP_S).curvature + gap * Math.exp(-k * AHEAD_STEP_S / GAP_LASTS_S), -most, most));
 }
 
 /** Test skier, explicitly enabled in the inspector. It has the same four
@@ -225,8 +294,8 @@ export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "vx
  * `calm`: share of its speed margin it uses (1: racing pace). */
 export function raceLineControls(s: SkierState, course: Course, nextGate: number, calm = 1): Controls {
   if (course.gates[0]?.heading === undefined) return legacyRaceLineControls(s, course, nextGate);
-  const line = measuredRacingLine(course.gates, course.length), { preview, lineGain, headingTime } = RACER[course.id];
-  const v = Math.hypot(s.vx, s.vz);
+  const line = measuredRacingLine(course.gates, course.length), { preview, lineGain, headingTime, lively } = RACER[course.id];
+  const v = Math.hypot(s.vx, s.vz), pace = paceOf(s, course), snow = s.snowHold ?? 1, most = snow * fullSteerAcceleration(course.id, v);
   const psi = v > 1.5 ? Math.atan2(s.vx, s.vz) : s.heading;
   const first = nearest(line, s), here = line.samples[first], lead = Math.max(1.5, v * preview), step = lead / 4 / RACING_LINE_STEP_M;
   const slope = ground(line, course);
@@ -251,29 +320,24 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   // The steer that holds this acceleration at this speed, read from the
   // athlete's measured steady-turn response (not a straight line: the
   // edge grips more than in proportion near full steer).
-  const wanted = steerForAcceleration(course.id, v, lateralWanted);
-  // A bend tighter than the carved arc holds is skidded: the racer brakes
-  // while steering, which pivots the skis (src/game/athlete/dynamics.ts).
+  const wanted = steerForAcceleration(course.id, v, lateralWanted / lively / snow);
   const allowed = plannedSpeed(course, s, calm);
-  const skid = Math.abs(lateralWanted) > PIVOT_DEMAND * fullSteerAcceleration(course.id, v) && v > PIVOT_MIN_SPEED
-    && v < pivotEnvelope(course.id).top && v > PIVOT_SPEED_SHARE * allowed;
   // Same gate guard as the earlier driver: it only unwinds a steer that
   // would carry the skier out of the opening of the next gate.
-  const raw = clamp(skid ? pivotSteer(course.id, v, lateralWanted) : wanted, -.97, .97);
-  let steer = guardGateSteer(raw, course.gates[nextGate], s);
-  // The guard's correction is a modest steer (at most 0.75), below the
-  // pivot range: braking with it would be a snowplough. Where the pivot
-  // is available the racer corrects with a full pivot instead, and it only
-  // brakes for a pivot when its steer is in the pivot range.
-  let pivoting = skid && Math.abs(steer) >= PIVOT_STEER[0];
-  if (steer !== raw && Math.abs(steer) > .5 && v > PIVOT_MIN_SPEED && v < pivotEnvelope(course.id).top) {
-    steer = Math.sign(steer) * PIVOT_STEER[1]; pivoting = true;
-  }
+  let steer = clamp(wanted, -.97, .97);
+  // Too fast for what comes, he sets his skis a little across his way in the
+  // turn, as racers do on a tight set: he goes on turning, and loses speed.
+  const over = pace - allowed, turning = Math.abs(steer) > TURNING_STEER;
+  // Late on his line, he asks for more than his skis can turn: he checks his
+  // speed too, and loses time rather than the gate.
+  const asks = Math.abs(lateralWanted) / Math.max(1, most);
+  const check = clamp(Math.max(over / CHECK_OVER, (asks - LATE_FROM) / LATE_OVER), 0, 1);
   // In the air the skis steer nothing: the racer holds them flat, so that
   // they do not catch an edge where they land.
   if (s.height > AIRBORNE_M) steer = 0;
-  return { steer, push: v < 4.5, tuck: v < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
-    brake: pivoting || (v > allowed + BRAKE_MARGIN && Math.abs(steer) < BRAKE_MAX_STEER), jump: false };
+  const ahead = feel(line, here.s, v, v * v * (curvature - feedForward), most);
+  return { steer, ahead, check, push: v < 4.5, tuck: pace < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
+    brake: !turning && over > BRAKE_MARGIN, jump: false };
 }
 
 /** The earlier driver, kept for unoriented legacy gate lists. */

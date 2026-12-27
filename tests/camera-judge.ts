@@ -1,7 +1,7 @@
 import { ChaseCamera, type Chased, type ChaseView } from "../src/game/chase-camera";
 import { COURSES, EQUIPMENT, terrainHeight } from "../src/game/course";
 import { gatePoles } from "../src/game/gate-geometry";
-import type { Course, Discipline, Frame, SkierState } from "../src/game/types";
+import { massVelocity, type Course, type Discipline, type Frame, type SkierState } from "../src/game/types";
 import { drawnRun, frameOf } from "./drawn-run";
 import { SimulatedRun } from "./simulated-player";
 
@@ -16,7 +16,7 @@ export function lensOf(v: ChaseView) {
   const right = side.map((x, k) => x * c + top[k] * s) as unknown as V, up = top.map((x, k) => x * c - side[k] * s) as unknown as V;
   return (p: V) => { const d = sub(p, v.eye), z = dot(d, w); return { x: dot(d, right) / z / T, y: dot(d, up) / z / T, z, scale: 1 / z / T }; };
 }
-export const chased = (f: Frame, s: SkierState): Chased => ({ t: f.t, x: f.x, z: f.z, vx: s.vx, vz: s.vz, heading: f.heading, height: f.height, shift: f.athlete?.pose?.shift ?? 0, lean: f.athlete?.pose?.incline ?? 0, tuck: f.athlete?.pose?.compact ?? 0, rattle: s.chatter, shock: s.landingShock, ...{ edge: f.edge } });
+export const chased = (f: Frame, s: SkierState): Chased => { const [vx, vz] = massVelocity(s); return { t: f.t, x: f.x, z: f.z, vx, vz, heading: f.heading, height: f.height, shift: f.athlete?.pose?.shift ?? 0, lean: f.athlete?.pose?.incline ?? 0, tuck: f.athlete?.pose?.compact ?? 0, rattle: s.chatter, shock: s.landingShock, ...{ edge: f.edge } }; };
 export const quantile = (v: number[], p: number) => [...v].sort((a, b) => a - b)[Math.floor(p * (v.length - 1))];
 
 /** A gate can be read when more than half of its turning pole is in the picture

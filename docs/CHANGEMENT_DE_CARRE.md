@@ -1,5 +1,8 @@
 # Changement de carre et aide au pilotage
 
+> **Depuis le 27 décembre 2026**, le corps bascule d'un virage à l'autre par-dessus les skis, et sa réaction est limitée à ce que tiennent les
+> carres. Un changement de carre dure 0,20 à 0,26 s. Les mesures de cette page datent d'avant : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 22 décembre 2026. Ce document explique deux défauts de conduite, leur correction et comment les revérifier.
 Le propriétaire les avait décrits ainsi : « des fois il te met une feinte, il tourne pas trop à gauche, il
 bloque des fois à tourner ».

@@ -11,7 +11,7 @@ import { PoleSimulation } from "../src/game/poles";
 import { raceLineControls } from "../src/game/race-line-driver";
 import { sampleSnowSurface } from "../src/game/surface";
 import { startGateImpulseFraction, startPose } from "../src/game/start-gate";
-import { SteerShaper } from "../src/game/steer-shaping";
+import { PlayerSteer } from "../src/game/player-steer";
 import { PilotAssist } from "../src/game/pilot-assist";
 import { MOUSE_DEAD_ZONE, MOUSE_FULL_LOCK, steeringFromMouse } from "../src/game/input";
 
@@ -32,12 +32,13 @@ const offsetFor = (steer: number) => steer === 0 ? 0 :
 
 /** The player looks at the line (the race-line driver's command), moves the
  * mouse there every 50 ms, and the move reaches the skier `reaction` later.
- * Same chain as the game: mouse → analog shaping → assistance → physics. */
+ * Same chain as the game when the player sets the edge himself: mouse → analog
+ * shaping → the racer's body, which gets ready for the course → assistance → physics. */
 function mouseRun(reaction: number) {
   const course = COURSES.SG, race = new Race(course, "SG"), poles = new PoleSimulation(course);
   const s = Object.assign(initialState(), startPose("SG"));
   race.start(true); while (race.phase === "countdown") race.tickCountdown(FIXED_DT);
-  const shaper = new SteerShaper(), assist = new PilotAssist();
+  const shaper = new PlayerSteer(), assist = new PilotAssist();
   const moves: { at: number; offset: number; brake: boolean; tuck: boolean }[] = [];
   let now = { offset: 0, brake: false, tuck: false }, t = 0;
   for (let tick = 0; tick < 120 * 200 && race.phase === "racing" && !s.crashCause; tick++, t += FIXED_DT) {
@@ -47,7 +48,7 @@ function mouseRun(reaction: number) {
     }
     while (moves.length && moves[0].at <= t) now = moves.shift()!;
     const v = Math.hypot(s.vx, s.vz), snow = sampleSnowSurface(s.x, s.z, course, "clear");
-    let c = shaper.apply({ steer: steeringFromMouse(now.offset), tuck: now.tuck, brake: now.brake, jump: false }, true, v, FIXED_DT);
+    let c = shaper.apply({ steer: steeringFromMouse(now.offset), tuck: now.tuck, brake: now.brake, jump: false }, true, "player", s, course, race.nextGate, FIXED_DT, "SG");
     c = assist.apply(c, s, course, race.nextGate, FIXED_DT, "simulation", snow.grip);
     const prev = { ...s };
     stepPhysics(s, { ...c, push: !!c.push || race.launchTime < 2.6 }, EQUIPMENT.SG, course, FIXED_DT, snow.grip, snow.ice, snow.depth);

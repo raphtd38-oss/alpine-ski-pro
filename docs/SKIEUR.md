@@ -1,5 +1,8 @@
 # Skieur : un personnage refait de zéro
 
+> **Depuis le 27 décembre 2026**, la physique, elle, a changé, et les temps avec elle. Tombé à grande vitesse, le skieur glisse sur la neige au lieu de
+> planer au-dessus : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 24 décembre 2026. Le propriétaire : « tu ferais mieux de refaire tout le personnage de A à Z en repartant à 0 ». Corps,
 visage, combinaison, casque, chaussures, fixations, gants, bâtons, skis, gestes et chutes sont nouveaux. Le même skieur
 sert aux quatre disciplines, au départ, à l'arrivée, au ralenti, au fantôme et aux chutes.

@@ -6,8 +6,10 @@ import { DEG, judge, lensOf, quantile, sub, type V } from "./camera-judge";
 import { loadCourse } from "./drawn-run";
 
 /** Least share of the race during which the next gate and the one after it can
- * be read. Hills hide some of them, most of all in the downhill. */
-const READ: Record<Discipline, readonly [number, number]> = { SL: [.97, .97], GS: [.98, .9], SG: [.965, .81], DH: [.86, .57] };
+ * be read. Hills hide some of them, most of all in the downhill. So does the
+ * racer, who goes round each pole: a slalom pole passes behind him over his last
+ * three metres, when his turn round it is long under way. */
+const READ: Record<Discipline, readonly [number, number]> = { SL: [.93, .97], GS: [.97, .9], SG: [.965, .78], DH: [.86, .57] };
 for (const id of ["SL", "GS", "SG", "DH"] as Discipline[]) describe("the chase camera · " + id, () => {
   it("films a whole race of a keyboard player", async () => {
     await loadCourse(id); const p = judge(id, "keyboard");

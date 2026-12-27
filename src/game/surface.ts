@@ -13,6 +13,13 @@ export interface SnowSurface {
   /** Accumulated soft-snow depth, 0 on the centre of a clear piste. */
   depth: number;
 }
+/** Fresh snow on a race piste: its depth, and the grip of the edges, which cut
+ * through it to the hard snow under it (an estimate, docs/VRAIS_VIRAGES.md). */
+const FRESH_SNOW_DEPTH = 0.18, FRESH_SNOW_GRIP = 0.92;
+/** Share of their hold the edges lose per unit of depth of soft snow. */
+export const SOFT_SNOW_LOSS = 0.36;
+/** What the edges hold on the snow of the day, as a share of race snow. */
+export const snowHold = (weather: Weather) => weather === "snow" ? FRESH_SNOW_GRIP * (1 - SOFT_SNOW_LOSS * FRESH_SNOW_DEPTH) : 1;
 export function sampleSnowSurface(
   x: number,
   z: number,
@@ -20,7 +27,7 @@ export function sampleSnowSurface(
   weather: Weather = "clear",
 ): SnowSurface {
   if (!Number.isFinite(x) || !Number.isFinite(z))
-    return { ice: 0, packed: 0.5, grip: weather === "snow" ? 0.82 : 1, depth: 0 };
+    return { ice: 0, packed: 0.5, grip: weather === "snow" ? FRESH_SNOW_GRIP : 1, depth: 0 };
   // The snow of the measured courses was turned the right way round with them
   // (docs/ENDROIT.md): the hard patches are still where they were.
   const across = measuredTerrain(course) ? -x : x;
@@ -36,8 +43,8 @@ export function sampleSnowSurface(
   );
   // Fresh snow collects at piste shoulders, with a shallow layer in snowfall.
   const verge = clamp((courseEdgeDistance(x, z, course) + 6) / 5, 0, 1);
-  const depth = clamp(verge * 0.75 + (weather === "snow" ? 0.18 : 0), 0, 1);
-  const base = weather === "snow" ? 0.82 : 1;
+  const depth = clamp(verge * 0.75 + (weather === "snow" ? FRESH_SNOW_DEPTH : 0), 0, 1);
+  const base = weather === "snow" ? FRESH_SNOW_GRIP : 1;
   return {
     depth,
     ice,

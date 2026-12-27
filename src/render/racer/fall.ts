@@ -236,7 +236,10 @@ export class Fall {
     this.grasp(h);
     for (const f of this.near.feet) f.load = 0;
     this.hold(h);
-    for (const s of this.solids) { s.settle(h); s.w = atMost(s.w, FASTEST.turn); s.v = add(pace, atMost(sub(s.v, pace), FASTEST.move)); }
+    // Limits are taken along the snow: down a steep slope at 130 km/h he comes
+    // down at 17 m/s.
+    const down: V3 = [pace[0], this.fall[0] * pace[0] + this.fall[1] * pace[2], pace[2]];
+    for (const s of this.solids) { s.settle(h); s.w = atMost(s.w, FASTEST.turn); s.v = add(down, atMost(sub(s.v, down), FASTEST.move)); }
     this.temper([this.chest, this.head], HEAD_FOOT);
     for (const i of [0, 1]) { this.temper([this.arms[i], this.fores[i], this.poles[i]], ELBOW_IN_FORE[i], WRIST_IN_FORE[i]); this.temper([this.thighs[i], this.shins[i], this.boots[i]], KNEE_IN_SHIN[i], ANKLE_IN_SHIN[i]); }
     for (const p of this.poles) p.w = square(p.w, p.t[1]);

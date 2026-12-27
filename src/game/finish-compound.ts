@@ -1,4 +1,4 @@
-import { courseCenterX, courseNetX, terrainHeight } from "./course";
+import { courseCenterX, courseNet, courseNetX, terrainHeight } from "./course";
 import { finishGeometry } from "./finish-timing";
 import type { Course, Discipline } from "./types";
 import { activeVenetoTerrain } from "./veneto-terrain";
@@ -73,6 +73,24 @@ export const onPlot = (p: { u: number; v: number; yaw: number }, x: number, z: n
 export function banked(p: Plot, u: number, v: number) {
   const d = beside(p, u, v, p.wide + SHOULDER_M, p.deep + SHOULDER_M);
   return p.level - BANKED * (Math.hypot(d, .16) - .16);
+}
+
+/** The net or fence that holds a racer back: how far (x, z) is past it (m,
+ * negative on the racers' side), on which side of the piste, and the way
+ * straight out through it. Along the piste it is the safety net. From the top of
+ * the funnel on it is the padded fence, as drawn: the nets of the piste went on
+ * behind the line, where nothing shows, and racers fell against them in the
+ * middle of the arena. */
+export function safetyNet(x: number, z: number, course: Course) {
+  if (!course.corridor || z <= course.length - FUNNEL_M - 5) return courseNet(x, z, course);
+  const { line, lane, end } = finishCompound(course), u = x - line.x, v = z - line.z, side = u < 0 ? -1 : 1, straight = end - END_CURVE_M;
+  if (v <= -FUNNEL_M) return courseNet(x, z, course);
+  if (v < straight) {
+    const opens = 2 * (lane(v + .25, side) - lane(v - .25, side)), l = Math.hypot(1, opens);
+    return { edge: (Math.abs(u) - lane(v, side)) / l, side, nx: side / l, nz: -opens / l };
+  }
+  const a = u / RUNOUT_HALF_M, b = (v - straight) / END_CURVE_M, r = Math.max(1e-6, Math.hypot(a, b)), gx = a / (RUNOUT_HALF_M * r), gz = b / (END_CURVE_M * r), l = Math.max(1e-6, Math.hypot(gx, gz));
+  return { edge: (r - 1) / l, side, nx: gx / l, nz: gz / l };
 }
 
 const cache = new WeakMap<Course, { terrain: unknown; length: number; value: FinishCompound }>();

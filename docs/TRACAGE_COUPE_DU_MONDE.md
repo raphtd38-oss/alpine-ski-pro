@@ -1,5 +1,11 @@
 # Traçage Coupe du monde et marquage bleu (revue de la PR 97)
 
+> **Depuis le 27 décembre 2026**, les quatre parcours sont retracés avec des portes plus décalées, comme sur les courses mesurées. Le traceur écarte les
+> portes dans le raide du slalom, évite les cassures en descente, adoucit les virages plus serrés que ce que les skis tiennent (la
+> pente qui tire hors du virage est comptée) et tourne chaque porte face au coureur. Les portes sont des données
+> (`src/game/race-sets/`). Relancé sur le relief d'aujourd'hui, le traceur redonne à l'identique le slalom, le géant et le super-G ; pour
+> la descente, sa recherche prend un autre chemin et échoue : la table installée fait foi. Voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 Ce document décrit la reprise de la PR 97 (`claude/cartes-mesurees`) demandée en revue par
 Raphaël. Il doit suffire à une autre session pour reprendre sans contexte.
 

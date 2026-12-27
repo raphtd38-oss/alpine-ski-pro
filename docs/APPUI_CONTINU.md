@@ -1,5 +1,8 @@
 # Appui continu et touche dosable
 
+> **Depuis le 27 décembre 2026**, la physique du virage est refaite et les parcours aussi. L'appui reste continu en virage tenu ; les mesures de cette page
+> datent d'avant : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 23 décembre 2026. Le propriétaire décrivait un virage qui « bloque » : « des fois il te met une feinte, il tourne pas trop
 à gauche, après il retourne à gauche ». En géant et en super-G, cela arrivait encore une dizaine de fois par descente. La
 touche restait appuyée, mais le skieur cessait de tourner pendant un à trois dixièmes de seconde.

@@ -1,3 +1,18 @@
+## De vrais virages dans les quatre disciplines — 27 décembre 2026
+
+- Les portes étaient presque en ligne. Elles sont décalées de 5,2 m en géant (2,2 avant), 8,4 m en super-G (6,3), 11,3 m en descente
+  (7,3) et 1,4 m en slalom (0,9). [Les tracés vus du ciel](captures/vrais-virages/traces.jpg)
+- Les skis et le corps suivent deux chemins. En géant, la neige pousse maintenant le coureur avec 1,95 fois son poids au plus fort du
+  virage. Mesuré sur de vrais coureurs : 2. Avant : 1,4. [La courbe](captures/vrais-virages/force.jpg)
+- Les jambes du slalom se plient pendant le virage, à 5° près comme chez les coureurs mesurés.
+- La touche Espace fait enfin sauter : 1 s de vol et 39 m sur la bosse de Wengen.
+- À petite vitesse, les skis tournent. Avant, un coureur ralenti ne pouvait plus rejoindre la porte suivante.
+- Une flèche tenue dans un virage doux ne finit plus en virage à fond. Lâchée un peu trop tôt, elle laisse le skieur finir son virage.
+- Quand il neige, le skieur sait que la neige tient moins. Il ne tombe plus en super-G.
+- Derrière la ligne, il s'arrête skis en travers. Des filets invisibles l'y faisaient tomber.
+- Les adversaires ont recouru les quatre pistes. Records et fantômes repartent à zéro ; le nom, les points et les circuits ouverts
+  restent. [Détails, sources et limites](VRAIS_VIRAGES.md)
+
 ## Contrôle de l'ordre de dessin : il attend les premières images — 27 décembre 2026
 
 - La publication des montagnes s'est arrêtée deux fois sur ce contrôle. Il donnait 15 secondes au jeu pour répondre. Sans carte

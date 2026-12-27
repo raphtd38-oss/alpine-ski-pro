@@ -57,14 +57,22 @@ function steady(d: Discipline, v0: number, steer: number) {
     outerShare: +(outerShare / n).toFixed(2), innerOverOuter: +(inner / outer).toFixed(2) };
 }
 
+/** Radius of a real turn over the one of the sidecut at the same edge angle. A
+ * giant slalom racer on 30 to 40 m skis edged at 67 to 69 degrees turns on 16.7
+ * to 19.1 m (Sporri et al. 2016), half as wide again as the groove of the
+ * sidecut alone; those of super-G and downhill are estimated from the forces
+ * measured on racers (docs/VRAIS_VIRAGES.md). */
+const ARC_OVER_SIDECUT: Record<Discipline, number> = { SL: 1, GS: 1.5, SG: 1.9, DH: 1.8 };
+
 describe("Ski-snow contact (flat snow, held speed)", () => {
-  it("carves on the sidecut arc: R = R_sidecut·cos(edge) with almost no slip", () => {
-    const rows = ([["SL", 5], ["SL", 6], ["GS", 8], ["GS", 9], ["SG", 10], ["SG", 11], ["DH", 10], ["DH", 11]] as [Discipline, number][])
+  it("carves on the arc of its sidecut and edge, as wide as real ones, with almost no slip", () => {
+    // Faster than the turns the legs lead (docs/SLALOM_CLAVIER.md).
+    const rows = ([["SL", 5], ["SL", 6], ["GS", 10], ["GS", 11], ["SG", 16], ["SG", 17], ["DH", 16], ["DH", 17]] as [Discipline, number][])
       .flatMap(([d, v]) => [.3, .45].map(st => steady(d, v, st)));
     measured.carving = rows;
     for (const r of rows) {
-      expect(r.ratio, `${r.d} ${r.v0} m/s steer ${r.steer}`).toBeGreaterThan(.9);
-      expect(r.ratio, `${r.d} ${r.v0} m/s steer ${r.steer}`).toBeLessThan(1.2);
+      expect(r.ratio / ARC_OVER_SIDECUT[r.d], `${r.d} ${r.v0} m/s steer ${r.steer}`).toBeGreaterThan(.9);
+      expect(r.ratio / ARC_OVER_SIDECUT[r.d], `${r.d} ${r.v0} m/s steer ${r.steer}`).toBeLessThan(1.2);
       expect(r.slipDeg, `${r.d} ${r.v0} m/s steer ${r.steer}`).toBeLessThan(2);
     }
   }, 120000);
@@ -100,7 +108,12 @@ describe("Ski-snow contact (flat snow, held speed)", () => {
   }, 60000);
 });
 
+/** A crest of the downhill, taken at 140 km/h (m down the course). */
+const CREST = 740;
+
 describe("Jumps on the measured Wengen downhill", () => {
+  // He takes up the crests of the survey with his legs, as a trained racer does;
+  // the jump key makes him spring off them (docs/RECEPTIONS.md).
   it("lands at full speed without a yaw kick and passes every gate", async () => {
     const d: Discipline = "DH";
     await configureMeasuredCourse(new URL("http://localhost/terrain/"), d);
@@ -109,7 +122,7 @@ describe("Jumps on the measured Wengen downhill", () => {
     race.start(true); while (race.phase === "countdown") race.tickCountdown(FIXED_DT);
     let flights = 0, touchdownEdge = 0, flightSlip = 0, landingSlip = 0, vmax = 0, after = 0, longest = 0, airborne = 0, edgeNow = 0, air = 0;
     for (let tick = 0; tick < 40000 && race.phase === "racing"; tick++) {
-      const prev = { ...s }, control = raceLineControls(s, course, race.nextGate);
+      const prev = { ...s }, control = { ...raceLineControls(s, course, race.nextGate), jump: s.z > CREST && s.z < CREST + 20 };
       const snow = sampleSnowSurface(s.x, s.z, course, "clear");
       stepPhysics(s, { ...control, push: control.push || race.launchTime < 2.6 }, EQUIPMENT[d], course, FIXED_DT, snow.grip, snow.ice, snow.depth, d);
       race.launchTime += FIXED_DT;

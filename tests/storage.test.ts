@@ -123,7 +123,7 @@ it('archives the old 34-gate Cortina times while carrying the career into 42 gat
 it("reads the ghost of a race run before the mountains were turned on its other side", () => {
   const frame = { t: 1, x: 4, z: 30, heading: .2, edge: -.5, height: 0, tuck: 0, fallen: 0, normalForceLeft: 900, normalForceRight: 300 };
   const archive = (ghost: object) => JSON.stringify({ version: 1, name: "Racer", xp: 0, completed: 1, records: { SG: [result(81)] }, ghosts: { SG: ghost } });
-  useVenetoProgressNamespace(VENETO_TODAY as "v8");
+  useVenetoProgressNamespace(VENETO_TODAY);
   map.set(RECORD_KEYS.SG, archive({ time: 81, frames: [frame] }));
   const p = new Progress(), other = { ...frame, x: -4, heading: -.2, edge: .5, normalForceLeft: 300, normalForceRight: 900 };
   // The time stands: it is the same race, left and right exchanged.

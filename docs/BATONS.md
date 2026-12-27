@@ -1,5 +1,8 @@
 # Bâtons du skieur
 
+> **Depuis le 27 décembre 2026**, le côté de la jambe se lit sur la charnière du genou et non à l'horizontale : dans un virage très penché, le bâton
+> extérieur ne saute plus. Voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 > Le dessin du skieur a été refait le 24 décembre 2026 : [SKIEUR.md](SKIEUR.md). `src/render/held-pole.ts` et son test sont remplacés par `src/render/racer/arms.ts`, `clear.ts` et `tests/racer-pole.test.ts`.
 
 Les bâtons ne traversent plus le skieur, ses skis ni la neige, en course comme après une chute en super-G. En slalom, ils sont

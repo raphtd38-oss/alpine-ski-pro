@@ -1,5 +1,8 @@
 # Des gestes de coureur : jambes longues, buste calme
 
+> **Depuis le 27 décembre 2026**, le corps est dessiné là où la physique le met, à côté des skis dans le virage, et les jambes du slalom se plient pendant
+> le virage et non après. Les angles des genoux de cette page sont remplacés : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 25 décembre 2026. Deuxième partie de la demande du propriétaire, retravailler les mouvements et la vitesse « pour que ça
 paraisse encore plus réaliste et jouable en même temps ». La première est dans [VITESSE_REELLE.md](VITESSE_REELLE.md).
 

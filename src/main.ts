@@ -13,7 +13,7 @@ import { equipmentWithSetup } from "./game/ski-setup";
 import { hasStartHouse, startPose, startGateImpulseFraction, startGateAngle } from "./game/start-gate";
 import { finishPoseReach } from "./game/finish-timing";
 import { stepFinishRunout, finishStanding, finishReactionAmount, finishBoardLook, type FinishMood } from "./game/finish-runout";
-import { sampleSnowSurface } from "./game/surface";
+import { sampleSnowSurface, snowHold } from "./game/surface";
 import { snowLabel } from "./game/snow-model";
 import {
   FIXED_DT,
@@ -47,7 +47,7 @@ import { LiveGap } from "./game/live-gap";
 import { UI, type Settings } from "./ui/ui";
 import type { Frame, Controls, CrashCause, Discipline } from "./game/types";
 import { beginMajorCrash } from "./game/crash";
-import { angleDiff } from "./game/types";
+import { angleDiff, massSpeed } from "./game/types";
 
 async function boot(discipline: Discipline = "SG") {
   const terrainMode=new URLSearchParams(location.search).get("terrain");
@@ -396,6 +396,7 @@ async function boot(discipline: Discipline = "SG") {
     }
     if (race.phase !== "racing") return;
     const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
+    state.snowHold = snowHold(settings.weather);
     if (anatomy?.automatic || autoDriver) control = raceLineControls(state, race.course, race.nextGate);
     else control = pilotAssist.apply(control,state,race.course,race.nextGate,dt,runAssist,snow.grip);
     previous = { ...state };
@@ -464,14 +465,14 @@ async function boot(discipline: Discipline = "SG") {
         time: replaying ? replayTime : race.competitionTime,
         missed: race.missed + (race.result && !race.result.valid && !race.missed ? 1 : 0),
         rank: replaying ? 0 : finishRank,
-        speedKmh: Math.hypot(state.vx, state.vz) * 3.6,
+        speedKmh: massSpeed(state) * 3.6,
         name: progress.data.name || "Athlète",
         places: replaying ? undefined : board,
       }, renderer.app.graphicsDevice.canvas as HTMLCanvasElement);
   });
   const display = () => {
     ui.text("time", formatTime(replaying ? replayTime : race.competitionTime));
-    ui.text("speed", String(Math.round(Math.hypot(state.vx, state.vz) * 3.6)));
+    ui.text("speed", String(Math.round(massSpeed(state) * 3.6)));
     const surface = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     ui.text("surface-label", snowLabel(surface));
     ui.text("fps-meter", `${Math.round(renderer.fps)} FPS · RENDU ${Math.round(renderer.renderScale * 100)}%`);
@@ -537,9 +538,9 @@ async function boot(discipline: Discipline = "SG") {
       const time = race.gateTimes[gate];
       ui.setChase(race.missed || time === undefined ? undefined : field.chase(gate, time));
     }
-    ui.setGauges(1 - left / remainingOnSnow(0, race.course), Math.hypot(state.vx, state.vz) * 3.6);
+    ui.setGauges(1 - left / remainingOnSnow(0, race.course), massSpeed(state) * 3.6);
     // The blurred border costs a compositor pass: off on the low preset.
-    speedBlur.update(Math.hypot(state.vx, state.vz),
+    speedBlur.update(massSpeed(state),
       settings.motionBlur !== false && !renderer.calmCamera && settings.quality !== "low" && playing && !paused && !replaying && race.phase === "racing" && !state.crashCause);
     ui.setLiveGap(
       !replaying && race.phase === "racing" && !state.crashCause ? liveGap.gap(state.z, race.time) : undefined,
@@ -686,7 +687,7 @@ async function boot(discipline: Discipline = "SG") {
     renderer.world.updateGates(race.gateStatus, poles.poles, realDt, state.z);
     if (playing) anatomy?.update(renderer, frame,replaying?undefined:state);
     audio.update(
-      Math.hypot(state.vx, state.vz),
+      massSpeed(state),
       state.edge,
       state.slip,
       playing && !paused && (replaying || race.phase === "racing" || celebrationPending),

@@ -7,7 +7,7 @@ import { PoleSimulation } from "../src/game/poles";
 import { raceLineControls } from "../src/game/race-line-driver";
 import { sampleSnowSurface } from "../src/game/surface";
 import { hasStartHouse, startPose, startGateImpulseFraction } from "../src/game/start-gate";
-import { gateSpacing } from "../src/game/course-v4";
+import { turningPole } from "../src/game/gate-geometry";
 import { gateWorld } from "../src/game/gate-frame";
 import { GATE_SETS } from "../src/game/measured-gate-sets";
 import { MEASURED_SITES } from "../src/game/veneto-terrain";
@@ -99,14 +99,20 @@ for (const d of ["SL", "GS", "DH"] as const) describe(`Measured ${d} course`, ()
     // are checked in tests/trace-fis.test.ts; a delayed gate is 13-18 m from
     // the previous turning pole. Every other pair keeps the 6-13 m rule.
     const combined = (a: Gate, b: Gate) => !!a.vertical && !!b.vertical && a.combination?.index === b.combination?.index;
-    const spacing = gateSpacing(c.gates).slice(1).filter((_, i) => !combined(c.gates[i], c.gates[i + 1])
-      && !(d === "SL" && c.gates[i + 1].combination?.kind === "delay")).map(x => x.turningPoleDistanceM!);
+    // Measured on the snow, as a setter's tape does: on the Planai, up to 28°
+    // steep, two poles stand a tenth further apart than on a map.
+    const apart = c.gates.map((gate, i) => {
+      if (!i) return 0;
+      const a = turningPole(c.gates[i - 1]), b = turningPole(gate);
+      return Math.hypot(b.x - a.x, b.z - a.z, terrainHeight(b.x, b.z, c) - terrainHeight(a.x, a.z, c));
+    });
+    const spacing = apart.slice(1).filter((_, i) => !combined(c.gates[i], c.gates[i + 1])
+      && !(d === "SL" && c.gates[i + 1].combination?.kind === "delay"));
     expect(Math.min(...spacing)).toBeGreaterThanOrEqual(g.pole[0]);
     expect(Math.max(...spacing)).toBeLessThanOrEqual(g.pole[1]);
     for (const [i, gate] of c.gates.entries()) if (i && gate.combination?.kind === "delay" && d === "SL") {
-      const delay = gateSpacing(c.gates)[i].turningPoleDistanceM!;
-      expect(delay).toBeGreaterThanOrEqual(13);
-      expect(delay).toBeLessThanOrEqual(18);
+      expect(apart[i]).toBeGreaterThanOrEqual(13);
+      expect(apart[i]).toBeLessThanOrEqual(18);
     }
   });
 });

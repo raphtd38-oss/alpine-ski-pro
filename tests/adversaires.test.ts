@@ -20,18 +20,20 @@ import type { Discipline, Result } from "../src/game/types";
 const DISCIPLINES: Discipline[] = ["SL", "GS", "SG", "DH"];
 const load = (d: Discipline) => configureMeasuredCourse(new URL("../public/terrain/", import.meta.url), d);
 
-/** Pace of the best racer and of the last one: where a racer brakes before a
- * bend (`pace` of simulated-player.ts). At the first he hardly ever brakes and
- * skis as fast as a very good player who never does; at .55 he leaves a wide
- * margin before each turn. In between, simulated keyboard players of three
- * levels (see below) find racers of their own pace in each circuit. Slalom
- * asks for less: at 1.5 the first twenty would finish within half a second. */
-const PACE: Record<Discipline, readonly [number, number]> = { SL: [1.3, .55], GS: [1.5, .55], SG: [1.5, .55], DH: [1.45, .55] };
+/** What sets the racers apart is how close to the limit of their skis they dare
+ * to turn (`margin` of simulated-player.ts: the share of what the edges hold
+ * that a racer counts on). Here for the best one and for the last, and how late
+ * in the order it falls. The best is as fast as the best players the tests can
+ * simulate, who never brake: the last circuit can be won. In between, simulated
+ * keyboard players of three levels (see below) find racers of their own pace in
+ * each circuit. */
+const MARGIN: Record<Discipline, readonly [first: number, last: number, late: number]> = { SL: [.925, .5, 2], GS: [.955, .62, 2.5], SG: [.87, .65, 2], DH: [1.03, .6, 5] };
 /** The first ones are close to each other, and precise; the last ones react
- * later and waver. */
+ * later, waver, brake in the turns as soon as they feel too fast, and go
+ * down into the tuck a little later. */
 function skier(index: number, d: Discipline): Player {
-  const k = strength(index, d) / (ROSTER_SIZE - 1), [first, last] = PACE[d];
-  return { device: "mouse", pace: first + (last - first) * k, reaction: .04 + .18 * k, error: .02 + .07 * k,
+  const k = strength(index, d) / (ROSTER_SIZE - 1), [first, last, late] = MARGIN[d];
+  return { device: "mouse", margin: first + (last - first) * k ** late, reaction: .12 + .1 * k, error: .02 + .07 * k, brakesInTurns: .02 + .35 * (1 - k) ** 1.5, loose: .4 * k,
     seed: 4 * index + DISCIPLINES.indexOf(d) + 1 };
 }
 /** Times at the gates, then at the finish; cut short where the run ended. */
@@ -50,6 +52,11 @@ function written(d: Discipline, index: number): number[] {
   return RIVAL_TIMES[d].racers[index].match(/../g)!.map(pair => (sum += parseInt(pair, 36)) / 100);
 }
 const CIRCUIT: Circuit[] = [0, 1, 2];
+/** A player who leaves a margin of speed: he plans for a fifth less than the
+ * racer, and brakes in the turns too when he is a tenth too fast. (The athlete
+ * now checks his speed by himself: one who only brakes where the reference
+ * racer does hardly ever would, whatever his pace.) */
+const CAREFUL = { pace: .8, brakesInTurns: .1 };
 
 const GENERATE = process.env.GENERATE;
 describe.runIf(GENERATE)("runs of the racers to beat", () => {
@@ -95,8 +102,8 @@ describe.runIf(!GENERATE)("racers to beat", () => {
     // The simulated player on keys of docs/VIRAGES_SANS_FREIN.md, who leaves a
     // margin of speed: neither first nor last of the first circuit. With no
     // margin he reaches its podium, and the next circuit is ahead of him.
-    const run = (pace: number) => times(d, { device: "keys", reaction: .18, error: .05, pace, seed: 11 }).at(-1)!;
-    const first = new Field(d, 0), careful = first.finish(run(.8)).rank, full = run(1);
+    const run = (margin: Partial<Player>) => times(d, { device: "keys", reaction: .18, error: .05, seed: 11, ...margin }).at(-1)!;
+    const first = new Field(d, 0), careful = first.finish(run(CAREFUL)).rank, full = run({ pace: 1 });
     expect(careful, "careful player").toBeGreaterThan(PODIUM);
     expect(careful, "careful player").toBeLessThan(STARTERS - 5);
     expect(first.finish(full).rank, "player at full pace").toBeLessThanOrEqual(PODIUM + 1);
