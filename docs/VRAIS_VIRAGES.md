@@ -120,6 +120,10 @@ Chaque ligne : le défaut constaté, puis sa cause.
   redresse. Sur 300 arrêts simulés : 0 chute, tous arrêtés en moins de 6 s. L'aire d'arrivée est damée : au plus
   1,9 m de neige déplacée en descente, 1,2 m ailleurs.
 - **Tombé à 130 km/h, le skieur planait** 4 m au-dessus de la neige. Il glisse maintenant dessus.
+- **Une chute pouvait tourner une hanche de 97°**, ou laisser le skieur accroupi sur ses skis. Causes et remède :
+  [Chutes](SKIEUR.md#chutes).
+- **Un skieur dessiné en pleine course** (essais, ralenti ouvert en son milieu) partait les hanches immobiles. Elles restaient
+  jusqu'à 16 cm au-dessus de leur place, sur des jambes presque droites. Elles partent maintenant à la vitesse des skis.
 - **La caméra** suit le milieu du tracé, pas chaque virage de la ligne.
 
 ## Vitesses et temps
@@ -175,6 +179,7 @@ Le coureur de référence met 4 à 9 % de temps en plus quand il neige, sans man
 | `tests/neige-fraiche.test.ts` | Le coureur et huit joueurs par discipline quand il neige |
 | `tests/steer-response.test.ts` | Ce que les skis tiennent, sur neige de course et sur neige fraîche |
 | `tests/racer-*.test.ts` | Postures possibles, genoux, bâtons |
+| `tests/falls-any-way.test.ts` | Des chutes lancées n'importe comment gardent un corps entier et finissent couchées |
 | `tests/solveur-robuste.test.ts` | Aucun choc ne lance le skieur ni ne lui donne de vitesse |
 | `tests/reglage-des-portes.test.ts` | Outil : rejoue le réglage des portes d'une discipline |
 

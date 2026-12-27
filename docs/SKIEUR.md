@@ -129,6 +129,16 @@ cuisses, tibias, bras, avant-bras, skis et bâtons. La gravité, la neige et ses
 de la dernière posture dessinée et à sa vitesse. Il garde sa posture un instant, puis se met en boule, les bras devant.
 Aucun solide ne sort des amplitudes ni ne traverse un autre.
 
+Deux règles tiennent la simulation (27 décembre 2026) :
+
+- une jambe presque droite ne montre pas comment sa cuisse est tournée. Quand la chute commence, la cuisse part donc de ce
+  que la hanche peut tourner. Sans cela, elle apparaissait tournée de 97° dès que le genou pliait ;
+- personne ne reste accroupi sur ses skis. Une demi-seconde après la chute, ses jambes lâchent du côté où il penche, et
+  d'autant plus qu'il reste perché longtemps.
+
+Sur 880 chutes lancées n'importe comment (en travers, de face, dans le filet, de 8 à 40 m/s), 6 tournaient trop une hanche
+et 10 finissaient accroupies. Il n'en reste aucune (`tests/falls-any-way.test.ts` en garde 26).
+
 Ce que la chute coûte, sa glissade et le filet touché restent ceux de la physique (`src/game/crash-slide.ts`). La
 simulation ne va que vers l'avant : ses images sont gardées, et le ralenti rejoue exactement la même chute.
 
@@ -182,6 +192,7 @@ recherche.
 | Test | Ce qu'il vérifie |
 |---|---|
 | `racer-sl`, `racer-gs`, `racer-sg`, `racer-dh` | Une descente complète, des images irrégulières, six joueurs qui appuient au hasard, trois sortes de chutes et leur ralenti |
+| `falls-any-way` | 26 chutes lancées n'importe comment : aucune articulation hors de ses amplitudes, le skieur finit couché |
 | `racer-pole` | Les deux bâtons, leur longueur, de quel côté du corps ils passent |
 | `racer-model` | Le fichier 3D et le squelette des gestes sont les mêmes, le bas de la combinaison tient à la chaussure, les lettres des skis se lisent à l'endroit |
 | `scripts/check_skier.mjs` | Le fichier 3D : os, poids, textures, casque fermé sous 288 angles |

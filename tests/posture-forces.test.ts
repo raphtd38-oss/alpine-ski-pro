@@ -106,6 +106,13 @@ describe("posture solved from the forces", () => {
     expect(Math.abs(hips.at(-1)! - still)).toBeLessThan(.002);
   });
 
+  it("moves with his skis when he is first drawn under way", () => {
+    // Down a steep slope at 90 km/h the snow goes down at 7 m/s. Drawn from
+    // rest, his hips stayed 16 cm above their place, on legs almost straight.
+    const st = poseState(), still = run(input({ discipline: "SL", forward: 0, up: 864, cuffs: [0, 0], ground: 0 }), 240).pose.hip;
+    for (let k = 0; k < 60; k++) expect(Math.abs(updatePose(st, input({ discipline: "SL", forward: 0, up: 864, cuffs: [0, 0], ground: -7 * k * FIXED_DT })).hip - still), `tick ${k}`).toBeLessThan(.05);
+  });
+
   describe("over the Cortina Super-G", () => {
     interface Row { force: number; incline: number; shift: number; hip: number; world: number; knees: number[]; grounded: boolean }
     const rows: Row[] = [];
