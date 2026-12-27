@@ -28,6 +28,7 @@ import type {
   SkierState,
   Weather,
 } from "../game/types";
+import { massVelocity } from "../game/types";
 import { color } from "./geometry";
 import { createCortinaEnvironment } from "./cortina-environment-light";
 import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
@@ -368,7 +369,7 @@ export class Renderer {
     if (ghostFrame) this.ghost.update(ghostFrame, this.course, dt);
     this.effects.update(s, raced, underway, this.athlete);
     const y = terrainHeight(f.x, f.z, this.course) + f.height;
-    const speed = Math.hypot(s.vx, s.vz);
+    const [vx, vz] = massVelocity(s), speed = Math.hypot(vx, vz);
     const target = new pc.Vec3(f.x, y + 1, f.z);
     let eye: pc.Vec3, look: pc.Vec3, view: ChaseView | null = null;
     const followed = this.followed;
@@ -475,7 +476,7 @@ export class Renderer {
       this.chase.style = this.cameraMode === 1 ? NEAR_CHASE[this.course.id] : activeVenetoTerrain() ? CHASE[this.course.id] : SKETCH_CHASE;
       this.chase.calm = this.calmCamera;
       if (!this.cameraReady || !followed) this.chase.cut();
-      view = this.chase.update({ t: f.t, x: f.x, z: f.z, vx: s.vx, vz: s.vz, heading: f.heading, height: f.height, shift: pose?.shift ?? 0, lean,
+      view = this.chase.update({ t: f.t, x: f.x, z: f.z, vx, vz, heading: f.heading, height: f.height, shift: pose?.shift ?? 0, lean,
         tuck: pose?.compact ?? 0, rattle: s.chatter, shock: f.landingShock ?? 0 }, dt);
       if (this.cameraMode === 2) view = helmetView(this.athlete.bones.head.getPosition().toArray(), view, lean, speed);
       eye = new pc.Vec3(...view.eye); look = new pc.Vec3(...view.look);

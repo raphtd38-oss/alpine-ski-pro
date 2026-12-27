@@ -61,6 +61,8 @@ const ELBOW_IN_FORE = both(i => from(JOINTS.fore[i], CENTRE.fore[i])), WRIST_IN_
 const bendOf = (a: V3, b: V3, axis: V3) => Math.atan2(dot(cross(a, b), axis), dot(a, b));
 const KNEE_REST = both(i => bendOf(REST.thigh[i], REST.shin[i], KNEE[i])), ELBOW_REST = both(i => bendOf(REST.arm[i], REST.fore[i], ELBOW[i]));
 
+/** Most a hip turns, in or out (rad), a little inside the range of audit.ts. */
+const HIP_TURN = 36 * RAD;
 /** Middle of the cone an arm moves in, and the hinge of its elbow there. */
 const REACH = both(i => unit([i === 0 ? -.5 : .5, -.35, .75])), REACH_HINGE = both(i => turned(shortest(REST.arm[i], REACH[i]), ELBOW[i]));
 /** Where a falling racer brings his limbs: to a loose crouch, arms ahead. */
@@ -70,6 +72,12 @@ const LOOSE = { back: 24 * RAD, hip: 50 * RAD, apart: 12 * RAD, knee: 62 * RAD, 
 const TONE = { back: [170, 9], neck: [34, 9], hip: [75, 6], knee: [48, 6], boot: [320, 20], shoulder: [20, 5], elbow: [11, 5] } as const;
 /** He holds his last posture for about this long (s), this much stiffer. */
 const HELD = .16, STIFF = 7;
+/** Nobody who has fallen stays squatting on his skis: from this long after the
+ * fall (s) and as long as his hips are higher than this over the snow (m), his
+ * legs let him down on the side he leans to, folding as fast (m/s2), and the
+ * more so (up to `most` times) the longer (s) he is held up, on both skis and
+ * his hands for instance. */
+const DOWN = { from: .5, over: .5, high: .36, by: .16, push: 5, fold: 5, long: .5, most: 5 } as const;
 /** No part goes faster than this in the tumble, over the run (rad/s, m/s), nor
  * the end of a limb seen from the pelvis, nor his centre of mass off the snow. */
 const FASTEST = { turn: 40, move: 13, end: 7.5, leap: 3 } as const;
@@ -143,6 +151,9 @@ export class Fall {
     this.pelvis = pelvis; this.chest = chest; this.head = head;
     this.thighs = side(0); this.shins = side(1); this.boots = side(2); this.arms = side(3); this.fores = side(4); this.poles = side(5);
     this.mass = this.solids.reduce((m, s) => m + s.mass, 0);
+    // A straight leg does not show how its thigh is turned: it starts from where
+    // the hip can turn it.
+    for (const i of [0, 1]) { const by = this.hipTurn(i); this.swing(i, clip(by, -HIP_TURN, HIP_TURN) - by); }
     this.wrists = both(i => { const { strain, turn, tilt, bend } = last.figure.arms[i]; return { strain, turn, tilt, bend }; });
     this.palms = both(i => after(inverse(last.figure.arms[i].fore), last.figure.arms[i].hand));
     this.ways = both(i => { const a = last.figure.arms[i], c = last.figure.chest; return unturned(c.turn, sub(a.grip, add(c.at, turned(c.turn, sub(JOINTS.arm[i], TRUNK.chest))))); });
@@ -230,13 +241,24 @@ export class Fall {
   /** Time the simulation has come to (s). */
   get time() { return this.slide.time; }
 
+  /** What lets him down from over his skis (m/s2), and against his boots. */
+  private aside: V3 = ZERO; private against: V3 = ZERO;
+  /** How long he has been held up over the snow (s). */
+  private held = 0;
   private step(h: number, x: number, z: number, pace: V3) {
+    if (this.aside !== ZERO) {
+      for (const s of [this.pelvis, this.chest, this.head]) s.v = along(s.v, this.aside, h);
+      for (const s of this.boots) s.v = along(s.v, this.against, h);
+    }
     for (const s of this.solids) s.drift(h);
     for (const l of this.links) twist(l.a, l.b, vector(after(after(l.b.t, l.want), inverse(l.a.t))), 1 / (l.k * h * h));
     this.grasp(h);
     for (const f of this.near.feet) f.load = 0;
     this.hold(h);
-    for (const s of this.solids) { s.settle(h); s.w = atMost(s.w, FASTEST.turn); s.v = add(pace, atMost(sub(s.v, pace), FASTEST.move)); }
+    // Limits are taken along the snow: down a steep slope at 130 km/h he comes
+    // down at 17 m/s.
+    const down: V3 = [pace[0], this.fall[0] * pace[0] + this.fall[1] * pace[2], pace[2]];
+    for (const s of this.solids) { s.settle(h); s.w = atMost(s.w, FASTEST.turn); s.v = add(down, atMost(sub(s.v, down), FASTEST.move)); }
     this.temper([this.chest, this.head], HEAD_FOOT);
     for (const i of [0, 1]) { this.temper([this.arms[i], this.fores[i], this.poles[i]], ELBOW_IN_FORE[i], WRIST_IN_FORE[i]); this.temper([this.thighs[i], this.shins[i], this.boots[i]], KNEE_IN_SHIN[i], ANKLE_IN_SHIN[i]); }
     for (const p of this.poles) p.w = square(p.w, p.t[1]);
@@ -299,12 +321,25 @@ export class Fall {
     for (let n = 0, sound = false; n < AGAIN && !sound; n++) {
       let sunk = 0; sound = true; this.lift = 0; this.tidy();
       for (const one of measure(figureOf(this.posture()), this.equipment, this.ground)) if (isOut(one)) {
-        if (one.name === "snowClearance" || one.name === "poleHeight") sunk = Math.max(sunk, -one.value); else sound = false;
+        if (one.name === "snowClearance" || one.name === "poleHeight") { sunk = Math.max(sunk, -one.value); continue; }
+        sound = false;
+        if (one.name === "hipRotation") this.swing(one.detail === "R" ? 0 : 1, Math.sign(one.value) * HIP_TURN - one.value * RAD);
       }
       if (sunk > 0) this.lift = sunk + .001;
     }
   }
   private lift = 0;
+  /** Turn of a hip, outward (rad), and what turns it by that much: the knee goes
+   * round the line from the hip to the ankle, which stay in place. */
+  private hipTurn(i: number) {
+    const { t } = this.thighs[i], way = turned(t, REST.thigh[i]), hinge = turned(t, KNEE[i]), level = unit(square(this.pelvis.t[0], way));
+    return (i === 0 ? -1 : 1) * Math.atan2(dot(cross(level, hinge), way), dot(level, hinge));
+  }
+  private swing(i: number, by: number) {
+    if (!by) return;
+    const thigh = this.thighs[i], shin = this.shins[i], hip = thigh.at(HIP_IN_THIGH[i]), round = about(unit(sub(shin.at(ANKLE_IN_SHIN[i]), hip)), i === 0 ? -by : by);
+    for (const s of [thigh, shin]) { s.c = add(hip, turned(round, sub(s.c, hip))); s.t = after(round, s.t); }
+  }
   private readonly ground = (x: number, z: number) => this.snow.height(x, z);
   /** How far a tie was from holding (m), at worst in the pass. */
   private worst = 0;
@@ -370,7 +405,7 @@ export class Fall {
       // Hip: raised, apart, turned.
       const way = turned(thigh.t, REST.thigh[i]), t = unturned(p.t, way), a = arc(s * t[0]), f = Math.atan2(t[2], -t[1]), da = this.stop(a, -17 * RAD, 37 * RAD, h), df = this.stop(f, -17 * RAD, 124 * RAD, h);
       if (da || df) twist(thigh, p, turned(p.t, cross(t, [s * Math.sin(a + da), -Math.cos(a + da) * Math.cos(f + df), Math.cos(a + da) * Math.sin(f + df)])));
-      const hinge = turned(thigh.t, KNEE[i]), level = unit(square(p.t[0], way)), dr = this.stop(s * Math.atan2(dot(cross(level, hinge), way), dot(level, hinge)), -36 * RAD, 36 * RAD, h);
+      const dr = this.stop(this.hipTurn(i), -HIP_TURN, HIP_TURN, h);
       if (dr) twist(thigh, p, mul(way, s * dr));
       this.bendOnly(shin, thigh, KNEE[i], REST.shin[i], REST.thigh[i], KNEE_MAX - 2 * RAD, h);
       // The shin in its boot.
@@ -410,6 +445,12 @@ export class Fall {
   private brace() {
     const held = Math.exp(-this.age / HELD);
     for (const l of this.links) { l.want = between(l.first, l.goal(), 1 - held); l.k = l.tone[0] * (1 + STIFF * held); }
+    const { c } = this.pelvis, up = clip((c[1] - this.snow.height(c[0], c[2]) - DOWN.high) / DOWN.by, 0, 1) * clip((this.age - DOWN.from) / DOWN.over, 0, 1);
+    this.aside = this.against = ZERO; this.held = up ? this.held + up * TICK : 0;
+    if (!up) return;
+    const [a, b] = this.boots, way = unit([a.t[2][0] + b.t[2][0], 0, a.t[2][2] + b.t[2][2]]), across: V3 = [way[2], 0, -way[0]], off = dot(sub(c, mul(add(a.c, b.c), .5)), across);
+    const side = Math.abs(off) > .05 ? Math.sign(off) : this.slide.side || 1, heavy = this.pelvis.mass + this.chest.mass + this.head.mass, tired = up * Math.min(DOWN.most, 1 + this.held / DOWN.long);
+    this.aside = add(mul(across, side * DOWN.push * tired), [0, -DOWN.fold * up, 0]); this.against = mul(this.aside, -heavy / (a.mass + b.mass));
   }
   /** The neck lifts the head off the snow, whichever side he lies on. */
   private headUp(): Turn {

@@ -55,8 +55,14 @@ export function coverUnderpasses(terrain:VenetoTerrain, original:Float32Array, s
   return output;
 }
 /** Steps of the smooth piste in a 5 m cell, and how far it goes behind the
- * finish line (m). */
-const PISTE_SPLIT=4, RUNOUT_M=125;
+ * start and behind the finish line (m). */
+const PISTE_SPLIT=4, BEHIND_START_M=45, RUNOUT_M=125;
+/** The arena behind the line is prepared for racers who arrive at 100 km/h: the
+ * snowcats fill the foot of a bank and plane its top. Each pass of the blade
+ * brings every node this much closer to the mean of its neighbours. As measured,
+ * the bank behind the downhill's line starts on a bend of 17 m of radius: racers
+ * hit it with fourteen times their weight. */
+const ARENA_PASSES=8, ARENA_BLADE=.5;
 /** Ground this steep beside the piste is rock (about 50 degrees; the steepest
  * bank inside the nets has 46 to 49). */
 const ROCK_SLOPE=1.2;
@@ -70,7 +76,7 @@ function snowRaster(terrain:VenetoTerrain, raster:Float32Array) {
   const apart=new Float32Array(raster.length).fill(Infinity), nodes:number[]=[];
   for(let j=2;j<rows-2;j++) for(let i=2;i<columns-2;i++) {
     const [x,z]=terrain.project(east+5*i,north-5*j);
-    if(z<-20||z>terrain.finishZ+RUNOUT_M+20) continue;
+    if(z<-BEHIND_START_M-20||z>terrain.finishZ+RUNOUT_M+20) continue;
     const a=Math.abs(x-terrain.center(z));
     if(a<55) { apart[j*columns+i]=a; nodes.push(j*columns+i); }
   }
@@ -86,28 +92,38 @@ function snowRaster(terrain:VenetoTerrain, raster:Float32Array) {
     snow[k]=sum/count; kept[k]=1;
     for(const [di,dj] of AROUND) kept[k+dj*columns+di]=1;
   }
+  const arena=nodes.flatMap(k=>{
+    const z=terrain.project(east+5*(k%columns),north-5*Math.floor(k/columns))[1]-terrain.finishZ;
+    const w=ARENA_BLADE*smooth(z/20)*smooth((RUNOUT_M-10-z)/20)*smooth((52-apart[k])/13);
+    return w>0&&!kept[k] ? [[k,w] as const] : [];
+  });
+  for(let pass=0;pass<ARENA_PASSES;pass++) {
+    const was=snow.slice();
+    for(const [k,w] of arena) snow[k]+=w*((was[k-1]+was[k+1]+was[k-columns]+was[k+columns])/4-was[k]);
+  }
   return {snow,kept};
 }
 /** Groomed snow has no creases. On the 5 m raster, two flat triangles a cell,
  * a racer who crossed the piste at 80 km/h was shaken by up to 3.6 g where the
  * ground is even: his skis left the snow and a held key got no answer. The
  * piste is cut into 1.25 m cells on a cubic B-spline through the raster, whose
- * slope turns evenly, and joins the raster at the edges, at the start deck, at
- * the rock and at the end of the run-out (docs/VITESSE_REELLE.md). */
-export function smoothPiste(terrain:VenetoTerrain, raster:Float32Array, deck?:TerrainPatch):SmoothPiste {
+ * slope turns evenly, and joins the raster at the edges, behind the start, at
+ * the rock and at the end of the run-out (docs/VITESSE_REELLE.md). The start
+ * deck is dug into it: when it joined the raster in front of the deck, racers
+ * left the start over a crease of up to 7 degrees. */
+export function smoothPiste(terrain:VenetoTerrain, raster:Float32Array):SmoothPiste {
   const {columns,rows,east,north}=terrain.meta, n=PISTE_SPLIT, end=terrain.finishZ+RUNOUT_M;
   const {snow,kept}=snowRaster(terrain,raster);
   const share=(u:number,v:number)=>{
     const [x,z]=terrain.project(east+5*u,north-5*v);
-    const apart=deck ? 5*Math.hypot(Math.max(0,deck.column-u,u-deck.column-deck.columns),Math.max(0,deck.row-v,v-deck.row-deck.rows)) : Infinity;
-    return smooth((39-Math.abs(x-terrain.center(z)))/13)*smooth(z/25)*smooth((end-z)/25)*smooth(apart/15);
+    return smooth((39-Math.abs(x-terrain.center(z)))/13)*smooth((z+BEHIND_START_M)/20)*smooth((end-z)/25);
   };
   const spline=(t:number)=>[(1-t)**3/6,(3*t**3-6*t*t+4)/6,(-3*t**3+3*t*t+3*t+1)/6,t**3/6];
   const weights=Array.from({length:n+1},(_,k)=>spline(k/n));
   const cell=new Int32Array(columns*rows).fill(-1), seen=new Set<number>(), blocks:number[][]=[];
   // Wider and longer than the piste itself: cells further out, where the axis
   // bends above all, still hold a corner of it.
-  for(let z=-10;z<=end+10;z+=2.5) for(let a=-50;a<=50;a+=2.5) {
+  for(let z=-BEHIND_START_M-10;z<=end+10;z+=2.5) for(let a=-50;a<=50;a+=2.5) {
     const [e,g]=terrain.unproject(terrain.center(z)+a,z), i=Math.floor((e-east)/5), j=Math.floor((north-g)/5), k=j*columns+i;
     if(seen.has(k)||i<1||j<1||i>columns-3||j>rows-3) continue;
     seen.add(k);

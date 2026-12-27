@@ -93,8 +93,11 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("the snow of a run in %s", id =
       thrown.push(both[0].mass + both[1].mass);
       both.forEach((t, ski) => { const yaw = (ski ? s.skiYawRight : s.skiYawLeft)!; slides.push([Math.abs(s.vx * Math.cos(yaw) - s.vz * Math.sin(yaw)), t.mass]); });
     }, { stride: 6 });
-    // A few kilograms a second, ten and more only in the hardest skids.
-    expect(share(thrown, .1)).toBeLessThan(1); expect(share(thrown, .5)).toBeLessThan(4); expect(share(thrown, .9)).toBeGreaterThan(2); expect(share(thrown, .99)).toBeGreaterThan(4); expect(share(thrown, .99)).toBeLessThan(20);
+    // A few kilograms a second, ten and more only in the hardest skids. Where he
+    // checks his speed with his skis a little across his way, .3 rad at 23 m/s
+    // under two body weights, the racer loses some 12 kW to the snow: enough to
+    // throw 40 to 50 kg of it a second at 15 m/s with both skis.
+    expect(share(thrown, .1)).toBeLessThan(1); expect(share(thrown, .5)).toBeLessThan(5); expect(share(thrown, .9)).toBeGreaterThan(2); expect(share(thrown, .99)).toBeGreaterThan(4); expect(share(thrown, .99)).toBeLessThan(50);
     // The ski that slides most throws most.
     const most = slides.sort((a, b) => b[0] - a[0]), tenth = Math.floor(slides.length / 10);
     expect(mean(most.slice(0, tenth).map(v => v[1]))).toBeGreaterThan(3 * mean(most.slice(-tenth).map(v => v[1])));

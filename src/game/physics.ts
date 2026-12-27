@@ -6,7 +6,8 @@ import {
   type Course,
   type Equipment,
 } from "./types";
-import { gradient, terrainHeight, courseNet } from "./course";
+import { gradient, terrainHeight } from "./course";
+import { safetyNet } from "./finish-compound";
 import { stepAthlete, stepFallenAthlete } from "./athlete/dynamics";
 import { ATHLETE_MASS } from "./athlete/anatomy";
 import { SKI_SYSTEM_MASS } from "./athlete/ski";
@@ -108,7 +109,7 @@ export function stepPhysics(
     s.x += s.vx*dt; s.z += s.vz*dt;
     // The racing branch used to bypass ALL safety nets after the first fall.
     // Keep the sliding body within the same curved piste envelope.
-    const net=courseNet(s.x,s.z,c);
+    const net=safetyNet(s.x,s.z,c);
     if(net.edge>-.7){
       const v=netVelocityAlong(s.vx,s.vz,net.nx,net.nz),back=net.edge+.7+.025;
       s.x-=net.nx*back;s.z-=net.nz*back;
@@ -144,7 +145,9 @@ export function stepPhysics(
   }
   const entryX = s.x, entryZ = s.z;
   const { maxShock,impactSpeed } = stepAthlete(s, input, e, c, dt, snowGrip, ice, depth, discipline);
-  const stress = Math.max(0, s.slip - 6) * .095 + Math.max(0, s.pressure - 3.8) * .12;
+  // Skis he sets across his way himself to brake do not throw him off balance.
+  const slide = s.slip - Math.hypot(s.vx,s.vz) * Math.sin(Math.abs(s.mechanics?.attack ?? 0));
+  const stress = Math.max(0, slide - 6) * .095 + Math.max(0, s.pressure - 3.8) * .12;
   s.balance = clamp(s.balance + (.20 - stress) * dt, 0, 1);
   const [impactGx,impactGz]=impactSpeed>9 && s.pressure>5?gradient(s.x,s.z,c):[0,0];
   const uphillImpact=speed>7 && impactGx*s.vx+impactGz*s.vz>speed;
@@ -157,13 +160,13 @@ export function stepPhysics(
   // removes penetration over time even if a test starts across the boundary.
   // Same net geometry as the rendered nets and the course setter: the true
   // distance to the piste axis, pushed back along its outward normal.
-  const net = courseNet(s.x, s.z, c), side = net.side;
+  const net = safetyNet(s.x, s.z, c), side = net.side;
   const penetration = net.edge + .7;
   if (penetration > 0) {
     const nx = net.nx, nz = net.nz;
     const into = s.vx * nx + s.vz * nz;
     const impulse = Math.max(0, 1.30 * into) + Math.min(20, penetration * 46) * dt;
-    const startGap = courseNet(entryX, entryZ, c).edge + .7;
+    const startGap = safetyNet(entryX, entryZ, c).edge + .7;
     const remaining = dt * clamp(penetration / Math.max(1e-8, penetration - startGap), 0, 1);
     // Finish the fraction AFTER impact at the outgoing velocity.
     s.x -= impulse * nx * remaining;

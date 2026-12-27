@@ -35,39 +35,39 @@ avancent séparément, et on peut revenir à un circuit déjà ouvert.
 
 Les 52 coureurs sont inventés, noms compris. Leurs temps ne sont ni tirés au hasard ni repris de vraies courses : chacun a
 couru les quatre pistes sur la physique du jeu, piloté par le joueur simulé des tests. Chacun a son temps de réaction, sa
-précision et sa prise de risque. Les techniciens sont meilleurs en slalom et en géant, les descendeurs en vitesse.
+précision et sa prise de risque : la part de ce que tiennent ses skis qu'il ose utiliser dans les virages. Les moins bons
+freinent aussi en tournant et se baissent un peu plus tard en position de recherche de vitesse. Les techniciens sont meilleurs en slalom et en géant, les descendeurs en vitesse.
 
 La moitié des coureurs d'un circuit se retrouve dans le suivant : le milieu de tableau du Régional forme la fin du National.
 
 | Temps en s | Régional : 1er / 3e / dernier | National | International |
 |---|---|---|---|
-| Slalom | 55,9 / 59,4 / 76,2 | 54,9 / 55,1 / 68,8 | 54,2 / 54,5 / 58,1 |
-| Géant | 74,4 / 75,8 / 100,8 | 72,7 / 73,2 / 83,5 | 72,3 / 72,4 / 75,4 |
-| Super-G | 84,9 / 85,8 / 104,7 | 82,2 / 82,4 / 91,3 | 81,1 / 81,3 / 84,3 |
-| Descente | 72,2 / 72,3 / 83,7 | 69,8 / 70,2 / 76,8 | 68,9 / 69,0 / 72,5 |
+| Slalom | 64,0 / 65,6 / 71,7 | 61,7 / 62,1 / 67,9 | 60,4 / 60,7 / 64,8 |
+| Géant | 79,4 / 79,9 / 92,9 | 78,0 / 78,2 / 82,7 | 77,6 / 77,7 / 79,9 |
+| Super-G | 91,8 / 92,1 / 103,2 | 87,9 / 88,4 / 95,4 | 86,2 / 86,4 / 91,3 |
+| Descente | 73,4 / 73,8 / 83,3 | 72,9 / 73,1 / 75,6 | 72,6 / 72,7 / 73,8 |
 
-Temps recalculés le 25 décembre 2026 avec les vitesses réelles ([VITESSE_REELLE.md](VITESSE_REELLE.md)), puis le 26 décembre
-avec les pistes à l'endroit ([ENDROIT.md](ENDROIT.md)), et le 27 avec des hauteurs de neige qui ne sont plus arrondies
-([MONTAGNES.md](MONTAGNES.md)) : les courses en changent de 12 à 19 millisecondes. En descente, le meilleur adversaire prend aussi un
-peu moins de risques, pour qu'un très bon joueur puisse encore viser le podium du premier circuit.
+Temps recalculés le 27 décembre 2026 avec les vrais virages et les portes décalées ([VRAIS_VIRAGES.md](VRAIS_VIRAGES.md)) :
+les tracés tournent plus, les courses durent donc plus longtemps.
 
 Les temps à chaque porte sont gardés dans `src/game/rival-times/`, deux caractères par porte. Quand il neige, la glisse
-est plus lente pour tout le monde : leurs temps sont allongés de 3,2 à 8,4 % selon la discipline, mesurés de la même façon.
+est plus lente pour tout le monde : leurs temps sont allongés de 3,9 à 7,2 % selon la discipline, mesurés de la même façon.
 
 ## Est-ce jouable ?
 
 Rang d'un joueur simulé au clavier, 0,18 s de réaction, sans aide, sur le circuit Régional. L'allure est la part de la
-vitesse possible qu'il ose garder ; à 100 %, il freine là où le pilote de référence freine.
+vitesse possible qu'il ose garder. À 100 %, il freine là où le pilote de référence freine. Le joueur prudent freine aussi dans
+les virages, dès qu'il va un dixième trop vite pour son allure.
 
-| | Ne freine jamais | Allure 100 % | 80 % | 60 % |
+| | Ne freine jamais | Allure 100 % | Prudent, 80 % | Très prudent, 60 % |
 |---|---|---|---|---|
-| Slalom | 1er | 2e | 9e | 25e |
-| Géant | 1er | 3e | 14e | 23e |
-| Super-G | 1er | 2e | 12e | 23e |
-| Descente | 1er | 4e | 15e | 23e |
+| Slalom | 1er | 1er | 12e | 20e |
+| Géant | 1er | 1er | 8e | 25e |
+| Super-G | 1er | 1er | 14e | 27e |
+| Descente | 1er | 1er | 7e | 24e |
 
-À l'International, celui qui ne freine jamais gagne le super-G. Il finit 2e en descente, 5e en géant et 16e en slalom, à neuf
-dixièmes du premier au plus. Les meilleurs adversaires ne freinent presque jamais non plus : le dernier circuit reste gagnable.
+À l'International, celui qui ne freine jamais gagne le géant. Il finit 6e en super-G, 10e en slalom et 13e en descente, à moins
+de huit dixièmes du premier : le dernier circuit reste gagnable.
 
 ## Fichiers
 

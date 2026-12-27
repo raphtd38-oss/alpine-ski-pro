@@ -9,7 +9,8 @@ import { EQUIPMENT } from "../src/game/course";
 import { initialState, FIXED_DT, stepPhysics } from "../src/game/physics";
 import { SPEED_GRID, STEER_GRID, STEER_RESPONSE } from "../src/game/steer-response-table";
 import { fullSteerAcceleration, steerForAcceleration, steerResponse } from "../src/game/steer-response";
-import type { Discipline } from "../src/game/types";
+import { sampleSnowSurface, snowHold } from "../src/game/surface";
+import type { Course, Discipline, Weather } from "../src/game/types";
 
 vi.mock("../src/game/course", async (orig) => {
   const real: any = await orig();
@@ -18,18 +19,21 @@ vi.mock("../src/game/course", async (orig) => {
 
 const DISCIPLINES: Discipline[] = ["SL", "GS", "SG", "DH"];
 
-/** Mean lateral acceleration (m/s²) over the last second of a 5 s steady
- * turn on flat snow; the speed is held so the turn can settle. */
-function measure(d: Discipline, v0: number, steer: number) {
+/** Mean side acceleration (m/s²) of the skis over the last second of a 5 s
+ * steady turn on flat snow; the speed is held so the turn can settle. The body,
+ * inside the turn, is accelerated a little less (athlete/dynamics.ts). */
+function measure(d: Discipline, v0: number, steer: number, grip = 1, depth = 0) {
   const course: any = { id: d, length: 1e5, width: 1e4, gates: [] };
   const s: any = initialState(); s.z = 10; s.vz = v0;
-  let lat = 0, n = 0;
+  let turned = 0, way = 0;
   for (let i = 0; i < 600; i++) {
-    stepPhysics(s, { steer: i < 120 ? 0 : steer, tuck: false, brake: false, jump: false }, EQUIPMENT[d], course, FIXED_DT, 1, .3, 0, d);
+    stepPhysics(s, { steer: i < 120 ? 0 : steer, tuck: false, brake: false, jump: false }, EQUIPMENT[d], course, FIXED_DT, grip, .3, depth, d);
     const k = v0 / Math.hypot(s.vx, s.vz); s.vx *= k; s.vz *= k;
-    if (i >= 480) { lat += s.lateralAcceleration; n++; }
+    const now = Math.atan2(s.vx, s.vz);
+    if (i >= 480) turned += Math.atan2(Math.sin(now - way), Math.cos(now - way));
+    way = now;
   }
-  return Math.abs(lat / n);
+  return Math.abs(turned * v0);
 }
 
 describe("steady-turn response table", () => {
@@ -86,5 +90,18 @@ ${body}
     // A long-radius ski cannot hold a tight turn slowly: SG at 8 m/s holds
     // much less than at 20 m/s.
     expect(fullSteerAcceleration("SG", 8)).toBeLessThan(fullSteerAcceleration("SG", 20) / 4);
+  });
+});
+
+describe("fresh snow", () => {
+  // The racer plans his run with `snowHold` (docs/VRAIS_VIRAGES.md): the share of
+  // a turn on race snow that he counts on when it snows. The edges give him that
+  // much, or a little more, from a gentle turn to the tightest one.
+  it.each([["SL", 11], ["GS", 17], ["SG", 23], ["DH", 27]] as const)("holds in %s at least what the racer counts on", (d, speed) => {
+    const piste = { id: d, length: 1e5, width: 1e4, gates: [] } as unknown as Course;
+    const on = (weather: Weather, steer: number) => { const snow = sampleSnowSurface(0, 10, piste, weather); return measure(d, speed, steer, snow.grip, snow.depth); };
+    const shares = [.4, .7, 1].map(steer => on("snow", steer) / on("clear", steer));
+    console.log(`${d} fresh snow holds ${shares.map(q => (100 * q).toFixed(0)).join(", ")} % of the turn, the racer counts on ${(100 * snowHold("snow")).toFixed(0)} %`);
+    for (const share of shares) { expect(share).toBeGreaterThan(snowHold("snow") - .04); expect(share).toBeLessThan(1.01); }
   });
 });

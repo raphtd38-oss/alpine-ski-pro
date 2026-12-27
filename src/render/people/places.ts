@@ -1,4 +1,4 @@
-import { courseCenterX, courseNetX, terrainHeight } from "../../game/course";
+import { courseCenterX, courseEdgeDistance, courseNetX, terrainHeight } from "../../game/course";
 import { FUNNEL_M, onPlot, STAND, type FinishCompound, type Plot } from "../../game/finish-compound";
 import { fromStartFrame, startHeading } from "../../game/start-gate";
 import type { Course, Quality } from "../../game/types";
@@ -17,6 +17,8 @@ const CHEER_M = 170, PASSING_M = 75, START_M = 60;
 const NET_POST_M = 24, POST_CLEAR_M = .7;
 /** Nobody stands on a steeper bank than this (metres per metre), nor closer to somebody else (m). */
 const STEEP = .75, ROOM_M = .5;
+/** Least room between a person and the piste (m). */
+const BESIDE_M = .5;
 
 /** The snow under somebody: how steep it is, and the height of their boots,
  * dug in like a step so that no heel stays in the air. */
@@ -94,7 +96,8 @@ export function pistePeople(course: Course): Standing[] {
     const post = Math.round(z / NET_POST_M) * NET_POST_M;
     if (Math.abs(z - post) < POST_CLEAR_M) z = post + (z < post ? -POST_CLEAR_M : POST_CLEAR_M);
     const x = courseCenterX(z, course) + side * (courseNetX(z, side, course) + off), { steep, y } = footing((a, b) => terrainHeight(x + a, z + b, course));
-    if (steep > STEEP || out.some(({ place }) => Math.hypot(place.x - x, place.z - z) < ROOM_M)) return false;
+    // In a sharp bend of the nets the snow of the racers comes close behind them.
+    if (steep > STEEP || courseEdgeDistance(x, z, course) < BESIDE_M || out.some(({ place }) => Math.hypot(place.x - x, place.z - z) < ROOM_M)) return false;
     // Facing up the hill and into the piste, as the racer arrives.
     out.push({ who, place: { x, y, z, yaw: Math.atan2(-side * .8, -1) + (r() - .5) * .4 }, manner: { size: .97 + r() * .06, ...manner }, seed: r() });
     return true;

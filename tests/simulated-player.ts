@@ -5,8 +5,8 @@ import { COURSES, EQUIPMENT } from "../src/game/course";
 import { initialState, FIXED_DT, stepPhysics } from "../src/game/physics";
 import { Race } from "../src/game/race";
 import { PoleSimulation } from "../src/game/poles";
-import { plannedSpeed, raceLineControls } from "../src/game/race-line-driver";
-import { sampleSnowSurface } from "../src/game/surface";
+import { FOR_A_PLAYER, plannedSpeed, raceLineControls } from "../src/game/race-line-driver";
+import { sampleSnowSurface, snowHold } from "../src/game/surface";
 import { startGateImpulseFraction, startPose } from "../src/game/start-gate";
 import { analogAxis, analogSteer } from "../src/game/steer-shaping";
 import { PlayerSteer, type EdgeControl } from "../src/game/player-steer";
@@ -35,9 +35,16 @@ export interface Player {
   /** Share of the reference racer's speed margin the player uses (1: racing
    * pace; lower: a careful player who brakes earlier). */
   pace?: number;
-  /** The player brakes whenever it is too fast, turning or not. By default it
-   * brakes when the reference racer does, which never does near full steer. */
-  brakesInTurns?: boolean;
+  /** Share of what his skis hold that the athlete counts on in the turns, in
+   * place of the one the game keeps for a player (`FOR_A_PLAYER`): the racers to
+   * beat each have their own. */
+  margin?: number;
+  /** The player brakes whenever it is too fast, turning or not; a number: only
+   * when it is too fast by this share. By default it brakes when the reference
+   * racer does, which never does near full steer. */
+  brakesInTurns?: boolean | number;
+  /** Time (s) the player takes to go down into the tuck once it could. */
+  loose?: number;
   /** The player never touches the brake. */
   noBrake?: boolean;
   /** The test racer brakes above this speed (m/s). */
@@ -85,18 +92,21 @@ export class SimulatedRun {
   top = 0;
   /** Speed every tenth of a second of the run (km/h). */
   readonly speeds: number[] = [];
+  /** The jump key, held or not: a run sets it on the way. */
+  jump = false;
   /** How far outside the turning pole the skier crossed each gate (m). */
   readonly margins: number[] = [];
   private poles: PoleSimulation;
   private readonly noise: Noise;
-  private readonly steer = new PlayerSteer();
+  private readonly steer: PlayerSteer;
   private readonly assist = new PilotAssist();
   private readonly pending: { at: number; key: number; aim: number; brake: boolean; tuck: boolean }[] = [];
   private input = { key: 0, aim: 0, brake: false, tuck: false };
-  private key = 0; private late = 0; private applied = 0; private drift = 0; private heading: number; private t = 0; private tick = 0;
+  private key = 0; private late = 0; private upright = 0; private applied = 0; private drift = 0; private heading: number; private t = 0; private tick = 0;
 
   constructor(readonly discipline: Discipline, readonly player: Player) {
     this.course = COURSES[discipline];
+    this.steer = new PlayerSteer(player.margin);
     this.noise = new Noise(player.seed);
     this.race = new Race(this.course, discipline);
     this.poles = new PoleSimulation(this.course);
@@ -106,6 +116,8 @@ export class SimulatedRun {
     this.heading = this.state.heading;
   }
 
+  /** Steer the racer has just been given (-1 to 1). */
+  get steering() { return this.applied; }
   get running() { return this.tick < 120 * 170 && this.race.phase === "racing" && !this.state.crashCause; }
 
   /** The same run, to be continued apart, on the gates the course has now. */
@@ -129,8 +141,9 @@ export class SimulatedRun {
 
   step() {
     const { state: s, race, course, discipline, pending } = this;
-    const { device, reaction, error, timing = 0, early = 0, assist: level = "simulation", pace = 1, brakesInTurns = false, noBrake = false } = this.player;
+    const { device, reaction, error, timing = 0, early = 0, loose = 0, assist: level = "simulation", pace = 1, brakesInTurns = false, noBrake = false } = this.player;
     const v = Math.hypot(s.vx, s.vz), t = this.t, keys = device === "keys", edge = this.player.edge ?? "racer";
+    s.snowHold = snowHold(this.player.weather ?? "clear");
     this.top = Math.max(this.top, v);
     if (this.tick % 12 === 0) this.speeds.push(v * 3.6);
     if (this.tick % LOOK_TICKS === 0 && device !== "racer") {
@@ -141,7 +154,7 @@ export class SimulatedRun {
       const end = psi + rate * ahead, mean = psi + rate * ahead / 2;
       const seen = v > 3 ? { ...s, x: s.x + v * Math.sin(mean) * ahead, z: s.z + v * Math.cos(mean) * ahead,
         vx: v * Math.sin(end), vz: v * Math.cos(end) } : s;
-      const line = raceLineControls(seen, course, race.nextGate, pace);
+      const calm = pace * (this.player.margin ?? FOR_A_PLAYER[discipline]), line = raceLineControls(seen, course, race.nextGate, calm);
       this.drift = this.drift * .9 + this.noise.next() * error * .44;
       const aim = Math.max(-1, Math.min(1, line.steer + this.drift)), before = this.key;
       if (keys && edge === "racer") {
@@ -156,9 +169,11 @@ export class SimulatedRun {
         else if (Math.sign(wanted) !== Math.sign(steer) || Math.abs(steer) < Math.abs(wanted) - TOLERANCE) this.key = Math.sign(wanted);
         else if (Math.abs(steer) > Math.abs(wanted) + TOLERANCE) this.key = 0;
       }
-      const brake = noBrake ? false : brakesInTurns ? v > plannedSpeed(course, seen, pace) + .3 : !!line.brake;
-      pending.push({ at: t + Math.max(.03, reaction + this.late + this.noise.next() * .015), key: this.key, aim, brake,
-        tuck: !line.brake && Math.abs(analogSteer(aim, v)) < TOLERANCE && !!line.tuck });
+      const brake = noBrake ? false : !brakesInTurns ? !!line.brake
+        : v > plannedSpeed(course, seen, calm) * (1 + (brakesInTurns === true ? 0 : brakesInTurns)) + .3;
+      const tuck = !line.brake && Math.abs(analogSteer(aim, v)) < TOLERANCE && !!line.tuck;
+      if (!tuck) this.upright = t;
+      pending.push({ at: t + Math.max(.03, reaction + this.late + this.noise.next() * .015), key: this.key, aim, brake, tuck: tuck && t - this.upright >= loose });
     }
     while (pending.length && pending[0].at <= t) this.input = pending.shift()!;
     const { input } = this;
@@ -170,7 +185,7 @@ export class SimulatedRun {
     }
     this.applied = c.steer;
     const snow = sampleSnowSurface(s.x, s.z, course, this.player.weather ?? "clear");
-    c = this.assist.apply(c, s, course, race.nextGate, FIXED_DT, level, snow.grip);
+    c = this.assist.apply({ ...c, jump: this.jump }, s, course, race.nextGate, FIXED_DT, level, snow.grip);
     const prev = { ...s };
     stepPhysics(s, { ...c, push: !!c.push || race.launchTime < 2.6 }, EQUIPMENT[discipline], course, FIXED_DT, snow.grip, snow.ice, snow.depth, discipline);
     race.launchTime += FIXED_DT;

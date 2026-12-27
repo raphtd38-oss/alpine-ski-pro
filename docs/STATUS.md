@@ -1,3 +1,11 @@
+## De vrais virages · 27 décembre 2026
+
+Les portes des quatre parcours sont décalées comme sur de vraies courses, ou presque. Les skis font le grand tour, le corps passe à
+l'intérieur. La force de la neige pendant un virage de géant et de super-G suit celle de coureurs de Coupe du monde, à un septième du
+poids près. Tout se passe sans freiner, flèche tenue. Le slalom tourne encore moins qu'un vrai et reste 7 % plus lent. Les records
+repartent à zéro. Ensuite : les piquets couchés au slalom et la position de vitesse, trop haute en descente et en super-G.
+[Mesures, causes et limites](VRAIS_VIRAGES.md)
+
 ## Les vraies montagnes · 27 décembre 2026
 
 Tout ce qui entoure les quatre pistes vient maintenant de relevés officiels, et Blender l'a peint : relief, neige, forêts, rochers et

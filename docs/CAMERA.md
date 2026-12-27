@@ -1,5 +1,8 @@
 # Une caméra qui suit la course, un vent qui grandit avec la vitesse
 
+> **Depuis le 27 décembre 2026**, la caméra suit le milieu du tracé, pas chaque virage de la ligne du coureur, et passe au-dessus du dévers. En descente, elle
+> place le skieur un rien plus haut, skis entiers dans l'image : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 25 décembre 2026. Troisième partie de la demande du propriétaire, retravailler les mouvements et la vitesse « pour que ça
 paraisse encore plus réaliste et jouable en même temps ». Les deux premières sont dans
 [VITESSE_REELLE.md](VITESSE_REELLE.md) et [GESTES.md](GESTES.md).

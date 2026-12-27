@@ -1,5 +1,9 @@
 # Vraie vitesse, flèches qu'on peut tenir et piste lisse
 
+> **Depuis le 27 décembre 2026**, les skis et le corps suivent deux chemins, les portes sont plus décalées et l'air freine moins en super-G (0,27 m²
+> debout, 0,17 m² en boule). La piste lisse commence 45 m avant le départ. `absorb` n'existe plus : la physique du corps fait ce travail.
+> Les temps de cette page datent d'avant : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 25 décembre 2026. Le propriétaire demandait de retravailler les mouvements et la vitesse « pour que ça paraisse encore
 plus réaliste et jouable en même temps ». Ce document décrit la première partie : la vitesse, les commandes, la neige sous
 les skis et les tracés. Les gestes du skieur sont dans [GESTES.md](GESTES.md). La caméra suit dans un changement séparé.
@@ -47,7 +51,7 @@ qui redonne la force de l'air mesurée sur les coureurs par Gilgien et al. (2018
 |---|---|---|
 | Slalom | 0,81 / 0,57 | 0,45 / 0,30 |
 | Géant | 0,79 / 0,48 | 0,39 / 0,25 |
-| Super-G | 0,79 / 0,40 | 0,34 / 0,20 |
+| Super-G | 0,79 / 0,40 | 0,34 / 0,20 (0,27 / 0,17 depuis le 27 décembre) |
 | Descente | 0,76 / 0,36 | 0,35 / 0,17 |
 
 Le frottement des virages est recalé avec elle (`src/game/turn-loss.ts`). Le bilan se compare alors à celui des coureurs :
@@ -58,7 +62,7 @@ Le frottement des virages est recalé avec elle (`src/game/turn-loss.ts`). Le bi
 | Super-G | 0,06 → 0,16 [0,15] | 0,23 → 0,13 [0,09] |
 | Descente | −0,08 → 0,05 [0,10] | 0,32 → 0,20 [0,13] |
 
-L'air reste un peu fort en super-G et en descente parce que le skieur du jeu y va plus vite que la moyenne des courses
+L'air restait un peu fort en super-G et l'est encore en descente parce que le skieur du jeu y va plus vite que la moyenne des courses
 mesurées. En descente, la piste du jeu a aussi moins de virages.
 
 **Le temps réel est le réglage par défaut.** Le rythme « Calme » ralentissait la course à 80 %. Il reste au choix, comme

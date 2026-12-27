@@ -3,7 +3,7 @@ import { angleDiff, type Frame, type SkiContactTelemetry } from './types';
 
 const channels = ['edgeLeft', 'edgeRight', 'skiYawLeft', 'skiYawRight',
   'normalForceLeft', 'normalForceRight', 'yawRate', 'suspension',
-  'suspensionVelocity', 'normalAcceleration', 'turnRadius'] as const;
+  'suspensionVelocity', 'normalAcceleration', 'turnRadius', 'overVx', 'overVz'] as const;
 
 /** Same optional channels for live frames and saved replays. Old frames must
  * retain undefined, so the pose solver can distinguish missing measurements. */

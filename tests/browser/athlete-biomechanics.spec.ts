@@ -16,8 +16,9 @@ test("the drawn athlete stays within anatomical ranges and clear of body, skis a
   expect(audit.course).toBe("SG");
   expect(audit.phase).toBe("finished");
   expect(audit.result?.valid).toBe(true);
-  // One sample every 50 ms of a run of about 100 s.
-  expect(audit.samples).toBeGreaterThan(1800);
+  // The whole of a Super-G: one sample every 50 ms, for as long as it is timed.
+  expect(audit.result.time).toBeGreaterThan(75);
+  expect(audit.samples).toBeGreaterThanOrEqual(Math.floor(audit.result.time/.05));
   for(const [measure,[low,high]] of Object.entries(audit.ranges as Record<string,[number,number]>)) {
     expect(audit.min[measure].value,`${measure} at z ${audit.min[measure].z.toFixed(0)} m`).toBeGreaterThanOrEqual(low);
     expect(audit.max[measure].value,`${measure} at z ${audit.max[measure].z.toFixed(0)} m`).toBeLessThanOrEqual(high);

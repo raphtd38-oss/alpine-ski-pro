@@ -1,5 +1,9 @@
 # Réceptions et neige écrasée
 
+> **Depuis le 27 décembre 2026**, la neige damée s'écrase pour de bon au-delà de 8 mm et ne renvoie plus le skieur. Il garde ses skis sur la neige à
+> Wengen ; les grands sauts viennent de la touche Espace (1 s de vol sur la bosse à 740 m du départ). Le relief relevé en été ne contient
+> pas les sauts que les organisateurs façonnent dans la neige, et aucun n'est inventé : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 > **Depuis le 25 décembre 2026**, le skieur garde ses skis au sol sur les bosses et prépare sa réception en l'air, genoux à 43°. Les mesures
 > de cette page datent d'avant : voir [VITESSE_REELLE.md](VITESSE_REELLE.md).
 

@@ -1,6 +1,6 @@
 import { clamp } from "../types";
 import type { PhysicsDiscipline } from "../discipline-physics";
-import { RAD, SHANK, STANCE_HALF, THIGH, type AthleteSample } from "./anatomy";
+import { RAD, SHANK, STANCE_HALF, THIGH } from "./anatomy";
 import { ANKLE_ABOVE_BASE } from "./ski";
 
 /* How the racer stands, solved from the forces (docs/GESTES.md).
@@ -77,6 +77,9 @@ export const POSE_TUNING = {
   /** Natural frequency (rad/s) at which the legs follow the boots, and how far
    * aside a shin gives in its boot (rad). */
   legRate: 28, legLead: .75, play: 9 * RAD, square: 38 * RAD, beyond: .5,
+  /** Share of the edge angle that the hips take beyond the lean of the body in
+   * a race, and the most of it (rad). */
+  angled: .35, mostAngled: 9 * RAD,
   /** Lean (rad) over which the weight goes to the outside leg alone. */
   astride: 40 * RAD,
   /** Leans between which the outside leg lengthens, and rates (rad/s) of the
@@ -175,7 +178,7 @@ export interface PoseState {
   play: number; playRate: number; chest?: number; chestRate: number;
   /** Knee flexion of the support leg, height of the ground in the world and
    * the smoother way the body keeps over it (m). */
-  knee?: number; kneeRate: number; ground?: number; way?: number; wayRate: number;
+  knee?: number; kneeRate: number; ground?: number; way?: number; wayRate?: number;
   /** Low-passed snow forces along the heading and up (N) and place of the
    * resultant on the ground, sagittal lean of the reaction, lean of the shins
    * over the boots and flexion of the trunk, with their rates. */
@@ -185,12 +188,12 @@ export interface PoseState {
   lead: number; leadRate: number;
   /** Where the middle of his hips is, across and in height in the world, how
    * fast it moves, and where the legs asked it to be at the last tick (m). */
-  place?: { at: number[]; rate: number[]; asked: number[] };
+  place?: { at: number[]; rate?: number[]; asked: number[] };
   /** Drawn share of the tuck, and how much of him races (1) or still pushes
    * from the gate (0), with the stance he last had. */
   tuck?: number; racing?: number; stance?: Stance;
 }
-export const poseState = (): PoseState => ({ incline: 0, rate: 0, lateral: 0, support: 0, share: .5, legRate: 0, play: 0, playRate: 0, chestRate: 0, kneeRate: 0, wayRate: 0, leanRate: 0, shin: 0, shinRate: 0, flexRate: 0, lead: 0, leadRate: 0 });
+export const poseState = (): PoseState => ({ incline: 0, rate: 0, lateral: 0, support: 0, share: .5, legRate: 0, play: 0, playRate: 0, chestRate: 0, kneeRate: 0, leanRate: 0, shin: 0, shinRate: 0, flexRate: 0, lead: 0, leadRate: 0 });
 export interface PoseInput {
   dt: number;
   /** Lateral snow force (N, +x) and normal loads of the two skis (N). */
@@ -209,6 +212,9 @@ export interface PoseInput {
   /** Leaning on his poles, the athlete is held up further forward than under
    * his boots: place of the resultant on the ground (m). */
   base?: number;
+  /** Where the mechanics have his centre of mass over the middle of his feet:
+   * aside (+x) and up (m). */
+  mass?: readonly [number, number];
   /** Discipline of the race; undefined while he pushes on his poles, as the
    * mechanics of that push bend him. */
   discipline?: PhysicsDiscipline;
@@ -276,17 +282,22 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
   // Past a certain lean the knees and the hips give the skis a part of their
   // edge: the legs stand less over than the boots.
   const rolled = on[0] * boots[0].roll + on[1] * boots[1].roll - st.tilt, past = Math.max(0, Math.abs(rolled) - T.square);
-  const roll = st.tilt + rolled - Math.sign(rolled) * (1 - T.beyond) * past, turning = st.boots === undefined ? 0 : (roll - st.boots) / dt;
+  const locked = st.tilt + rolled - Math.sign(rolled) * (1 - T.beyond) * past;
+  // In a race the body is where its own way takes it, not over the boots: the
+  // hips go a little further in than the centre of mass, the knees give the
+  // skis the rest of their edge (render/racer/legs.ts), the chest stays up.
+  const slant = p.mass ? Math.atan2(p.mass[0], p.mass[1]) : locked, roll = mix(locked, slant + clamp(T.angled * (rolled + st.tilt - slant), -T.mostAngled, T.mostAngled), p.mass ? by : 0), turning = st.boots === undefined ? 0 : (roll - st.boots) / dt;
   st.boots = roll;
   [st.leg, st.legRate] = st.leg === undefined ? [roll, 0] : follow(st.leg, st.legRate, roll, T.legRate, dt, T.legLead * turning);
-  if (Math.abs(st.leg - roll) > T.play) { st.leg = roll + Math.sign(st.leg - roll) * T.play; st.legRate = turning; }
+  const play = mix(T.play, .5 * T.play, by);
+  if (Math.abs(st.leg - roll) > play) { st.leg = roll + Math.sign(st.leg - roll) * play; st.legRate = turning; }
 
   // Their length: folded as the skis pass under him, long on the outside ski.
   const lean = Math.abs(st.leg - st.tilt), coming = lean + Math.sign(st.leg - st.tilt) * st.legRate * T.foresight, weights = [st.share ** 4, (1 - st.share) ** 4], total = weights[0] + weights[1];
   const carried = (v: readonly number[]) => (weights[0] * v[0] + weights[1] * v[1]) / total, reach = smooth(T.reachFrom, T.reachTo, coming);
   const turned = mix(mix(S.glide, S.cross, smooth(T.passFrom, T.passTo, Math.abs(st.legRate))), S.long, reach), knee = mix(turned, TUCK_KNEE, tuck * (1 - .5 * reach));
   [st.knee, st.kneeRate] = st.knee === undefined ? [knee, 0] : follow(st.knee, st.kneeRate, knee, T.kneeRate, dt);
-  let length = clamp(mix(carried(p.knees.map(legLength)), legLength(st.knee), by), SHORTEST * 1.01, LONGEST * .995);
+  let length = clamp(mix(carried(p.knees.map(legLength)), legLength(st.knee), p.mass ? 0 : by), SHORTEST * 1.01, LONGEST * .995);
 
   // The hips over the boots, for a lean of the legs, of the chest and of the
   // shins over the tongue.
@@ -312,7 +323,7 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
     const across: Vec3 = [HIP_HALF * Math.cos(pelvis), -HIP_HALF * Math.sin(pelvis), 0]; let low = -Infinity, high = Infinity;
     for (const [i, b] of boots.entries()) {
       const leg = add(add(hips, across, b.side), feet[i], -1), aside = leg[0] ** 2 + leg[2] ** 2, level = hips[1] - leg[1];
-      low = Math.max(low, level + Math.sqrt(Math.max(0, (SHORTEST * 1.005) ** 2 - aside))); high = Math.min(high, level + Math.sqrt(Math.max(0, (LONGEST * .998) ** 2 - aside)));
+      low = Math.max(low, level + Math.sqrt(Math.max(0, (SHORTEST * 1.02) ** 2 - aside))); high = Math.min(high, level + Math.sqrt(Math.max(0, (LONGEST * .998) ** 2 - aside)));
     }
     const at: Vec3 = [hips[0], Math.min(high, Math.max(low, hips[1])), hips[2]];
     return { hips: at, roll: pelvis, legs: boots.map((b, i) => { const hip = add(at, across, b.side); return { hip, knee: kneeOf(hip, feet[i], b), ankle: feet[i] }; }) };
@@ -321,21 +332,22 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
   // along the line they push on, and lengthen behind it.
   const ground = p.ground ?? 0, pace = st.ground === undefined ? 0 : (ground - st.ground) / dt;
   st.ground = ground;
-  [st.way, st.wayRate] = st.way === undefined ? [ground, 0] : follow(st.way, st.wayRate, ground, T.rideRate, dt, pace);
-  length = clamp(length + by * clamp((st.way - ground) * Math.cos(st.leg), -T.mostGiven, T.mostGiven), SHORTEST * 1.01, LONGEST * .995);
+  [st.way, st.wayRate] = st.way === undefined ? [ground, undefined] : follow(st.way, st.wayRate ?? pace, ground, T.rideRate, dt, pace);
+  length = clamp(length + (p.mass ? 0 : by) * clamp((st.way - ground) * Math.cos(st.leg), -T.mostGiven, T.mostGiven), SHORTEST * 1.01, LONGEST * .995);
   const flexed = st.flex ?? p.trunk, pressure = [st.share * boots[0].side * STANCE_HALF + (1 - st.share) * boots[1].side * STANCE_HALF, st.share * boots[0].heave + (1 - st.share) * boots[1].heave];
 
   // Across the skis: the centre of mass on the line of the reaction. The chest
   // keeps a share of the lean; what lacks is shared by the legs in their boots
   // and by the chest.
+  const middle = [0, .5 * (boots[0].heave + boots[1].heave)], under = p.mass ? pressure.map((x, i) => mix(x, middle[i], by)) : pressure;
   const inclined = (leg: number, chest: number) => {
     const s = stand(leg, chest, st.shin), low = lowerMass(s), hat = s.roll + SPINE_SHARE * (chest - s.roll), reach = HAT_MASS * HAT_REACH * Math.cos(flexed);
-    return Math.atan2(low[0] + reach * Math.sin(hat) - pressure[0], low[1] + reach * Math.cos(hat) - pressure[1]);
+    return Math.atan2(low[0] + reach * Math.sin(hat) - under[0], low[1] + reach * Math.cos(hat) - under[1]);
   };
-  const line = st.incline + st.tilt, natural = S.chest * line, at = inclined(st.leg, natural), off = smooth(120, 400, st.support) * (line - at);
+  const line = mix(st.incline + st.tilt, slant, p.mass ? by : 0), natural = S.chest * line, at = inclined(st.leg, natural), off = (p.mass ? mix(smooth(120, 400, st.support), 1, by) : smooth(120, 400, st.support)) * (line - at);
   const perLeg = Math.max(.4, (inclined(st.leg + PROBE, natural) - at) / PROBE), perChest = Math.max(.1, (inclined(st.leg, natural + PROBE) - at) / PROBE);
-  const play = clamp(BALANCE.legs * off / perLeg, -BALANCE.mostLegs, BALANCE.mostLegs), upright = natural + clamp((off - play * perLeg) / perChest, -BALANCE.mostChest, BALANCE.mostChest);
-  [st.play, st.playRate] = follow(st.play, st.playRate, play, T.chestRate, dt);
+  const given = clamp(BALANCE.legs * off / perLeg, -BALANCE.mostLegs, BALANCE.mostLegs), upright = natural + clamp((off - given * perLeg) / perChest, -BALANCE.mostChest, BALANCE.mostChest);
+  [st.play, st.playRate] = follow(st.play, st.playRate, given, T.chestRate, dt);
   const leg = st.leg + st.play, bent = SPINE_BEND / PELVIS_BETWEEN;
   [st.chest, st.chestRate] = st.chest === undefined ? [upright, 0] : follow(st.chest, st.chestRate, upright, T.chestRate, dt);
   const chest = clamp(st.chest, leg - bent, leg + bent);
@@ -349,11 +361,14 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
   [st.lean, st.leanRate] = st.lean === undefined ? [leaning, 0] : follow(st.lean, st.leanRate, leaning, T.inclineRate, dt);
   // The body is heavy and the legs are quick: it takes the place they ask for
   // no faster than a body moves, and they lengthen or fold for as long.
-  const asked = stand(leg, chest, st.shin), place = [asked.hips[0], asked.hips[1] + ground], was = st.place ?? { at: place, rate: [0, 0], asked: place };
-  const moved = place.map((x, i) => follow(was.at[i], was.rate[i], x, T.bodyRate, dt, (x - was.asked[i]) / dt, i ? -T.fall : -T.push, T.push));
+  const asked = stand(leg, chest, st.shin), place = [asked.hips[0], asked.hips[1] + ground], was: NonNullable<PoseState["place"]> = st.place ?? { at: place, asked: place }, going = place.map((x, i) => (dt ? (x - was.asked[i]) / dt : 0));
+  // First drawn under way, he already moves with his skis: drawn from rest, he
+  // stayed up in the air on straight legs while they went down the slope.
+  const rate = was.rate ?? going;
+  const moved = place.map((x, i) => follow(was.at[i], rate[i], x, T.bodyRate, dt, going[i], i ? -T.fall : -T.push, T.push));
   const near = moved.map(([x], i) => clamp(x, place[i] - T.mostAway, place[i] + T.mostAway)), body = over([near[0], near[1] - ground, asked.hips[2]], asked.roll);
   // Where the legs hold him back or up, he moves as they let him.
-  st.place = { at: [body.hips[0], body.hips[1] + ground], rate: [body.hips[0], body.hips[1] + ground].map((x, i) => (Math.abs(x - moved[i][0]) > 1e-6 && dt ? (x - was.at[i]) / dt : moved[i][1])), asked: place };
+  st.place = { at: [body.hips[0], body.hips[1] + ground], rate: st.place && [body.hips[0], body.hips[1] + ground].map((x, i) => (Math.abs(x - moved[i][0]) > 1e-6 && dt ? (x - was.at[i]) / dt : moved[i][1])), asked: place };
   const t = Math.tan(st.lean), mass = lowerMass(body), side = Math.cos(body.roll + SPINE_SHARE * (chest - body.roll));
   const lack = (base + t * (mass[1] - pressure[1]) - mass[2]) / (HAT_MASS * HAT_REACH);
   const balanced = Math.atan(t * side) + Math.asin(clamp(lack / Math.hypot(1, t * side), -1, 1));

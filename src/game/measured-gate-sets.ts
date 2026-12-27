@@ -1,13 +1,11 @@
 import type { Discipline } from "./types";
 import type { SetterSpec } from "./course-setter";
 import { SUPER_G_GLIDE } from "./setter-line";
-import { turnLoss } from "./turn-loss";
 
 /** How each discipline is set on its measured site (course-setter.ts).
- * These specs give the start; the gates of the game are the tables of
- * race-sets.ts, where players who never brake then had gates moved
- * (docs/VIRAGES_SANS_FREIN.md). Every distance and width comes from the FIS
- * International Competition Rules (ICR), edition of 17 November 2026:
+ * They give the gates of the game, kept as tables in race-sets/. Every distance
+ * and width comes from the FIS International Competition Rules (ICR), edition of
+ * 17 November 2026:
  *
  * - SL, ICR 801.2.3: gates 4-6 m wide; 6-13 m between turning poles; a
  *   delayed gate 13-18 m from turning pole to turning pole. ICR 801.2.4:
@@ -30,11 +28,18 @@ import { turnLoss } from "./turn-loss";
  *   the racing line, speed controlled before difficult jumps.
  *
  * The exact 2026 gate positions are not published; these sets are placed by
- * the method of course-setter.ts on the measured terrain. The load of each
- * turn (aMaxG) stays below what the simulated skis hold at full steer (about
- * 1.77 g, steer-response-table.ts), less the pull of the side slope
- * (deversLoad) and the lighter press of the skis on a steep pitch
- * (pitchLoad).
+ * the method of course-setter.ts on the measured terrain. How far apart the
+ * gates stand, along the piste and across it, comes from the courses of the
+ * World Cup measured by Gilgien et al. (2015): 26, 49 and 79 m from gate to
+ * gate in giant slalom, super-G and downhill, a turning pole 7.5, 12.4 and
+ * 29 m out of the line between its neighbours. Here they stand 26, 47 and 86 m
+ * apart, as evenly as theirs, and 5.9, 8.5 and 11.3 m out of that line (2.2, 6.3
+ * and 7.3 m before): with more, players who never brake no longer pass every
+ * gate. No such measure was found for slalom: 1.4 m on average, up to 2.8 m on
+ * the steep pitch, where the gates also stand further apart. `turns` gives the
+ * radius wanted for each slope. In giant slalom it widens with the slope, for
+ * the same reason; the measured courses do the opposite (docs/VRAIS_VIRAGES.md).
+ * `seed` is the sturdiest of a hundred courses skied by such players.
  *
  * Counts, with those of the 2026 race on the same piste:
  * - SL (Schladming, Planai, 28 Jan 2026, codex 0012; 64 gates, 62 changes):
@@ -53,14 +58,14 @@ export const PLANAI_SL_SPEC: SetterSpec = Object.freeze({
   firstGateM: 9, lastGateBeforeFinishM: 11,
   openWidthM: [4.4, 5.6] as [number, number], verticalWidthM: [5.3, 5.9] as [number, number],
   poleGapM: [6, 13] as [number, number], delayGapM: [13, 18] as [number, number], comboGapM: [.75, 1] as [number, number],
-  rhythm: { kind: "distance" as const, short: 7.4, medium: 8.8, long: 10.4 },
-  swing: { short: 1.9, medium: 2.4, long: 2.9 }, minSwingM: 1.2,
+  rhythm: { kind: "distance" as const, short: 8.3, medium: 9, long: 9.9 },
+  swing: { short: 1.9, medium: 2.4, long: 2.9 }, minSwingM: .7,
   sectionGates: [4, 8] as [number, number],
-  turnSpeedMS: 11.5, aMaxG: 1.4, deversLoad: 1, pitchLoad: true, minRadiusM: 5.5,
+  turnSpeedMS: 10.5, turns: { radius: [5, .1] as const, distance: [3, .3] as const, least: .8, tightest: 5.3 },
   combos: [{ kind: "delay" as const, size: 1, at: [.4, .6] as [number, number] }],
   netClearanceM: 3, traverseShare: .45, traverseWavelengthM: 220, deversShiftM: 1.5,
-  approachWeight: 0, schussGrade: .9, schussSwingM: 2,
-  glide: { mu: .22, cda: .55, vMax: 13 }, lineSigmaM: 20, lineInsetM: 8, seed: 2,
+  approachWeight: 0,
+  glide: { mu: .22, cda: .55, vMax: 13 }, lineSigmaM: 20, lineInsetM: 8, seed: 147,
   // World Cup slaloms are set as Single Pole Slalom (ICR 804).
   singlePole: true,
 });
@@ -71,14 +76,14 @@ export const ADELBODEN_GS_SPEC: SetterSpec = Object.freeze({
   firstGateM: 22, lastGateBeforeFinishM: 24,
   openWidthM: [5, 7.5] as [number, number],
   poleGapM: [10, Infinity] as [number, number], delayGapM: [18, 26] as [number, number],
-  rhythm: { kind: "distance" as const, short: 17, medium: 22.5, long: 29 },
-  swing: { short: 4, medium: 6.3, long: 8.6 }, minSwingM: 2.5,
+  rhythm: { kind: "distance" as const, short: 23.4, medium: 26.2, long: 29.6 },
+  swing: { short: 4, medium: 6.3, long: 8.6 }, minSwingM: 1.2,
   sectionGates: [3, 6] as [number, number],
-  turnSpeedMS: 16.5, aMaxG: 1.4, deversLoad: 1, pitchLoad: true, minRadiusM: 12.7,
+  turnSpeedMS: 17, turns: { radius: [14.2, .315] as const, distance: [1, 0] as const, least: .8, tightest: 19 },
   combos: [{ kind: "delay" as const, size: 1, at: [.35, .65] as [number, number] }],
   netClearanceM: 4, traverseShare: .5, traverseWavelengthM: 320, deversShiftM: 2.5,
-  approachWeight: .5, schussGrade: .75, schussSwingM: 3,
-  glide: { mu: .14, cda: .45, vMax: 24 }, lineSigmaM: 30, lineInsetM: 10, seed: 5,
+  approachWeight: .5,
+  glide: { mu: .14, cda: .45, vMax: 24 }, lineSigmaM: 30, lineInsetM: 10, seed: 76,
 });
 
 export const CORTINA_SG_SPEC: SetterSpec = Object.freeze({
@@ -91,21 +96,23 @@ export const CORTINA_SG_SPEC: SetterSpec = Object.freeze({
   // delayed gate stands in the piste's 46° bend: 39 m let the racer carve it
   // at the course's radius instead of a 26 m one (docs/JALON1_PORTES.md).
   poleGapM: [25, Infinity] as [number, number], delayGapM: [36, 44] as [number, number], minStepM: 30,
-  rhythm: { kind: "time" as const, short: 1.45, medium: 1.85, long: 2.35 },
-  swing: { short: 5.9, medium: 8.4, long: 11 }, minSwingM: 2.5,
+  rhythm: { kind: "distance" as const, short: 45.5, medium: 49.5, long: 54 },
+  swing: { short: 5.9, medium: 8.4, long: 11 }, minSwingM: 2,
   sectionGates: [2, 4] as [number, number],
-  // 1.2 g is about two thirds of what the game's Super-G skis hold at full
-  // steer (1.77 g, steer-response-table.ts): the rest is the player's margin.
-  turnSpeedMS: 20, aMaxG: 1.2, deversLoad: 1, landingSwingM: 2, minRadiusM: 19,
+  turnSpeedMS: 23.5, turns: { radius: [36, .29] as const, distance: [55.05, -.28] as const, least: .7, tightest: 36 }, landingSwingM: 2,
   combos: [
     { kind: "glide" as const, size: 1, at: [.08, .3] as [number, number] },
     { kind: "delay" as const, size: 1, at: [.3, .6] as [number, number] },
   ],
   netClearanceM: 5, traverseShare: .2, traverseWavelengthM: 700, deversShiftM: 2,
-  approachWeight: .55, schussGrade: .5, schussSwingM: 2,
-  glide: SUPER_G_GLIDE, lineSigmaM: 50, lineInsetM: 12, seed: 7,
+  approachWeight: .55,
+  glide: SUPER_G_GLIDE, lineSigmaM: 50, lineInsetM: 12, seed: 27,
 });
 
+// The table of the downhill was set on the piste as it lay before the last
+// centimetres of its smoothing; set again, this seed now takes another way from
+// the eighth gate on. The gates stay: they are data, checked by the rules, the
+// line and the simulated players (docs/VIRAGES_SANS_FREIN.md).
 export const WENGEN_DH_SPEC: SetterSpec = Object.freeze({
   label: "Wengen DH", discipline: "DH" as const,
   gates: 22, directionChanges: 18,
@@ -113,30 +120,19 @@ export const WENGEN_DH_SPEC: SetterSpec = Object.freeze({
   openWidthM: [8.5, 11.5] as [number, number],
   poleGapM: [30, Infinity] as [number, number],
   rhythm: { kind: "time" as const, short: 2, medium: 2.8, long: 3.6 },
-  swing: { short: 3.5, medium: 4.5, long: 6 }, minSwingM: 1.5,
+  swing: { short: 3.5, medium: 4.5, long: 6 }, minSwingM: 2,
   sectionGates: [1, 3] as [number, number],
-  turnSpeedMS: 33, aMaxG: 1.3, deversLoad: 1, pitchLoad: true, landingSwingM: 2, wallShiftM: 7, minRadiusM: 21,
+  turnSpeedMS: 27, turns: { radius: [76, .55] as const, distance: [1, 0] as const, least: .6 }, offRollsM: 40, landingSwingM: 2, wallShiftM: 7,
   combos: [
     { kind: "glide" as const, size: 1, at: [.1, .35] as [number, number] },
     { kind: "glide" as const, size: 1, at: [.4, .65] as [number, number] },
     { kind: "glide" as const, size: 1, at: [.7, .92] as [number, number] },
   ],
   netClearanceM: 6, traverseShare: .1, traverseWavelengthM: 900, deversShiftM: 1.5,
-  approachWeight: .75, schussGrade: .45, schussSwingM: 1.5,
-  glide: { mu: .06, cda: .3, vMax: 38 }, lineSigmaM: 60, lineInsetM: 14, seed: 2026_01_21,
+  approachWeight: .75,
+  glide: { mu: .06, cda: .3, vMax: 38 }, lineSigmaM: 60, lineInsetM: 14, seed: 175,
 });
 
 export const GATE_SETS: Readonly<Record<Discipline, SetterSpec>> = Object.freeze({
   SG: CORTINA_SG_SPEC, SL: PLANAI_SL_SPEC, GS: ADELBODEN_GS_SPEC, DH: WENGEN_DH_SPEC,
-});
-
-/** Skier who never brakes, for whom the open gates are balanced (`freeRun` in
- * course-setter.ts). Lengths, sidecut radii, drag and mass are those of the
- * game's skis and racers; the loads leave a player about half of what the
- * skis hold at full steer (steer-response-table.ts). */
-export const UNBRAKED: Readonly<Record<Discipline, NonNullable<SetterSpec["freeRun"]>>> = Object.freeze({
-  SL: { loss: turnLoss(1.65, 12.5), cda: .42, massKg: 88, loadG: 1, turnRad: .75, roundM: 12 },
-  GS: { loss: turnLoss(1.93, 30), cda: .37, massKg: 88, loadG: 1.1, turnRad: 1, roundM: 22 },
-  SG: { loss: turnLoss(2.12, 46), cda: .30, massKg: 88, loadG: 1.15, turnRad: 1.2, roundM: 34 },
-  DH: { loss: turnLoss(2.18, 50), cda: .28, massKg: 88, loadG: .6, turnRad: .45, roundM: 60 },
 });

@@ -18,9 +18,10 @@ import { configureMeasuredCourse, courseEdgeDistance, measuredTerrain } from "..
 import { gateSpacing } from "../src/game/course-v4";
 import { turningPole, turnSide } from "../src/game/gate-geometry";
 import { checkGates, setCourse } from "../src/game/course-setter";
-import { GATE_SETS, UNBRAKED } from "../src/game/measured-gate-sets";
+import { GATE_SETS } from "../src/game/measured-gate-sets";
 import { raceSet, raceSetTable } from "../src/game/race-sets";
-import { measuredRacingLine, measuredRacingTargets } from "../src/game/race-spline";
+import { measuredRacingLine, measuredRacingTargets, startLine } from "../src/game/race-spline";
+import { startPose } from "../src/game/start-gate";
 import type { Discipline, Gate } from "../src/game/types";
 import { crossings } from "./gate-crossings";
 import { SimulatedRun, type Player } from "./simulated-player";
@@ -74,13 +75,15 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
   const race = d!, c = await configureMeasuredCourse(new URL("../public/terrain/", import.meta.url), race);
   const terrain = measuredTerrain(c)!, spec = GATE_SETS[race], uniform = noise(+(process.env.HASARD ?? 77));
   const from = process.env.DEPART;
-  const set = from === "traceur" ? setCourse(terrain, c.corridor, { ...spec, freeRun: UNBRAKED[race] })
+  const set = from === "traceur" ? setCourse(terrain, c.corridor, spec)
     : raceSet(race, from ? JSON.parse(readFileSync(from, "utf8")) : undefined);
   /** Gates that may move, and the stretch that judges them. */
   const [low, high] = process.env.PORTES?.split("-").map(Number) ?? [1, set.length - 1], crowd = +(process.env.JOUEURS ?? 1);
   const file = process.env.SORTIE ?? new URL(`../src/game/race-sets/${race.toLowerCase()}.json`, import.meta.url), last = set.length - 1;
   const first = process.env.PORTES ? Math.max(0, low - 4) : 0, until = process.env.PORTES ? Math.min(last, high + 7) : last;
-  c.gates = set;
+  /** The gates of the course from now on: the racer's line starts at the hut. */
+  const stand = (gates: Gate[]) => { c.gates = startLine(gates, startPose(race)); };
+  stand(set);
   /** The FIS rules (the pole gap on the map too, not only along the snow), the
    * racer's line on the side of the pole he turns round, nearly square to the
    * gate, and 2.5 m inside the nets. */
@@ -141,7 +144,7 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
     const j = Math.max(low, Math.min(high, worst + 1 - Math.floor(uniform() * 4)));
     const shift = SHIFTS[race][Math.floor(uniform() * 3)] * (uniform() < .5 ? -1 : 1), kind = uniform();
     const along = kind > .85, pair = kind < .25, was = c.gates, whole = !!process.env.PORTES && uniform() < .6;
-    c.gates = was.map((g, i) => {
+    stand(was.map((g, i) => {
       if (whole) {
         if (i < low || i > high) return { ...g };
         const side = (uniform() + uniform() - 1) * SHIFTS[race][1] * 1.5, down = (uniform() + uniform() - 1) * SHIFTS[race][1];
@@ -150,14 +153,14 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
       if (i !== j && !(pair && i === j + 1 && i <= high)) return { ...g };
       const sin = Math.sin(g.heading ?? 0), cos = Math.cos(g.heading ?? 0);
       return along ? { ...g, x: g.x + shift * sin, z: g.z + shift * cos } : { ...g, x: g.x + shift * cos, z: g.z - shift * sin };
-    });
+    }));
     // The gates moved, and the ones next to them, face the racer again.
     const at = crossings(c.gates, c.length);
-    c.gates = c.gates.map((g, i) => {
+    stand(c.gates.map((g, i) => {
       if (g.vertical || i < low || i > high || !(whole || Math.abs(i - j) < 3) || Math.abs(at[i].askew) < ASKEW / 3) return g;
       const pole = turningPole(g), heading = (g.heading ?? 0) + at[i].askew, half = turnSide(g) * g.width / 2;
       return { ...g, heading, x: pole.x - half * Math.cos(heading), z: pole.z + half * Math.sin(heading) };
-    });
+    }));
     if (!allowed(c.gates) || turning(c.gates) < least) { c.gates = was; continue; }
     // The stretch around it first, the players in trouble there first.
     const a = whole ? first : Math.max(0, j - 4), b = whole ? until : Math.min(until, j + 7), before = players.reduce((sum, e) => sum + lost(e, e.end, a, b), 0);
