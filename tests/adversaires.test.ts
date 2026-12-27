@@ -26,7 +26,7 @@ const load = (d: Discipline) => configureMeasuredCourse(new URL("../public/terra
  * margin before each turn. In between, simulated keyboard players of three
  * levels (see below) find racers of their own pace in each circuit. Slalom
  * asks for less: at 1.5 the first twenty would finish within half a second. */
-const PACE: Record<Discipline, readonly [number, number]> = { SL: [1.3, .55], GS: [1.5, .55], SG: [1.5, .55], DH: [1.5, .55] };
+const PACE: Record<Discipline, readonly [number, number]> = { SL: [1.3, .55], GS: [1.5, .55], SG: [1.5, .55], DH: [1.45, .55] };
 /** The first ones are close to each other, and precise; the last ones react
  * later and waver. */
 function skier(index: number, d: Discipline): Player {

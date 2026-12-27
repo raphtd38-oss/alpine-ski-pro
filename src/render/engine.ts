@@ -289,6 +289,8 @@ export class Renderer {
       // Behind the clouds the sun is hardly a direction: all the sky gives light.
       const covered=weather!=="clear";
       this.app.scene.ambientLight=color(covered?"#a9b2ba":day ? "#8298ae" : "#65798f");
+      // Low quality has no picture of the sky, which gives most of the light behind clouds.
+      if(covered&&quality==="low") this.app.scene.ambientLight.mulScalar(1.54);
       this.app.scene.skyboxIntensity=covered?1.6:day?.74:.85;
       // Sunlit snow must stay below white, or the relief of the piste disappears.
       this.app.scene.exposure=covered?.9:day?snowExposure(this.facing(c)):.92;

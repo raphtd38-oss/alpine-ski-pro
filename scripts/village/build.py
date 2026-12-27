@@ -245,7 +245,6 @@ for number, (name, h) in enumerate(HOUSES.items()):
     L, W, scale = h["long"], h["wide"], PIXELS if h["long"] < 20 else 13 if h["long"] < 30 else 9
     slant = np.arctan2(rise, W / 2)
     width = (W / 2 + out) / np.cos(slant)
-    ground = bpy.data.objects.get("ground")
     q = np.pi / 2
     views = {"end-": ((-L / 2 - 30, 0, (eaves + rise) / 2), (q, 0, -q), W, eaves + rise), "end+": ((L / 2 + 30, 0, (eaves + rise) / 2), (q, 0, q), W, eaves + rise),
              "side-": ((0, -W / 2 - 30, eaves / 2), (q, 0, 0), L, eaves), "side+": ((0, W / 2 + 30, eaves / 2), (q, 0, np.pi), L, eaves)}
@@ -253,10 +252,6 @@ for number, (name, h) in enumerate(HOUSES.items()):
     views["roof"] = (tuple(middle + 30 * np.array([0, -np.sin(slant), np.cos(slant)])), (slant, 0, 0), L + 2 * out, width)
     for view, (centre, turn, wide, tall) in views.items():
         camera(scene, centre, turn, wide, tall)
-        # Straight on, the roof that stands out would hide the top of the walls: it only keeps its shade there.
-        for thing in scene.collection.objects:
-            if thing.type == "MESH":
-                thing.visible_camera = True
         path = OUT / f"{name}{view}.exr"
         scene.render.filepath = str(path)
         bpy.ops.render.render(write_still=True)

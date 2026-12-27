@@ -58,6 +58,19 @@ coureur, portes, public et arbres (`src/render/mountain-shade.ts`). À Cortina, 
   compris dans la version publiée.
 - `tests/mountain-shade.test.ts`, `tests/forest.test.ts`, `tests/browser/terrain-shader.spec.ts` (WebGL 2 et WebGPU).
 
+## Coût
+
+Mesuré avant et après aux mêmes instants de course, en rendu logiciel (1280 × 720), médiane de sept images.
+
+| | Appels de dessin | Temps par image (s) |
+|---|---|---|
+| Slalom, 20 s / 48 s | 344 → 388 / 313 → 299 | 1,65 → 1,56 / 1,69 → 1,55 |
+| Géant, 10 s / 40 s | 541 → 504 / 519 → 479 | 2,32 → 2,26 / 1,56 → 1,36 |
+| Super-G, 20 s / 60 s | 468 → 419 / 379 → 331 | 1,85 → 1,70 / 2,22 → 1,66 |
+| Descente, 10 s / 40 s | 317 → 288 / 315 → 283 | 2,32 → 1,78 / 2,83 → 2,79 |
+
+Ces temps ne servent qu'à comparer : une carte graphique est bien plus rapide. Les images par seconde n'ont pas été mesurées sur une vraie carte.
+
 ## Limites
 
 - Autour de Cortina, le relevé public n'a qu'un point tous les 10 m : les falaises y sont moins fines que sur les autres sites.

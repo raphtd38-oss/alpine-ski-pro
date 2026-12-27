@@ -6,6 +6,7 @@
   fermes et d'hôtels ont été construits dans Blender. [Schladming](captures/montagnes/schladming.jpg)
 - L'ombre des rochers et des maisons tombe sur la piste, le coureur et le public. Avant, elle s'arrêtait à la neige.
 - De minuscules trous dans la neige laissaient voir le ciel. Ils sont bouchés.
+- En qualité basse, par temps couvert, la neige était gris foncé. Elle a la même clarté qu'en qualité élevée.
   [Détails, sources et limites](MONTAGNES.md)
 
 ## Les montagnes à l'endroit — 26 décembre 2026
