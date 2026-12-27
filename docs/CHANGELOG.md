@@ -1,3 +1,14 @@
+## Les vraies montagnes, peintes par Blender — 27 décembre 2026
+
+- Autour des quatre pistes, les pentes lisses et grises ont laissé place aux vraies montagnes : relief des relevés officiels, neige,
+  forêts et rochers lus sur les images satellite, lumière calculée par Blender. [Avant et après](captures/montagnes/avant-apres.jpg)
+- Les villages sont là. 3 308 maisons sont debout à leur vraie place, dont 1 549 autour du slalom. Huit modèles de chalets, de
+  fermes et d'hôtels ont été construits dans Blender. [Schladming](captures/montagnes/schladming.jpg)
+- L'ombre des rochers et des maisons tombe sur la piste, le coureur et le public. Avant, elle s'arrêtait à la neige.
+- De minuscules trous dans la neige laissaient voir le ciel. Ils sont bouchés.
+- En qualité basse, par temps couvert, la neige était gris foncé. Elle a la même clarté qu'en qualité élevée.
+  [Détails, sources et limites](MONTAGNES.md)
+
 ## Les montagnes à l'endroit — 26 décembre 2026
 
 - Les quatre pistes étaient affichées comme dans un miroir. Elles sont remises dans le bon sens : à Cortina, l'Antelao est à droite

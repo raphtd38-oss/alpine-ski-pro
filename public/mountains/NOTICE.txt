@@ -1,0 +1,23 @@
+Les montagnes et les maisons autour des quatre pistes
+=====================================================
+
+Fichiers : <site>.json et <site>.bin (relief, arbres, maisons), <site>-sun.webp et
+<site>-clouds.webp (images calculées par Blender). Fabrication : scripts/mountains,
+docs/MONTAGNES.md. Ces fichiers sont dérivés des données suivantes.
+
+Relief
+- Tuiles Mapterhorn, https://github.com/mapterhorn/mapterhorn
+- Suisse : swissALTI3D, © swisstopo
+- Autriche : BEV, ALS-DGM (CC BY 4.0) ; Land Salzburg (CC BY 4.0) ; geoland.at (CC BY 4.0)
+- Italie : Provincia autonoma di Bolzano, DGM (CC0) ; Provincia autonoma di Trento, LiDAR (CC BY 2.5) ;
+  TINITALY 1.1, INGV (CC BY 4.0)
+
+Couverture du sol
+- Contains modified Copernicus Sentinel data 2021 (Cortina, Adelboden, Wengen) and 2023 (Planai)
+- ESA WorldCover 2021, © ESA WorldCover project, Contains modified Copernicus Sentinel data (2021)
+  processed by ESA WorldCover consortium (CC BY 4.0)
+
+Maisons et routes
+- Overture Maps, version 2026-12-16.0 : © OpenStreetMap contributors, Overture Maps Foundation (ODbL)
+  https://docs.overturemaps.org/attribution
+  https://www.openstreetmap.org/copyright

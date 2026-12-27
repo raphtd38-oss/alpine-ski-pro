@@ -7,7 +7,8 @@
 - [x] Arrivée : tribunes, arche, tentes, coin du meilleur temps, cabine de chronométrage et tour des caméras.
   [ARRIVEE.md](ARRIVEE.md)
 - [x] Montagnes à l'endroit : les quatre sites étaient en miroir. [ENDROIT.md](ENDROIT.md)
-- [ ] Ciel et montagnes : le ciel est un bruit peint, les pentes lointaines manquent de relief.
+- [x] Montagnes et villages : relief officiel, peinture par Blender, maisons debout. [MONTAGNES.md](MONTAGNES.md)
+- [ ] Ciel : c'est encore un bruit peint.
 - [ ] Caméras de télévision et ralentis : le coureur est trop petit et des arbres passent devant.
 - [ ] Neige piétinée là où les gens se tiennent et traces de freinage après la ligne.
 - [ ] Matelas au pied des filets et des pylônes, le long de la piste.
@@ -63,7 +64,7 @@
 - [ ] Pied des rochers : la texture s'étire là où la roche touche la neige.
 - [ ] Mesurer les images/s en 1080p sur la machine du propriétaire, en WebGPU et en WebGL2.
 - [ ] Voir l'image WebGPU sur une vraie carte graphique (le shader compile, l'image n'a pas été vue).
-- Relief régional plus fin que 50 m pour les sommets.
+- Falaises plus fines autour de Cortina, si un relevé public plus précis que 10 m paraît.
 - Traces plus creusées en slalom et en géant à mesure que les coureurs passent.
 
 ## Direction à la souris — suites possibles (21 décembre 2026)

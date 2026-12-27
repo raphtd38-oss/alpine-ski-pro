@@ -3,7 +3,7 @@ import { ENVIRONMENT_PROFILES, winterSurface, forestEcology, limestoneTint, rock
 describe("V4 environment-only profiles",()=>{
   it("differentiates all four budgets monotonically",()=>{
     const p=Object.values(ENVIRONMENT_PROFILES);
-    for(const key of ["skyWidth","shadowDistance","treeDetail","forestReach","anisotropy"] as const)
+    for(const key of ["skyWidth","shadowDistance","treeDetail","forestShare","anisotropy"] as const)
       expect(p.map(v=>v[key])).toEqual([...new Set(p.map(v=>v[key]))].sort((a,b)=>a-b));
   });
   it("never exposes cliff faces in the race corridor",()=>{

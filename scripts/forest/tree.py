@@ -2,16 +2,19 @@
 
 A tree near the piste is a trunk and branches cut out of the pictures of
 branch.py, folded along their stem and bent as on the tree. A distant one is a
-picture of that same tree. Everything shares one atlas. See docs/FORET.md.
+picture of that same tree. Blender lights both (light.py). Everything shares one
+atlas. See docs/FORET.md.
 """
 import io
 import json
+import os
 import struct
 import sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage
-from branch import PX, VIEWS, srgb
+from branch import srgb
+from light import FLOOR, LUMA, TURNS, Studio
 from wood import lin, noise, unit
 
 SIZE = 2048
@@ -239,81 +242,39 @@ def pine(seed, H, wide):
     return m.done()
 
 
-def sky(mesh, A, thickness):
-    """How much light reaches each point through the crown (docs/FORET.md)."""
-    cell, low = .16, mesh['v'].min(0) - .4
-    size = np.ceil((mesh['v'].max(0) + .4 - low) / cell).astype(int)
-    p, uv = mesh['v'][mesh['f']], mesh['uv'][mesh['f']]
-    area = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / 2
-    grid = np.zeros(size)
-    rng = np.random.default_rng(1)
-    count = np.ceil(area / .004).astype(int)
-    k = np.repeat(np.arange(len(p)), count)
-    w = rng.dirichlet([1, 1, 1], len(k))
-    q, s = np.einsum('nk,nkj->nj', w, p[k]), np.einsum('nk,nkj->nj', w, uv[k])
-    cover = A['a'][np.minimum((s[:, 1] * SIZE).astype(int), SIZE - 1), np.minimum((s[:, 0] * SIZE).astype(int), SIZE - 1)]
-    np.add.at(grid, tuple(((q - low) / cell).astype(int).T), cover * (area / count)[k])
-    dense = ndimage.gaussian_filter(grid / cell ** 3, .8) * .25 * thickness      # half of the cards are backs, half the light passes between them
-    ways = unit(np.array([[x, y, z] for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z], float))
-    weight = np.interp(ways[:, 2], [-1, 0, 1], [.30, .55, 1.])
-    total = np.zeros(len(mesh['v']))
-    for d, g in zip(ways, weight):
-        depth = np.zeros(len(total))
-        for r in np.arange(.5, 26) * .20:
-            depth += ndimage.map_coordinates(dense, ((mesh['v'] + d * r - low) / cell - .5).T, order=1, cval=0) * .20
-        total += g * np.exp(-depth)
-    return total / weight.sum()
+# ---------------------------------------------------------------- the pictures
+def three(suns):
+    """The light of a picture as three numbers a texel (light.py): c0, c1 and c2."""
+    f = 2 * np.pi * np.arange(TURNS) / TURNS
+    return np.moveaxis(np.tensordot(np.linalg.pinv(np.stack([np.ones(TURNS), np.cos(f), np.sin(f)], 1)), np.clip(suns, 0, 2), 1), 0, -1)
 
 
-# ---------------------------------------------------------------- the distant trees
-def picture(mesh, A, azimuth, box, w, h, ss=4):
-    """The tree seen from `azimuth`: right, up and towards the eye."""
-    out = np.array([np.cos(azimuth), np.sin(azimuth), 0])
-    V = np.stack([np.cross(UP, out), UP, out])
-    q = mesh['v'] @ V.T
-    px = h * ss / (box[1] - box[0])
-    x, y = q[:, 0] * px + w * ss / 2, (box[1] - q[:, 1]) * px
-    f = mesh['f']
-    p = np.stack([x, y], 1)[f]
-    e, g = p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]
-    twice = e[:, 0] * g[:, 1] - e[:, 1] * g[:, 0]
-    front = np.nonzero(twice < -1e-3)[0]
-    count = np.ceil(-twice[front] * 1.3 + 4).astype(int)
-    t = np.repeat(front, count)
-    k = np.arange(len(t)) - np.repeat(np.cumsum(count) - count, count)
-    a, b = (.5 + k * .7548776662466927) % 1, (.5 + k * .5698402909980532) % 1
-    flip = a + b > 1
-    a, b = np.where(flip, 1 - a, a), np.where(flip, 1 - b, b)
-    W = np.stack([1 - a - b, a, b], 1)
-    mix = lambda M: np.einsum('nk,nkj->nj', W, M[f[t]])
-    s = mix(np.concatenate([x[:, None], y[:, None], q[:, 2:]], 1))
-    uv = mix(mesh['uv']) * SIZE
-    ui, vi = np.clip(uv.astype(int), 0, SIZE - 1).T
-    i, j = np.floor(s[:, 0]).astype(int), np.floor(s[:, 1]).astype(int)
-    ok = np.nonzero((A['a'][vi, ui] > .42) & (i >= 0) & (i < w * ss) & (j >= 0) & (j < h * ss))[0]
-    cell = (j * w * ss + i)[ok]
-    order = np.lexsort((s[ok, 2], cell))
-    last = order[np.concatenate([np.diff(cell[order]) > 0, [True]])]
-    pick, cell = ok[last], cell[last]
-    n, tt = unit(mix(mesh['n'])[pick]), mix(mesh['t'])[pick]
-    T = unit(tt[:, :3] - (tt[:, :3] * n).sum(1, keepdims=True) * n)
-    m = A['n'][vi[pick], ui[pick]]
-    N = unit(m[:, :1] * T + m[:, 1:2] * np.cross(n, T) * np.sign(tt[:, 3:]) + m[:, 2:] * n)
-    C, M, cover = np.zeros((h * ss * w * ss, 3)), np.zeros((h * ss * w * ss, 3)), np.zeros(h * ss * w * ss)
-    C[cell] = A['c'][vi[pick], ui[pick]] * mix(mesh['c'])[pick]
-    M[cell], cover[cell] = N @ V.T, 1
-    small = lambda Q: Q.reshape(h, ss, w, ss, -1).mean((1, 3))
-    alpha = small(cover)[..., 0]
-    safe = np.maximum(alpha, 1e-6)[..., None]
-    return dict(c=small(C) / safe, n=unit(small(M) / safe + np.array([0, 0, 1e-3])), a=alpha)
+half = lambda q: q.reshape(q.shape[0] // 2, 2, q.shape[1] // 2, 2, -1).mean((1, 3))
 
 
-def bleed(A):
-    """The colour and the normal of the drawn texels spread over the empty ones."""
-    solid = A['a'] > .10
-    near = ndimage.distance_transform_edt(~solid, return_distances=False, return_indices=True)
-    for k in 'cn':
-        A[k] = np.where(solid[..., None], A[k], A[k][near[0], near[1]])
+def spread(v, cover):
+    """What is drawn, and around it, where the picture is empty, the mean of what is drawn nearby: the smaller pictures of the atlas mix both."""
+    v, w = v * cover[..., None], cover[..., None]
+    levels = []
+    while v.shape[0] % 2 == v.shape[1] % 2 == 0:
+        levels.append((v, w))
+        v, w = half(v), half(w)
+    out = np.where(w > 1e-3, v / np.maximum(w, 1e-3), v.sum((0, 1)) / w.sum())
+    for v, w in levels[::-1]:
+        wide = ndimage.zoom(out, (2, 2, 1), order=1, mode='nearest', grid_mode=True)
+        out = wide + np.clip(w * 10, 0, 1) * (v / np.maximum(w, 1e-3) - wide)
+    return out
+
+
+def small(colour, light, cover):
+    """What the smaller pictures of a tree lose: snow lies where the light comes, and the mean of the colours times the mean of the light
+    is less than the mean of both. True light over drawn light at each size."""
+    q, out = [(colour @ LUMA)[..., None], light[..., :1], cover[..., None]], []
+    true = (q[0] * q[1] * q[2]).mean()
+    for _ in range(6):
+        out.append(true / (q[0] * q[1] * q[2]).mean())
+        q = list(map(half, q)) if q[0].shape[1] % 2 == 0 else q
+    return out
 
 
 def webp(image, quality):
@@ -322,7 +283,7 @@ def webp(image, quality):
     return f.getvalue()
 
 
-def write(path, trees, colour, normal):
+def write(path, trees, colour, relief):
     blob, views, accessors, meshes, nodes = bytearray(), [], [], [], []
 
     def view(data, stride=None, target=None):
@@ -342,12 +303,12 @@ def write(path, trees, colour, normal):
         n = np.zeros((len(m['v']), 4), 'i1')
         n[:, :3] = np.round(turn(unit(m['n'])) * 127)
         t = np.round(np.concatenate([turn(unit(m['t'][:, :3])), np.sign(m['t'][:, 3:])], 1) * 127).astype('i1')
-        c = np.concatenate([m['c'], np.ones((len(m['c']), 1))], 1)
+        c = np.concatenate([np.ones((len(m['v']), 3)), m['light'][:, None]], 1)
         a = {'POSITION': accessor(turn(m['v']).astype('f4'), 'VEC3', bounds=True), 'NORMAL': accessor(n, 'VEC3', True), 'TANGENT': accessor(t, 'VEC4', True),
              'TEXCOORD_0': accessor(m['uv'].astype('f4'), 'VEC2'), 'COLOR_0': accessor(np.round(np.clip(c, 0, 1) * 255).astype('u1'), 'VEC4', True)}
         meshes.append({'name': name, 'primitives': [{'attributes': a, 'indices': accessor(m['f'].reshape(-1).astype('u2'), 'SCALAR', target=34963), 'material': 0}]})
         nodes.append({'name': name, 'mesh': len(meshes) - 1})
-    images = [{'bufferView': view(d), 'mimeType': 'image/webp', 'name': k} for k, d in (('Forest', colour), ('Forest relief', normal))]
+    images = [{'bufferView': view(d), 'mimeType': 'image/webp', 'name': k} for k, d in (('Forest', colour), ('Forest relief', relief))]
     g = {'asset': {'version': '2.0', 'generator': 'Alpine Ski Pro, scripts/forest'}, 'extensionsUsed': ['EXT_texture_webp', 'KHR_mesh_quantization'], 'extensionsRequired': ['EXT_texture_webp', 'KHR_mesh_quantization'],
          'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes, 'accessors': accessors, 'images': images,
          'textures': [{'extensions': {'EXT_texture_webp': {'source': k}}} for k in (0, 1)],
@@ -362,44 +323,85 @@ def write(path, trees, colour, normal):
     print(path, len(blob) // 1024, 'KB', sum(len(m['f']) for _, m in trees), 'triangles')
 
 
-# name, mesh, how much light its crown stops, width of its picture in texels, azimuths seen
+# name, mesh, width of its picture in texels, azimuths seen
 def stand():
-    return [('spruce-1', spruce(101, 21, 2.9, False), 1, 160, (0, 2.1, 4.2)), ('spruce-2', spruce(102, 18, 2.5, False, .82), 1, 160, (0, 2.1, 4.2)),
-            ('spruce-3', spruce(103, 23, 2.6, False, .66), 1, 160, (0, 3.1)), ('snowy-1', spruce(104, 20, 2.8, True), 1, 160, (0, 2.1, 4.2)),
-            ('snowy-2', spruce(105, 17, 2.45, True, .82), 1, 160, (0, 2.1, 4.2)), ('snowy-3', spruce(106, 22, 2.55, True, .68), 1, 160, (0, 3.1)),
-            ('larch-1', larch(201, 18, 3.0), .5, 192, (0, 1.7)), ('larch-2', larch(202, 20, 2.8), .5, 192, (0, 1.7)),
-            ('pine-1', pine(301, 11, 1.75), 1, 256, (0,)), ('pine-2', pine(302, 9, 1.65), 1, 256, (0, 2.6))]
+    return [('spruce-1', spruce(101, 21, 2.9, False), 160, (0, 2.1, 4.2)), ('spruce-2', spruce(102, 18, 2.5, False, .82), 160, (0, 2.1, 4.2)),
+            ('spruce-3', spruce(103, 23, 2.6, False, .66), 160, (0, 3.1)), ('snowy-1', spruce(104, 20, 2.8, True), 160, (0, 2.1, 4.2)),
+            ('snowy-2', spruce(105, 17, 2.45, True, .82), 160, (0, 2.1, 4.2)), ('snowy-3', spruce(106, 22, 2.55, True, .68), 160, (0, 3.1)),
+            ('larch-1', larch(201, 18, 3.0), 192, (0, 1.7)), ('larch-2', larch(202, 20, 2.8), 192, (0, 1.7)),
+            ('pine-1', pine(301, 11, 1.75), 256, (0,)), ('pine-2', pine(302, 9, 1.65), 256, (0, 2.6))]
+
+
+# How the three numbers of the light are kept in the second picture, 0 to 1 each.
+KEPT = np.array([1 / .8, 1 / 1.2, 1 / 1.2]), np.array([0, .5, .5])
+
+
+def lights(A, folder):
+    """What Blender finds: for each tree the light of the sky at its points, and its pictures with their light. A quarter of an hour: kept in light.npz."""
+    path = f'{folder}/light.npz'
+    if os.path.exists(path):
+        return dict(np.load(path))
+    studio, out, over, under = Studio(A), {}, [], []
+    for name, m, w, turns in stand():
+        open_sky = .5 * (1 + FLOOR) + .5 * (1 - FLOOR) * m['n'][:, 2]
+        out[name] = np.clip(studio.sky_light(m) / open_sky, 0, 1)
+        for k, turn in enumerate(turns):
+            shot = studio.picture(m, turn, frame(m), w, 512)
+            c = three(shot['suns'])
+            seen = shot['a'] > .3
+            weight = (shot['a'] * (shot['c'] @ LUMA))[seen] ** .5
+            over.append(np.stack([weight, c[seen][:, 0] * weight], 1))
+            under.append(np.clip(shot['sky'], 0, 2)[seen] * weight)
+            out |= {f'{name}/{k}/c': shot['c'], f'{name}/{k}/a': shot['a'], f'{name}/{k}/light': c}
+        print(name, 'lit', flush=True)
+    # The light under the sky alone goes with c0.
+    out['sky'] = np.linalg.lstsq(np.concatenate(over), np.concatenate(under), rcond=None)[0]
+    print('light of the sky', out['sky'].round(3), 'left out', round(float(np.std(np.concatenate(over) @ out['sky'] - np.concatenate(under)) / np.std(np.concatenate(under))), 3))
+    np.savez_compressed(path, **{k: v.astype(np.float32) for k, v in out.items()})
+    return out
+
+
+def frame(m):
+    """Foot and top of the pictures of a tree."""
+    return -.25, m['v'][:, 2].max() * 1.012
 
 
 if __name__ == '__main__':
     A = atlas(sys.argv[1])
-    trees, cells, place = [], {}, dict.fromkeys([(1024, 160), (1536, 160), (1024, 192), (1536, 256)], 0)
+    lit = lights(A, sys.argv[1])
+    for x, y, w, h in CELL.values():
+        box = np.s_[y:y + h, x:x + w]
+        for k in 'cn':
+            A[k][box] = spread(A[k][box], A['a'][box])
+    trees, cells, lost = [], {}, []
     shelf = {160: [(0, 1024, 1280), (0, 1536, 1280)], 192: [(1280, 1024, 2048)], 256: [(1280, 1536, 2048)]}
-    for name, m, thick, w, turns in stand():
-        light = sky(m, A, thick)
-        m['c'] = np.repeat(np.clip(.30 + .85 * light, 0, 1)[:, None], 3, 1)
-        H = m['v'][:, 2].max()
-        r = np.hypot(m['v'][:, 0], m['v'][:, 1]).max()
+    for name, m, w, turns in stand():
+        m['light'] = lit[name]
+        (foot, top), H, r = frame(m), m['v'][:, 2].max(), np.hypot(m['v'][:, 0], m['v'][:, 1]).max()
         trees.append((name, m))
         looks = []
-        for turn in turns:
+        for i, turn in enumerate(turns):
             row = next(i for i, s in enumerate(shelf[w]) if s[0] + w <= s[2])
             x, y, end = shelf[w][row]
             shelf[w][row] = (x + w, y, end)
-            foot, top = -.25, H * 1.012
-            shot = picture(m, A, turn, (foot, top), w, 512)
-            for k in 'cna':
-                A[k][y:y + 512, x:x + w] = shot[k]
-            looks.append(dict(x=x, y=y, turn=round(float(turn), 3), side=round(float(shot['a'][:, [0, -1]].max()), 2)))
-        cells[name] = dict(height=round(float(H), 3), radius=round(float(r), 3), foot=foot, top=round(float(top), 3), width=round((top - foot) * w / 512, 3), w=w, h=512, looks=looks)
-        print(name, 'height', round(H, 1), 'radius', round(r, 2), len(m['f']), 'triangles', len(m['v']), 'points, light', round(float(light.min()), 2), round(float(light.mean()), 2), [l['side'] for l in looks], flush=True)
-    bleed(A)
-    rgba = np.concatenate([srgb(A['c']), A['a'][..., None]], -1)
-    colour = webp(np.round(rgba * 255).astype(np.uint8), 84)
-    relief = webp(np.round((A['n'] * .5 + .5) * 255).astype(np.uint8), 84)
+            c, a, light = (lit[f'{name}/{i}/{k}'].astype(float) for k in ('c', 'a', 'light'))
+            c, light = spread(c, a), spread(light, a)
+            lost.append(small(c, light, a))
+            # The trees of the upper row stand on their heads: the smaller pictures mix neighbours, and the foot
+            # of one tree would show over the top of the next. The snow hides what the feet take from theirs.
+            over = y == 1024
+            box = np.s_[y:y + 512, x:x + w]
+            A['c'][box], A['a'][box], A['n'][box] = (v[::-1] if over else v for v in (c, a, np.clip(light * KEPT[0] + KEPT[1], 0, 1) * 2 - 1))
+            looks.append(dict(x=x, y=y + 512 * over, turn=round(float(turn), 3), side=round(float(a[:, [0, -1]].max()), 2)))
+        cells[name] = dict(height=round(float(H), 3), radius=round(float(r), 3), foot=foot, top=round(float(top), 3), width=round(float(top - foot) * w / 512, 3), w=w, h=-512 if over else 512, looks=looks)
+        print(name, 'height', round(H, 1), 'radius', round(r, 2), len(m['f']), 'triangles', len(m['v']), 'points, light', round(float(m['light'].mean()), 2), [l['side'] for l in looks])
+    # What the smaller pictures lose, as 1 + least x size x size.
+    lost, size = np.mean(lost, 0), np.arange(6)
+    least = float((size ** 2 * (lost - 1)).sum() / (size ** 4).sum())
+    print('smaller pictures', lost.round(2), round(least, 4))
+    colour = webp(np.round(np.concatenate([srgb(np.clip(A['c'], 0, 1)), A['a'][..., None]], -1) * 255).astype(np.uint8), 84)
+    relief = webp(np.round((np.clip(A['n'], -1, 1) * .5 + .5) * 255).astype(np.uint8), 88)
     print('pictures', len(colour) // 1024, len(relief) // 1024, 'KB')
     write(sys.argv[2], trees, colour, relief)
-    json.dump(dict(size=SIZE, trees=cells), open(sys.argv[3], 'w'), indent=1)
-    blue = lin(96, 140, 196)
-    lit = A['c'] * (.35 + .95 * np.clip(A['n'] @ unit(np.array([-.45, .45, .75])), 0, 1))[..., None]
-    Image.fromarray(np.round(srgb(lit * A['a'][..., None] + blue * (1 - A['a'][..., None])) * 255).astype(np.uint8)).save(sys.argv[1] + '/atlas.jpg', quality=92)
+    json.dump(dict(size=SIZE, light=dict(sky=[round(float(v), 3) for v in lit['sky']], small=round(least, 4)), trees=cells), open(sys.argv[3], 'w'), indent=1)
+    Image.fromarray(np.concatenate([np.round(srgb(np.clip(A['c'], 0, 1)) * 255), np.round((np.clip(A['n'], -1, 1) * .5 + .5) * 255)], 1).astype(np.uint8)).save(sys.argv[1] + '/atlas.jpg', quality=92)

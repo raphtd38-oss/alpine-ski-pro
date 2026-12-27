@@ -1,3 +1,10 @@
+## Les vraies montagnes · 27 décembre 2026
+
+Tout ce qui entoure les quatre pistes vient maintenant de relevés officiels, et Blender l'a peint : relief, neige, forêts, rochers et
+villages. Les arbres et les maisons assez proches pour qu'on voie leur côté sont de vrais objets du jeu. Des tests vérifient l'altitude
+des sommets, l'absence de fente avec la piste et la place des maisons. Le ciel reste un bruit peint : c'est la prochaine étape du décor.
+[Mesures et limites](MONTAGNES.md)
+
 ## Les montagnes à l'endroit · 26 décembre 2026
 
 Les quatre pistes mesurées étaient en miroir depuis le début : l'axe X de la carte partait du mauvais côté. Le relief, l'axe des

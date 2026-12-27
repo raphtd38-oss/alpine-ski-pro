@@ -41,13 +41,15 @@ La moitié des coureurs d'un circuit se retrouve dans le suivant : le milieu de 
 
 | Temps en s | Régional : 1er / 3e / dernier | National | International |
 |---|---|---|---|
-| Slalom | 56,2 / 59,7 / 76,4 | 54,5 / 55,0 / 68,4 | 54,2 / 54,4 / 58,7 |
-| Géant | 74,5 / 75,8 / 100,6 | 72,7 / 73,2 / 83,5 | 72,3 / 72,4 / 75,4 |
-| Super-G | 84,9 / 85,6 / 104,8 | 82,2 / 82,4 / 91,2 | 81,2 / 81,3 / 84,2 |
-| Descente | 71,8 / 72,0 / 83,7 | 69,5 / 69,9 / 76,5 | 68,6 / 68,8 / 72,2 |
+| Slalom | 55,9 / 59,4 / 76,2 | 54,9 / 55,1 / 68,8 | 54,2 / 54,5 / 58,1 |
+| Géant | 74,4 / 75,8 / 100,8 | 72,7 / 73,2 / 83,5 | 72,3 / 72,4 / 75,4 |
+| Super-G | 84,9 / 85,8 / 104,7 | 82,2 / 82,4 / 91,3 | 81,1 / 81,3 / 84,3 |
+| Descente | 72,2 / 72,3 / 83,7 | 69,8 / 70,2 / 76,8 | 68,9 / 69,0 / 72,5 |
 
 Temps recalculés le 25 décembre 2026 avec les vitesses réelles ([VITESSE_REELLE.md](VITESSE_REELLE.md)), puis le 26 décembre
-avec les pistes à l'endroit ([ENDROIT.md](ENDROIT.md)).
+avec les pistes à l'endroit ([ENDROIT.md](ENDROIT.md)), et le 27 avec des hauteurs de neige qui ne sont plus arrondies
+([MONTAGNES.md](MONTAGNES.md)) : les courses en changent de 12 à 19 millisecondes. En descente, le meilleur adversaire prend aussi un
+peu moins de risques, pour qu'un très bon joueur puisse encore viser le podium du premier circuit.
 
 Les temps à chaque porte sont gardés dans `src/game/rival-times/`, deux caractères par porte. Quand il neige, la glisse
 est plus lente pour tout le monde : leurs temps sont allongés de 3,2 à 8,4 % selon la discipline, mesurés de la même façon.
@@ -59,12 +61,12 @@ vitesse possible qu'il ose garder ; à 100 %, il freine là où le pilote de ré
 
 | | Ne freine jamais | Allure 100 % | 80 % | 60 % |
 |---|---|---|---|---|
-| Slalom | 1er | 2e | 10e | 25e |
+| Slalom | 1er | 2e | 9e | 25e |
 | Géant | 1er | 3e | 14e | 23e |
 | Super-G | 1er | 2e | 12e | 23e |
 | Descente | 1er | 4e | 15e | 23e |
 
-À l'International, celui qui ne freine jamais gagne le super-G. Il finit 3e en descente, 5e en géant et 12e en slalom, à six
+À l'International, celui qui ne freine jamais gagne le super-G. Il finit 2e en descente, 5e en géant et 16e en slalom, à neuf
 dixièmes du premier au plus. Les meilleurs adversaires ne freinent presque jamais non plus : le dernier circuit reste gagnable.
 
 ## Fichiers

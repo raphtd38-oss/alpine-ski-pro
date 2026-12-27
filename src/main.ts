@@ -87,7 +87,7 @@ async function boot(discipline: Discipline = "SG") {
       const printed = map.get("KeyA");
       if (printed) { input.layout = printed.toLowerCase() === "q" ? "azerty" : "qwerty"; ui.setKeyboardLayout(input.layout); }
     }).catch(() => {});
-  const renderer = await createRenderer(document.querySelector("#game")!, settings.quality);
+  const renderer = await createRenderer(document.querySelector("#game")!, settings.quality, settings.weather);
   const speedBlur = new SpeedBlur(document.querySelector("#game")!);
   renderer.build(
     COURSES[settings.course],
@@ -817,7 +817,7 @@ async function boot(discipline: Discipline = "SG") {
         },
         getSceneryMaterials: () => ({
           venetoSnow: !!renderer.world.root.findByName("Veneto native LiDAR terrain"),
-          venetoDistant: !!renderer.world.root.findByName("Veneto distant snow mountains"),
+          venetoDistant: !!renderer.world.root.findByName("Measured mountains"),
           venetoRock: !!renderer.world.root.findByName("Veneto measured limestone") || !!renderer.world.root.findByName("Veneto distant limestone"),
           forest: !!renderer.world.woods?.trees.length,
           sunset: !!renderer.world.root.findByName("Cortina sunset sky dome — original color gradient"),

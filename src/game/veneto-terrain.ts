@@ -39,12 +39,13 @@ export interface VenetoMeta {
  * border repeats the raster's triangles, so both surfaces meet without a step. */
 export interface TerrainPatch {
   column: number; row: number; columns: number; rows: number; split: number;
-  data: Float32Array; // elevations, (columns*split+1) x (rows*split+1)
+  data: Float64Array; // elevations, (columns*split+1) x (rows*split+1)
 }
 /** The groomed piste: a smooth surface through the raster, on cells cut into
  * `split` steps. `cell` gives the block of each raster cell, -1 where the raster
- * keeps its two flat triangles; a block holds (split+1)² elevations. */
-export interface SmoothPiste { split: number; cell: Int32Array; data: Float32Array }
+ * keeps its two flat triangles; a block holds (split+1)² elevations, not rounded:
+ * those on its edge lie on the flat triangles next to it. */
+export interface SmoothPiste { split: number; cell: Int32Array; data: Float64Array }
 type Field = (x: number, z: number) => number;
 /** Affine fields whose whole-number level sets are the edges of the terrain
  * triangles; `finer` gives those of the finer snow around a point on it. */
@@ -161,7 +162,7 @@ export class VenetoTerrain {
   }
   height(x: number,z: number): number {
     const [u,v] = this.grid(x,z), p = this.patch, block = p&&this.onPatch(u,v) ? -1 : this.block(u,v);
-    let fu=u,fv=v,w=0,first=0,last=0,data=this.data;
+    let fu=u,fv=v,w=0,first=0,last=0,data:Float32Array|Float64Array=this.data;
     if(block>=0) {
       const s=this.piste!; last=s.split-1; w=s.split+1; first=block*w*w; data=s.data;
       fu=(u-Math.floor(u))*s.split; fv=(v-Math.floor(v))*s.split;
@@ -204,7 +205,7 @@ export class VenetoTerrain {
   /** Exact gradient of the rendered B-C triangle in game X/Z coordinates. */
   slope(x:number,z:number): [number,number] {
     const m=this.meta,p=this.patch;
-    let [u,v]=this.grid(x,z), data=this.data, w=m.columns, rows=m.rows, spacing:number=m.spacing, first=0;
+    let [u,v]=this.grid(x,z), data:Float32Array|Float64Array=this.data, w=m.columns, rows=m.rows, spacing:number=m.spacing, first=0;
     if(p&&this.onPatch(u,v)) {
       u=(u-p.column)*p.split; v=(v-p.row)*p.split;
       data=p.data; w=p.columns*p.split+1; rows=p.rows*p.split+1; spacing/=p.split;
@@ -230,26 +231,57 @@ export class VenetoTerrain {
     const [a,x] = axis[lo], [b,y] = axis[hi];
     return x+(y-x)*(z-a)/(b-a);
   }
-  /** Add one cell of the smooth piste to a chunk. Cells next to each other
-   * share their vertices (`known`, by position on the fine grid). */
-  private drawPiste(column:number,row:number,positions:number[],indices:number[],uvs:number[],reach:number[],known:Map<number,number>) {
-    const m=this.meta,s=this.piste!,n=s.split,w=n+1,first=s.cell[row*m.columns+column]*w*w;
-    while(reach.length<positions.length/3) reach.push(m.spacing);
-    const at=(i:number,j:number)=>{
-      const key=(row*n+j)*(m.columns*n+1)+column*n+i;
-      let k=known.get(key);
-      if(k===undefined) {
-        k=positions.length/3; known.set(key,k);
-        const u=column+i/n,v=row+j/n,[x,z]=this.project(m.east+5*u,m.north-5*v);
-        positions.push(x,s.data[first+j*w+i]-m.startElevation,z);
-        uvs.push(x/2,z/3);
-        reach.push(m.spacing/2);
-      }
-      return k;
-    };
+  /** A corner of the finer snow in a chunk: that of the smooth piste around a cell of the raster, `i`, `j` steps
+   * from its corner, or that of the patch, counted from the corner of the patch (`on`). Cells next to each other
+   * share it (`known`, by position on both fine grids). */
+  private finePoint(chunk:TerrainChunk,known:Map<number,number>,on:"piste"|"patch",column:number,row:number,i:number,j:number) {
+    const m=this.meta,p=this.patch!,n=on==="patch"?p.split:this.piste!.split;
+    const key=on==="patch" ? -1-j*(p.columns*n+1)-i : (row*n+j)*(m.columns*n+1)+column*n+i;
+    let k=known.get(key);
+    if(k===undefined) {
+      const {positions,uvs,reach}=chunk;
+      k=positions.length/3; known.set(key,k);
+      while(reach!.length<k) reach!.push(m.spacing);
+      const [x,z]=on==="patch" ? this.project(m.east+5*p.column+m.spacing/n*i,m.north-5*p.row-m.spacing/n*j) : this.project(m.east+5*(column+i/n),m.north-5*(row+j/n));
+      const height=on==="patch" ? p.data[j*(p.columns*n+1)+i] : this.piste!.data[(this.piste!.cell[row*m.columns+column]*(n+1)+j)*(n+1)+i];
+      positions.push(x,height-m.startElevation,z);
+      uvs.push(x/2,z/3);
+      // On the edge of the patch, the slope is that of the raster around it.
+      reach!.push(on==="patch" ? m.spacing : m.spacing/2);
+    }
+    return k;
+  }
+  /** Corners of the finer snow that lie on a side of a cell of the raster, between its shares `from` and `to`:
+   * those of its neighbour. Without them the edge of the cell would run past them, and through the rounding of the
+   * screen the sky would show between both. Sides: west, north, east, south, from the north-west on each. */
+  private onSide(chunk:TerrainChunk,known:Map<number,number>,column:number,row:number,side:number,from=0,to=1) {
+    const next=[column-(side===0?1:0)+(side===2?1:0),row-(side===1?1:0)+(side===3?1:0)] as const, p=this.patch, out:number[]=[];
+    const patch=!!p&&this.onPatch(next[0]+.5,next[1]+.5), n=patch ? p.split : this.block(...next)>=0 ? this.piste!.split : 1;
+    for(let k=1;k<n;k++) if(k/n>from+1e-9&&k/n<to-1e-9) {
+      if(patch) {
+        const i=(column+(side===2?1:0)-p.column)*n,j=(row+(side===3?1:0)-p.row)*n;
+        out.push(this.finePoint(chunk,known,"patch",0,0,side%2?i+k:i,side%2?j:j+k));
+      } else out.push(side%2 ? this.finePoint(chunk,known,"piste",...next,k,side===1?n:0) : this.finePoint(chunk,known,"piste",...next,side===0?n:0,k));
+    }
+    return out;
+  }
+  /** Adds the triangle a, c, b, whose sides a-c and a-b may hold more corners, in order from a. */
+  private static cut(indices:number[],a:number,c:number,b:number,ac:number[],ab:number[]) {
+    const down=[a,...ac,c], across=[a,...ab,b];
+    let i=1,j=1;
+    indices.push(a,down[1],across[1]);
+    while(i<down.length-1||j<across.length-1) {
+      if(j===across.length-1||(i<down.length-1&&i/(down.length-1)<=j/(across.length-1))) { indices.push(down[i],down[i+1],across[j]); i++; }
+      else { indices.push(down[i],across[j+1],across[j]); j++; }
+    }
+  }
+  /** Adds a cell of the raster to a chunk, in `n` steps each way: `at` gives its corners. */
+  private drawCell(chunk:TerrainChunk,known:Map<number,number>,column:number,row:number,n:number,at:(i:number,j:number)=>number) {
+    const side=(which:number,k:number)=>this.onSide(chunk,known,column,row,which,k/n,(k+1)/n);
     for(let j=0;j<n;j++) for(let i=0;i<n;i++) {
       const a=at(i,j),b=at(i+1,j),c=at(i,j+1),d=at(i+1,j+1);
-      indices.push(a,c,b,b,c,d);
+      VenetoTerrain.cut(chunk.indices,a,c,b,i===0?side(0,j):[],j===0?side(1,i):[]);
+      VenetoTerrain.cut(chunk.indices,d,b,c,i===n-1?side(2,j).reverse():[],j===n-1?side(3,i).reverse():[]);
     }
   }
   /** Render chunks. `extent` crops the outer strips to [lastColumn, lastRow]
@@ -280,8 +312,8 @@ export class VenetoTerrain {
     ];
     for(const {xs,ys,native} of areas)
       for(let j=0;j<ys.length-1;j+=size) for(let i=0;i<xs.length-1;i+=size) {
-        const w=Math.min(size,xs.length-1-i),h=Math.min(size,ys.length-1-j),fine=new Map<number,number>();
-        const positions:number[]=[],indices:number[]=[],uvs:number[]=[],reach:number[]=[];
+        const w=Math.min(size,xs.length-1-i),h=Math.min(size,ys.length-1-j),known=new Map<number,number>();
+        const positions:number[]=[],indices:number[]=[],uvs:number[]=[],reach:number[]=[],chunk:TerrainChunk={positions,indices,uvs,native,reach};
         for(let v=0;v<=h;v++) for(let u=0;u<=w;u++) {
           const col=xs[i+u],row=ys[j+v];
           const [x,z]=this.project(m.east+5*col,m.north-5*row);
@@ -290,26 +322,25 @@ export class VenetoTerrain {
         }
         for(let v=0;v<h;v++) for(let u=0;u<w;u++) {
           if(native&&p&&this.onPatch(xs[i+u]+.5,ys[j+v]+.5)) continue; // drawn finer below
-          if(native&&this.block(xs[i+u],ys[j+v])>=0) { this.drawPiste(xs[i+u],ys[j+v],positions,indices,uvs,reach,fine); continue; }
-          const a=v*(w+1)+u,b=a+1,c=a+w+1,d=c+1;
-          indices.push(a,c,b,b,c,d);
+          const a=v*(w+1)+u,column=xs[i+u],row=ys[j+v];
+          if(!native) indices.push(a,a+w+1,a+1,a+1,a+w+1,a+w+2);
+          else if(this.block(column,row)>=0) this.drawCell(chunk,known,column,row,this.piste!.split,(q,r)=>this.finePoint(chunk,known,"piste",column,row,q,r));
+          else this.drawCell(chunk,known,column,row,1,(q,r)=>a+q+r*(w+1));
         }
         yield {positions,indices,uvs,native,reach:reach.length?reach:undefined};
       }
     if(!p) return;
-    const w=p.columns*p.split, h=p.rows*p.split, step=m.spacing/p.split;
-    const positions:number[]=[],indices:number[]=[],uvs:number[]=[],reach:number[]=[];
+    const w=p.columns*p.split, h=p.rows*p.split, step=m.spacing/p.split, known=new Map<number,number>();
+    const positions:number[]=[],indices:number[]=[],uvs:number[]=[],reach:number[]=[],chunk:TerrainChunk={positions,indices,uvs,native:true,reach};
     for(let v=0;v<=h;v++) for(let u=0;u<=w;u++) {
       const [x,z]=this.project(m.east+5*p.column+step*u,m.north-5*p.row-step*v);
       positions.push(x,p.data[v*(w+1)+u]-m.startElevation,z);
       uvs.push(x/2,z/3);
       reach.push(Math.max(1.5*step,m.spacing-step*Math.min(u,v,w-u,h-v)));
     }
-    for(let v=0;v<h;v++) for(let u=0;u<w;u++) {
-      const a=v*(w+1)+u,b=a+1,c=a+w+1,d=c+1;
-      indices.push(a,c,b,b,c,d);
-    }
-    yield {positions,indices,uvs,native:true,reach};
+    for(let row=0;row<p.rows;row++) for(let column=0;column<p.columns;column++)
+      this.drawCell(chunk,known,p.column+column,p.row+row,p.split,(i,j)=>(row*p.split+j)*(w+1)+column*p.split+i);
+    yield chunk;
   }
 }
 /** Triangles of a part of the terrain. `reach`: half-width in metres over
@@ -399,7 +430,7 @@ export function startDeck(terrain: VenetoTerrain): TerrainPatch {
   const [u, v] = [0, 1].map(k => corners.map(q => q[k]));
   const column = Math.floor(Math.min(...u)), row = Math.floor(Math.min(...v));
   const columns = Math.ceil(Math.max(...u)) - column, rows = Math.ceil(Math.max(...v)) - row;
-  const w = columns * p.split + 1, h = rows * p.split + 1, data = new Float32Array(w * h), step = m.spacing / p.split;
+  const w = columns * p.split + 1, h = rows * p.split + 1, data = new Float64Array(w * h), step = m.spacing / p.split;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++)
     data[j * w + i] = m.startElevation + surface(...terrain.project(
       m.east + m.spacing * column + step * i, m.north - m.spacing * row - step * j));

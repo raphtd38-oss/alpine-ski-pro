@@ -1,17 +1,23 @@
 import * as pc from "playcanvas";
 import type { Quality } from "../../game/types";
-import { ATLAS_SIZE, LOOKS, lookOf } from "./looks";
+import { ATLAS_SIZE, CROWN_LIGHT, LOOKS, lookOf } from "./looks";
 import type { Tree } from "./plan";
+import type { SunWay } from "./shade";
 import { shadeForest } from "./shader";
 
 export const FOREST_URL = "assets/forest/forest.glb";
 /** How far from the camera (m) the trees are drawn branch by branch. */
 export const NEAR_RANGE: Record<Quality, number> = { low: 0, medium: 32, high: 44, ultra: 70 };
-/** Metres of course, along Z, that one batch of distant trees covers. */
-const BATCH = 180;
+/** Metres of course, along Z, that one batch of distant trees covers; side of the squares of those on the painted ground. */
+const BATCH = 180, SQUARE = 600;
 /** The near trees are chosen again when the camera has moved this far (m), or turned this much (cosine). */
 const MOVED = 2.5, TURNED = Math.cos(.06);
 const FLOATS = 16;
+/** The light of the game is set for a snow that gives back .62 of it, real snow gives .88 (docs/MONTAGNES.md): this much of it reaches
+ * the trees, whose colours are real, so that they stand out against the snow as they do on the painted mountains. */
+const LIGHT = .7;
+/** Part of the sunlight that the snow and the other trees send back into a forest, from everywhere (compared with Blender: docs/MONTAGNES.md). */
+const GLOW = .13;
 
 interface Near { instance: pc.MeshInstance; data: Float32Array; buffer: pc.VertexBuffer; trees: number[]; drawn: number }
 
@@ -22,6 +28,8 @@ export class Forest {
   readonly range: number;
   private readonly near: Near[] = [];
   private readonly far: pc.StandardMaterial;
+  private readonly glow = new Float32Array(3);
+  private readonly daylight = new pc.Color();
   private readonly materials: pc.StandardMaterial[] = [];
   private readonly buffers: pc.VertexBuffer[] = [];
   private readonly meshes: pc.Mesh[] = [];
@@ -33,11 +41,13 @@ export class Forest {
   private stop: (() => void) | null = null;
 
   /** `meshes`: the trees of the file by name; `skin`: its material, with the atlas;
-   * `sun`: the way to it, 1 long on the ground; `from`: the place on the piste that one sees a tree from. */
+   * `sun`: the way to it, 1 long on the ground; `from`: the place on the piste that one sees a tree from.
+   * `shade`: part of the height of each tree that has no sun (shade.ts), `dark`: how much of the sunlight that takes;
+   * `layer`: that of the mountains, for the trees on the painted ground: they are pictures only, and their shadows are painted. */
   constructor(private readonly app: pc.AppBase, readonly trees: Tree[], quality: Quality, meshes: Map<string, pc.Mesh>, skin: pc.StandardMaterial,
-    sun: readonly [x: number, rise: number, z: number], from: (z: number) => readonly [number, number]) {
+    sun: SunWay, from: (z: number) => readonly [number, number], { shade, dark = 1, layer }: { shade?: Float32Array; dark?: number; layer?: pc.Layer } = {}) {
     const device = app.graphicsDevice, smooth = device.samples > 1;
-    this.range = NEAR_RANGE[quality];
+    this.range = layer ? 0 : NEAR_RANGE[quality];
     this.look[2] = sun[0]; this.look[3] = sun[2];
     const make = (name: string, far: boolean) => {
       const m = skin.clone();
@@ -48,30 +58,32 @@ export class Forest {
       m.alphaToCoverage = smooth; m.alphaTest = smooth ? .16 : .42;
       m.opacityShadowDither = pc.DITHER_BAYER8;
       m.cull = pc.CULLFACE_BACK; m.twoSidedLighting = false;
-      m.useMetalness = true; m.metalness = 0; m.gloss = .2;
-      if (quality === "low") m.normalMap = null;
-      shadeForest(m, device, far, ATLAS_SIZE);
+      // Needles and snow scatter the light: nothing shines.
+      m.useMetalness = false; m.specular = pc.Color.BLACK; m.metalnessMap = null; m.glossMap = null;
+      shadeForest(m, device, far, ATLAS_SIZE, CROWN_LIGHT);
       m.update();
       this.materials.push(m);
       return m;
     };
     this.far = make("Distant conifers", true);
     this.far.setParameter("forest_rise", sun[1]);
+    this.far.setParameter("forest_dark", dark);
+    this.far.setParameter("forest_glow", this.glow);
     this.looks = new Uint8Array(trees.length);
     this.tints = new Float32Array(trees.length * 3);
     this.turns = new Float32Array(trees.length);
     const format = pc.VertexFormat.getDefaultInstancingFormat(device), batches = new Map<number, number[]>(), pictures = new Uint8Array(trees.length);
     trees.forEach((tree, i) => {
-      const { look, picture } = lookOf(tree.kind, tree.seed), other = (tree.seed * 7919) % 1, tone = .84 + .28 * other, warm = ((tree.seed * 104729) % 1 - .5) * .09;
+      const { look, picture } = lookOf(tree.kind, tree.seed), other = (tree.seed * 7919) % 1, tone = LIGHT * (.84 + .28 * other), warm = ((tree.seed * 104729) % 1 - .5) * .09;
       this.looks[i] = look; pictures[i] = picture;
       this.tints.set([tone * (1 + warm), tone, tone * (1 - warm)], i * 3);
       // The side that its picture shows is the one a racer comes to.
       const [x, z] = from(tree.z - 55);
       this.turns[i] = Math.atan2(x - tree.x, z - tree.z) - Math.atan2(Math.cos(LOOKS[look].pictures[picture].turn), -Math.sin(LOOKS[look].pictures[picture].turn));
-      const key = Math.floor(tree.z / BATCH), list = batches.get(key);
+      const key = layer ? Math.floor(tree.z / SQUARE) * 1000 + Math.floor(tree.x / SQUARE) : Math.floor(tree.z / BATCH), list = batches.get(key);
       if (list) list.push(i); else batches.set(key, [i]);
     });
-    this.root.addComponent("render", { castShadows: quality !== "low", receiveShadows: true });
+    this.root.addComponent("render", layer ? { castShadows: false, receiveShadows: false, layers: [layer.id] } : { castShadows: quality !== "low", receiveShadows: true });
     const instances: pc.MeshInstance[] = [], boxes: pc.BoundingBox[] = [], card = this.card(device);
     for (const list of batches.values()) {
       // Down the course, those in front hide the others: drawn first.
@@ -80,7 +92,7 @@ export class Forest {
       list.forEach((i, n) => {
         const tree = trees[i], look = LOOKS[this.looks[i]], p = look.pictures[pictures[i]], size = tree.height / look.height, wide = look.width * size / 2;
         data.set([tree.x, tree.y, tree.z, size, p.x / ATLAS_SIZE, p.y / ATLAS_SIZE, look.w / ATLAS_SIZE, look.h / ATLAS_SIZE,
-          look.width, look.foot, look.top, look.radius * size * .55, ...this.tints.subarray(i * 3, i * 3 + 3), 1], n * FLOATS);
+          look.width, look.foot, look.top, look.radius * size * .55, ...this.tints.subarray(i * 3, i * 3 + 3), shade?.[i] ?? 0], n * FLOATS);
         low.min(new pc.Vec3(tree.x - wide, tree.y - 1, tree.z - wide)); high.max(new pc.Vec3(tree.x + wide, tree.y + tree.height + 1, tree.z + wide));
       });
       const buffer = new pc.VertexBuffer(device, format, list.length, { usage: pc.BUFFER_STATIC, data: data.buffer });
@@ -93,6 +105,7 @@ export class Forest {
     }
     if (this.range) {
       const branches = make("Conifers branch by branch", false), many = new Array(LOOKS.length).fill(0);
+      branches.setParameter("forest_glow", this.glow);
       this.looks.forEach(k => { many[k]++; });
       LOOKS.forEach((look, k) => {
         const mesh = meshes.get(look.name);
@@ -168,11 +181,16 @@ export class Forest {
     }
   }
 
-  /** Keeps the trees around `camera` drawn branch by branch, from now on. */
-  follow(camera: pc.Entity) {
+  /** Keeps the trees around `camera` drawn branch by branch, from now on, in the light of `sun`. */
+  follow(camera: pc.Entity, sun?: pc.Entity) {
     this.stop?.();
     const each = () => {
-      const lens = camera.camera!;
+      const lens = camera.camera!, light = sun?.light;
+      if (light) {
+        const c = this.daylight.linear(light.color), much = light.enabled ? light.intensity * GLOW : 0;
+        this.glow[0] = c.r * much; this.glow[1] = c.g * much; this.glow[2] = c.b * much;
+        for (const m of this.materials) m.setParameter("forest_glow", this.glow);
+      }
       this.update(camera.getPosition(), camera.forward, Math.atan(Math.tan(lens.fov * Math.PI / 360) * lens.aspectRatio));
     };
     this.app.on("prerender", each);

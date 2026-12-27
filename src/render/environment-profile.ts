@@ -1,11 +1,12 @@
 import type { Quality } from "../game/types";
 
-/** Renderer-only environment budget. Distances are metres, not simulation units. */
+/** Renderer-only environment budget. Distances are metres, not simulation units.
+ * `forestShare`: part of the trees that is drawn. */
 export const ENVIRONMENT_PROFILES = {
-  low:    { snowSize: 256, skyWidth: 768, anisotropy: 2, shadowDistance: 85,  treeDetail: 2, forestReach: 370 },
-  medium: { snowSize: 512, skyWidth: 1024, anisotropy: 4, shadowDistance: 130, treeDetail: 3, forestReach: 510 },
-  high:   { snowSize: 512, skyWidth: 1536, anisotropy: 8, shadowDistance: 180, treeDetail: 4, forestReach: 720 },
-  ultra:  { snowSize: 1024, skyWidth: 2048, anisotropy: 12, shadowDistance: 240, treeDetail: 5, forestReach: 850 },
+  low:    { snowSize: 256, skyWidth: 768, anisotropy: 2, shadowDistance: 85,  treeDetail: 2, forestShare: .31 },
+  medium: { snowSize: 512, skyWidth: 1024, anisotropy: 4, shadowDistance: 130, treeDetail: 3, forestShare: .51 },
+  high:   { snowSize: 512, skyWidth: 1536, anisotropy: 8, shadowDistance: 180, treeDetail: 4, forestShare: .8 },
+  ultra:  { snowSize: 1024, skyWidth: 2048, anisotropy: 12, shadowDistance: 240, treeDetail: 5, forestShare: 1 },
 } as const satisfies Record<Quality, Record<string, number>>;
 /** Anisotropy of the two procedural maps of the terrain shader. A rock pixel
  * reads them up to 27 times, so each extra sample costs 27 fetches, and their
@@ -25,6 +26,12 @@ export function winterSurface(edgeM: number, ice: number, rockVotes: number, roc
 }
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
+/** Bare share of a slope (tangent of its angle). Walls steeper than about 40 degrees hold no snow; bare ground
+ * in the land cover (`rock`, 0..1) lowers that threshold: couloirs, scree under the walls. */
+export function reliefBareness(slope: number, rock: number) {
+  const threshold = .95 - .25 * clamp(rock), t = clamp((slope - threshold + .32) / .68);
+  return t * t * (3 - 2 * t);
+}
 /** Continuous altitude bands and slope-dependent competition between species. */
 export function forestEcology(elevation: number, slope: number, patch: number) {
   const treeline = clamp((2280 - elevation) / 240);
