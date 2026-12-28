@@ -24,7 +24,7 @@ Généré par scripts/license-inventory.mjs. Chaque référence renvoie à la li
 | `public/assets/forest/forest.glb` | Forêt | `ee236c926b49ce0f23194815615631ff5ba1539e9e9ae60b5d8af10ae13f5b29` |
 | `public/assets/people/people-motion.bin` | Personnes | `684295a33eca95e62837aabb33edefaaba8843c9666f991aec2b01fc00cb3bce` |
 | `public/assets/people/people.glb` | Personnes | `922d398f279bf16e52015e84255309914c0858ff9cd4f26f2643ac1166a2418b` |
-| `public/assets/racer/racer.glb` | Athlète | `1c948d993f3fb3f59c51ed02db4ccd6b7e3297c337169b85d7e0f002c02c156d` |
+| `public/assets/racer/racer.glb` | Athlète | `bd60f1672f8046d1d93c15f701eb91cb807d82147b68d391a705918b04e7b553` |
 | `public/assets/start/hut.glb` | Cabane | `0b9ee57285634b6f06bf4698489289f521e658d452b3be260f13d1933f8e457c` |
 | `public/assets/start/mats.glb` | Matelas et arrivée | `046c4d563a01c9fb750d3199b6eff8ac7154f8395b50c1f662ebf4033571298d` |
 | `public/assets/village/houses.webp` | Maisons | `3966e6ce7e87fbea0a67d55c47c1288232f4644b9e5c761b74f493fd7843e6a6` |
@@ -35,7 +35,7 @@ Généré par scripts/license-inventory.mjs. Chaque référence renvoie à la li
 | `public/audio/pole-soft.wav` | Synthèse | `0c413bea2590fcc44eb8264158fedf2654586ae7ca9f3a3a34802bf3f5fa7368` |
 | `public/audio/pole.mp3` | ElevenLabs | `82fe24ab3ce9b457e538f2e85e7a136518857bb61613e604fb2624e554909f37` |
 | `public/icon.svg` | Identité | `63ff1b31f466de540c55235414b1108a921486e7f66ff0c1f3192b972b720148` |
-| `public/mountains/NOTICE.txt` | Avis | `1e5a261ee2edbad540ffe7c07340c55e9e3505e92d85321531f11fbbff2eddf9` |
+| `public/mountains/NOTICE.txt` | Avis | `ffdfa49c25c16839fe9732482c3ff79186d3b74b170df66ec227e7b0974d8d28` |
 | `public/mountains/adelboden-clouds.webp` | Panoramas | `b88afd47714b2767a0e941d002c7d26abadabca7ff2c616d20bd6302f4084be0` |
 | `public/mountains/adelboden-sun.webp` | Panoramas | `2888c49d613b9487f07f455d75e7c334537bf86ee2c935915e433244191eba6b` |
 | `public/mountains/adelboden.bin` | Panoramas | `4a5521ade609be9a6a7c48ad370f036a7145973be7f1466f89947dfc152ba8aa` |
@@ -52,7 +52,7 @@ Généré par scripts/license-inventory.mjs. Chaque référence renvoie à la li
 | `public/mountains/wengen-sun.webp` | Panoramas | `4be0f25308521efe3bccf17ed2d415b526e5309437bb1ad7cec3d24e79e06063` |
 | `public/mountains/wengen.bin` | Panoramas | `3c61c1d7a944d4896b9e2002f65030f62bd3750332296e7775ce30b476027955` |
 | `public/mountains/wengen.json` | Panoramas | `8380583a351d3a279a285f63d448c162b31ed685c2b40c4b6d7b400a702b87df` |
-| `public/terrain/NOTICE.txt` | Avis | `3b5b9ba426abc5d90e0a918b8311848548c9a693a38edb5f6670d6501361884d` |
+| `public/terrain/NOTICE.txt` | Avis | `2d5afe4033a5a6609878036fdd11baaf65461191da37bf46f9bc92a43f76c1ab` |
 | `public/terrain/adelboden-context.bin` | Environs | `5d1969ff11fb129695d7fabf7c62f6b4d2fe0ceef7f042fc8bbd909b4ef675df` |
 | `public/terrain/adelboden-context.json` | Environs | `faba02ffa2e32b24ad93471adb9ce5844b1cece1a72685aed072828102436e47` |
 | `public/terrain/adelboden-landcover.u8` | Environs | `d726ee472413edf1ebc95b7587f917a2c764d88c23d1a5e265b564a7f406a797` |
@@ -67,7 +67,7 @@ Généré par scripts/license-inventory.mjs. Chaque référence renvoie à la li
 | `public/terrain/planai-context.json` | Environs | `f5a684b6e089ff30c6f21591e2a8a0b449b8eb7a6bd3986ba0e1c760b1926ce7` |
 | `public/terrain/planai-landcover.u8` | Environs | `79063e7c7be86a2c51648cd606a6e4e5654b00269a3c1d4898c0e6ea40d3a023` |
 | `public/terrain/planai.f32` | Planai | `fd6a490699124e934ab1bfbe17d53e168652f52519f7dfc3b0e7506973ac1e81` |
-| `public/terrain/planai.json` | Planai + Axes | `6d39b27b03da6d90c3e6f6e6d363c0ad971149db25acdb9e31335ab275e1b7d5` |
+| `public/terrain/planai.json` | Planai + Axes | `1903b8e7b50e2508f0bb1353a4920d0e5c48a4b83a9699a2efded85ae0f0b26b` |
 | `public/terrain/wengen-context.bin` | Environs | `244aade4421dfcb80bcb737381d1b215b21aa05b316a99871402644fb04099ff` |
 | `public/terrain/wengen-context.json` | Environs | `f8bc3b1c43fb990e263dcf908d23e14f39bf3e789e08f1b9515275f6010fc846` |
 | `public/terrain/wengen-landcover.u8` | Environs | `d65621dff9a4acffebc933e8e8a31306676d004a277d9f26b13a766bef3b5d32` |

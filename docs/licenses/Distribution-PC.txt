@@ -1,0 +1,33 @@
+ALPINE SKI PRO · Application de bureau
+
+Electron 45.8.2 (MIT) contient Chromium 156.0.8078.159 et Node.js 24.24.0.
+Les fichiers LICENSE et LICENSES.chromium.html se trouvent à côté de
+l’exécutable. Voir aussi Electron-MIT.txt et Node-24.24.0.txt.
+Sous Windows, le projet a remplacé l’icône, le nom et les informations de
+version de l’exécutable. Installation par NSIS, compression zlib.
+Les mentions des autres compresseurs dans le texte amont NSIS ne signifient
+pas que ces modules sont inclus.
+
+FFmpeg, © les contributeurs du projet FFmpeg, LGPL 2.1 ou ultérieure.
+Cette application utilise la bibliothèque partagée construite séparément
+par Electron avec le profil Chromium, proprietary_codecs=false.
+Voir FFmpeg-LGPL-2.1.txt et LICENSES.chromium.html.
+https://ffmpeg.org/ · https://github.com/electron/electron/releases/tag/v45.8.2
+
+Le répertoire sources/ffmpeg près de l’exécutable contient la copie source
+Chromium, le fichier d’ordre patches.txt, les correctifs appliqués par
+Electron et les paramètres de compilation all.gn et ffmpeg.gn.
+Révision de chromium/third_party/ffmpeg
+9db86ce5b5b454dfc96c435f9f0723012980c37f
+Pour examiner les sources, extraire ffmpeg.tar.gz dans un dossier vide,
+puis y appliquer les correctifs de patches.txt dans l’ordre avec git apply.
+Pour compiler avec l’environnement Chromium correspondant, suivre
+https://github.com/electron/electron/blob/v45.8.2/docs/development/build-instructions-gn.md
+Utiliser le checkout Electron v45.8.2 avec ses dépendances et correctifs
+synchronisés (ne pas les appliquer deux fois), puis dans src
+  gn gen out/FFmpeg --args='import("//electron/build/args/ffmpeg.gn") target_cpu="x64"'
+  autoninja -C out/FFmpeg ffmpeg
+
+Vous pouvez modifier FFmpeg et remplacer ffmpeg.dll ou libffmpeg.so par
+une version compatible. Le débogage de ces modifications par ingénierie
+inverse est permis. Aucune clause du jeu ne limite ces droits.

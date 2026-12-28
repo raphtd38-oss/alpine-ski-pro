@@ -58,7 +58,7 @@ SITES = {
     # The finish line stands where the OSM piste enters the Planai stadium.
     "planai": dict(crs="EPSG:32633", dem="terrarium", finish="end", drop=214.0,
                    name="Schladming — Planai", piste="WM Herrenstrecke (piste 1)",
-                   dem_credit="DGM Österreich 10 m (geoland.at, CC BY 4.0) via Mapzen/AWS Terrain Tiles"),
+                   dem_credit="DGM Österreich 10 m (geoland.at, CC BY 3.0 AT per Mapzen) via Mapzen/AWS Terrain Tiles"),
     # Adelboden giant slalom, 10 Jan 2026: 420 m drop from the top of the
     # mapped Weltcup piste (the start house).
     "adelboden": dict(crs="EPSG:2056", dem="swissalti3d", start="top", drop=420.0,

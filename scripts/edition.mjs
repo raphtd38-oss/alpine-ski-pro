@@ -1,6 +1,8 @@
+import { auditPackage } from "./commercial-audit.mjs";
 // A clean, allow-listed distribution, independent of dist/ and optional web packs.
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
+import { exportData, sitesFor } from "./open-data.mjs";
 import { build } from "vite";
 import { copyFile, mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -63,16 +65,11 @@ for (const file of [
   "assets/start/hut.glb",
   "assets/start/mats.glb",
   "assets/village/houses.webp",
-  "audio/pole-hard.wav",
-  "audio/pole-soft.wav",
-  "audio/pole-return.wav",
   "terrain/NOTICE.txt",
   "mountains/NOTICE.txt",
 ])
   await include("public/" + file);
-for (const site of demo
-  ? ["planai"]
-  : ["planai", "adelboden", "cortina", "wengen"]) {
+for (const site of sitesFor(mode)) {
   const base = site === "cortina" ? "cortina-veneto" : site;
   for (const name of [
     base + ".f32",
@@ -123,11 +120,12 @@ for (const [key, hash] of Object.entries(hashes)) {
   });
   await include(file);
 }
-for (const file of await readdir("docs/licenses"))
-  if (file.endsWith(".txt")) await include("docs/licenses/" + file);
+await exportData(outDir, mode);
+const licenses = JSON.parse(await readFile("commercial/notices.json", "utf8"));
+for (const name of licenses) await include("docs/licenses/" + name + ".txt");
 if (demo) {
   for (const file of await readdir(outDir, { recursive: true })) {
-    if (/(adelboden|wengen|cortina)|\.(mp3|map)$/i.test(file))
+    if (/(adelboden|wengen|cortina)|\.(mp3|wav|map)$/i.test(file))
       throw Error("Unexpected file " + file);
     if (!file.endsWith(".js")) continue;
     const code = await readFile(join(outDir, file), "utf8");
@@ -141,3 +139,4 @@ if (demo) {
     }
   }
 }
+await auditPackage(outDir, mode);

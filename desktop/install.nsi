@@ -1,6 +1,7 @@
 Unicode true
 RequestExecutionLevel user
 Name "${TITLE}"
+SetCompressor zlib
 Icon "icon.ico"
 UninstallIcon "icon.ico"
 OutFile "..\release\${TITLE}-${REVISION}-Setup.exe"
@@ -27,6 +28,7 @@ Section
   SetOutPath "$INSTDIR"
   ; Remove stale hashed Vite bundles on update. Profiles live in AppData\Roaming.
   RMDir /r "$INSTDIR\resources\app\game"
+  RMDir /r "$INSTDIR\sources\ffmpeg"
   File /r "..\release\win32-${EDITION}\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${TITLE}.lnk" "$INSTDIR\${TITLE}.exe"

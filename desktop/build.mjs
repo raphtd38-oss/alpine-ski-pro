@@ -42,6 +42,8 @@ const archive = await downloadArtifact({
 await rm(target, { recursive: true, force: true });
 await mkdir(target, { recursive: true });
 await extract(archive, { dir: target });
+const { mediaLibrary } = await import("./ffmpeg.mjs");
+await mediaLibrary(target, platform, true);
 await rm(resolve(target, "resources/default_app.asar"), { force: true });
 await cp("release/" + edition, resolve(root, "game"), { recursive: true });
 for (const f of ["main.cjs", "security.cjs", "preload.cjs"])

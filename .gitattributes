@@ -9,3 +9,11 @@ public/terrain/*.bin binary
 public/terrain/cortina-context.json text eol=lf
 public/mountains/*.bin binary
 public/mountains/*.json text eol=lf
+# Upstream notices retain their exact whitespace and content on all platforms.
+docs/licenses/*.txt -text -whitespace
+public/terrain/*.json text eol=lf
+public/terrain/NOTICE.txt text eol=lf
+public/mountains/NOTICE.txt text eol=lf
+public/icon.svg text eol=lf
+scripts/mountains/houses.py text eol=lf
+scripts/odbl/place.py text eol=lf

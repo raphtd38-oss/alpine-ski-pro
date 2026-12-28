@@ -1,3 +1,5 @@
+import { auditPackage } from "../scripts/commercial-audit.mjs";
+import { mediaLibrary } from "./ffmpeg.mjs";
 import { readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { NtExecutable, NtExecutableResource, Resource } from "resedit";
@@ -7,6 +9,7 @@ const { version } = JSON.parse(await readFile("package.json", "utf8"));
 for (const edition of ["demo", "full"]) {
   const dir = join("release", "win32-" + edition);
   const product = "Alpine Ski Pro" + (edition === "demo" ? " Demo" : "");
+  await mediaLibrary(dir, "win32");
   const file = await readFile(join(dir, product + ".exe"));
   const exe = NtExecutable.from(file);
   const res = NtExecutableResource.from(exe);
@@ -31,6 +34,14 @@ for (const edition of ["demo", "full"]) {
     "preload.cjs",
     "security.cjs",
   ]);
+  await auditPackage(join(app, "game"), edition);
+  assert.deepEqual(
+    await readFile(join(dir, "LICENSE")),
+    await readFile("docs/licenses/Electron-MIT.txt"),
+  );
+  const credits = await readFile(join(dir, "LICENSES.chromium.html"), "utf8");
+  assert.match(credits, /ffmpeg/i);
+  assert.match(credits, /GNU LESSER GENERAL PUBLIC LICENSE/);
   const files = await readdir(join(app, "game"), { recursive: true });
   for (const name of files)
     assert.doesNotMatch(name, /(\.map|\.mp3|\.env|\.pem|\.key)$/i);

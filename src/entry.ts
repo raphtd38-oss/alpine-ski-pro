@@ -1,6 +1,7 @@
 import { translator } from "./ui/i18n";
 import { graphicsMenu, readGraphics, desktopMenu, controlMenu } from "./ui/preferences";
 import { demo, defaultEvent, available, retail } from "./edition";
+import licenses from "../commercial/notices.json";
 import { priceEUR, storeURL } from "../commercial/config.json";
 import "@fontsource/barlow/latin-400.css";
 import "@fontsource/barlow/latin-500.css";
@@ -217,7 +218,7 @@ function lobby() {
       const d=gearDiscipline, card=courses.find(c=>c.id===d)!, r=SETUP_RANGES[d], fis=FIS_MINIMUM[d];
       const draft=gearDraft[d]??=settings.setups?.[d]?{...settings.setups[d]!}:defaultSetup(d);
       const row=(k:keyof SkiSetup,name:string,hint:string)=>`<label class="asp-set"><span>${name}<small>${hint}</small></span><output id="asp-out-${k}">${setupValue(k,draft[k])}</output><input type="range" name="${k}" aria-label="${name}" min="${r[k][0]}" max="${r[k][1]}" step="${r[k][2]}" value="${draft[k]}" aria-valuetext="${setupValue(k,draft[k])}"><i>${setupValue(k,r[k][0])}</i><i>${setupValue(k,r[k][1])}</i></label>`;
-      content.innerHTML=`<div class="asp-page asp-workshop"><div class="asp-kicker">ATELIER COURSE</div><h1>Équipement</h1><p>Réglez les skis de chaque discipline dans les limites du règlement FIS. Chaque réglage agit sur la physique du skieur ; le banc d’essai mesure son effet.</p>
+      content.innerHTML=`<div class="asp-page asp-workshop"><div class="asp-kicker">ATELIER COURSE</div><h1>Équipement</h1><p>Réglez les skis de chaque discipline ${retail?"dans les limites de la simulation.":"dans les limites du règlement FIS."} Chaque réglage agit sur la physique du skieur ; le banc d’essai mesure son effet.</p>
       <div class="asp-tabs" role="tablist" aria-label="Discipline">${courses.map(c=>`<button role="tab" aria-selected="${c.id===d}" data-gear="${c.id}" style="--accent:${c.color}"><b>${c.id}</b>${c.title}</button>`).join("")}</div>
       <div class="asp-shop" style="--accent:${card.color}">
         <section class="asp-spec" aria-label="Fiche technique"><small>RACE SERIES · ${d}</small><h2 id="asp-ski-name">${skiName(d,draft)}</h2><span class="asp-ski" aria-hidden="true"></span>
@@ -226,7 +227,7 @@ function lobby() {
           <table class="asp-bench"><thead><tr><th scope="col">Vitesse</th><th scope="col">Série</th><th scope="col">Réglage</th></tr></thead><tbody id="asp-bench">${BENCH_KMH[d].map(k=>`<tr><th scope="row">${k} km/h</th><td>…</td><td>…</td></tr>`).join("")}</tbody></table>
           <p class="asp-note">Accélération latérale et rayon tenus sur neige plane, vitesse constante, mesurés sur la physique du jeu.</p></section>
         <form class="asp-sheet" id="asp-setup"><header><span>Fiche de réglages · ${card.title}</span><button type="button" class="asp-link" id="asp-stock">Revenir à la série</button></header>
-          <fieldset><legend>Skis</legend>${row("length","Longueur",`Minimum FIS ${Math.round(fis.length*100)} cm`)}${row("radius","Rayon de cote",fis.radius?`Minimum FIS ${fis.radius} m`:"Pas de minimum FIS en slalom")}${row("flex","Rigidité en flexion","Plus dur : plus stable, moins vif")}</fieldset>
+          <fieldset><legend>Skis</legend>${row("length","Longueur",`Minimum${retail?"":" FIS"} ${Math.round(fis.length*100)} cm`)}${row("radius","Rayon de cote",fis.radius?`Minimum${retail?"":" FIS"} ${fis.radius} m`:retail?"Rayon libre en slalom":"Pas de minimum FIS en slalom")}${row("flex","Rigidité en flexion","Plus dur : plus stable, moins vif")}</fieldset>
           <fieldset><legend>Affûtage</legend>${row("edgeAngle","Angle de carre","86° mord la glace, 88° relâche plus facilement")}</fieldset>
           <footer><button class="asp-primary" type="submit">ENREGISTRER LE RÉGLAGE</button><span role="status" id="asp-setup-status">${settings.setups?.[d]?"Réglage personnel actif.":"Ski de série."}</span></footer></form>
       </div>
@@ -252,12 +253,12 @@ function lobby() {
         <h2 class="asp-subtitle">3D &amp; INTERFACE</h2>
         <p>PlayCanvas · Barlow &amp; Barlow Condensed · Microsoft Rocketbox · Meta MHR (adapté) · Blender Studio · Poly Haven (Rob Tuytel, Dario Barresi, Rico Cilliers)</p>
         <h2 class="asp-subtitle">TERRAIN</h2>
-        <p>© contributeurs OpenStreetMap · Overture Maps Foundation (ODbL) · geoland.at · BEV · ESA WorldCover · Copernicus · Mapterhorn · swisstopo · Regione del Veneto</p>
+        <p>© OpenStreetMap contributors · Overture Maps Foundation (ODbL 1.0) · geoland.at · BEV · ESA WorldCover · Copernicus · Mapterhorn · © swisstopo · Regione del Veneto</p>
         <h2 class="asp-subtitle">${t("Sources et licences")}</h2>
-        ${retail?"":'<p>ElevenLabs · musique et sons générés</p>'}
+        ${retail?`<p>Simulation indépendante · Épreuves et concurrents fictifs</p><p>Données ouvertes · www.openstreetmap.org/copyright<br>resources/app/game/open-data</p>`:'<p>ElevenLabs · musique et sons générés</p>'}
         <div id="asp-notices"></div></article>`;
       const notices=content.querySelector("#asp-notices")!;
-      for(const path of ["terrain/NOTICE.txt","mountains/NOTICE.txt",...(retail?["Barlow-OFL","BarlowCondensed-OFL","MHR-Apache-2.0","PlayCanvas-MIT","Rocketbox-MIT"].map(n=>"licenses/"+n+".txt"):[])]){
+      for(const path of ["terrain/NOTICE.txt","mountains/NOTICE.txt",...(retail?licenses.map(n=>"licenses/"+n+".txt"):[])]){
         const row=document.createElement("details");
         row.innerHTML=`<summary>${path}</summary><pre></pre>`;
         notices.append(row);

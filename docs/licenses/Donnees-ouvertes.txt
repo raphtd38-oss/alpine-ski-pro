@@ -1,0 +1,32 @@
+ALPINE SKI PRO · Données ouvertes
+
+© OpenStreetMap contributors · https://www.openstreetmap.org/copyright
+Overture Maps Foundation · https://docs.overturemaps.org/attribution/
+Axes, implantations et méthodes de transformation des données OSM et
+Overture sous Open Database License 1.0. Voir ODbL-1.0.txt et
+https://opendatacommons.org/licenses/odbl/1-0/
+Les autres couches géographiques conservent leurs licences propres.
+Les conditions du jeu ne limitent ni l’accès ni le partage de ces données.
+
+Dans resources/app/game/open-data, sans connexion ni frais supplémentaires,
+chaque JSON contient l’axe et toutes les maisons de la piste au format
+exploitable, avec leurs valeurs stockées et leurs unités. Le fichier
+roads.py donne la méthode de sélection et de transformation des routes
+et bâtiments d’Overture Maps 2026-12-16.0 (buildings et transportation).
+Le masque des routes sert à peindre les panoramas. Les paramètres de
+projection par site sont inclus. Les identifiants de chemins et éditions
+figurent dans les JSON et dans terrain/NOTICE.txt.
+
+Références de construction et sources réutilisables du projet
+https://github.com/raphtd38-oss/alpine-ski-pro/tree/08dd87d6dc737440a4716decdaa281605b9f9988/scripts/mountains
+https://github.com/raphtd38-oss/alpine-ski-pro/tree/08dd87d6dc737440a4716decdaa281605b9f9988/data/terrain
+https://github.com/raphtd38-oss/alpine-ski-pro/tree/08dd87d6dc737440a4716decdaa281605b9f9988/tools/terrain
+
+Les JSON ne nécessitent aucun logiciel du jeu. Pour recalculer les masques
+et empreintes originels, copier open-data dans un répertoire accessible
+en écriture. Avec Python, numpy, pyarrow, shapely, pyproj et rasterio,
+lancer « python roads.py ». Cette opération facultative requiert le millésime
+Overture indiqué, accessible en ligne tant que le fournisseur le conserve.
+Le canal alpha des images de couverture du sol vaut 255 moins le masque des
+routes. Les maisons visibles du jeu sont déjà extraites dans chaque JSON.
+Les hauteurs du sol restent soumises aux mentions des sources de relief.

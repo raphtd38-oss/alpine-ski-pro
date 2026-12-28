@@ -25,6 +25,30 @@ try {
     await page.evaluate(() => [typeof window.require, typeof window.process]),
     ["undefined", "undefined"],
   );
+  const rightsRequests = [];
+  page.on("request", (r) => {
+    if (!r.url().startsWith("ski://game/")) rightsRequests.push(r.url());
+  });
+  await page.locator("[data-view=credits]").click();
+  const credits = page.locator("#asp-notices details");
+  assert.equal(await credits.count(), 17);
+  await credits.evaluateAll((rows) => rows.forEach((row) => (row.open = true)));
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("#asp-notices pre")].every(
+      (p) => p.textContent.length > 200,
+    ),
+  );
+  const sources = await page.locator("#asp-notices").textContent();
+  for (const text of [
+    "Open Database License",
+    "GNU LESSER GENERAL PUBLIC LICENSE",
+    "© OpenStreetMap contributors",
+    "CC BY 3.0 AT",
+    "ffmpeg.tar.gz",
+  ])
+    assert.ok(sources.includes(text), text);
+  assert.deepEqual(rightsRequests, []);
+  console.log("17 offline notices displayed");
   await page.goto("ski://game/?discipline=GS&terrain=profile&quality=low");
   await page.waitForSelector("#asp-race");
   await page.locator("[data-view=settings]").click();

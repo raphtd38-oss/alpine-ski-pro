@@ -152,8 +152,7 @@ export class SkiAudio {
   private async loadAssets() {
     const ctx = this.ctx!;
     await Promise.all(
-      PACKAGED_SOUNDS
-        .filter(name => !retail || name.startsWith("pole-"))
+      (retail ? [] : PACKAGED_SOUNDS)
         .map(async (name) => {
           try {
             const extension = name.startsWith("pole-") ? ".wav" : ".mp3";
@@ -273,7 +272,7 @@ export class SkiAudio {
       return;
     }
 
-    // Lightweight sound when optional WAV files have not finished loading.
+    // Live synthesis for PC and while the optional web sample is loading.
     const oscillator = ctx.createOscillator();
     oscillator.type = "triangle";
     oscillator.frequency.setValueAtTime(360, ctx.currentTime);

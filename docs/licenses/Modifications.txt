@@ -1,0 +1,27 @@
+ALPINE SKI PRO · Œuvres intégrées et adaptations
+
+Cette simulation indépendante n’est affiliée à aucune compétition, fédération,
+station, équipe ou marque d’équipement. Personnages et rivaux fictifs.
+Les licences tierces ci-jointes conservent leurs effets. Aucune exclusivité
+sur ces composants ou sur les données ouvertes n’est revendiquée.
+
+• Momentum Human Rig (MHR) v1.2.2, Meta Platforms, Inc. and affiliates.
+  https://github.com/facebookresearch/MHR/releases/tag/v1.2.2
+  Licence Apache 2.0, texte MHR-Apache-2.0.txt.
+  Modifications du projet dans assets/racer/racer.glb et son squelette intégré
+  au jeu — gabarit et visage adaptés, maillage et déformations retravaillés,
+  rig ramené à 39 os corporels et ajout de huit os pour les fixations.
+  Référence de proportions et visage — Blender Studio, Human Base Meshes 1.4
+  via OxyBrush, CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+• Microsoft Rocketbox, avatars et gestes sous MIT. Les adaptations concernent
+  le personnel de piste, les gestes et le gabarit de départ. Voir Rocketbox-MIT.txt.
+• Poly Haven, Snow 02 de Rob Tuytel et Rock Face 03 de Dario Barresi et
+  Rico Cilliers. Cartes de matériaux CC0 1.0, https://polyhaven.com/license
+  https://polyhaven.com/a/snow_02 et https://polyhaven.com/a/rock_face_03
+• Barlow et Barlow Condensed, The Barlow Project Authors, SIL OFL 1.1.
+  Sous-ensembles latins distribués par Fontsource et lettrage sur le matériel.
+• Moteur PlayCanvas et code d’amorçage Vite sous MIT.
+• Les données cartographiques, transformations et conditions de réutilisation
+  figurent dans terrain/NOTICE.txt, mountains/NOTICE.txt et Donnees-ouvertes.txt.
+• Aucun enregistrement ou morceau ElevenLabs n’est inclus dans cette édition.
+  Les bruits de carres, de vent et de piquets sont synthétisés en temps réel.
