@@ -7,11 +7,17 @@ function display(value) {
 function resource(url) {
   try {
     const u = new URL(url);
-    if (u.protocol !== "ski:" || u.host !== "game" || u.username || u.password) return null;
+    if (u.protocol !== "ski:" || u.host !== "game" || u.username || u.password)
+      return null;
     const file = decodeURIComponent(u.pathname.slice(1)) || "index.html";
-    if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(file) ||
-        file.split("/").some(part => part.startsWith(".") || part.endsWith("."))) return null;
+    if (
+      !/^[\w.-]+(?:\/[\w.-]+)*$/.test(file) ||
+      file.split("/").some((part) => part.startsWith(".") || part.endsWith("."))
+    )
+      return null;
     return file;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
-module.exports = {display, resource, sizes};
+module.exports = { display, resource, sizes };

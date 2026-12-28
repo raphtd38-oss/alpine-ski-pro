@@ -30,6 +30,7 @@ jobs:
           "${env:ProgramFiles(x86)}\NSIS" >> $env:GITHUB_PATH
       - run: npm run build:windows -- --demo
       - run: npm run build:windows
+      - run: node desktop/verify.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: windows-dev-${{ github.run_number }}
