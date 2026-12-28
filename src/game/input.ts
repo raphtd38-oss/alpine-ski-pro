@@ -1,3 +1,5 @@
+import { axisResponse, keys, actions, normalizeControls, type ControlsConfig, type Action } from "./bindings";
+export { STEER_KEYS } from "./bindings";
 import type { Controls } from "./types";
 
 /**
@@ -16,12 +18,6 @@ export function steeringFromAnalog(axis: number): number {
  * printed Q/Z (the ZQSD cluster), and the keys printed A/W are KeyQ/KeyZ.
  * Both are accepted, so a player who presses the printed letter shown by
  * an older hint still steers (docs/JOUABILITE_V1.md). */
-export const STEER_KEYS = {
-  left: ["KeyA", "KeyQ", "ArrowLeft"],
-  right: ["KeyD", "ArrowRight"],
-  tuck: ["KeyW", "KeyZ", "ArrowUp"],
-  brake: ["KeyS", "ArrowDown"],
-} as const;
 export type KeyboardLayout = "azerty" | "qwerty";
 export type MoveKeyLabels = { left: string; right: string; tuck: string; brake: string };
 /** Letters printed on the keys of the ZQSD/WASD cluster. */
@@ -78,7 +74,28 @@ export class Input {
   /** Standard-mapping pad buttons that act like menu keys: Start, Y, Back/Select. */
   private static readonly PAD_ACTIONS: readonly [number, string][] = [[9, "Escape"], [3, "KeyC"], [8, "KeyR"]];
   private padHeld = new Set<number>();
-  constructor() {
+  private codes = new Map<string, Action>();
+  private padIndex = -1;
+  private pad() {
+    const pads=navigator.getGamepads?.();
+    if (!pads) return;
+    let active=pads[this.padIndex]?.connected?pads[this.padIndex]:undefined;
+    for(const pad of pads) {
+      if(!pad?.connected) continue;
+      active ??= pad;
+      if(pad.buttons.some(b=>b.pressed)||Math.abs(pad.axes[0])>this.config.deadZone/100){
+        active=pad;
+        break;
+      }
+    }
+    this.padIndex=active?.index??-1;
+    return active??undefined;
+  }
+  constructor(private config:ControlsConfig=normalizeControls()) {
+    for(const action of actions) {
+      const bound=config.bindings[action];
+      for(const code of bound?[bound]:keys[action])this.codes.set(code,action);
+    }
     if (typeof window !== "undefined") {
       window.addEventListener("mousemove", (e) => {
         const half = Math.max(1, window.innerWidth / 2);
@@ -90,7 +107,7 @@ export class Input {
     }
     // Menu buttons must also work while the race is paused, when sample() is idle.
     const pollPad = () => {
-      const pad = navigator.getGamepads?.()[0];
+      const pad = this.pad();
       for (const [button, code] of Input.PAD_ACTIONS) {
         const pressed = !!pad?.buttons[button]?.pressed;
         if (pressed && !this.padHeld.has(button)) this.onAction(code);
@@ -115,10 +132,13 @@ export class Input {
         )
       )
         e.preventDefault();
+      const action=this.codes.get(e.code);
+      if(!action)return;
+      if(e.code==="Enter" && target.closest("button,a"))return;
       this.keys.add(e.code);
       const layout = typeof e.key === "string" ? layoutFromKey(e.code, e.key) : null;
       if (layout && layout !== this.layout) { this.layout = layout; this.onLayout(layout); }
-      if (!e.repeat) this.onAction(e.code);
+      if (!e.repeat) this.onAction(keys[action][0]);
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => this.clear());
@@ -140,24 +160,31 @@ export class Input {
     this.keys.clear();
     for (const pointers of Object.values(this.touches)) pointers.clear();
   }
+  private down(action:Action) {
+    const code=this.config.bindings[action];
+    return code?this.keys.has(code):held(this.keys,keys[action]);
+  }
   sample(): Controls {
-    let steer = steeringFromDirections(held(this.keys, STEER_KEYS.left), held(this.keys, STEER_KEYS.right));
-    let tuck = this.touches.tuck.size > 0 || held(this.keys, STEER_KEYS.tuck),
-      brake = this.touches.brake.size > 0 || held(this.keys, STEER_KEYS.brake),
-      jump = this.keys.has("Space");
-    const pad = navigator.getGamepads?.()[0];
+    let steer = steeringFromDirections(this.down("left"), this.down("right"));
+    let tuck = this.touches.tuck.size > 0 || this.down("tuck"),
+      brake = this.touches.brake.size > 0 || this.down("brake"),
+      jump = this.down("jump");
+    const pad = this.pad();
+    const touchSteer = steeringFromDirections(this.touches.left.size > 0, this.touches.right.size > 0);
     this.analogSteer = false;
     if (pad) {
-      if (Math.abs(pad.axes[0]) > 0.12) { steer = steeringFromAnalog(pad.axes[0]); this.analogSteer = true; }
-      else if (pad.buttons[14]?.pressed || pad.buttons[15]?.pressed)
+      const stick=axisResponse(pad.axes[0],this.config.deadZone/100,this.config.sensitivity);
+      // Deliberate digital directions have priority over stick drift.
+      if(!steer && !touchSteer){
         steer = steeringFromDirections(!!pad.buttons[14]?.pressed, !!pad.buttons[15]?.pressed);
+        if (!steer && stick) { steer = steeringFromAnalog(stick); this.analogSteer = true; }
+      }
       tuck ||= !!pad.buttons[7]?.pressed || !!pad.buttons[12]?.pressed;
       brake ||= !!pad.buttons[6]?.pressed || !!pad.buttons[13]?.pressed;
       jump ||= !!pad.buttons[0]?.pressed;
     }
-    const touchSteer = steeringFromDirections(this.touches.left.size > 0, this.touches.right.size > 0);
     if (!steer && !touchSteer && !this.analogSteer && this.mouseSteering && this.mouseOffset !== null) {
-      steer = steeringFromMouse(this.mouseOffset);
+      steer = axisResponse(steeringFromMouse(this.mouseOffset),0,this.config.sensitivity);
       this.analogSteer = true;
     }
     return { steer: steer || touchSteer, tuck, brake, jump };

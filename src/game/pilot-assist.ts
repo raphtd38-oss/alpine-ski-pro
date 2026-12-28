@@ -23,8 +23,11 @@ export function combinePilotControls(input:Controls, advice:AssistAdvice, level:
   const risk=clamp(finite(advice.risk),0,1);
   // Expert stays entirely manual outside a developing risk. Other levels
   // guide both released and held keys, but opposing manual input wins.
-  if(level==="expert" && risk===0)return input;
-  let weight=level==="expert"?strength*risk:strength;
+  if(level==="light" || level==="expert") {
+    // At very low assistance a binary brake request would dominate the player.
+    if(risk===0)return input;
+  }
+  let weight=strength<=.25?strength*risk:strength;
   if(Math.abs(manual)>.12 && manual*target<0)
     weight=Math.min(weight,.42,.90*Math.abs(manual)/(Math.abs(manual)+Math.abs(target)));
   if(input.brake)weight=Math.min(weight,.45);
@@ -33,7 +36,7 @@ export function combinePilotControls(input:Controls, advice:AssistAdvice, level:
   // during a planned pivot; keep the existing ski solver's brake semantics.
   const pivotRequested=advice.brake && Math.abs(target)>=.8;
   const canBrake=!pivotRequested || Math.abs(steer)>=.8 || advice.overspeed;
-  const assistBrake=canBrake && (level==="beginner"||level==="intermediate"||risk>.8)
+  const assistBrake=canBrake && level!=="light" && (strength>=.5||risk>.8)
     && advice.brake && (level!=="expert" || advice.overspeed);
   const brake=input.brake||assistBrake;
   const tuck=!brake && (input.tuck || (level==="beginner" && advice.tuck && Math.abs(manual)<.12 && risk<.35));
@@ -72,12 +75,15 @@ export class PilotAssist {
   reset() {this.remaining=0;this.gate=-1;this.course=undefined;this.advice=undefined;this.smoothed=0;}
   apply(input:Controls,s:SkierState,course:Course,nextGate:number,dt:number,level:AssistLevel,grip=1):Controls {
     if(level==="simulation" || s.crashCause || s.fallen>.25) {this.reset();return input;}
+    // Use the physical reference driver directly, including anticipatory
+    // load transfer and speed planning. No input filter lag on short SL gates.
+    if(level==="automatic") return raceLineControls(s,course,nextGate);
     const airborne=s.height>.025 || s.normalForceLeft+s.normalForceRight<15;
     if(airborne){this.reset();return input;}
     this.remaining-=dt;
     if(!this.advice || this.remaining<=1e-8 || this.gate!==nextGate || this.course!==course) {
       this.remaining=.05;this.gate=nextGate;this.course=course;
-      const calm=level==="expert" ? 1 : ASSIST_CALM[course.id];
+      const calm=assistStrength(level)<=.25 ? 1 : ASSIST_CALM[course.id];
       const recommended=raceLineControls(s,course,nextGate,calm);
       const speed=Math.hypot(s.vx,s.vz);
       const net=safetyNet(s.x+s.vx*.6,s.z+s.vz*.6,course);

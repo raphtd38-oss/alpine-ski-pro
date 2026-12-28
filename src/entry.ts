@@ -1,4 +1,6 @@
-import { demo, defaultEvent, available } from "./edition";
+import { translator } from "./ui/i18n";
+import { graphicsMenu, readGraphics, desktopMenu, controlMenu } from "./ui/preferences";
+import { demo, defaultEvent, available, retail } from "./edition";
 import { priceEUR, storeURL } from "../commercial/config.json";
 import "@fontsource/barlow/latin-400.css";
 import "@fontsource/barlow/latin-500.css";
@@ -10,11 +12,11 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource/barlow-condensed/latin-700-italic.css";
 import "./ui/style.css";
 import "./ui/lobby.css";
-import { readSettings, writeSettings } from "./game/settings";
+import { defaultSettings, readSettings, writeSettings } from "./game/settings";
 import { RECORD_KEYS } from "./game/storage";
 import { ASSIST_LEVELS, normalizeAssistLevel, assistLabel } from "./game/assist-level";
 import { CIRCUITS, isCircuit, racedCircuit, type Circuit } from "./game/circuits";
-import type { Discipline, Quality, Weather } from "./game/types";
+import type { Discipline, Weather } from "./game/types";
 import { COURSE_CARDS } from "./ui/course-cards";
 import { SETUP_RANGES, FIS_MINIMUM, defaultSetup, normalizeSetup, isStockSetup, equipmentWithSetup, type SkiSetup } from "./game/ski-setup";
 
@@ -61,6 +63,8 @@ function profile(){
 function lobby() {
   const root = document.querySelector<HTMLElement>("#app")!;
   const settings = readSettings();
+  const t=translator(settings.language);
+  document.documentElement.lang=settings.language??"fr";
   let selected: CourseCard | undefined = demo ? courses[0] : undefined;
   let view = "race";
   let gearDiscipline: Discipline = defaultEvent;
@@ -89,7 +93,7 @@ function lobby() {
   root.classList.add("asp-lobby");
   document.querySelector<HTMLElement>("#game")!.hidden=true;
   document.querySelector("#loading")?.remove();
-  const views:[string,string,string][]=[["race","Jouer","Course et entraînement"],["gear","Équipement","Skis et combinaison"],["records","Records","Vos meilleurs temps"],["settings","Paramètres","Graphismes et aides"],["help","Commandes","Clavier et manette"]];
+  const views:[string,string,string][]=[["race","Jouer","Course et entraînement"],["gear","Équipement","Skis et combinaison"],["records","Records","Vos meilleurs temps"],["settings","Paramètres","Graphismes et aides"],["help","Commandes","Clavier et manette"],["credits","Crédits","Sources et licences"]];
   root.innerHTML = `
   <div class="asp-scene" aria-hidden="true">
     <div class="asp-sky"></div>
@@ -115,12 +119,15 @@ function lobby() {
       <div class="asp-profile" title="Profil local"><span class="asp-level"><small>NIV</small>${me.level}</span><span class="asp-who"><b>${esc(me.name)}</b><small>${me.xp} XP · ${me.completed} course(s)</small><i style="--xp:${((me.xp%500)/500).toFixed(3)}"></i></span></div>
     </header>
     <div class="asp-body">
-      <nav class="asp-nav" aria-label="Menu principal">${views.map(([id,name,sub],i)=>`<button data-view="${id}" aria-label="${name}" aria-pressed="${id===view}"><span class="asp-nav-n" aria-hidden="true">0${i+1}</span><span class="asp-nav-t" aria-hidden="true">${name}<small>${sub}</small></span></button>`).join("")}</nav>
+      <nav class="asp-nav" aria-label="Menu principal">${views.map(([id,name,sub],i)=>`<button data-view="${id}" aria-label="${t(name)}" aria-pressed="${id===view}"><span class="asp-nav-n" aria-hidden="true">0${i+1}</span><span class="asp-nav-t" aria-hidden="true">${t(name)}<small>${t(sub)}</small></span></button>`).join("")}${window.desktop?`<button id="asp-quit"><span class="asp-nav-n">×</span><span class="asp-nav-t">${t("Quitter")}</span></button>`:""}</nav>
       <main class="asp-main" id="asp-content"></main>
     </div>
     <footer class="asp-footer"><span class="asp-keys" id="asp-keys"></span><span>SIMULATION ALPINE · ${demo?"DÉMO · SL":"4 DISCIPLINES"} · PROGRESSION LOCALE</span></footer>
   </div>`;
   const content = root.querySelector<HTMLElement>("#asp-content")!;
+  const quit=root.querySelector<HTMLButtonElement>("#asp-quit");
+  if(quit)quit.onclick=()=>void window.desktop?.quit();
+  let controls:AbortController|undefined;
   const keys = root.querySelector<HTMLElement>("#asp-keys")!;
   /** The racers to beat load apart: the lobby opens without their times. */
   const rivals=()=>import("./game/rivals");
@@ -162,17 +169,18 @@ function lobby() {
     ? '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4v34" stroke="currentColor" stroke-width="3"/><path d="M14 38h12" stroke="currentColor" stroke-width="2" opacity=".5"/></svg>'
     : '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 4v34M32 4v34" stroke="currentColor" stroke-width="2.4"/><path d="M8 7h24v14H8z" fill="currentColor"/></svg>';
   function render() {
+    controls?.abort();
     keys.innerHTML=view==="race"
       ? "<kbd>←</kbd><kbd>→</kbd> Choisir &nbsp; <kbd>Entrée</kbd> Course &nbsp; <kbd>T</kbd> Entraînement"
       : "<kbd>Échap</kbd> Retour";
     if(view==="race") {
       content.innerHTML=`<section class="asp-event">
-      <div class="asp-heading"><div><div class="asp-kicker">CIRCUIT ALPIN · SAISON 2026</div><h2>${demo?"Schladming · Planai":"Choisissez votre discipline"}</h2></div><span>${demo?"DÉMO":"4 ÉPREUVES"}</span></div>
+      <div class="asp-heading"><div><div class="asp-kicker">${t("CIRCUIT ALPIN · SAISON 2026")}</div><h2>${demo?"Schladming · Planai":t("Choisissez votre discipline")}</h2></div><span>${demo?"DÉMO":"4 ÉPREUVES"}</span></div>
       <div class="asp-cards ${demo?"asp-demo":""}">${courses.map(c=>{const r=bestTime(c.id);return `<button class="asp-card" data-course="${c.id}" aria-pressed="${selected?.id===c.id}" style="--accent:${c.color}"><span class="asp-card-code" aria-hidden="true">${c.id}</span><span class="asp-card-top"><span>${c.country} · ${c.place}</span><span class="asp-card-tag">${c.tag}</span></span><span class="asp-card-gate">${gate(c.id)}</span><span class="asp-card-name">${c.title}</span><span class="asp-card-place">${c.piste}</span><span class="asp-card-stats"><span><b>${c.length}</b>longueur</span><span><b>${c.drop}</b>dénivelé</span><span><b>${c.ski}</b>ski</span></span><span class="asp-card-best">RECORD <b>${r.best===undefined?"—":clock(r.best)}</b></span></button>`;}).join("")}
-      ${demo?`<aside class="asp-upgrade"><div class="asp-kicker">ÉDITION COMPLÈTE</div><h3>Quatre pistes, quatre disciplines</h3>
+      ${demo?`<aside class="asp-upgrade"><div class="asp-kicker">ÉDITION COMPLÈTE</div><h3>${t("Quatre pistes, quatre disciplines")}</h3>
         <p>Du slalom de Schladming à la descente de Wengen. Découvrez aussi le géant d’Adelboden et le Super-G de Cortina, avec leurs réglages de skis et leurs records.</p>
-        <button type="button" class="asp-secondary" id="asp-store" ${storeURL?"":"disabled"}>${storeURL?"Boutique":"Boutique à venir"} · ${num(priceEUR,2)} €</button></aside>`:""}</div>
-      <section class="asp-selection ${selected?"":"empty"}" aria-live="polite" style="--accent:${selected?.color??"#ff6a45"}"><div class="asp-sel-info"><small>${selected ? selected.country+" · "+selected.place : "AUCUNE ÉPREUVE SÉLECTIONNÉE"}</small><h3>${selected ? selected.title+" · "+selected.piste : "Sélectionnez une épreuve"}</h3><p>${selected?.desc ?? "Choisissez une carte, puis prenez le départ d’une course chronométrée ou d’un entraînement."}</p></div>${selected?`<dl class="asp-sel-facts"><div><dt>Météo</dt><dd>${["Grand beau","Couvert","Neige / brume"][["clear","overcast","snow"].indexOf(settings.weather)]??"—"}</dd></div><div><dt>Circuit</dt><dd>${circuitChoice(selected.id)}</dd></div><div><dt>À battre</dt><dd id="asp-target">…</dd></div><div><dt>Assistance</dt><dd>${assistLabel(normalizeAssistLevel(settings.assist))}</dd></div><div><dt>Ski</dt><dd>${settings.setups?.[selected.id]?`${Math.round(settings.setups[selected.id]!.length*100)} cm · R ${num(settings.setups[selected.id]!.radius,1)} m · réglé`:`${selected.ski} · R ${selected.radius}`}</dd></div></dl>`:""}<div class="asp-actions"><button class="asp-primary" id="asp-race" ${selected?"":"disabled"}>COURSE CHRONOMÉTRÉE <span aria-hidden="true">→</span></button><button class="asp-secondary" id="asp-training" ${selected?"":"disabled"}>ENTRAÎNEMENT</button></div></section></section>`;
+        <button type="button" class="asp-secondary" id="asp-store" ${storeURL?"":"disabled"}>${t(storeURL?"Boutique":"Boutique à venir")} · ${num(priceEUR,2)} €</button></aside>`:""}</div>
+      <section class="asp-selection ${selected?"":"empty"}" aria-live="polite" style="--accent:${selected?.color??"#ff6a45"}"><div class="asp-sel-info"><small>${selected ? selected.country+" · "+selected.place : "AUCUNE ÉPREUVE SÉLECTIONNÉE"}</small><h3>${selected ? selected.title+" · "+selected.piste : "Sélectionnez une épreuve"}</h3><p>${selected?.desc ?? "Choisissez une carte, puis prenez le départ d’une course chronométrée ou d’un entraînement."}</p></div>${selected?`<dl class="asp-sel-facts"><div><dt>Météo</dt><dd>${["Grand beau","Couvert","Neige / brume"][["clear","overcast","snow"].indexOf(settings.weather)]??"—"}</dd></div><div><dt>Circuit</dt><dd>${circuitChoice(selected.id)}</dd></div><div><dt>À battre</dt><dd id="asp-target">…</dd></div><div><dt>Assistance</dt><dd>${assistLabel(normalizeAssistLevel(settings.assist))}</dd></div><div><dt>Ski</dt><dd>${settings.setups?.[selected.id]?`${Math.round(settings.setups[selected.id]!.length*100)} cm · R ${num(settings.setups[selected.id]!.radius,1)} m · réglé`:`${selected.ski} · R ${selected.radius}`}</dd></div></dl>`:""}<div class="asp-actions"><button class="asp-primary" id="asp-race" ${selected?"":"disabled"}>${t("COURSE CHRONOMÉTRÉE")} <span aria-hidden="true">→</span></button><button class="asp-secondary" id="asp-training" ${selected?"":"disabled"}>${t("ENTRAÎNEMENT")}</button></div></section></section>`;
       content.querySelectorAll<HTMLButtonElement>("[data-course]").forEach(b=>b.onclick=()=>select(courses.find(c=>c.id===b.dataset.course)));
       const store=content.querySelector<HTMLButtonElement>("#asp-store");
       if(store && /^https:\/\/[a-z0-9-]+\.itch\.io\//i.test(storeURL)) store.onclick=()=>{
@@ -186,13 +194,25 @@ function lobby() {
       content.querySelector<HTMLButtonElement>("#asp-training")!.onclick=()=>launch("training");
     } else if(view==="settings") {
       const toggle=(k:"autoPerformance"|"sound"|"ghost"|"raceLine"|"edges"|"motionBlur",name:string,hint:string)=>`<label class="asp-toggle"><span>${name}<small>${hint}</small></span><input type="checkbox" name="${k}" ${settings[k]!==false?"checked":""}></label>`;
-      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">CONFIGURATION</div><h1>Paramètres</h1><p>Réglez le rendu et les aides avant le chargement de la piste.</p><form id="asp-settings" class="asp-form">
-      <fieldset><legend>Pilotage</legend><label>Assistance au pilotage<select name="assist">${ASSIST_LEVELS.map(l=>`<option value="${l.id}" ${l.id===normalizeAssistLevel(settings.assist)?"selected":""}>${l.label}</option>`).join("")}</select><small>Intermédiaire conseillé pour apprendre. Chronos assistés hors records simulation.</small></label>${toggle("raceLine","Trajectoire assistée","Ligne pointillée en course (touche G)")}${toggle("edges","Télémétrie des carres","Angle de carre et images par seconde")}</fieldset>
-      <fieldset><legend>Graphismes</legend><label>Qualité graphique<select name="quality">${["low","medium","high","ultra"].map((q,i)=>`<option value="${q}" ${settings.quality===q?"selected":""}>${["Faible","Moyenne","Élevée","Ultra"][i]}</option>`).join("")}</select></label>${toggle("autoPerformance","Fluidité automatique","Résolution et ombres ajustées si nécessaire")}${toggle("motionBlur","Flou de vitesse","Bordure de l’écran seulement, centre toujours net")}</fieldset>
-      <fieldset><legend>Course et audio</legend><label>Météo<select name="weather">${["clear","overcast","snow"].map((q,i)=>`<option value="${q}" ${settings.weather===q?"selected":""}>${["Grand beau","Couvert","Neige / brume"][i]}</option>`).join("")}</select></label>${toggle("ghost","Fantôme personnel","Votre meilleure descente en transparence")}${toggle("sound","Ambiance sonore","Public, carres, piquets et vent")}</fieldset>
-      <div class="asp-form-actions"><button class="asp-primary" type="submit">ENREGISTRER</button><p id="asp-save" role="status"></p></div></form></div>`;
+      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">CONFIGURATION</div><h1>${t("Paramètres")}</h1><p>Réglez le rendu et les aides avant le chargement de la piste.</p><form id="asp-settings" class="asp-form">
+      <fieldset><legend>${t("Aides et pilotage")}</legend><label>${t("Assistance au pilotage")}<select name="assist">${ASSIST_LEVELS.map(l=>`<option value="${l.id}" ${l.id===normalizeAssistLevel(settings.assist)?"selected":""}>${l.label}</option>`).join("")}</select><small>Pour jouer sans aide, choisissez 0 % et la prise de carre manuelle dans Commandes. Chronos assistés hors records.</small></label>${toggle("raceLine","Trajectoire assistée","Ligne pointillée en course (touche G)")}${toggle("edges","Télémétrie des carres","Angle de carre et images par seconde")}</fieldset>
+      <fieldset><legend>${t("Graphismes")}</legend>${graphicsMenu(settings)}${toggle("autoPerformance","Fluidité automatique","Résolution et ombres ajustées si nécessaire")}${toggle("motionBlur","Flou de vitesse","Bordure de l’écran seulement, centre toujours net")}</fieldset>
+      <fieldset><legend>${t("Course et audio")}</legend><label>${t("Météo")}<select name="weather">${["clear","overcast","snow"].map((q,i)=>`<option value="${q}" ${settings.weather===q?"selected":""}>${["Grand beau","Couvert","Neige / brume"][i]}</option>`).join("")}</select></label>${toggle("ghost","Fantôme personnel","Votre meilleure descente en transparence")}${toggle("sound","Ambiance sonore",retail?"Carres, piquets et vent":"Public, carres, piquets et vent")}
+      <label>${t("Langue des menus")}<select name="lang"><option value="fr">Français</option><option value="en" ${settings.language==="en"?"selected":""}>English · beta</option></select></label></fieldset>
+      <div class="asp-form-actions"><button class="asp-primary" type="submit">${t("Enregistrer").toUpperCase()}</button><button type="button" class="asp-secondary" id="asp-reset">${t("Réinitialiser")}</button><p id="asp-save" role="status"></p></div></form><div id="asp-display"></div></div>`;
       const form=content.querySelector<HTMLFormElement>("form")!;
-      form.onsubmit=e=>{e.preventDefault();const data=new FormData(form);settings.assist=normalizeAssistLevel(data.get("assist"));settings.quality=data.get("quality") as Quality;settings.weather=data.get("weather") as Weather;for(const k of ["autoPerformance","sound","ghost","raceLine","edges","motionBlur"] as const)settings[k]=data.has(k);content.querySelector("#asp-save")!.textContent=writeSettings(settings)?"Préférences enregistrées.":"Stockage indisponible : les préférences ne seront pas conservées.";};
+      void desktopMenu(content.querySelector("#asp-display")!,settings);
+      const quality=form.querySelector<HTMLSelectElement>("[name=quality]")!;
+      quality.onchange=()=>{form.querySelector<HTMLElement>("#asp-custom")!.hidden=quality.value!=="custom"};
+      form.querySelector<HTMLButtonElement>("#asp-reset")!.onclick=()=>{
+        const {suit,setups,circuits,controls,steering,edge,language}=settings;
+        const ok=writeSettings({...defaultSettings(),suit,setups,circuits,controls,steering,edge,language});
+        if(ok){Object.assign(settings,readSettings());render()}
+        content.querySelector("#asp-save")!.textContent=t(ok?"Préférences enregistrées.":"Stockage indisponible");
+      };
+      form.onsubmit=e=>{e.preventDefault();const data=new FormData(form);settings.assist=normalizeAssistLevel(data.get("assist"));readGraphics(settings,data);settings.language=data.get("lang")==="en"?"en":"fr";settings.weather=data.get("weather") as Weather;for(const k of ["autoPerformance","sound","ghost","raceLine","edges","motionBlur"] as const)settings[k]=data.has(k);const ok=writeSettings(settings);
+        content.querySelector("#asp-save")!.textContent=t(ok?"Préférences enregistrées.":"Stockage indisponible");
+        if(ok&&settings.language!==document.documentElement.lang)location.reload();};
     } else if(view==="gear") {
       const d=gearDiscipline, card=courses.find(c=>c.id===d)!, r=SETUP_RANGES[d], fis=FIS_MINIMUM[d];
       const draft=gearDraft[d]??=settings.setups?.[d]?{...settings.setups[d]!}:defaultSetup(d);
@@ -221,14 +241,33 @@ function lobby() {
       scheduleBench(d,draft,0);
     } else if(view==="records") {
       const rows=courses.map(c=>{const r=bestTime(c.id);return `<div style="--accent:${c.color}"><span class="asp-rec-code">${c.id}</span><span>${c.title} · ${c.place}<small>${esc(r.name)}${r.name?" · ":""}${r.count} chrono(s) conservé(s)</small><small data-rank="${c.id}">Circuit ${CIRCUITS[r.open].name}</small></span><strong>${r.best===undefined?"—":clock(r.best)}</strong></div>`;}).join("");
-      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">CHRONOMÉTRAGE</div><h1>Vos records</h1><p>Meilleurs temps validés dans ce navigateur, pour les tracés mesurés actuels, et rang parmi les 26 adversaires inventés du circuit. Pas de classement en ligne.</p><div class="asp-records">${rows}</div></div>`;
+      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">CHRONOMÉTRAGE</div><h1>${t("Vos records")}</h1><p>Meilleurs temps validés dans ce navigateur, pour les tracés mesurés actuels, et rang parmi les 26 adversaires inventés du circuit. Pas de classement en ligne.</p><div class="asp-records">${rows}</div></div>`;
       void rivals().then(({Field,ordinal})=>content.querySelectorAll<HTMLElement>("[data-rank]").forEach(el=>{
         const id=el.dataset.rank as Discipline, {best,open}=bestTime(id);
         if(best!==undefined) el.textContent+=` · ${ordinal(new Field(id,open).finish(best).rank)}`;
       }));
+    } else if(view==="credits"){
+      content.innerHTML=`<article class="asp-page asp-credits"><div class="asp-kicker">ALPINE SKI PRO</div><h1>${t("Crédits")}</h1>
+        <p>${t("Simulation locale · sauvegarde sur cet appareil")}</p>
+        <h2 class="asp-subtitle">3D &amp; INTERFACE</h2>
+        <p>PlayCanvas · Barlow &amp; Barlow Condensed · Microsoft Rocketbox · Meta MHR (adapté) · Blender Studio · Poly Haven (Rob Tuytel, Dario Barresi, Rico Cilliers)</p>
+        <h2 class="asp-subtitle">TERRAIN</h2>
+        <p>© contributeurs OpenStreetMap · Overture Maps Foundation (ODbL) · geoland.at · BEV · ESA WorldCover · Copernicus · Mapterhorn · swisstopo · Regione del Veneto</p>
+        <h2 class="asp-subtitle">${t("Sources et licences")}</h2>
+        ${retail?"":'<p>ElevenLabs · musique et sons générés</p>'}
+        <div id="asp-notices"></div></article>`;
+      const notices=content.querySelector("#asp-notices")!;
+      for(const path of ["terrain/NOTICE.txt","mountains/NOTICE.txt",...(retail?["Barlow-OFL","BarlowCondensed-OFL","MHR-Apache-2.0","PlayCanvas-MIT","Rocketbox-MIT"].map(n=>"licenses/"+n+".txt"):[])]){
+        const row=document.createElement("details");
+        row.innerHTML=`<summary>${path}</summary><pre></pre>`;
+        notices.append(row);
+        row.ontoggle=async()=>{if(row.open)row.querySelector("pre")!.textContent=await fetch("./"+path).then(r=>r.text()).catch(()=>"—")};
+      }
     } else {
       const group=(title:string,list:[string,string][])=>`<section><h2 class="asp-subtitle">${title}</h2><div class="asp-records asp-keymap">${list.map(([k,v])=>`<div><span>${v}</span><strong>${k.split(" / ").map(x=>`<kbd>${x}</kbd>`).join("")}</strong></div>`).join("")}</div></section>`;
-      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">GUIDE DE PILOTAGE</div><h1>Commandes</h1><div class="asp-keygroups">${group("En course",[["A / D","Changer de direction"],["W","Schuss"],["S","Freiner"],["S / PUIS A OU D","Slalom : ralentir en tournant"],["A OU D / PUIS S","Slalom : pivoter les skis"],["ESPACE","Impulsion"]])}${group("Caméra et aides",[["C","Changer de caméra"],["G","Afficher / masquer la trajectoire"],["R","Recommencer"],["ÉCHAP","Pause"]])}${group("Manette",[["STICK G / CROIX","Direction"],["RT / ↑","Schuss"],["LT / ↓","Freiner"],["A","Impulsion"],["Y","Caméra"],["START","Pause"],["BACK","Recommencer"]])}</div></div>`;
+      content.innerHTML=`<div class="asp-page"><div class="asp-kicker">GUIDE DE PILOTAGE</div><h1>${t("Commandes")}</h1><div id="asp-bindings"></div><h2 class="asp-subtitle">Repères par défaut</h2><div class="asp-keygroups">${group("En course",[["A / D","Changer de direction"],["W","Schuss"],["S","Freiner"],["S / PUIS A OU D","Slalom : ralentir en tournant"],["A OU D / PUIS S","Slalom : pivoter les skis"],["ESPACE","Impulsion"]])}${group("Caméra et aides",[["C","Changer de caméra"],["G","Afficher / masquer la trajectoire"],["R","Recommencer"],["ÉCHAP","Pause"]])}${group("Manette",[["STICK G / CROIX","Direction"],["RT / ↑","Schuss"],["LT / ↓","Freiner"],["A / ✕","Impulsion"],["Y / △","Caméra"],["START","Pause"],["BACK","Recommencer"]])}</div></div>`;
+      controls=new AbortController();
+      controlMenu(content.querySelector("#asp-bindings")!,settings,controls);
     }
   }
   root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.onclick=()=>open(b.dataset.view!));

@@ -32,6 +32,9 @@ export interface Player {
    * full lock and the player taps it ("player"). */
   edge?: EdgeControl;
   assist?: AssistLevel;
+  /** Include the race's straddle check in end-to-end trials. The historical
+   * line calibration measures centre crossings independently of contacts. */
+  judgeStraddles?: boolean;
   /** Share of the reference racer's speed margin the player uses (1: racing
    * pace; lower: a careful player who brakes earlier). */
   pace?: number;
@@ -193,6 +196,7 @@ export class SimulatedRun {
     if (f !== null) race.openStartGate(f, FIXED_DT);
     this.poles.update(prev, s, FIXED_DT);
     if (this.poles.lastBannerCrash) race.registerBannerCrash(this.poles.lastBannerGate);
+    if (this.player.judgeStraddles && this.poles.lastStraddleGate >= 0) race.registerStraddle(this.poles.lastStraddleGate);
     const gate = race.nextGate;
     race.update(prev, s, FIXED_DT, c.tuck);
     if (race.nextGate > gate) {
