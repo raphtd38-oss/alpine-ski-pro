@@ -1,3 +1,7 @@
+## Préparation PC · 28 décembre 2026
+
+Branche commercial/desktop-preparation, démo Schladming et complète, profils Electron indépendants, commandes, carres, marges de passage et assistance. [Mesures, tests et limites](../DEVELOPMENT_STATUS.md) · [Transmission](../HANDOVER.md). Aucune validation Windows ou publication commerciale.
+
 ## Piquets et panneaux qui cèdent · 28 décembre 2026
 
 Le piquet dessiné ne voyait pas le coureur, ne bougeait pas dans les reprises, et le coureur de slalom passait trop loin pour le

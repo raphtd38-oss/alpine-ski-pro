@@ -1,0 +1,63 @@
+# État de développement · 28 décembre 2026
+
+Branche commercial/desktop-preparation, départ main 28df556, après la PR 160. Niveau de livraison interne. Les bilans antérieurs, notamment les résultats du corps HM08 dans CLAUDE.md, ne décrivent plus ce binaire.
+
+## Architecture examinée
+
+| Domaine | Fonctionnement et points de vigilance |
+|---|---|
+| Entrée et vue | Vite 8.3.8, TypeScript strict, page relative, menu HTML/CSS dans src/entry.ts et src/ui/lobby.css, chargement à la demande de src/main.ts. Les réglages de course et le HUD résident aussi dans src/ui/ui.ts. Conserver la séparation du menu et du moteur. |
+| PlayCanvas | 2.24.1. WebGPU si disponible, repli WebGL2. src/render/engine.ts orchestre monde, caméra, athlète et effets. Le module Ammo distant fournit des capteurs optionnels au web, sans rôle d’autorité pour la course. Désactivé dans les deux éditions autonomes. |
+| Mécanique | src/game/physics.ts à 120 Hz, trois sous-pas mécaniques, deux skis, adhérence, moments, pente et surface, chute et réception. Les changements de commande restent distincts du déplacement et des réactions de la neige. |
+| Modèle | racer.glb validé par check_skier, 6 409 400 octets, 39 os, 88 706 triangles, 12 images, 8 matériaux et zéro clip de virage. Pose, forces, appuis et matériel partagés entre les quatre disciplines. Les spectateurs ont leurs mouvements distincts. |
+| Terrains | SL Planai, GS Adelboden, SG Cortina, DH Wengen. Les fichiers de site fournissent relief et axe, le contexte et les panoramas la vue distante. Tracés reconstruits dans src/game/race-sets et chronos simulés dans rival-times. La référence analytique SG reste disponible hors démo. |
+| Course | Race arbitre et chronomètre. PoleSimulation gère le contact. Course, entraînement, replay, fantôme, circuits, atelier et records existent. Les rivaux sont locaux. Aucun serveur compétitif. |
+| Profils | src/game/storage.ts sépare les révisions de tracé et les fantômes. src/game/settings.ts normalise les options v1 avec migration du rythme. Pas de changement des clés historiques. Les profils Electron dépendent de l’origine et du nom d’édition, hors dossier d’installation. Le quota local et la restauration après corruption restent à tester sur Windows. |
+| Performance | Les profils existants modulent neige, texture, couvert et ombres. Le profil personnalisé ajoute échelle de rendu, AA au démarrage, densité et détail des arbres, neige, ombres et filtrage du relief. Le budget d’images agit sur la présentation PlayCanvas, sans changer le pas de course. L’indicateur compte les rendus. Le coût des mises à jour CPU subsiste. |
+| Dépendances | Deux verrous npm séparés pour conserver la chaîne web. Le paquetage télécharge Electron et les six textures approuvées au premier build. Les éditions autonomes n’exigent aucun serveur. Le contrôle des licences et des actifs tiers reste un préalable à la vente. |
+
+## Changements mesurés
+
+- En Super-G sur le profil analytique, test de 65 pas à droite ou gauche puis 30 en sens opposé, départ à 19 m/s. La commande directe change de signe au pas 7 au lieu de 11 (58,3 contre 91,7 ms). Au dernier pas, vitesse 23,446 contre 23,459 m/s. Forces normales gauche/droite 1 005,4 / 770,6 N contre 886,7 / 882,6 N. Ces chiffres décrivent cet essai de commande, pas le délai de bascule du corps entier. Aucun gain de FPS déduit.
+- Assistance enrichie à 5, 50, 75 et 100 %, maintien des quatre anciennes valeurs. Les petites corrections n’imposent pas de freinage binaire à 5 %. À 100 %, le pilote suit le plan de vitesse et la ligne de course via les commandes. Tests sur relief mesuré, météo claire, skis de série, graine 1, avec détection des enfourchements. Un seul essai par discipline.
+
+| Autopilote | Portes passées | Temps simulé en secondes |
+|---|---:|---:|
+| SL | 61/61 | 61,37 |
+| GS | 49/49 | 76,34 |
+| SG | 41/41 | 83,26 |
+| DH | 22/22 | 69,64 |
+
+- [Règlement FIS, livre IV](https://assets.fis-ski.com/f/252177/x/aaa441df78/icr-17-11-2026.pdf), consulté aux articles 661.4.1 à 661.4.1.3 et 804.3. Les deux pieds et les deux spatules doivent franchir la ligne d’origine, même avec un piquet déplacé. En SL simple, le côté de passage et la ligne imaginaire entre piquets comptent. Il existe une exception de perte régulière d’un ski. La mesure d’entraînement utilise skiFootprint, deux centres de chaussures et quatre instants de passage dans le plan de la porte. Elle ne modélise pas encore la ligne entre piquets successifs ni le déchaussage. Le score reste celui du centre avec tolérance de 12 cm et contrôle séparé d’enfourchement. Aucun changement de classement ou d’homologation revendiqué.
+
+## Captures de contrôle
+
+[Menu web avant](docs/commercial/accueil-web-avant.png) · [Menu démo Electron](docs/commercial/accueil-demo.png) · [Départ SL sous Electron Linux](docs/commercial/depart-demo.png). Images réelles en développement, dont le départ en rendu logiciel très faible. Les contextes diffèrent. Aucune comparaison de débit sur ces images.
+
+## Vérifications locales
+
+| Vérification | Résultat et limite |
+|---|---|
+| Référence 28df556 | npm ci et npm run build réussis avant changement. Capture du menu. Le test d’inversion a été mesuré avant de changer la rampe de commande. |
+| TypeScript et Vite | build:web, build:desktop -- --demo sous Linux, build:windows et build:windows -- --demo réussis. Les deux derniers exécutent respectivement build:full et build:demo. Avertissement de gros module principal web, 2 647,46 ko avant et 2 650,07 ko après selon Vite. Pas de mesure de gain de FPS. |
+| Vitest ciblé | 42/42 sur commercial, pilot-assist, storage, game-pace et performance. Puis 21/21 sur commercial, gate-clearance et collisions-jalon5, avec enfourchements pris en compte. Les groupes se recouvrent. |
+| Playwright Chromium système | 11/11 sur lobby.spec.ts, dont atelier, crédits, contrôles, profil personnalisé, langue, simulation d’une manette au deuxième emplacement et relâchement à la perte de focus. Une première exécution a perdu le formulaire de l’atelier pendant le rechargement Vite. Suite relancée sans édition du code, sans modification de ce test. Les autres suites navigateur ne sont pas toutes exécutées localement. |
+| Sécurité et ressources | 2/2 pour desktop/check-security.cjs. assets:audit -- --require-pack réussi, 15 actifs facultatifs présents. Cela vérifie les fichiers, pas une licence commerciale. |
+| Electron Linux | Démarrage du menu et du SL, relance rapide, paramètres conservés après fermeture, absence de require/process dans la page, test des trois modes et rejet d’une taille incorrecte. Première tentative avec Ammo distant bloquée par CSP, appel supprimé côté PC. Rendu logiciel très lent, première capture de course expirée. Essai suivant en WebGL2 très faible à 760 × 480 avec capture, sans requête HTTP du jeu. Option de lancement de test --no-sandbox dans le conteneur uniquement. |
+| Windows x64 | Compilation croisée Linux. Contrôle du format PE 64 bits, icône, version et contenu de chaque dossier, décompression intégrale des deux NSIS avec 7-Zip, comparaison binaire à la sortie attendue, seul Uninstall.exe est ajouté. Contrôle SHA-256 réussi. Aucune exécution sur Windows. |
+| Cloisonnement | Une grille dans la démo, quatre dans la complète. Données de jeu hors moteur environ 40,75 et 67,54 Mo. Le code de compilation rejette les modules de tracé et de chronos exclusifs et vérifie les fichiers en sortie. |
+
+Les 11 tests du lobby ont été exécutés sur Chromium via Playwright. Le script desktop/smoke.mjs a aussi été exécuté sous Xvfb avec la charge applicative finale de la démo Windows copiée dans Electron Linux de même version. Code de sortie 0. Le moteur lancé reste Linux.
+
+### Empreintes des installateurs locaux
+
+Version 1.18.0.0, paquets de test non signés. Les horodatages et les futures signatures peuvent modifier les empreintes des reconstructions.
+
+| Paquet NSIS | Octets | SHA-256 |
+|---|---:|---|
+| Alpine Ski Pro Demo-1.18.0.0-Setup.exe | 188 655 263 | e05be4ef58377b4d29a5cfa0be2006cb65ce7e7efbeab6630f0305b496f2d650 |
+| Alpine Ski Pro-1.18.0.0-Setup.exe | 209 434 911 | bb4a212f7e6ee23e5a9c377676ecc6cfa56c103122b35237fd6d3e03129bcae9 |
+
+### Limite de la passe globale
+
+La commande npm test lancée au début de la session sur la machine à deux cœurs a été arrêtée après 30 minutes, sans bilan final. Les fichiers ont évolué pendant cette passe. Ne pas la compter comme validation de la révision finale. Les deux groupes Vitest ciblés, les contrôles Electron et Playwright indiqués ci-dessus ont leur propre résultat. La suite intégrale et les scénarios navigateur 3D étendus restent à suivre sur la PR.

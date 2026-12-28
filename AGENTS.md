@@ -1,5 +1,18 @@
 # Alpine Ski Pro — instructions de développement
 
+## Mandat commercial et continuité · 28 décembre 2026
+
+**Avant toute modification**, Claude, Codex et les futurs agents doivent lire les six fichiers à la racine [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [COMMERCIALIZATION.md](COMMERCIALIZATION.md), [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) et [HANDOVER.md](HANDOVER.md). Vérifier la branche et les modifications locales. Pour toute ressource, consulter [ASSET_LICENSES.md](ASSET_LICENSES.md) et les dossiers techniques liés. Le mandat commercial actuel remplace les anciennes autorisations de fusion ou publication et les bilans historiques contradictoires. Conserver le navigateur, PlayCanvas, TypeScript, Vite et le pas physique à 120 Hz.
+
+Alpine Ski Pro est un projet destiné à devenir une véritable simulation commerciale de ski alpin sur PC. Première commercialisation visée sur itch.io, suivie d’une éventuelle commercialisation sur Steam. Disciplines visées et maintenues sur un socle commun — slalom spécial (SL), slalom géant (GS), Super-G (SG) et descente (DH).
+
+Privilégier le réalisme physique, la qualité graphique, la biomécanique humaine, le plaisir de jouer, la précision des commandes, l’immersion, les performances, la stabilité, la qualité commerciale et la facilité de maintenance.
+
+À chaque session de développement, actualiser DEVELOPMENT_STATUS.md, HANDOVER.md, la feuille de route et les journaux techniques concernés. Inscrire les fonctionnalités réalisées, les problèmes corrigés, ce qui reste à faire, les décisions techniques, les résultats des tests et leurs limites, les fichiers importants modifiés et la prochaine tâche recommandée. Ne jamais déclarer une fonctionnalité terminée sans l’avoir réellement implémentée et vérifiée.
+
+Travailler sur une branche dédiée, préserver les versions antérieures et les données de sauvegarde. Regrouper les commits vérifiés dans un envoi unique. Pas de fusion automatique, de changement de la version publique, de compte, de paiement, de publication ou d’envoi à une boutique sans autorisation du propriétaire. Ne pas exposer d’artefacts commerciaux, secrets ou données personnelles sur le dépôt public.
+
+
 ## Athlète et biomécanique, depuis le 10 décembre 2026
 
 Le [cahier de reconstruction](docs/athlete/RECONSTRUCTION.md) s’applique à toute modification du personnage, des commandes, du matériel, de la physique, des collisions, du rendu et des tests. Le propriétaire autorise le remplacement du rig 25 os, des directeurs de pose et du matériel fusionné. Les prescriptions historiques de conservation du personnage et de développement SG exclusif sont retirées. Les quatre disciplines partagent un corps, le Super-G sert à la qualification. Les archives de captures, d’animations et de CI décrivent des révisions antérieures.

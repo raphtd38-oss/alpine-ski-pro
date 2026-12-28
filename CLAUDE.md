@@ -1,5 +1,33 @@
 # Alpine Ski Pro — instructions pour Claude
 
+## Mandat commercial et continuité · 28 décembre 2026
+
+**Avant toute modification**, Claude, Codex et les futurs agents doivent lire les six fichiers à la racine [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [COMMERCIALIZATION.md](COMMERCIALIZATION.md), [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) et [HANDOVER.md](HANDOVER.md). Vérifier la branche et les modifications locales. Pour toute ressource, consulter [ASSET_LICENSES.md](ASSET_LICENSES.md) et les dossiers techniques liés. Le mandat commercial actuel remplace les anciennes autorisations de fusion ou publication et les bilans historiques contradictoires. Conserver le navigateur, PlayCanvas, TypeScript, Vite et le pas physique à 120 Hz.
+
+Alpine Ski Pro est un projet destiné à devenir une véritable simulation commerciale de ski alpin sur PC. Première commercialisation visée sur itch.io, suivie d’une éventuelle commercialisation sur Steam. Disciplines visées et maintenues sur un socle commun — slalom spécial (SL), slalom géant (GS), Super-G (SG) et descente (DH).
+
+Privilégier le réalisme physique, la qualité graphique, la biomécanique humaine, le plaisir de jouer, la précision des commandes, l’immersion, les performances, la stabilité, la qualité commerciale et la facilité de maintenance.
+
+À chaque session de développement, actualiser DEVELOPMENT_STATUS.md, HANDOVER.md, la feuille de route et les journaux techniques concernés. Inscrire les fonctionnalités réalisées, les problèmes corrigés, ce qui reste à faire, les décisions techniques, les résultats des tests et leurs limites, les fichiers importants modifiés et la prochaine tâche recommandée. Ne jamais déclarer une fonctionnalité terminée sans l’avoir réellement implémentée et vérifiée.
+
+Travailler sur une branche dédiée, préserver les versions antérieures et les données de sauvegarde. Regrouper les commits vérifiés dans un envoi unique. Pas de fusion automatique, de changement de la version publique, de compte, de paiement, de publication ou d’envoi à une boutique sans autorisation du propriétaire. Ne pas exposer d’artefacts commerciaux, secrets ou données personnelles sur le dépôt public.
+
+« Lorsque les tâches demandées sont terminées et qu’il reste
+du temps de développement disponible, poursuivre les améliorations
+prioritaires d’Alpine Ski Pro conformément à ROADMAP.md.
+
+Privilégier les améliorations concrètes et visibles du jeu.
+
+Ne pas se limiter à la documentation.
+
+Toujours conserver l’objectif de commercialisation sur itch.io
+puis Steam, tout en préservant la qualité et la stabilité
+du projet existant.
+
+Respecter les demandes spécifiques du propriétaire et ne jamais
+publier commercialement le jeu sans son autorisation. »
+
+
 Simulation de ski alpin de compétition sur navigateur (PC), visée réaliste, pas arcade.
 Jeu public : https://raphtd38-oss.github.io/alpine-ski-pro/
 
@@ -66,7 +94,7 @@ Ne pas commencer un jalon tant que le précédent ne respecte pas ses critères.
   décisions coûteuses ou irréversibles (changement de moteur, abandon d'un jalon, etc.).
 - Le tactile n'est pas une priorité.
 
-## État connu (à revérifier dans le dépôt)
+## Archive historique antérieure à la PR 160 (voir DEVELOPMENT_STATUS.md)
 PR n° 93 fusionnée : corps HM08, biomécanique reconstruite, solveur 120 Hz, forces par ski,
 moments articulaires, flexion des skis, génération du terrain Veneto.
 Dernier bilan : 279/298 tests unitaires OK, plusieurs tests navigateur en échec, problèmes

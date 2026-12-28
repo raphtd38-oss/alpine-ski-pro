@@ -1,3 +1,7 @@
+## Suite PC · 28 décembre 2026
+
+[Feuille de route active](../ROADMAP.md). Qualifier les deux paquets sous Windows et les droits. Côté simulation, relier les mesures de commande directe aux délais de transfert d’appui et de changement de courbure, puis évaluer les marges des deux spatules et pieds avant toute modification du score.
+
 ## Réalisme de la course — suites possibles (27 décembre 2026)
 
 - [x] Portes décalées, skis et corps sur deux chemins, force de la neige comme mesurée. [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md)

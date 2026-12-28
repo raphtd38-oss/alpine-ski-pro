@@ -330,3 +330,7 @@ Les scripts de la nouvelle boîte à outils **n'ajoutent pas automatiquement de 
 ## 22 novembre 2026 — habillage intérieur départ et figurants
 
 Le tissu bleu technique, les bandes d'assemblage, l'enseigne générique, les parements de parka et les animations du second coureur et du personnel sont créés **exclusivement par géométrie, matériaux et code originaux du projet**, sans fichier média tiers. Les réservistes réutilisent l'asset GLB 25 os déjà enregistré et ses matériaux partagés (source/autorisation détaillées dans la section V1.13 ci-dessus). La vidéo de référence ne sert ni de texture ni de piste audio ; marques et anneaux olympiques ne sont pas reproduits. La gestuelle procédurale n'est pas une motion capture licenciée.
+
+## Paquets PC de développement · 28 décembre 2026
+
+[Registre commercial](../ASSET_LICENSES.md) et [inventaire](../commercial/INVENTAIRE.md). desktop/icon.ico réutilise le dessin de public/icon.svg rasterisé dans Chromium et converti en ICO multi-résolution. Les trois MP3 ElevenLabs restent présents dans le projet web et sont exclus des paquets PC. Electron conserve ses notices. Les captures dans docs/commercial sont des images de test réelles du jeu sur cette branche. Leur diffusion commerciale est soumise à la même revue que celle des éléments visibles.
