@@ -1,3 +1,7 @@
+## Droits de diffusion · 28 décembre 2026
+
+Poursuivre la [liste PC](../ROADMAP.md) sur les millésimes des mosaïques, le partage des transformations, le nom, les droits internes et les composants natifs. Pour les évolutions, comparer les empreintes et rejouer npm run rights:check avec les deux versions construites.
+
 ## Suite PC · 28 décembre 2026
 
 [Feuille de route active](../ROADMAP.md). Qualifier les deux paquets sous Windows et les droits. Côté simulation, relier les mesures de commande directe aux délais de transfert d’appui et de changement de courbure, puis évaluer les marges des deux spatules et pieds avant toute modification du score.

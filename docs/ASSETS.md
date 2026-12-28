@@ -1,5 +1,11 @@
 # Registre des ressources
 
+## Portée de la revue PC · 28 décembre 2026
+
+Le [registre commercial](../ASSET_LICENSES.md) et les [contrôles des sources](../commercial/PREUVES.md) qualifient les éditions 1.18.1.0. Les chapitres antérieurs décrivent aussi des ressources historiques et facultatives. Les neuf GLB du village, les références AssetSmith et les fichiers sonores externes ne sont pas distribués sur PC. Les données MHR v1.2.2 common et lod1 portent la licence Apache livrée. L’empreinte de la référence Blender Studio via OxyBrush correspond à celle du dossier skieur.
+
+Distinguer le DGM Österreich de Mapzen (CC BY 3.0 AT dans cette distribution) et les relevés autrichiens de Mapterhorn (CC BY 4.0). Le relief de Trento relève de CC BY 2.5 IT. Les fichiers d’avis précisent les citations. L’export open-data conserve les axes OSM et les bâtiments Overture exploitables. Garder les réserves du registre pour les couches composites, la titularité interne et les marques.
+
 ## Départ et arrivée du jalon 7
 
 Œuvres originales du projet, calculées au chargement, sans fichier importé : bâches et panneaux imprimés, murs et toit de la

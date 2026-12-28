@@ -8,6 +8,10 @@
 4. Si l’affichage est inutilisable, fermer le jeu et renommer display.json dans le profil. Ne pas supprimer Local Storage. Pour désinstaller, utiliser Applications installées. Le profil doit rester disponible.
 5. Qualification en attente sur Windows. Tester en compte standard, hors connexion, chemins accentués, second lancement, redémarrage, remplacement N par N+1, désinstallation et réinstallation. Vérifier record, fantôme, réglages et séparation entre éditions.
 
+## Droits et pièces à conserver
+
+Comparer la version et les empreintes au [bilan de qualification](../DEVELOPMENT_STATUS.md). Depuis Crédits, ouvrir les avis des sources. Conserver LICENSE et LICENSES.chromium.html, le dossier sources/ffmpeg, les dossiers resources/app/game/licenses et resources/app/game/open-data. Préserver la faculté de remplacer la bibliothèque FFmpeg. Ne pas chiffrer ou verrouiller les bases dérivées. Toute bande-annonce doit employer uniquement des images du jeu et du son dont les droits promotionnels sont établis. Retirer les anciens médias web des montages commerciaux.
+
 ## Guide itch.io pour le propriétaire
 
 - Avant publication, valider la chaîne des droits, le nom, les avis, les tests Windows et les tailles. Fixer le prix réel, les langues et la politique de mises à jour. Le montant dans config.json alimente le menu seulement.

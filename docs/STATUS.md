@@ -1,3 +1,7 @@
+## Droits et paquets PC 1.18.1.0 · 28 décembre 2026
+
+[Revue et limites](../commercial/PREUVES.md) · [Vérifications](../DEVELOPMENT_STATUS.md). 17 textes accessibles sans connexion, sons de piquets synthétisés, variante FFmpeg avec sources, contrôle des actifs et des bases dérivées. Installateurs extraits et vérifiés sous Linux. Aucune validation Windows ou autorisation de vente.
+
 ## Préparation PC · 28 décembre 2026
 
 Branche commercial/desktop-preparation, démo Schladming et complète, profils Electron indépendants, commandes, carres, marges de passage et assistance. [Mesures, tests et limites](../DEVELOPMENT_STATUS.md) · [Transmission](../HANDOVER.md). Aucune validation Windows ou publication commerciale.

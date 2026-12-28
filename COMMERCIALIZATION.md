@@ -1,5 +1,16 @@
 # Préparation à la vente
 
+## Droits et composants de la version 1.18.1
+
+Lire le [registre](ASSET_LICENSES.md) et les [vérifications des fournisseurs](commercial/PREUVES.md). Les autorisations restantes sont consignées dans la [fiche à compléter hors dépôt](commercial/TITULARITE.md). Le [projet de licence joueur](commercial/LICENCE_JOUEUR_PROJET.md) est une proposition distincte des paquets et reste à valider. Ne jamais imposer de restrictions sur les bases ODbL, les composants libres ou le remplacement et le débogage de FFmpeg. Les médias sonores des éditions PC sont synthétisés à l’exécution.
+
+La construction de bureau utilise Node 24, la commande tar (GNU tar ou équivalent système à qualifier sous Windows), les archives Electron et FFmpeg x64, les sources Chromium et les paramètres et correctifs d’Electron. Le premier build nécessite l’accès à GitHub, raw.githubusercontent.com, chromium.googlesource.com et, à défaut de textures locales, Poly Haven. Les sources FFmpeg validées sont conservées dans release/.cache-ffmpeg puis copiées dans sources/ffmpeg à côté de l’exécutable. Livrer le dossier complet, licences et sources incluses. Le jeu n’en dépend pas pour ses courses hors ligne.
+
+1. Générer les deux éditions et exécuter `npm run rights:check`. Le contrôle compare les fichiers statiques et bases ouvertes aux versions examinées. Il exclut les médias non recensés. Ce contrôle ne qualifie pas le contenu du code JavaScript ni les créations incorporées par programmation.
+2. En cas de changement, justifier les droits dans ASSET_LICENSES.md, comparer les textes de licence et les fichiers, puis mettre à jour les seules empreintes concernées dans commercial/pc-files.json. Ne pas régénérer ce fichier à l’aveugle. Le script d’inventaire ne le modifie pas.
+3. Vérifier les deux paquets Windows par `node desktop/verify.mjs`. Recontrôler le contenu installé, le remplacement du composant LGPL, les 17 notices du menu et l’accès sans frais aux données de resources/app/game/open-data. Conserver les sources avec la version diffusée.
+4. Si les conditions s’y prêtent après validation du propriétaire, joindre aussi les données et leur méthode à part à la fiche de téléchargement, sans surcoût ni verrou. La copie déjà incluse doit rester accessible.
+
 **Stade actuel — builds de développement locaux, sans autorisation de vente.** Le dépôt GitHub est public et contient déjà les sources et les données des quatre courses. La séparation des paquets réduit leur contenu. Elle ne rend pas privé ce qui se trouve déjà dans Git. Avant d’ajouter des ressources confidentielles, convenir d’une source privée et d’un environnement de compilation privé. Aucun DRM ni service obligatoire.
 
 ## Construire
@@ -30,7 +41,7 @@ Les archives Electron 45.8.2 et les six textures sont vérifiées par empreinte.
 
 ## Architecture et arbitrages
 
-Le menu reste léger. Les cartes et liens sont filtrés à l’entrée, au démarrage et dans le chargement du site. scripts/edition.mjs empêche le chargement des modules exclusifs dans la démo et copie une liste explicite de fichiers. Le moteur, les modèles communs, le code des disciplines et les mentions géographiques restent partagés. Pas de musique ElevenLabs dans les paquets commerciaux. Le navigateur conserve son comportement antérieur, y compris les ressources optionnelles.
+Le menu reste léger. Les cartes et liens sont filtrés à l’entrée, au démarrage et dans le chargement du site. scripts/edition.mjs empêche le chargement des modules exclusifs dans la démo et copie une liste explicite de fichiers. Le moteur, les modèles communs, le code des disciplines et les mentions géographiques restent partagés. Aucun MP3 ni WAV du navigateur dans les paquets commerciaux. Le navigateur conserve son comportement antérieur, y compris les ressources optionnelles.
 
 Electron sert les fichiers locaux par ski://game/. Le contexte est isolé, Node désactivé côté page, sandbox activée, CSP locale, navigations externes et fenêtres bloquées. Le pont expose lecture de l’affichage, application de valeurs autorisées, fermeture et ouverture d’une adresse itch.io fixe si configurée. Aucun chemin ou URL arbitraire transmis par la page. Les deux profils utilisent des répertoires séparés dans AppData/Roaming. Conserver noms, origine, clés et migrations. Le système de fichiers du jeu et les profils ne sont pas chiffrés.
 

@@ -1,3 +1,10 @@
+# Notes de préversion · PC 1.18.1.0
+
+- Quinze notices et deux avis géographiques consultables depuis Crédits. Les bases dérivées sont accessibles localement avec leurs conditions de réutilisation.
+- Les bruits de piquet utilisent la synthèse temps réel. Les enregistrements externes et la musique restent absents sur PC.
+- Intégration de la nouvelle fixation et des skis détachables de la branche principale. Les mentions d’affiliation sportive ont été clarifiées.
+- Variante FFmpeg de profil Chromium et sources jointes. Les deux installateurs ont été analysés après extraction sous Linux. Essais Windows et revue finale des droits en attente.
+
 # Notes de préversion · PC 1.18.0.0
 
 Compilation locale de développement. Aucune mise en vente ni nouvelle version Pages.

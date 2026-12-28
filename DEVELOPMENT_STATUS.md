@@ -1,6 +1,31 @@
 # État de développement · 28 décembre 2026
 
-Branche commercial/desktop-preparation, départ main 28df556, après la PR 160. Niveau de livraison interne. Les bilans antérieurs, notamment les résultats du corps HM08 dans CLAUDE.md, ne décrivent plus ce binaire.
+## Revue des droits · PC 1.18.1.0
+
+Changement applicatif 2fe6ad6, après l’intégration des fixations et du modèle à 47 os dans aaa2756. La [revue](commercial/PREUVES.md) établit les licences des composants identifiés et les limites de la vérification. La [fiche du titulaire](commercial/TITULARITE.md) reste vierge. Le passage en vente reste suspendu aux points du [registre](ASSET_LICENSES.md).
+
+| Avant | Maintenant |
+|---|---|
+| 5 textes dans licenses et 2 avis de terrain | 15 textes et 2 avis, accessibles hors connexion dans les deux éditions |
+| 3 WAV selon le ZIP initial | Aucun échantillon PC, impacts et retour des piquets par Web Audio. Les trois MP3 restent exclus. Aucune modification du mix web. |
+| Géométries imbriquées dans les données du jeu | Copie ouverte fournie en JSON et méthode des routes en Python. Planai seul en démo. 4 axes et 3 370 maisons dans la complète |
+| FFmpeg par défaut d’Electron | Bibliothèque de profil Chromium sans codecs propriétaires activés, code source et neuf correctifs fournis |
+| Contrôle partiel des médias | Manifeste de 93 fichiers statiques de la complète, sous-ensemble pour la démo, contrôle de chaque export de géométrie et essais de refus |
+
+### Vérifications 1.18.1.0
+
+- TypeScript, build:web, build:desktop -- --demo sous Linux, build:windows pour les deux éditions et assets:audit -- --require-pack réussis. Avertissement de taille des modules Vite conservé. Les 5 empreintes de sortie Planai sont cohérentes. Le changement de crédit a modifié le JSON, sans modification de la grille binaire.
+- 42 tests Vitest réussis sur commercial, audio-mix, pole-sound, mountains et mountains-the-right-way-round. 2 contrôles de sécurité Electron réussis. npm run rights:check a vérifié les deux dossiers et rejeté sept altérations sur une copie de la démo. Vérification du cadre de projection des quatre axes avec les outils Python du projet.
+- Chromium piloté par Playwright a comparé les 17 textes démo, 17 textes complets et 2 textes web aux fichiers respectifs, sans requête externe sur ces écrans. [Capture des crédits](docs/commercial/credits-pc.png). Electron Linux a affiché les 17 avis, lancé le SL, changé de mode d’affichage, fermé et retrouvé les préférences dans un profil temporaire. Pas d’essai sur Windows, de mesure GPU ni de qualification commerciale.
+- Vérification PE x64 et licences sur les deux répertoires Windows. Installateurs non signés, extraits par 7-Zip sous Linux. Fichiers identiques aux répertoires contrôlés hors désinstalleur créé par NSIS. Les builds 1.18.0.0 sont conservés à titre historique.
+- Le passage complet de la suite n’a pas été répété localement. Vérifier la CI de la PR 162. Le travail de cette passe porte sur les droits.
+
+| Installateur local | Octets | SHA-256 |
+|---|---:|---|
+| Alpine Ski Pro Demo-1.18.1.0-Setup.exe | 207 054 872 | 6f3cc951f57862c4e4261ef15ad594bf0e32119fa1fcbe812974f944adaa585d |
+| Alpine Ski Pro-1.18.1.0-Setup.exe | 227 910 295 | f8be4ecc7e6c0fda8b2512462b180e0fea53c44afeaeff0f3e799ee7b2575257 |
+
+Branche commercial/desktop-preparation, départ main 28df556, après la PR 160, puis intégration de main 08dd87d (PR 161) sur la branche PC uniquement. Niveau de livraison interne. Les bilans antérieurs, notamment les résultats du corps HM08 dans CLAUDE.md, ne décrivent plus ce binaire.
 
 ## Architecture examinée
 
@@ -34,7 +59,7 @@ Branche commercial/desktop-preparation, départ main 28df556, après la PR 160. 
 
 [Menu web avant](docs/commercial/accueil-web-avant.png) · [Menu démo Electron](docs/commercial/accueil-demo.png) · [Départ SL sous Electron Linux](docs/commercial/depart-demo.png). Images réelles en développement, dont le départ en rendu logiciel très faible. Les contextes diffèrent. Aucune comparaison de débit sur ces images.
 
-## Vérifications locales
+## Historique des vérifications locales · PC 1.18.0.0
 
 | Vérification | Résultat et limite |
 |---|---|
