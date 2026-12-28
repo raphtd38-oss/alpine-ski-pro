@@ -70,7 +70,7 @@ export function pushAlongSlope(s: SkierState, dvx: number, dvz: number, c: Cours
 /** The nets that he pushes, and what they do to him. True while they press on him. */
 function inNets(s: SkierState, c: Course<"SG" | "SL" | "GS" | "DH">, dt: number) {
   if (safetyNet(s.x, s.z, c).edge < -NET_NEAR) { if (s.nets && !s.crashCause) s.nets = undefined; return false; }
-  const p = { x: s.x, z: s.z, vx: s.vx, vz: s.vz, r: NET_BODY }, push = holdInNets(s.nets ??= [], p, TOTAL_MASS, c, dt);
+  const p = { x: s.x, z: s.z, vx: s.vx, vz: s.vz, r: NET_BODY }, push = holdInNets(s.nets ??= [], p, TOTAL_MASS, c, dt, s.height >= NET_HIGH);
   s.x = p.x; s.z = p.z; if (push) pushAlongSlope(s, p.vx - s.vx, p.vz - s.vz, c);
   return push > 0;
 }
@@ -119,7 +119,7 @@ export function stepPhysics(
     // The racing branch used to bypass ALL safety nets after the first fall.
     // Keep the sliding body within the same curved piste envelope.
     const {vx,vz,verticalSpeed}=s;
-    if(s.height<NET_HIGH&&inNets(s,c,dt))secondaryImpact(s,safetyNet(s.x,s.z,c).side,Math.hypot(s.vx-vx,s.vz-vz)*.4);
+    if((s.height<NET_HIGH||s.nets?.length)&&inNets(s,c,dt))secondaryImpact(s,safetyNet(s.x,s.z,c).side,Math.hypot(s.vx-vx,s.vz-vz)*.4);
     const net=safetyNet(s.x,s.z,c),give=net.edge>-NET_NEAR?netGive(s.z,c,net.side):0;
     if(give>0){
       secondaryImpact(s,net.side,stopInLane(s,net.nx,net.nz,give-net.edge)*.4);
@@ -132,7 +132,7 @@ export function stepPhysics(
       secondaryImpact(s,net.side,v.normal/18);
     }
     // Over the snow the nets do not throw him up the slope: they hold him, and he comes down along them.
-    if(s.height>0)s.verticalSpeed=Math.sign(verticalSpeed)*Math.max(0,Math.abs(verticalSpeed)-CATCHES*Math.hypot(s.vx-vx,s.vz-vz));
+    if(s.height>0)s.verticalSpeed=Math.sign(verticalSpeed)*Math.max(0,Math.abs(verticalSpeed)-(s.height<NET_HIGH?CATCHES*Math.hypot(s.vx-vx,s.vz-vz):0));
     s.distance += Math.hypot(s.x-oldX,s.z-oldZ);
     const met=followSnow(s,h,s.height>0?s.verticalSpeed:gx*s.vx+gz*s.vz,
       {height:(x,z)=>terrainHeight(x,z,c),slope:(x,z)=>gradient(x,z,c)},suitFriction(ice,deep),dt);

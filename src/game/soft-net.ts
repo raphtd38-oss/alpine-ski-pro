@@ -213,16 +213,17 @@ export function netAround(net: PushedNet | undefined, row: NetRow, index: number
 }
 /** Further behind an untouched row than this in one step nobody has gone through it (m). */
 export const FLOWN = 1;
-/** The nets that a racer runs into, and what they do to him. `nets` keeps the stretches that he has pushed. */
-export function holdInNets(nets: PushedNet[], p: Pusher, mass: number, course: Course, h: number) {
+/** The nets that a racer runs into, and what they do to him. `nets` keeps the stretches that he has pushed. Who flies
+ * higher than they stand runs into no other, but who has gone past the line of one is caught in it and takes it along. */
+export function holdInNets(nets: PushedNet[], p: Pusher, mass: number, course: Course, h: number, flies = false) {
   const rows = netRows(course), { edge, side } = safetyNet(p.x, p.z, course); let push = 0;
   rows.forEach((row, index) => {
     if (row.side !== side) return;
     const at = nets.findIndex(n => n.row === index);
     // Who comes to stand behind a row, over it or round its end, does not push it.
-    if (at < 0 && (edge + p.r < row.out - .3 || edge > row.out + FLOWN || p.z < row.z[0] || p.z > row.z[row.z.length - 1])) return;
+    if (at < 0 && (flies || edge + p.r < row.out - .3 || edge > row.out + FLOWN || p.z < row.z[0] || p.z > row.z[row.z.length - 1])) return;
     const net = netAround(nets[at], row, index, p.x, p.z); if (at < 0) nets.push(net); else nets[at] = net;
-    push += pushNet(net, row, p, mass, h);
+    push += flies && edge <= row.out ? pushNet(net, row, p, 0, h, []) : pushNet(net, row, p, mass, h);
   });
   return push;
 }

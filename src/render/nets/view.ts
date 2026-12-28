@@ -197,9 +197,9 @@ export class SafetyNets {
       if (cloth && (beside || cloth.moves)) touched.push(r);
     });
     if (!touched.length) { this.fresh = false; return; }
-    const n = limbs.to.length, body: Body = { from: new Float64Array(n), to: new Float64Array(n), radii: limbs.radii, was: this.was ?? [at.x, at.z], at: [at.x, at.z], over };
+    const n = limbs.to.length, body: Body = { from: new Float64Array(n), to: new Float64Array(n), radii: limbs.radii, was: this.was ?? [at.x, at.z], at: [at.x, at.z] };
     const put = (into: Float64Array, places: Float64Array, dx: number, dz: number) => { for (let k = 0; k < n; k += 3) { const x = places[k], z = places[k + 2]; into[k] = x + dx; into[k + 1] = places[k + 1] - this.ground(x, z); into[k + 2] = z + dz; } };
-    const step = (h: number) => { for (const r of touched) this.cloths.get(r)!.step(h, body); };
+    const step = (h: number) => { for (const r of touched) { const caught = net.edge > this.hung[r].row.out; body.over = over && !caught; body.takes = over && caught; this.cloths.get(r)!.step(h, body); } };
     if (this.fresh) {
       // He is there from one picture to the next, at the start or after a jump in a replay: he is led into the net as he may have come.
       const back = Math.max(0, net.edge + SWEEP);

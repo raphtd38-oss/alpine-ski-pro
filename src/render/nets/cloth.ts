@@ -23,6 +23,8 @@ const POLE_BENDS = 5000, POLE_FREE = 25000;
 /** Share of the way to the string of the physics that a point makes in a round, and the levels that follow it: the
  * racer pushes a standing pole about a metre high, and pulls along by the foot what is out of the snow. */
 const FOLLOWS = .5, HIGH = 2, LOW = 1;
+/** Columns on either side of him that he takes up when he flies with it. */
+const TAKEN = 2;
 /** The air holds it back, the more the faster it goes: its thin strands much more for their weight than the poles
  * (1/m, from the drag of a cylinder). The rest of what damps it (1/s); friction on the snow and on the racer. */
 const AIR = [.5, .15] as const, DAMPS = 2, SNOW = .5, CATCH = .5;
@@ -54,7 +56,8 @@ export function hangRow(row: NetRow, index: number, ground: (x: number, z: numbe
 
 /** The racer who pushes the net, at the last picture and at this one: the ends of each limb (a, b: x, height above the
  * snow, z) and its radius at each end, and the place where the physics has him (x, z). */
-export interface Body { from: Float64Array; to: Float64Array; radii: Float64Array; was: readonly [number, number]; at: readonly [number, number]; /** He flies over it. */ over?: boolean }
+export interface Body { from: Float64Array; to: Float64Array; radii: Float64Array; was: readonly [number, number]; at: readonly [number, number];
+  /** He flies higher than the net stands, and this row lets him pass; or he is caught in it and takes it up with him. */ over?: boolean; takes?: boolean }
 
 export class NetCloth {
   /** Places of its points; the same as at rest out of `from`..`to` (columns), which were moved. */
@@ -86,7 +89,7 @@ export class NetCloth {
         const c = i + chain.first; if (c >= this.from && c <= this.to || Math.abs(chain.x[i] - row.x[c]) + Math.abs(chain.z[i] - row.z[c]) < .004) continue;
         this.from = Math.min(this.from, c); this.to = Math.max(this.to, c);
       }
-      for (let half = 0; half < HALVES; half++) { place((s + half / HALVES) / steps, old); place((s + (half + 1) / HALVES) / steps, now); speed = Math.max(speed, this.once(now, old, body.radii, 1 - (half + 1) / HALVES)); }
+      for (let half = 0; half < HALVES; half++) { place((s + half / HALVES) / steps, old); place((s + (half + 1) / HALVES) / steps, now); speed = Math.max(speed, this.once(now, old, body.radii, 1 - (half + 1) / HALVES, body.takes)); }
     }
     this.still = speed < STILL ? this.still + dt : 0;
   }
@@ -104,7 +107,7 @@ export class NetCloth {
     p[a] = p[b] + dx * flat; p[a + 1] = y; p[a + 2] = p[b + 2] + dz * flat;
   }
   /** One step of the sheet; `before`: part of the step of the string that is still to come. Returns its greatest speed. */
-  private once(now: Float64Array, old: Float64Array, radii: Float64Array, before: number) {
+  private once(now: Float64Array, old: Float64Array, radii: Float64Array, before: number, takes = false) {
     const { p, v, was, ride, long, hung: { rest, up }, beat: h } = this, chain = this.chain!, { first } = chain, W = 1 / NET_KG, WP = 1 / POLE_KG, all = rest.length / 3 / LEVELS, wide = LEVELS * 3;
     let pace = 0; for (let k = 0; k < now.length; k += 3) pace = Math.max(pace, Math.hypot(now[k] - old[k], now[k + 2] - old[k + 2]) / h);
     this.calm = pace < LIES ? this.calm + h : 0; const damps = DAMPS + (RESTS - DAMPS) * Math.min(1, this.calm / SETTLES);
@@ -117,11 +120,13 @@ export class NetCloth {
     }
     const weight = (c: number, j: number) => c < from || c > to ? 0 : c % BAY ? W : j === 0 && chain.holds[c - first] ? 0 : WP;
     const beside = Math.max(from, Math.min(to, this.lead(now, from, to))), back = h * HALVES * before;
+    let low = takes ? Infinity : 0; if (takes) for (let k = 1; k < now.length; k += 3) low = Math.min(low, now[k]);
     for (let round = 0; round < 3; round++) {
       this.push(now, old, radii, from, to, round === 2);
       for (let c = from; c <= to; c++) {
         const i = c - first, holds = chain.holds[i] === 1, k = (c * LEVELS + (c % BAY === 0 && holds ? HIGH : LOW)) * 3, high = holds ? HIGH * UP : 0;
         p[k] += (chain.x[i] - chain.vx[i] * back + up[c * 3] * high - p[k]) * FOLLOWS; p[k + 2] += (chain.z[i] - chain.vz[i] * back + up[c * 3 + 2] * high - p[k + 2]) * FOLLOWS;
+        if (!holds && low > p[k + 1] && Math.abs(c - beside) <= TAKEN) p[k + 1] += (low - p[k + 1]) * FOLLOWS;
       }
       const link = (c: number) => { if (c >= 0 && c + 1 < all) for (let j = 0; j < LEVELS; j++) { const a = (c * LEVELS + j) * 3; this.tie(a, a + wide, long[c * LEVELS + j], weight(c, j), weight(c + 1, j), LOOSE); } };
       for (let c = beside; c <= to; c++) link(c);

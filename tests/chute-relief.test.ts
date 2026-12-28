@@ -4,7 +4,7 @@ import { followSnow, slideVelocity, type SlidingBody } from "../src/game/crash-s
 import { beginMajorCrash } from "../src/game/crash";
 import { safetyNet } from "../src/game/finish-compound";
 import { FIXED_DT, initialState, stepPhysics } from "../src/game/physics";
-import { NET_LANE, netGive } from "../src/game/soft-net";
+import { NET_BODY, NET_LANE, holdInNets, netGive, netRows, type PushedNet } from "../src/game/soft-net";
 import type { Discipline, SkierState } from "../src/game/types";
 import { Body, stageOf } from "../src/render/racer/body";
 import { frameOf, loadCourse } from "./drawn-run";
@@ -72,6 +72,16 @@ describe("the ground behind the nets", () => {
     }
     // The start of the super-G lies between two rock faces, that of the downhill beside a ditch.
     expect(least.SL).toBeCloseTo(NET_LANE, 6); expect(least.GS).toBeCloseTo(NET_LANE, 6); expect(least.SG).toBeLessThan(2.1); expect(least.DH).toBeLessThan(2.1);
+  });
+  it("holds who is caught in it when a crest throws him higher than it stands", async () => {
+    const c = await loadCourse("SG"), [row] = netRows(c), i = 1600, dx = row.x[i + 2] - row.x[i - 2], dz = row.z[i + 2] - row.z[i - 2], l = Math.hypot(dx, dz), nx = row.side * dz / l, nz = -row.side * dx / l;
+    const thrown = (out: number) => { const nets: PushedNet[] = [], p = { x: row.x[i] + nx * out, z: row.z[i] + nz * out, vx: 8 * nx, vz: 8 * nz, r: NET_BODY }; return { nets, p, fly: (flies: boolean) => { p.x += p.vx * DT; p.z += p.vz * DT; return holdInNets(nets, p, 88, c, DT, flies); } }; };
+    // Over it before he touched it: he passes. Into it, then up: it goes with him and slows him on.
+    const over = thrown(-.5); for (let t = 0; t < .3; t += DT) expect(over.fly(true)).toBe(0);
+    expect(over.nets).toHaveLength(0);
+    const caught = thrown(-.5); for (let t = 0; t < .15; t += DT) caught.fly(false);
+    const before = Math.hypot(caught.p.vx, caught.p.vz); let push = 0; for (let t = 0; t < .3; t += DT) push += caught.fly(true);
+    expect(push).toBeGreaterThan(0); expect(Math.hypot(caught.p.vx, caught.p.vz)).toBeLessThan(.85 * before);
   });
   it("never lets a fallen racer onto the rock beside the start of the super-G", async () => {
     const c = await loadCourse("SG");

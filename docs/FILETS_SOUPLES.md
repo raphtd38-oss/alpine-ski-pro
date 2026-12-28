@@ -24,7 +24,7 @@ disciplines », et se servir beaucoup de Blender.
 | Freinage habituel : avant, sur 1/120 s | 41 g | 78 g | 92 g | 68 g |
 | Maintenant, sur 1/20 s | **2,1 g** | **1,8 g** | **3,0 g** | **2,7 g** |
 | Temps habituel pour s'arrêter | 1,2 s | 1,2 s | 1,2 s | 1,3 s |
-| Piquets arrachés : habituellement, un sur dix plus de | 2, 20 | 4, 17 | 11, 32 | 17, 47 |
+| Piquets arrachés : habituellement, un sur dix plus de | 2, 20 | 4, 17 | 12, 32 | 17, 47 |
 
 56, 180, 172 et 128 coureurs dans l'ordre des disciplines. Lancés tout droit sur leurs skis, jusqu'à 147 km/h, 435 autres coureurs ne
 dépassent jamais 8,0 m.
@@ -51,7 +51,8 @@ Vu de dessus, chaque rangée est une corde de petites masses, une tous les 47,5 
 - **Seuls 60 m de filet de chaque côté** du coureur sont calculés, et la fenêtre s'allonge quand il avance ou quand le filet qu'il
   tire en approche le bout.
 - **Au bout du couloir de 8 m**, une dernière retenue arrête ceux qui vont trop vite : 15 g au plus vers le filet, et le frottement du
-  filet en plus. @ENDS@
+  filet en plus. En géant une chute sur quinze va
+  jusque-là, en super-G une sur neuf ; en slalom et en descente, aucune.
 
 ### Derrière le filet, le vrai terrain
 
@@ -63,6 +64,7 @@ une image. Un corps qui glissait suivait le sol comme un rail. Il gardait toute 
 - **Un talus tourne sa vitesse** : il paie la montée. Contre un mur, il s'arrête.
 - **Une bosse le lance** : si le sol descend plus vite que lui, il quitte la neige, vole et retombe plus loin. En super-G, une chute sur
   cinquante monte à plus de 4 m au-dessus du sol, après la bosse de 775 m.
+- **Le filet qui l'a pris le suit en l'air** et le retient. Qui passe au-dessus d'un filet qu'il n'a pas touché n'est pas retenu.
 - **Le corps que l'on voit vole avec la physique** (`src/render/racer/fall.ts`). Avant, il était retenu près du sol. Sur 72 chutes, un
   membre va au plus à 19 cm par image du bassin, comme dans le jeu en ligne.
 - **Près d'un rocher ou d'un fossé, le filet cède moins**, 2 m au moins. Cela concerne 11 % des filets du super-G, surtout le départ de
@@ -118,6 +120,7 @@ Entre 50 et 290 arbres par piste ont été retirés le long des filets, sur 17 0
 - **Physique** : 0,1 à 0,3 ms par pas quand le coureur est dans le filet, rien le reste du temps.
 - **Image** : la nappe demande environ 2 ms par image, seulement quand le filet bouge.
 - **Course** : en super-G, qualité haute, 353 appels de dessin contre 356 avant, et une image pas plus lente.
+- **Chargement** : placer les filets et mesurer le terrain derrière eux prend 0,04 à 0,11 s, une fois par piste.
 
 ## Limites
 
