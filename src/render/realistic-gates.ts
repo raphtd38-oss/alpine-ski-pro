@@ -4,6 +4,7 @@ import type { Course, Gate, Quality } from "../game/types";
 import { pairsOf, type Hit, type PolePair, type Strikers } from "./gates/pair";
 import { PANEL_BOTTOM, PANEL_TOP, type Panel } from "./gates/panel";
 import { JOINT, POLE_LENGTH, POLE_RADIUS, type HingedPole } from "./gates/pole";
+import type { Shaft } from "./pole-shade";
 
 /* The gates as they are drawn: poles on their joints and the panels between
  * them, wherever the racer who goes through sends them (docs/PIQUETS.md). The
@@ -27,6 +28,8 @@ const CAP = POLE_LENGTH - POLE_RADIUS;
 const SHAFT: readonly Ring[] = [...steps(0, JOINT, 6, POLE_RADIUS), ...steps(JOINT, CAP, 9, POLE_RADIUS).slice(1), [CAP + POLE_RADIUS * .707, POLE_RADIUS * .707, Math.PI / 4], [POLE_LENGTH, 0, Math.PI / 2]];
 const SLEEVE: readonly Ring[] = [...steps(-.02, JOINT, 6, JOINT_RADIUS), [JOINT + .006, POLE_RADIUS, .8]];
 const HEM = steps(PANEL_BOTTOM - .005, PANEL_TOP + .005, 4, HEM_RADIUS);
+/** Points of a pole between which its shadow is straight (m along it): upright, and when it bends. */
+const UPRIGHT = [0, POLE_LENGTH], BENT = [0, JOINT, (JOINT + POLE_LENGTH) / 2, POLE_LENGTH];
 
 /** Skin of a tube that follows a pole, written into the arrays of a mesh. */
 class Tube {
@@ -99,18 +102,26 @@ class DrawnPair {
   readonly pair: PolePair;
   readonly side: number;
   private readonly shafts; private readonly joints; private readonly panel;
+  private readonly hinge = new pc.Entity("Pole hinge");
   private moving = true;
+  private seen?: Shaft[];
   constructor(device: pc.GraphicsDevice, parent: pc.Entity, { side, x, y, pair }: ReturnType<typeof pairsOf>[number], poleMaterial: pc.Material, clothMaterial: pc.Material, jointMaterial: pc.Material, low: boolean, gateHeight: number) {
     this.pair = pair; this.side = side;
-    const hinge = new pc.Entity("Pole hinge"), { poles } = pair;
+    const { hinge } = this, { poles } = pair;
     hinge.setLocalPosition(x, y - gateHeight, 0); parent.addChild(hinge);
-    this.shafts = tubes(device, hinge, "Flexible slalom pole", poleMaterial, poles, SHAFT, low ? 7 : 10, !low);
+    this.shafts = tubes(device, hinge, "Flexible slalom pole", poleMaterial, poles, SHAFT, low ? 7 : 10, false);
     this.shafts.skin.entity.tags.add("pole");
     this.joints = tubes(device, hinge, "Flexible pole joint", jointMaterial, poles, SLEEVE, low ? 6 : 8, false);
     if (pair.panel) this.panel = cloth(device, hinge, clothMaterial, pair.panel, poles, side, !low);
     this.draw();
   }
-  private draw() { this.shafts.draw(); this.joints.draw(); this.panel?.draw(); }
+  private draw() { this.drawPoles(); this.panel?.draw(); }
+  private drawPoles() { this.shafts.draw(); this.joints.draw(); this.seen = undefined; }
+  /** Its poles in the world, for their shadow (pole-shade.ts). */
+  get standing(): readonly Shaft[] {
+    const world = this.hinge.getWorldTransform(), point = new pc.Vec3();
+    return this.seen ??= this.pair.poles.map(pole => ({ radius: POLE_RADIUS, points: (pole.still ? UPRIGHT : BENT).map(a => { const [x, y, z] = pole.at(a); world.transformPoint(point.set(x, y, z), point); return [point.x, point.y, point.z] as const; }) }));
+  }
   reset() { this.pair.reset(); this.moving = false; this.draw(); }
   set small(shown: boolean) { this.joints.skin.entity.enabled = shown; }
   advance(dt: number, body: Strikers | undefined, rounds: number, rest: number) {
@@ -119,7 +130,7 @@ class DrawnPair {
     this.pair.advance(dt, body, rounds);
     // One picture more once they stand still, to show them upright.
     const moved = !this.pair.still;
-    if (moved || this.moving) { this.shafts.draw(); this.joints.draw(); }
+    if (moved || this.moving) this.drawPoles();
     if (this.pair.blown) this.panel?.draw();
     this.moving = moved;
   }
@@ -153,6 +164,8 @@ export class RealisticSuperGGate {
   }
   /** Poles that only hold the far edge of a panel. */
   get outerPoles() { return this.pairs.filter(p => p.pair.outer).length; }
+  /** Its poles in the world, if they are drawn. */
+  get shafts() { return this.entity.enabled ? this.pairs.flatMap(p => p.standing) : []; }
   /** The poles and the cloth, for the checks. */
   get standing() { return this.pairs.map(p => p.pair); }
 

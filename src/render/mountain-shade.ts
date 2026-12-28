@@ -1,5 +1,9 @@
 import * as pc from "playcanvas";
 import type { TerrainLightSurface } from "./measured-light";
+import { POLE_SUN } from "./pole-shade";
+import { noRacer, RACER_SUN } from "./racer-shade";
+import { RACER_SKY } from "./racer-sky";
+import { THROWS_NONE } from "./cast-shadows";
 
 /** Metres between two points of the map of the shade. */
 const STEP = 5;
@@ -93,34 +97,43 @@ fn mountainSun(p: vec3f) -> f32 {
 /** `mountainSun(p)`: part of the sun that comes to a point of the world past the mountains. */
 export const MOUNTAIN_SUN = { glsl: functionGLSL, wgsl: functionWGSL };
 
-/* The light of the engine, with that of the mountains. */
+/* The light of the engine, with the shade of the mountains and that of the racer. */
 const light = {
-  glsl: /* glsl */`
+  glsl: /* glsl */`${RACER_SUN.glsl}
 float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
-  return max(dot(worldNormal, -lightDirNorm), 0.0) * mountainSun(vPositionW);
+  return max(dot(worldNormal, -lightDirNorm), 0.0) * mountainSun(vPositionW) * racerSun(vPositionW, dVertexNormalW, lightDirNorm);
 }
-`, wgsl: /* wgsl */`
+`, wgsl: /* wgsl */`${RACER_SUN.wgsl}
 fn getLightDiffuse(worldNormal: vec3f, viewDir: vec3f, lightDirNorm: vec3f) -> f32 {
-  return max(dot(worldNormal, -lightDirNorm), 0.0) * mountainSun(vPositionW);
+  return max(dot(worldNormal, -lightDirNorm), 0.0) * mountainSun(vPositionW) * racerSun(vPositionW, dVertexNormalW, lightDirNorm);
 }
 `,
 };
 const languages = [[pc.SHADERLANGUAGE_GLSL, "glsl"], [pc.SHADERLANGUAGE_WGSL, "wgsl"]] as const;
 
-/** Every lit surface of the game takes the shade of the mountains, but those that have a light of their own:
+/** Every lit surface of the game takes the shade of the mountains and that of the racer, but those that have a light of their own:
  * the snow (terrain-shading.ts) and the trees (forest/shader.ts). To be called before the first shader. */
 export function installMountainShade(device: pc.GraphicsDevice) {
   for (const [language, key] of languages) pc.ShaderChunks.get(device, language).set("lightDiffuseLambertPS", MOUNTAIN_SUN[key] + light[key]);
+  noRacer(device);
 }
 
-/** For a relief of the snow that is painted, not modelled: without the sun to show it, only `left` of it stays. */
+/** The racer keeps a part of the light of the sky from this surface, which lies on the ground. */
+export function skyPastRacer(device: pc.GraphicsDevice, material: pc.StandardMaterial, language: string) {
+  const stock = pc.ShaderChunks.get(device, language).get("ambientPS")!, end = stock.lastIndexOf("}");
+  material.getShaderChunks(language).set("ambientPS", `${RACER_SKY[language === pc.SHADERLANGUAGE_GLSL ? "glsl" : "wgsl"]}${stock.slice(0, end)}  dDiffuseLight *= racerSky(vPositionW, dVertexNormalW);\n}\n`);
+}
+
+/** For a relief of the snow that is painted on it, not modelled: without the sun to show it, only `left` of it stays. The gate poles shade it as they do the snow. */
 export function fadeInShade(device: pc.GraphicsDevice, material: pc.StandardMaterial, left: number) {
   for (const [language, key] of languages) {
     const chunks = material.getShaderChunks(language), stock = pc.ShaderChunks.get(device, language).get("opacityPS")!, end = stock.lastIndexOf("}");
-    chunks.set("opacityPS", `${MOUNTAIN_SUN[key]}${stock.slice(0, end)}  dAlpha = dAlpha * mix(${left.toFixed(2)}, 1.0, mountainSun(vPositionW));\n}\n`);
-    chunks.set("lightDiffuseLambertPS", light[key]);
+    chunks.set("opacityPS", `${MOUNTAIN_SUN[key]}${POLE_SUN[key]}${stock.slice(0, end)}  dAlpha = dAlpha * mix(${left.toFixed(2)}, 1.0, mountainSun(vPositionW));\n  passPoles(vPositionW);\n}\n`);
+    chunks.set("lightDiffuseLambertPS", light[key].replace("lightDirNorm);\n}", "lightDirNorm) * poleSun(lightDirNorm);\n}"));
+    skyPastRacer(device, material, language);
   }
   material.shaderChunksVersion = "2.24";
+  material.setDefine(THROWS_NONE, "");
   material.update();
 }
 

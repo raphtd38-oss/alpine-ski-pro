@@ -1,3 +1,13 @@
+## De vraies ombres : le coureur touche la neige — 28 décembre 2026
+
+- Le coureur a une ombre nette, à 2 ou 3 mm près, qui part de ses skis. Avant, elle commençait 22 à 30 cm plus loin, et il semblait
+  flotter. [Avant et maintenant](captures/ombres/avant-apres.jpg)
+- Par ciel couvert, la neige s'assombrit doucement sous lui, comme dans les images calculées par Blender.
+  [Image](captures/ombres/couvert.jpg)
+- Les seize piquets les plus utiles ont une ombre fine et droite, qui plie avec eux.
+- La qualité basse a maintenant ces ombres aussi. Dans la vue casque, le coureur voit la sienne, tête comprise.
+- [Causes, mesures, coût et limites](OMBRES.md)
+
 ## Dans une chute, un ski peut se détacher — 28 décembre 2026
 
 - Dans une chute violente, une fixation peut s'ouvrir : environ une chute sur dix, un peu plus en descente et en super-G. Jamais dans

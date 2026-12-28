@@ -1,5 +1,8 @@
 import * as pc from "playcanvas";
-import { MOUNTAIN_SUN } from "./mountain-shade";
+import { MOUNTAIN_SUN, skyPastRacer } from "./mountain-shade";
+import { POLE_SUN } from "./pole-shade";
+import { RACER_SUN } from "./racer-shade";
+import { THROWS_NONE } from "./cast-shadows";
 import { shadeMountains } from "./mountains/shader";
 
 /**
@@ -105,12 +108,13 @@ export function packRock({ size, colour, normal, occlusion }: RockPhoto) {
 }
 
 export interface TerrainTextures {
-  noise: pc.Texture; gradient: pc.Texture; rock: pc.Texture;
+  /** Two layers in one texture: hardware gives a surface sixteen textures, and the snow reads them all. */
+  relief: pc.Texture; rock: pc.Texture;
   /** Share of ochre walls, 0..1: the Dolomites have them, the other massifs hardly. */
   ochre: number;
 }
-/** Noise: R broad relief, G ridged fractures, B fine grain, A clumps.
- * Gradient: RG slope of the broad relief, BA slope of the fractures. The
+/** First layer of the relief: R broad relief, G ridged fractures, B fine grain, A clumps.
+ * Second: RG slope of the broad relief, BA slope of the fractures. The
  * bump comes from this map, so it is filtered with distance like any texture. */
 export function terrainTextures(device: pc.GraphicsDevice, size: number, anisotropy: number, photo?: RockPhoto | null, ochre = 1): TerrainTextures {
   const layers = [
@@ -123,12 +127,12 @@ export function terrainTextures(device: pc.GraphicsDevice, size: number, anisotr
   layers.forEach((layer, c) => { for (let k = 0; k < layer.length; k++) pixels[k * 4 + c] = Math.round(layer[k] * 255); });
   packGradient(layers[0], size, slopes, 0);
   packGradient(layers[1], size, slopes, 2);
-  const texture = (name: string, level: Uint8Array, size: number) => new pc.Texture(device, {
-    name, width: size, height: size, format: pc.PIXELFORMAT_RGBA8,
+  const texture = (name: string, level: Uint8Array | Uint8Array[], size: number) => new pc.Texture(device, {
+    name, width: size, height: size, format: pc.PIXELFORMAT_RGBA8, ...(Array.isArray(level) && { arrayLength: level.length }),
     mipmaps: true, anisotropy, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR,
-    addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, levels: [level],
+    addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, levels: [level] as Uint8Array[],
   });
-  return { ochre, noise: texture("Terrain noise (procedural)", pixels, size), gradient: texture("Terrain slopes (procedural)", slopes, size),
+  return { ochre, relief: texture("Terrain noise and its slopes (procedural)", [pixels, slopes], size),
     // Without the photograph: flat, of average brightness, no crack.
     rock: photo ? texture("Terrain rock (photograph)", packRock(photo), photo.size)
       : texture("Terrain rock (plain)", new Uint8Array([128, 128, 255 / ROCK_TONE, 255]), 1) };
@@ -140,8 +144,7 @@ export const PAINTED_EDGE = 120;
 
 const albedoGLSL = /* glsl */`
 uniform vec3 material_diffuse;
-uniform sampler2D terrainNoiseMap;
-uniform sampler2D terrainGradientMap;
+uniform mediump sampler2DArray terrainReliefMap;  // the noise, then its slopes
 uniform sampler2D terrainRockMap;
 uniform sampler2D terrainShadeMap;  // seen from above: sun between the trees, sky between their crowns
 uniform float terrainOchre;
@@ -162,8 +165,8 @@ vec3 tSlope = vec3(0.0);      // world gradient of the fine relief (m per m)
 float tBedLod;                // finest level read in the stretched noises
 vec2 tPhoto;                  // tone and open sky of the last wallPhoto
 
-vec4 terrainNoise(vec2 p) { return texture2D(terrainNoiseMap, p); }
-vec4 terrainSlope(vec2 p) { return (texture2D(terrainGradientMap, p) * 2.0 - 1.0) * 48.0; }
+vec4 terrainNoise(vec2 p) { return texture(terrainReliefMap, vec3(p, 0.0)); }
+vec4 terrainSlope(vec2 p) { return (texture(terrainReliefMap, vec3(p, 1.0)) * 2.0 - 1.0) * 48.0; }
 
 /* Side projections for the walls: bedding stays level, fractures upright. */
 vec2 wallX(vec3 p, vec2 scale) { return vec2(p.z * scale.x, -p.y * scale.y); }
@@ -181,11 +184,11 @@ vec3 wallSlope(vec3 p, vec2 w, vec2 scale, vec2 amount) {
 /* The same two for beds and streaks, stretched 8 to 12 times: their finest
  * octaves would draw brushed hair, the photograph gives that detail. */
 float bedNoise(vec3 p, vec2 w, vec2 scale) {
-  return texture2DLod(terrainNoiseMap, wallX(p, scale), tBedLod).r * w.x + texture2DLod(terrainNoiseMap, wallZ(p, scale), tBedLod).r * w.y;
+  return textureLod(terrainReliefMap, vec3(wallX(p, scale), 0.0), tBedLod).r * w.x + textureLod(terrainReliefMap, vec3(wallZ(p, scale), 0.0), tBedLod).r * w.y;
 }
 vec3 bedSlope(vec3 p, vec2 w, vec2 scale) {
-  vec2 a = (texture2DLod(terrainGradientMap, wallX(p, scale), tBedLod).xy * 2.0 - 1.0) * 48.0 * w.x * scale;
-  vec2 b = (texture2DLod(terrainGradientMap, wallZ(p, scale), tBedLod).xy * 2.0 - 1.0) * 48.0 * w.y * scale;
+  vec2 a = (textureLod(terrainReliefMap, vec3(wallX(p, scale), 1.0), tBedLod).xy * 2.0 - 1.0) * 48.0 * w.x * scale;
+  vec2 b = (textureLod(terrainReliefMap, vec3(wallZ(p, scale), 1.0), tBedLod).xy * 2.0 - 1.0) * 48.0 * w.y * scale;
   return vec3(b.x, -a.y - b.y, a.x);
 }
 /* Photographed rock, upright: slope of its relief, tone and open sky in tPhoto. */
@@ -197,7 +200,7 @@ vec3 wallPhoto(vec3 p, vec2 w, float size) {
   return vec3(sb.x, sa.y + sb.y, sa.x);
 }
 
-${MOUNTAIN_SUN.glsl}
+${MOUNTAIN_SUN.glsl}${POLE_SUN.glsl}
 void getAlbedo() {
   vec4 node = vVertexColor;
   vec3 p = vPositionW;
@@ -251,7 +254,7 @@ void getAlbedo() {
      * grain keeps the true position: where the fold cancels the position's own
      * slope, it drew the grain out into long straw-like streaks. */
     vec3 q = p;
-    vec4 fold = texture2DLod(terrainNoiseMap, p.xz * 0.0052 + 0.6, 5.0);
+    vec4 fold = textureLod(terrainReliefMap, vec3(p.xz * 0.0052 + 0.6, 0.0), 5.0);
     p += (fold.rag - 0.5) * vec3(24.0, 10.0, 24.0);
     const vec2 BEDS = vec2(0.0062, 0.052);
     const vec2 FACES = vec2(0.021, 0.0125);
@@ -289,6 +292,7 @@ void getAlbedo() {
   vec2 map = vec2(vPositionW.z * terrainWay.x - vPositionW.x * terrainWay.y, vPositionW.x * terrainWay.x + vPositionW.z * terrainWay.y);
   vec2 trees = texture2D(terrainShadeMap, vec2(map.x - terrainWindow.x, terrainWindow.w - map.y) / (terrainWindow.zw - terrainWindow.xy)).rg;
   tSun = min(mountainSun(vPositionW), mix(1.0, node.r * mix(1.0, trees.x, smoothstep(0.7, 1.0, length(vPositionW - view_position) / terrainReach)), terrainWay.w));
+  passPoles(vPositionW);
   if (terrainWay.w == 0.0) dAlbedo *= mix(mix(vec3(0.68, 0.75, 0.87), vec3(0.84, 0.79, 0.72), tRock), vec3(1.0), node.r);
   dAlbedo *= mix(0.45, 1.0, trees.y);
   vec4 edges = vec4(map - terrainWindow.xy, terrainWindow.zw - map);
@@ -336,10 +340,8 @@ uniform terrainOchre: f32;
 uniform terrainWindow: vec4f;
 uniform terrainWay: vec4f;
 uniform terrainReach: f32;
-var terrainNoiseMap: texture_2d<f32>;
-var terrainNoiseMapSampler: sampler;
-var terrainGradientMap: texture_2d<f32>;
-var terrainGradientMapSampler: sampler;
+var terrainReliefMap: texture_2d_array<f32>;
+var terrainReliefMapSampler: sampler;
 var terrainRockMap: texture_2d<f32>;
 var terrainRockMapSampler: sampler;
 var terrainShadeMap: texture_2d<f32>;
@@ -360,31 +362,31 @@ var<private> tDx: vec3f;
 var<private> tDy: vec3f;
 
 fn groundNoise(p: vec2f, scale: f32, offset: f32) -> vec4f {
-  return textureSampleGrad(terrainNoiseMap, terrainNoiseMapSampler, p * scale + offset, tDx.xz * scale, tDy.xz * scale);
+  return textureSampleGrad(terrainReliefMap, terrainReliefMapSampler, p * scale + offset, 0, tDx.xz * scale, tDy.xz * scale);
 }
 fn groundSlope(p: vec2f, scale: f32, offset: f32) -> vec4f {
-  return (textureSampleGrad(terrainGradientMap, terrainGradientMapSampler, p * scale + offset, tDx.xz * scale, tDy.xz * scale) * 2.0 - 1.0) * 48.0;
+  return (textureSampleGrad(terrainReliefMap, terrainReliefMapSampler, p * scale + offset, 1, tDx.xz * scale, tDy.xz * scale) * 2.0 - 1.0) * 48.0;
 }
 fn wallX(p: vec3f, scale: vec2f) -> vec2f { return vec2f(p.z * scale.x, -p.y * scale.y); }
 fn wallZ(p: vec3f, scale: vec2f) -> vec2f { return vec2f(p.x * scale.x, -p.y * scale.y); }
 fn wallNoise(p: vec3f, w: vec2f, scale: vec2f) -> vec4f {
-  return textureSampleGrad(terrainNoiseMap, terrainNoiseMapSampler, wallX(p, scale), wallX(tDx, scale), wallX(tDy, scale)) * w.x
-    + textureSampleGrad(terrainNoiseMap, terrainNoiseMapSampler, wallZ(p, scale) + vec2f(0.37, 0.0), wallZ(tDx, scale), wallZ(tDy, scale)) * w.y;
+  return textureSampleGrad(terrainReliefMap, terrainReliefMapSampler, wallX(p, scale), 0, wallX(tDx, scale), wallX(tDy, scale)) * w.x
+    + textureSampleGrad(terrainReliefMap, terrainReliefMapSampler, wallZ(p, scale) + vec2f(0.37, 0.0), 0, wallZ(tDx, scale), wallZ(tDy, scale)) * w.y;
 }
 fn wallSlope(p: vec3f, w: vec2f, scale: vec2f, amount: vec2f) -> vec3f {
-  let a = (textureSampleGrad(terrainGradientMap, terrainGradientMapSampler, wallX(p, scale), wallX(tDx, scale), wallX(tDy, scale)) * 2.0 - 1.0) * 48.0 * w.x;
-  let b = (textureSampleGrad(terrainGradientMap, terrainGradientMapSampler, wallZ(p, scale) + vec2f(0.37, 0.0), wallZ(tDx, scale), wallZ(tDy, scale)) * 2.0 - 1.0) * 48.0 * w.y;
+  let a = (textureSampleGrad(terrainReliefMap, terrainReliefMapSampler, wallX(p, scale), 1, wallX(tDx, scale), wallX(tDy, scale)) * 2.0 - 1.0) * 48.0 * w.x;
+  let b = (textureSampleGrad(terrainReliefMap, terrainReliefMapSampler, wallZ(p, scale) + vec2f(0.37, 0.0), 1, wallZ(tDx, scale), wallZ(tDy, scale)) * 2.0 - 1.0) * 48.0 * w.y;
   let sa = (a.xy * amount.x + a.zw * amount.y) * scale;
   let sb = (b.xy * amount.x + b.zw * amount.y) * scale;
   return vec3f(sb.x, -sa.y - sb.y, sa.x);
 }
 fn bedNoise(p: vec3f, w: vec2f, scale: vec2f) -> f32 {
-  return textureSampleLevel(terrainNoiseMap, terrainNoiseMapSampler, wallX(p, scale), tBedLod).r * w.x
-    + textureSampleLevel(terrainNoiseMap, terrainNoiseMapSampler, wallZ(p, scale) + vec2f(0.37, 0.0), tBedLod).r * w.y;
+  return textureSampleLevel(terrainReliefMap, terrainReliefMapSampler, wallX(p, scale), 0, tBedLod).r * w.x
+    + textureSampleLevel(terrainReliefMap, terrainReliefMapSampler, wallZ(p, scale) + vec2f(0.37, 0.0), 0, tBedLod).r * w.y;
 }
 fn bedSlope(p: vec3f, w: vec2f, scale: vec2f) -> vec3f {
-  let a = (textureSampleLevel(terrainGradientMap, terrainGradientMapSampler, wallX(p, scale), tBedLod).xy * 2.0 - 1.0) * 48.0 * w.x * scale;
-  let b = (textureSampleLevel(terrainGradientMap, terrainGradientMapSampler, wallZ(p, scale) + vec2f(0.37, 0.0), tBedLod).xy * 2.0 - 1.0) * 48.0 * w.y * scale;
+  let a = (textureSampleLevel(terrainReliefMap, terrainReliefMapSampler, wallX(p, scale), 1, tBedLod).xy * 2.0 - 1.0) * 48.0 * w.x * scale;
+  let b = (textureSampleLevel(terrainReliefMap, terrainReliefMapSampler, wallZ(p, scale) + vec2f(0.37, 0.0), 1, tBedLod).xy * 2.0 - 1.0) * 48.0 * w.y * scale;
   return vec3f(b.x, -a.y - b.y, a.x);
 }
 fn wallPhoto(p: vec3f, w: vec2f, size: f32) -> vec3f {
@@ -397,7 +399,7 @@ fn wallPhoto(p: vec3f, w: vec2f, size: f32) -> vec3f {
   return vec3f(sb.x, sa.y + sb.y, sa.x);
 }
 
-${MOUNTAIN_SUN.wgsl}
+${MOUNTAIN_SUN.wgsl}${POLE_SUN.wgsl}
 /* East and north of the start, from the game's axes. */
 fn onMap(p: vec3f) -> vec2f {
   return vec2f(p.z * uniform.terrainWay.x - p.x * uniform.terrainWay.y, p.x * uniform.terrainWay.x + p.z * uniform.terrainWay.y);
@@ -449,7 +451,7 @@ fn getAlbedo() {
     var w: vec2f = dVertexNormalW.xz * dVertexNormalW.xz;
     w = w / (w.x + w.y + 1e-5);
     let q = p;
-    let fold = textureSampleLevel(terrainNoiseMap, terrainNoiseMapSampler, p.xz * 0.0052 + 0.6, 5.0);
+    let fold = textureSampleLevel(terrainReliefMap, terrainReliefMapSampler, p.xz * 0.0052 + 0.6, 0, 5.0);
     p = p + (fold.rag - 0.5) * vec3f(24.0, 10.0, 24.0);
     let BEDS = vec2f(0.0062, 0.052);
     let FACES = vec2f(0.021, 0.0125);
@@ -484,6 +486,7 @@ fn getAlbedo() {
   let trees = textureSampleGrad(terrainShadeMap, terrainShadeMapSampler,
     (map - uniform.terrainWindow.xw) * span, onMap(tDx) * span, onMap(tDy) * span).rg;
   tSun = min(mountainSun(vPositionW), mix(1.0, node.r * mix(1.0, trees.x, smoothstep(0.7, 1.0, length(vPositionW - uniform.view_position) / uniform.terrainReach)), uniform.terrainWay.w));
+  passPoles(vPositionW);
   if (uniform.terrainWay.w == 0.0) { dAlbedo = dAlbedo * mix(mix(vec3f(0.68, 0.75, 0.87), vec3f(0.84, 0.79, 0.72), tRock), vec3f(1.0), node.r); }
   dAlbedo = dAlbedo * mix(0.45, 1.0, trees.y);
   let edges = vec4f(map - uniform.terrainWindow.xy, uniform.terrainWindow.zw - map);
@@ -540,16 +543,16 @@ fn getGlossiness() {
 }
 `;
 
-/** The sun, where the shade of a mountain or of distant trees lets it through. */
-const sunGLSL = /* glsl */`
+/** The sun, where the shade of a mountain, of distant trees, of the racer or of a gate pole lets it through. */
+const sunGLSL = /* glsl */`${RACER_SUN.glsl}
 float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
-  return max(dot(worldNormal, -lightDirNorm), 0.0) * tSun;
+  return max(dot(worldNormal, -lightDirNorm), 0.0) * tSun * racerSun(vPositionW, vec3(0.0), lightDirNorm) * poleSun(lightDirNorm);
 }
 `;
 
-const sunWGSL = /* wgsl */`
+const sunWGSL = /* wgsl */`${RACER_SUN.wgsl}
 fn getLightDiffuse(worldNormal: vec3f, viewDir: vec3f, lightDirNorm: vec3f) -> f32 {
-  return max(dot(worldNormal, -lightDirNorm), 0.0) * tSun;
+  return max(dot(worldNormal, -lightDirNorm), 0.0) * tSun * racerSun(vPositionW, vec3f(0.0), lightDirNorm) * poleSun(lightDirNorm);
 }
 `;
 
@@ -578,24 +581,25 @@ export interface Ground {
 }
 
 /** Shades `material` as measured terrain, on WebGL2 (GLSL) and WebGPU (WGSL). */
-export function applyTerrainShading(material: pc.StandardMaterial, { noise, gradient, rock, ochre }: TerrainTextures, ground: Ground) {
+export function applyTerrainShading(material: pc.StandardMaterial, { relief, rock, ochre }: TerrainTextures, ground: Ground) {
   const languages = [
     [pc.SHADERLANGUAGE_GLSL, albedoGLSL, normalGLSL, glossGLSL, sunGLSL],
     [pc.SHADERLANGUAGE_WGSL, albedoWGSL, normalWGSL, glossWGSL, sunWGSL],
   ] as const;
   for (const [language, albedo, normal, gloss, sun] of languages) {
     const chunks = material.getShaderChunks(language);
-    const stock = pc.ShaderChunks.get(noise.device, language).get("glossPS")!;
+    const stock = pc.ShaderChunks.get(relief.device, language).get("glossPS")!;
     chunks.set("diffusePS", albedo);
     chunks.set("normalMapPS", normal);
     chunks.set("glossPS", stock.replace("getGlossiness()", "terrainStockGlossiness()") + gloss);
     chunks.set("lightDiffuseLambertPS", sun);
+    skyPastRacer(relief.device, material, language);
   }
   if (ground.painted) shadeMountains(material, "near");
   material.shaderChunksVersion = "2.24";
+  material.setDefine(THROWS_NONE, "");
   material.diffuseVertexColor = true;
-  material.setParameter("terrainNoiseMap", noise);
-  material.setParameter("terrainGradientMap", gradient);
+  material.setParameter("terrainReliefMap", relief);
   material.setParameter("terrainRockMap", rock);
   material.setParameter("terrainShadeMap", ground.shade);
   material.setParameter("terrainWindow", [...ground.window]);

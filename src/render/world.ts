@@ -346,7 +346,7 @@ export class World {
       const maps=terrainTextures(this.app.graphicsDevice,this.quality==="low"?256:512,
         TERRAIN_MAP_ANISOTROPY[this.quality],this.alpineAssets?.rockPhoto(this.quality==="low"?512:1024),
         courseSite(this.course)==="cortina"?1:.2);
-      this.resources.push(maps.noise,maps.gradient,maps.rock);
+      this.resources.push(maps.relief,maps.rock);
       const light=cortinaLightingMode(window.location.search,true), sun=measuredSun(light);
       const env=activeCortinaSurroundings();
       const m=measured.meta;
@@ -1207,6 +1207,9 @@ export class World {
     });
     return { struck, back };
   }
+
+  /** The gate poles of this part of the course, in the world. */
+  shafts(from: number, to: number) { return this.realGateRigs.filter((_, i) => this.course.gates[i].z > from && this.course.gates[i].z < to).flatMap(rig => rig.shafts); }
 
   updateCortinaLights(skierZ: number) {
     this.cortinaLightUpdate?.(skierZ);
