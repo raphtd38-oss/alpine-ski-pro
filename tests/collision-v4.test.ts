@@ -1,6 +1,8 @@
 import { describe,it,expect } from "vitest";
 import { initialState,stepPhysics,FIXED_DT } from "../src/game/physics";
 import { COURSES,EQUIPMENT,courseCenterX } from "../src/game/course";
+import { safetyNet } from "../src/game/finish-compound";
+import { NET_LANE } from "../src/game/soft-net";
 import { PANEL_RELEASE_NS, PoleSimulation } from "../src/game/poles";
 import { TOTAL_MASS } from "../src/game/athlete/dynamics";
 import { detectBannerContact,BANNER_PANEL_WIDTH_M } from "../src/game/banner-contact";
@@ -106,7 +108,8 @@ describe("V4 collision integration",()=>{
   it("high outward speed at safety net retires the athlete",()=>{
     const s={...initialState(),z:20,vx:30,vz:25};
     s.x=courseCenterX(s.z,course)+course.width/2-.72;
-    stepPhysics(s,controls,EQUIPMENT.SG,course,FIXED_DT);
+    // His body, 45 cm from its middle to its side, is in the net within two steps.
+    for(let i=0;i<3&&!s.crashCause;i++)stepPhysics(s,controls,EQUIPMENT.SG,course,FIXED_DT);
     expect(s.crashCause).toBe("boundary");
   });
   it("slides, ignores controls, cannot finish valid or stand up, records replay",()=>{
@@ -151,14 +154,14 @@ describe("V4 secondary contacts and body slide",()=>{
     const rebound=netVelocity(18,9,1,0);
     expect(rebound.vx).toBeCloseTo(-1.8,10);expect(rebound.vz).toBeCloseTo(6.48,10);expect(rebound.normal).toBe(18);
   });
-  it("cannot cross the curved safety boundary after an edge fall",()=>{
+  it("cannot cross the lane behind the curved safety net after an edge fall",()=>{
     const s={...initialState(),z:20,vx:25,vz:15};
     s.x=courseCenterX(s.z,course)+course.width/2-.8;
     beginMajorCrash(s,"edge",1,.8);
     // Physical slide: run until the body stops (bounded at 30 s).
     for(let i=0;i<120*30&&!crashSettled(s);i++){
       stepPhysics(s,controls,EQUIPMENT.SG,course,FIXED_DT,1,.6,0);
-      expect(Math.abs(s.x-courseCenterX(s.z,course))).toBeLessThanOrEqual(course.width/2-.7+1e-8);
+      expect(safetyNet(s.x,s.z,course).edge).toBeLessThanOrEqual(NET_LANE+1e-6);
     }
     expect(s.crashSecondaryImpacts).toBeGreaterThan(0);
     expect(s.crashCause).toBe("edge");expect(crashSettled(s)).toBe(true);

@@ -21,7 +21,10 @@ const STEEP = .75, ROOM_M = .5;
  * dug in like a step so that no heel stays in the air. */
 function footing(height: (dx: number, dz: number) => number) {
   const steep = Math.hypot(height(.4, 0) - height(-.4, 0), height(0, .4) - height(0, -.4)) / .8;
-  return { steep, y: height(0, 0) - steep * .13 };
+  let y = height(0, 0) - steep * .13;
+  // Off the groomed piste the snow is not flat, even under two boots.
+  for (let k = 0; k < 8; k++) y = Math.min(y, height(.13 * Math.cos(k * Math.PI / 4), .13 * Math.sin(k * Math.PI / 4)));
+  return { steep, y };
 }
 
 /** Public in the stands and along the fence of the finish. */

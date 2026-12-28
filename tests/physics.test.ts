@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { FIXED_DT, FixedClock, initialState, stepPhysics } from "../src/game/physics";
 import { COURSES, EQUIPMENT, courseCenterX } from "../src/game/course";
+import { NET_LANE } from "../src/game/soft-net";
 import { Race, replayAt, formatTime } from "../src/game/race";
 import { clamp, type Controls } from "../src/game/types";
 
@@ -77,10 +78,13 @@ describe("Super-G-only 120Hz simulation", () => {
   it("recovers safely from contact with a Super-G safety net", () => {
     const s = { ...initialState(), x: sg.width / 2 - 0.6, vx: 30, vz: 20 };
     stepPhysics(s, neutral, gear, sg, 0.05);
-    const centre = courseCenterX(s.z, sg);
-    expect(Math.abs(s.x - centre)).toBeLessThan(sg.width / 2);
-    expect(s.vx).toBeLessThan(0);
     expect(s.fallen).toBeGreaterThan(0);
+    // The net gives way: he goes some metres into it, and it takes his 130 km/h from him (docs/FILETS_SOUPLES.md).
+    let most = 0;
+    for (let t = 0; t < 4; t += FIXED_DT) { stepPhysics(s, neutral, gear, sg, FIXED_DT); most = Math.max(most, Math.abs(s.x - courseCenterX(s.z, sg)) - sg.width / 2); }
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThan(NET_LANE + .5);
+    expect(Math.hypot(s.vx, s.vz)).toBeLessThan(9);
   });
 
   it("preserves gate crossing interpolation and disqualification", () => {
