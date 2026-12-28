@@ -2,6 +2,13 @@
 
 Branche commercial/desktop-preparation, démo Schladming et complète, profils Electron indépendants, commandes, carres, marges de passage et assistance. [Mesures, tests et limites](../DEVELOPMENT_STATUS.md) · [Transmission](../HANDOVER.md). Aucune validation Windows ou publication commerciale.
 
+## Skis qui se détachent · 28 décembre 2026
+
+Les skis restaient collés aux pieds dans toutes les chutes, et la fixation était un bloc sans détail. La chaussure est maintenant tenue
+par une fixation réglée comme en course. Elle s'ouvre quand la neige tord le ski assez fort et assez longtemps, dans environ une chute
+sur dix. Le ski part seul, freine et s'arrête. La fixation et son frein sont modelés dans Blender. Ensuite : des ombres fines sous les
+skis, car le coureur semble flotter, puis les filets souples. [Causes, mesures, sources et limites](FIXATIONS.md)
+
 ## Piquets et panneaux qui cèdent · 28 décembre 2026
 
 Le piquet dessiné ne voyait pas le coureur, ne bougeait pas dans les reprises, et le coureur de slalom passait trop loin pour le

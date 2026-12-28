@@ -62,6 +62,9 @@ export function slideRow(width: number): Row {
   return { at: [-half - .2, -half - .13, -half - .08, -half, -half + .06, half - .06, half, half + .08, half + .13, half + .2, half, half + .9],
     high: [0, 0, .035, 0, -.02, -.02, 0, .035, 0, 0, 0, 0], cover: [0, .7, 1, .9, .8, .8, .9, 1, .7, 0, 1, 0] };
 }
+/** The line of a ski that goes on without its racer: half as wide as the least of
+ * these traces, and shallow, for it weighs four kilos. */
+export const strayRow = (({ at, high, cover }: Row): Row => ({ at: at.map(v => .5 * v), high: high.map(v => .3 * v), cover: cover.map(v => .7 * v) }))(slideRow(0));
 
 /** How the snow leans at each point across a track (tangent, up towards +u). */
 export function slopesOf({ at, high }: Row): number[] {

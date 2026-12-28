@@ -6,7 +6,8 @@
 
 - [x] Portes décalées, skis et corps sur deux chemins, force de la neige comme mesurée. [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md)
 - [x] Slalom : piquets frappés et couchés par le bras extérieur et les tibias. Panneaux qui cèdent. [PIQUETS.md](PIQUETS.md)
-- [ ] Chutes : les skis se détachent, comme avec de vraies fixations.
+- [x] Chutes : les skis se détachent, comme avec de vraies fixations. [FIXATIONS.md](FIXATIONS.md)
+- [ ] Ombres fines sous les skis et au pied des piquets : le coureur semble flotter sur la neige.
 - [x] Position de vitesse plus basse et plus fréquente en descente et en super-G, skis qui battent. [POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)
 - [x] Filets continus dans les virages serrés : un coureur tombé n'est plus déplacé d'un coup. [FILETS.md](FILETS.md)
 - [ ] Filets souples, qui se creusent et freinent sur plusieurs mètres.
@@ -47,7 +48,7 @@
 
 - [x] Corps, matériel, gestes et chutes refaits de zéro. [SKIEUR.md](SKIEUR.md)
 - [ ] Mesurer la fluidité en 1080p sur la machine du propriétaire.
-- [ ] Chute : un ski qui se détache quand la fixation dépasse son réglage.
+- [x] Chute : un ski qui se détache quand la fixation dépasse son réglage. [FIXATIONS.md](FIXATIONS.md)
 - [x] Départ : plus de gestes pour le coureur qui attend son tour. [ECHAUFFEMENT.md](ECHAUFFEMENT.md)
 - [ ] Doigts qui s'ouvrent à l'arrivée et dans les chutes.
 

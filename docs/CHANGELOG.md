@@ -1,3 +1,12 @@
+## Dans une chute, un ski peut se détacher — 28 décembre 2026
+
+- Dans une chute violente, une fixation peut s'ouvrir : environ une chute sur dix, un peu plus en descente et en super-G. Jamais dans
+  une petite chute. [Image](captures/fixations/chute.jpg)
+- Le ski part seul, son frein s'ouvre, il glisse, tourne et finit par s'arrêter. Il laisse sa trace et sa neige.
+- Nouvelle fixation de course, modelée dans Blender : plaque, butée, talonnière à levier, frein.
+  [Avant et maintenant](captures/fixations/avant-apres.jpg)
+- Au ralenti, le ski repasse aux mêmes endroits. [Détails, sources et limites](FIXATIONS.md)
+
 ## Les piquets se couchent, les panneaux cèdent — 28 décembre 2026
 
 - En slalom, le coureur frappe les piquets de la main : 50 sur 61. 34 se couchent sous lui et se relèvent derrière. Avant, aucun ne

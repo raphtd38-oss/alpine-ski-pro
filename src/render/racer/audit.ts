@@ -1,5 +1,5 @@
 import type { RaceEquipment } from "../../game/athlete/ski";
-import { armCapsules, aroundPole, foreArmOf, handOf, legCapsules, headOf, overSnow, poleHeight, poleRoom, room, shaftOf, skiRoom, trunkOf, type Capsule, type Ground } from "./clear";
+import { armCapsules, aroundPole, bootOf, foreArmOf, handOf, legCapsules, headOf, overSnow, poleHeight, poleRoom, room, shaftOf, skiRoom, trunkOf, type Capsule, type Ground } from "./clear";
 import { BACK_BEND, type Figure } from "./figure";
 import { LEG_RANGES, betweenLegs, hipAngles } from "./legs";
 import { after, inverse, square, sub, unit, unturned, type V3 } from "./space";
@@ -53,7 +53,9 @@ function clearancesOf(f: Figure, e: RaceEquipment, ground: Ground, planted: read
   const legs = legCapsules(f.legs), trunk = trunkOf(f), head = headOf(f), arms = f.arms.flatMap((a, i) => armCapsules(i, a)), all = [...legs, ...trunk, head, ...arms];
   const least = (name: string, pairs: Iterable<[number, string]>) => { let gap = Infinity, worst = ""; for (const [g, w] of pairs) if (g < gap) { gap = g; worst = w; } note(name, gap, worst); };
   least("snowClearance", all.map(c => [overSnow(c, ground), c.name]));
-  least("skiClearance", f.mounts.flatMap((m, i) => all.filter(c => c.name !== "shank" + "RL"[i]).map((c): [number, string] => [skiRoom(m, c.a, c.b, c.ra, c.rb, e), c.name + "/ski" + "RL"[i]])));
+  // A leg stands on its own ski, until its binding opens.
+  const feet = [...all, ...f.mounts.map((m, i) => bootOf(i, m))];
+  least("skiClearance", f.skis.flatMap((m, i) => feet.filter(c => m.open || c.name !== "shank" + "RL"[i] && c.name !== "boot" + "RL"[i]).map((c): [number, string] => [skiRoom(m, c.a, c.b, c.ra, c.rb, e), c.name + "/ski" + "RL"[i]])));
   const pairs: [number, string][] = [[betweenLegs(f.legs[0], f.legs[1]), "legs"]];
   f.arms.forEach((a, i) => {
     for (const p of [foreArmOf(i, a), handOf(i, a)]) for (const q of [...trunk, head, ...legs, ...(i ? [] : armCapsules(1, f.arms[1]))] as Capsule[]) pairs.push([room(p, q), p.name + "/" + q.name]);
@@ -61,7 +63,7 @@ function clearancesOf(f: Figure, e: RaceEquipment, ground: Ground, planted: read
   least("bodyClearance", pairs);
   const slalom = e.id === "SL", body = [...trunk, head, ...legs];
   f.arms.forEach((a, i) => {
-    const shaft = shaftOf(slalom, i, a), p = poleRoom(shaft, aroundPole(i, body, f.arms), f.mounts, e);
+    const shaft = shaftOf(slalom, i, a), p = poleRoom(shaft, aroundPole(i, body, f.arms), f.skis, e);
     note("poleClearance", p.gap, p.worst + "/pole" + "RL"[i]);
     if (!planted[i]) note("poleHeight", poleHeight(shaft, ground), "pole" + "RL"[i]);
   });

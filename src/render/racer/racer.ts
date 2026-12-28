@@ -92,7 +92,7 @@ export class Racer {
       for (const part of render.meshInstances) part.material = wear(part.material!.name);
     }
     for (const side of ["R", "L"]) {
-      const ski = new RaceSki(app, this.bones["mount" + side], wear("ski"), equipment);
+      const ski = new RaceSki(app, this.bones["ski" + side], wear("ski"), equipment);
       ski.entity.render!.castShadows = !ghost;
       this.skis.push(ski);
     }
@@ -125,12 +125,12 @@ export class Racer {
   /** Skis, poles, boots and bindings worn. */
   get equipmentCounts() { return { skis: this.skis.length, poles: 2, boots: 2, bindings: 2 }; }
   skiClearances(c: Track) {
-    return this.skis.map((ski, i) => ({ position: this.bones["mount" + "RL"[i]].getPosition(), clearance: ski.minimumClearance((x, z) => terrainHeight(x, z, c)) }));
+    return this.skis.map((ski, i) => ({ position: this.bones["ski" + "RL"[i]].getPosition(), clearance: ski.minimumClearance((x, z) => terrainHeight(x, z, c)) }));
   }
   /** Lower edge of each ski under the boot, in the world. */
   getSkiContacts() {
     const [left, right] = ["R", "L"].map(side => {
-      const matrix = this.bones["mount" + side].getWorldTransform(), edges = [-.032, .032].map(x => matrix.transformPoint(new pc.Vec3(x, 0, 0)));
+      const matrix = this.bones["ski" + side].getWorldTransform(), edges = [-.032, .032].map(x => matrix.transformPoint(new pc.Vec3(x, 0, 0)));
       return edges[0].y < edges[1].y ? edges[0] : edges[1];
     });
     return { left, right };

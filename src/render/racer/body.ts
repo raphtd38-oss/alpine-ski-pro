@@ -1,4 +1,5 @@
 import { gradient, terrainHeight } from "../../game/course";
+import { safetyNet } from "../../game/finish-compound";
 import type { PhysicsDiscipline } from "../../game/discipline-physics";
 import { turningPole } from "../../game/gate-geometry";
 import { FIXED_DT } from "../../game/physics";
@@ -10,7 +11,7 @@ import type { RaceEquipment } from "../../game/athlete/ski";
 import { armsState, buildArms } from "./arms";
 import { headOf, legCapsules, shoulderRoom, skiBuried, skiHeight, trunkOf, type Ground } from "./clear";
 import type { Drawn } from "./fall";
-import { buildTrunk, thighFlex, type Figure } from "./figure";
+import { buildTrunk, thighFlex, worn, type Figure } from "./figure";
 import { HIP_FLEX, legState, settleLegs } from "./legs";
 import { about, add, after, follow, mix, pitch, roll, sub, turned, unit, yaw, type Place, type V3 } from "./space";
 import { Tape } from "./tape";
@@ -117,7 +118,7 @@ export class Body {
       if (!last || this.elsewhere(f, dt)) {
         this.reset(); last = { stage, figure: this.upright({ ...f, athlete: archivedStance(f, c) }, c, 0, stage) }; before = undefined!;
       }
-      this.tape = new Tape(f, last, this.equipment, { height: (x, z) => terrainHeight(x, z, c), slope: (x, z) => gradient(x, z, c) }, before);
+      this.tape = new Tape(f, last, this.equipment, { height: (x, z) => terrainHeight(x, z, c), slope: (x, z) => gradient(x, z, c), net: (x, z) => safetyNet(x, z, c) }, before);
     }
     this.fell = true; this.tuck = this.rise = 0;
     return this.tape.figure(f, stage);
@@ -174,7 +175,7 @@ export class Body {
     const arms = buildArms(this.arms, { trunk, body, mounts, ground: stage.ground, climb: first ? 0 : stage.y - this.level, tuck, incline, lean: lean + bend, axial, slope, gate,
       poling: !!sample.poling, angles: swung, tips: sample.legs.map(l => l.tip && stage.toBody(l.tip)) as [V3?, V3?] as [V3 | undefined, V3 | undefined], gesture }, id, this.equipment, dt);
     this.level = stage.y;
-    return { ...trunk, mounts, legs: settled.legs, arms };
+    return { ...trunk, mounts, skis: worn(mounts), legs: settled.legs, arms };
   }
   /** Turning pole of the closest gate, and the time to it. */
   private nextGate(f: Frame, c: Track, stage: Stage) {

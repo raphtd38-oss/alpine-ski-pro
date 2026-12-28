@@ -2,7 +2,7 @@ import type { RaceEquipment } from "../../game/athlete/ski";
 import type { Frame } from "../../game/types";
 import type { Stage } from "./body";
 import { Fall, type Drawn, type Slide, type Snow } from "./fall";
-import { figureOf, type Figure, type Turns, type Two, type Wrist } from "./figure";
+import { figureOf, type Figure, type Ski, type Turns, type Two, type Wrist } from "./figure";
 import { after, between, mix, turned, yaw, type Turn, type V3 } from "./space";
 
 /* A fall as it happened (docs/SKIEUR.md). The simulation only goes forward: its
@@ -23,13 +23,14 @@ const both = <T, U>(f: (a: T, b: T) => U, a: Two<T>, b: Two<T>): Two<U> => [f(a[
 function blend(a: Turns, b: Turns, u: number): Turns {
   const turn = (p: Turn, q: Turn) => between(p, q, u), point = (p: V3, q: V3) => mix(p, q, u), n = (p: number, q: number) => p + (q - p) * u;
   const wrist = (p: Wrist, q: Wrist): Wrist => ({ strain: n(p.strain, q.strain), turn: n(p.turn, q.turn), tilt: n(p.tilt, q.tilt), bend: n(p.bend, q.bend) });
+  const ski = (p: Ski, q: Ski): Ski => ({ at: point(p.at, q.at), turn: turn(p.turn, q.turn), open: n(p.open, q.open) });
   return { hips: point(a.hips, b.hips), pelvis: turn(a.pelvis, b.pelvis), chest: turn(a.chest, b.chest), head: turn(a.head, b.head), thighs: both(turn, a.thighs, b.thighs), shins: both(turn, a.shins, b.shins),
-    mounts: both(turn, a.mounts, b.mounts), arms: both(turn, a.arms, b.arms), fores: both(turn, a.fores, b.fores), hands: both(turn, a.hands, b.hands), poles: both(turn, a.poles, b.poles), ways: both(point, a.ways, b.ways), wrists: both(wrist, a.wrists, b.wrists) };
+    mounts: both(turn, a.mounts, b.mounts), skis: both(ski, a.skis, b.skis), arms: both(turn, a.arms, b.arms), fores: both(turn, a.fores, b.fores), hands: both(turn, a.hands, b.hands), poles: both(turn, a.poles, b.poles), ways: both(point, a.ways, b.ways), wrists: both(wrist, a.wrists, b.wrists) };
 }
 /** A posture of the world seen from the stage of a frame. */
 function onStage(p: Turns, stage: Stage): Figure {
-  const back = yaw(-stage.heading), turn = (t: Turn) => after(back, t), two = (t: Two<Turn>): Two<Turn> => [turn(t[0]), turn(t[1])];
-  return figureOf({ ...p, hips: stage.toBody(p.hips), pelvis: turn(p.pelvis), chest: turn(p.chest), head: turn(p.head), thighs: two(p.thighs), shins: two(p.shins), mounts: two(p.mounts),
+  const back = yaw(-stage.heading), turn = (t: Turn) => after(back, t), two = (t: Two<Turn>): Two<Turn> => [turn(t[0]), turn(t[1])], ski = (s: Ski): Ski => ({ at: stage.toBody(s.at), turn: turn(s.turn), open: s.open });
+  return figureOf({ ...p, hips: stage.toBody(p.hips), pelvis: turn(p.pelvis), chest: turn(p.chest), head: turn(p.head), thighs: two(p.thighs), shins: two(p.shins), mounts: two(p.mounts), skis: [ski(p.skis[0]), ski(p.skis[1])],
     arms: two(p.arms), fores: two(p.fores), hands: two(p.hands), poles: two(p.poles), ways: [turned(back, p.ways[0]), turned(back, p.ways[1])] });
 }
 

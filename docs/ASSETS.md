@@ -91,9 +91,9 @@ Le jeu charge `public/assets/racer/racer.glb` pour les quatre disciplines, avec 
 
 | Ressource | Prix et droits | Usage et adaptation |
 |---|---|---|
-| MHR (Momentum Human Rig), Meta | Gratuit, Apache 2.0 | Corps, visage, squelette et déformations du corps selon la posture. Ajusté à la carrure du skieur, réduit à 39 os. `scripts/racer/body.npz` garde les réglages de cet ajustement. [Dépôt](https://github.com/facebookresearch/MHR) · [Licence](licenses/MHR-Apache-2.0.txt) |
+| MHR (Momentum Human Rig), Meta | Gratuit, Apache 2.0 | Corps, visage, squelette et déformations du corps selon la posture. Ajusté à la carrure du skieur, réduit à 39 os, plus 8 pour les skis, les talonnières et les freins. `scripts/racer/body.npz` garde les réglages de cet ajustement. [Dépôt](https://github.com/facebookresearch/MHR) · [Licence](licenses/MHR-Apache-2.0.txt) |
 | Human Base Meshes v1.4.0, Blender Studio | Gratuit, CC0 1.0 | Corps masculin réaliste sur lequel MHR est ajusté. Aucun de ses points n'est distribué tel quel. [Page de Blender](https://www.blender.org/download/demo-files/#assets) · [Copie utilisée et empreinte](SKIEUR.md#sources-et-licences) |
-| Combinaison, dossard, casque, lunettes, gants, chaussures, fixations, bâtons, protections, skis | Créations du projet, aucune acquisition | Modélisés et peints par les scripts du dépôt, sans marque |
+| Combinaison, dossard, casque, lunettes, gants, chaussures, fixations, bâtons, protections, skis | Créations du projet, aucune acquisition | Modélisés et peints par les scripts du dépôt, sans marque. Plaques, [fixations](FIXATIONS.md) et freins faits avec Blender (`scripts/racer/binding.py`) |
 | Barlow Condensed | SIL OFL 1.1 | Lettres du dossard, de la combinaison et des skis. [Licence](licenses/BarlowCondensed-OFL.txt) |
 
 L'ancien skieur (corps MakeHuman HM08, `competitor.glb`) et ses sources ont quitté le dépôt le 24 décembre 2026. Ils
