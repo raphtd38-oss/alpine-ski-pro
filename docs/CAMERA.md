@@ -50,6 +50,11 @@ Au départ, elle prend la suite du plan de lancement par un seul mouvement, sans
 L'arrière des skis reste toujours dans l'image. Il en sortait 0,3 s de suite dans une descente et quatre images en super-G : le
 skieur est placé 1 à 1,5 % plus haut dans ces deux disciplines depuis le 26 décembre 2026.
 
+Depuis le 28 décembre 2026, le skieur en boule est vraiment bas ([Position de vitesse](POSITION_DE_VITESSE.md)) : il était
+donc plus petit dans l'image. En super-G, la caméra s'approche alors de 1 m au lieu de 0,7 m et descend de 0,6 m au lieu de
+0,5 m. En descente elle reste où elle était, sinon l'arrière des skis sortirait de l'image. Le skieur prend maintenant 19 % de
+la hauteur en super-G et 18 % en descente (médiane d'une course au clavier).
+
 En rythme « Calme » ou « Détente », l'objectif s'ouvre deux fois moins, et l'image ne penche pas et ne vibre pas.
 
 ## La vue du casque
