@@ -16,7 +16,7 @@ const [root] = g.scenes[g.scene].nodes, skin = g.skins[0], bone = i => g.nodes[s
 assert.deepEqual(g.nodes[root].children, g.nodes.map((_, i) => i).filter(i => i !== root));
 for (const key of ["translation", "rotation", "scale", "matrix"]) assert.equal(g.nodes[root][key], undefined);
 assert.deepEqual(skin.joints.map(j => g.nodes[j].name), rig.bones);
-const left = { ...rig.left, thigh0: rig.left.thigh, hip: rig.left.thigh, knee: rig.left.shin, arm0: rig.left.arm, shoulder: rig.left.arm, elbow: rig.left.fore, fore1: rig.left.fore, cuff: rig.left.foot, mount: rig.mount.at, pole: rig.pole.at };
+const left = { ...rig.left, thigh0: rig.left.thigh, hip: rig.left.thigh, knee: rig.left.shin, arm0: rig.left.arm, shoulder: rig.left.arm, elbow: rig.left.fore, fore1: rig.left.fore, cuff: rig.left.foot, mount: rig.mount.at, pole: rig.pole.at, ...Object.fromEntries(["ski", "heel", "brake", "pedal"].map(b => [b, rig.mount.at])) };
 for (const name of rig.bones) {
   const side = name.at(-1), [x, y, z] = rig.trunk[name] ?? left[name.slice(0, -1)], place = [side === "R" && !rig.trunk[name] ? -x : x, y, z], node = g.nodes.find(n => n.name === name);
   assert.ok(Math.hypot(...node.translation.map((v, k) => v - place[k])) < 5e-5, name + " is not where the solver has it");

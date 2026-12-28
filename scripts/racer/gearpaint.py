@@ -2,7 +2,7 @@
 import os, sys; sys.path.insert(0,'.'); import numpy as np
 from PIL import Image,ImageDraw,ImageFont; from scipy import ndimage as nd
 d=np.load('gear_tex.npz'); N=2048; PID=d['PID']; parts=[str(p) for p in d['parts']]; POS,NTS,NOR,AO,LAB=d['POS'].astype(float),d['NTS'].astype(float),d['NOR'],d['AO'].astype(float),d['LAB']; FONT=os.path.join(os.environ.get('RACER_FONTS') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../node_modules/@fontsource/barlow-condensed/files'),'barlow-condensed-latin-%s.woff')
-ok=PID>=0; okg=ok.reshape(N,N); PXC=1/15.5
+ok=PID>=0; okg=ok.reshape(N,N); PXC=1/15.25
 lin=lambda h: np.array([((int(h[i:i+2],16)/255+.055)/1.055)**2.4 if int(h[i:i+2],16)>10 else int(h[i:i+2],16)/255/12.92 for i in (1,3,5)])
 step=lambda v,w=.07: np.clip(.5+v/w,0,1); line=lambda v,w: np.clip((w/2+.035-np.abs(v))/.07,0,1)
 rng=np.random.default_rng(5); K=rng.normal(size=(24,3)); PHI=rng.uniform(0,6.28,24)
@@ -52,9 +52,14 @@ def compose(P):
             if low:
                 f=yy-(5.0+1.7*np.sin((z+4)/5.2)); put(step(-f),shell2,.26); put(line(f-.4,.34),white); put(line(f-1.0,.18),sky); put(step(-f)*topo(p,6,3.6,.09),shell2*1.9+.01); put(step(2.35+.02*z-yy),lin('#0c0d10'),.55); put(((np.abs(z)>10.6)&(yy<1.95)&(nn[:,1]<-.4)),lin('#1c1d20'),.8)
             put(l==1,shellc,.32); put((l==1)*line(X('cuf')*0+y-14.9-.1*z,.0)*0,white); put(l==2,lin('#0d0e10'),.85); put(l==3,lin('#c9ccd1'),.30,1.); put(l==4,lin('#b7babf'),.32,1.); put(l==5,lin('#1a1b1e'),.42,.6); put(l==6,lin('#a9acb1'),.34,1.); put(l==7,lin('#111216'),.8)
-        elif n=='binding':
-            put(np.ones(len(m)),lin('#101115'),.42); put((l==0)*topo(p,7,3.6,.09),lin('#34507d')); body=(l==1)|(l==4); put(body,lin('#e9ecef'),.26); f=(y-6.3)+.5*np.sin(z/2.2); put(body*step(-f),red,.26); put(body*line(f-.25,.26),navy); put(body*step(1.35-ax,.05)*(y>7.6)*(nn[:,1]>.3),lin('#15171c'),.4); win=(l==1)*(ax<.55)*(np.abs(z-22.7)<.8)*(nn[:,1]>.1); put(win,lin('#f2c200'),.3); put(win*(np.abs(((z*4)%1)-.5)<.12),lin('#101010'))
-            put(l==2,lin('#b9bcc1'),.34,1.); put(l==3,lin('#54575d'),.38,.9); put(l==5,lin('#17181b'),.4,.5); put(l==6,lin('#0b0b0c'),.8); hole=(l==0)*np.clip((3.0-y)/.3,0,1)*(nn[:,1]>.5)*0; put((l==0)*(np.minimum.reduce([np.hypot(ax-1.75,z-q) for q in (-27,-23.8,-10,-6.5,6.5,10,23,25.6)])<.40),lin('#9a9da2'),.35,1.)
+        elif n=='binding':       # solids: binding.py
+            along=lambda c: -np.sign(x)*(z-c); flank=np.abs(nn[:,0])>.6; house=(l==1)|(l==4); put(np.ones(len(m)),lin('#141518'),.46)
+            put(l==0,lin('#1b1e24'),.40,.45); put((l==0)*topo(p,7,3.6,.09)*(nn[:,1]>.5),lin('#3a5b8c'),.36,.4)
+            for c_ in (-15.6,9.): put((l==0)*flank*(ax>2.8)*stamp(along(c_),y-2.39,'ALPINE SKI PRO',.42),white*.8,.4,0.)
+            f=np.where(l==1,y-5.35-.19*(z-20.4),y-7.0-.30*(z+19.5)); put(house,white,.22); put(house*step(-f),red,.22); put(house*line(f-.16,.20),navy); put(house*line(f-.44,.12),sky)
+            put((l==4)*flank*stamp(along(-18.3),y-8.45,'ASP',.72),navy); put((l==1)*flank*stamp(along(18.4),y-6.75,'ASP',.72),navy); put((l==1)*(nn[:,1]>.45)*stamp(-x,z-22.3,'24',.85),navy)
+            put(l==2,lin('#b4b8bd'),.30,1.); scale=(l==2)&(y>7.2); put(scale,lin('#f2c200'),.35,0.); put(scale*line(x,.16),lin('#c81e10'),.35,0.)
+            put(l==3,lin('#8d9197'),.34,1.); put(l==5,lin('#8f9398'),.30,1.); put(l==6,lin('#0d0d0f'),.82); put(l==7,lin('#b9bdc3'),.26,1.); put(l==8,lin('#121316'),.50); put(l==9,red,.24); put(l==10,lin('#121316'),.55); put((l==10)*line(z+19.4,.5),red,.4)
         elif n=='grip':
             put(np.ones(len(m)),lin('#0e0f12'),.74); put(step(y-5.55),red,.34); put(step(-7.0-y),lin('#15171c'),.45); h+=.012*np.sin(y*26)*np.sin(np.arctan2(x,z)*26)*(np.abs(y)<4.8)
         elif n=='guard':

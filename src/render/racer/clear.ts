@@ -28,6 +28,8 @@ export const trunkOf = (t: Trunk) => [-1, 1].map(s => capsule(s < 0 ? "trunkR" :
   inPart(t.pelvis, [s * LOW[0], LOW[1], LOW[2]], TRUNK.pelvis), inPart(t.chest, [s * HIGH[0], HIGH[1], HIGH[2]], TRUNK.chest), RADII.trunk));
 export const thighOf = (i: number, l: { hip: V3; knee: V3 }) => capsule("thigh" + side(i), l.hip, l.knee, RADII.thigh);
 export const shankOf = (i: number, l: { knee: V3; ankle: V3 }) => capsule("shank" + side(i), l.knee, mix(l.knee, l.ankle, BOOT_TOP), RADII.shank);
+/** The shell of a boot over its sole. */
+export const bootOf = (i: number, mount: Place) => { const end = (z: number) => add(mount.at, turned(mount.turn, [0, .098, z])); return capsule("boot" + side(i), end(-.12), end(.12), [.045, .045]); };
 export const legCapsules = (legs: readonly Leg[]) => legs.flatMap((l, i) => [thighOf(i, l), shankOf(i, l)]);
 export const foreArmOf = (i: number, a: Arm) => capsule("foreArm" + side(i), a.elbow, a.wrist, RADII.foreArm);
 export const handOf = (i: number, a: Arm) => capsule("hand" + side(i), a.wrist, a.grip, RADII.hand);

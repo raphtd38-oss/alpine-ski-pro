@@ -36,8 +36,9 @@ n'est enregistré à l'avance : ni virage, ni freinage, ni saut, ni chute. Le fi
 | Distances | `src/render/racer/clear.ts` | Épaisseur des membres, distance au corps, aux skis, aux bâtons et à la neige |
 | Une image | `src/render/racer/body.ts` | Assemble le tout et choisit où regarde le skieur |
 | Chute | `src/render/racer/fall.ts`, `solid.ts`, `tape.ts` | Simulation du corps, gardée pour le ralenti |
+| Fixations | `src/render/racer/binding.ts` | Ce qui les ouvre pendant une chute, frein et talonnière du ski parti |
 | Contrôle | `src/render/racer/audit.ts` | Mesure les angles et les distances d'une posture dessinée |
-| Modèle | `src/render/racer/racer.ts`, `wardrobe.ts` | Place les 39 os et habille le skieur |
+| Modèle | `src/render/racer/racer.ts`, `wardrobe.ts` | Place les 47 os et habille le skieur |
 
 Ces fichiers ne dépendent pas du moteur 3D, sauf les deux derniers. Une course entière se dessine et se mesure donc dans
 un test, sans navigateur.
@@ -126,10 +127,13 @@ Calculer une posture prend 1,6 à 2,1 ms en moyenne dans le conteneur de dévelo
 
 ![Quatre chutes](captures/skieur/chutes.jpg)
 
-Quand les skis ne le tiennent plus, le skieur devient quinze solides reliés par ses articulations : bassin, thorax, tête,
-cuisses, tibias, bras, avant-bras, skis et bâtons. La gravité, la neige et ses propres muscles les font bouger, à partir
-de la dernière posture dessinée et à sa vitesse. Il garde sa posture un instant, puis se met en boule, les bras devant.
+Quand les skis ne le tiennent plus, le skieur devient dix-sept solides reliés par ses articulations : bassin, thorax, tête,
+cuisses, tibias, chaussures, bras, avant-bras, bâtons et skis. La gravité, la neige et ses propres muscles les font bouger, à
+partir de la dernière posture dessinée et à sa vitesse. Il garde sa posture un instant, puis se met en boule, les bras devant.
 Aucun solide ne sort des amplitudes ni ne traverse un autre.
+
+Des fixations tiennent les chaussures sur les skis. Dans une chute violente, l'une d'elles peut s'ouvrir : le ski part seul, frein
+ouvert ([FIXATIONS.md](FIXATIONS.md)).
 
 Deux règles tiennent la simulation (27 décembre 2026) :
 
@@ -148,12 +152,12 @@ simulation ne va que vers l'avant : ses images sont gardées, et le ralenti rejo
 
 ![Détails](captures/skieur/details.jpg)
 
-`public/assets/racer/racer.glb` : 6,4 Mo, 88 706 triangles, 39 os, 8 matériaux, 12 images. L'ancien fichier avait
-51 444 triangles et pesait 3,6 Mo.
+`public/assets/racer/racer.glb` : 6,5 Mo, 86 400 triangles, 47 os, 8 matériaux, 12 images. Le fichier de l'ancien skieur
+avait 51 444 triangles et pesait 3,6 Mo.
 
 | Pièce | Triangles | Contenu |
 |---|---:|---|
-| Matériel | 51 268 | Casque, lunettes, visage, gants, chaussures à collier articulé, plaques et fixations |
+| Matériel | 48 962 | Casque, lunettes, visage, gants, chaussures à collier articulé, plaques, fixations et freins |
 | Combinaison | 16 666 | Peau tendue sur le corps, plis, coutures et panneaux |
 | Matériel de slalom | 8 996 | Protège-mains, protège-tibias, mentonnière |
 | Dossard | 4 928 | Tissu plus lâche, plis propres |
@@ -238,6 +242,5 @@ L'ancien skieur et ce qui ne servait qu'à lui. Tout reste dans l'historique Git
 
 - Les doigts ne bougent pas séparément.
 - Les cheveux et les oreilles sont cachés par le casque, donc absents.
-- Un ski ne se détache pas pendant une chute.
 - Le skieur qui attend son tour au départ a peu de gestes.
 - Images prises avec un rendu logiciel. La fluidité sur une vraie carte graphique reste à mesurer par le propriétaire.
