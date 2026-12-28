@@ -14,7 +14,8 @@ test("renders the Super-G, responds to keys, pauses, restarts and changes suit",
   await page.goto("/?quality=low");
   await expect(page.locator("#loading")).toHaveCount(0, { timeout: 45000 });
   const athlete = await page.evaluate(() => (window as any).__ski.getState());
-  expect(athlete.athleteBones).toBe(39);
+  // Each ski, its heel piece, its brake and its pedal move on their own.
+  expect(athlete.athleteBones).toBe(47);
   expect(athlete.athleteVariant).toBe("MHR");
   expect(athlete.athleteHasAttachedSkis).toBe(true);
   const model=await page.evaluate(()=>(window as any).__ski.athleteModelDetails());

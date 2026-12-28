@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
 import { terrainHeight } from "../game/course";
 import type { Patch } from "../game/snow-cloud";
-import { cutOf, rowOf, slideRow } from "../game/ski-track";
+import { cutOf, rowOf, slideRow, strayRow } from "../game/ski-track";
 import { Outlet, thrownBySki } from "../game/snow-throw";
 import { sampleSnowSurface } from "../game/surface";
 import type { Course, Quality, SkierState, Weather } from "../game/types";
@@ -72,15 +72,22 @@ export class SnowEffects {
     for (let i = 2; i < PARTS; i++) this.outlets[i].stop();
     lanes[2].stop();
   }
-  /** A fallen racer slides on what of him is on the snow. */
+  /** A fallen racer slides on what of him is on the snow, and so does a ski that
+   * came off, on its own. */
   private slide(s: SkierState, dt: number, racer: OnSnow) {
     const on = this.patch(s.x, s.z), light = this.light(s), { lanes } = this.tracks, pace = Math.hypot(s.vx, s.vz), sin = s.vx / (pace || 1), cos = s.vz / (pace || 1);
     let left = -Infinity, right = Infinity;
-    for (const i of [0, 1]) { this.outlets[i].stop(); lanes[i].stop(); }
-    racer.onSnow().forEach((part, k) => {
+    const parts = racer.onSnow();
+    for (const i of [0, 1]) {
+      this.outlets[i].stop();
+      const ski = parts.at(3 * i - 5);
+      if (ski?.free && ski.touches) lanes[i].go(ski, 1, false, strayRow, this.heightAt, light, 0); else lanes[i].stop();
+    }
+    parts.forEach((part, k) => {
       const outlet = this.outlets[k + 2];
       if (!part.touches) { outlet.stop(); return; }
-      outlet.throwFromBody(part, part.width, part.digs, on, dt);
+      outlet.throwFromBody(part, part.width, part.digs, part.free ? this.patch(part.x, part.z) : on, dt);
+      if (part.free) return;
       const aside = (part.x - s.x) * cos - (part.z - s.z) * sin; left = Math.max(left, aside + .5 * part.width); right = Math.min(right, aside - .5 * part.width);
     });
     if (pace < .7 || left <= right) { lanes[2].stop(); return; }

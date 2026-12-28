@@ -39,7 +39,15 @@
   "cuffL",
   "cuffR",
   "poleL",
-  "poleR"
+  "poleR",
+  "skiL",
+  "skiR",
+  "heelL",
+  "heelR",
+  "brakeL",
+  "brakeR",
+  "pedalL",
+  "pedalR"
  ],
  "trunk": {
   "pelvis": [

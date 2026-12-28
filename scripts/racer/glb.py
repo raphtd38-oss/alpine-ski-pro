@@ -1,4 +1,4 @@
-"""glb.py out.glb : the finished racer, one skin of 39 flat bones, metres, the axes of the game (Y up, +Z ahead, left hand at +X)."""
+"""glb.py out.glb : the finished racer, one skin of flat bones, metres, the axes of the game (Y up, +Z ahead, left hand at +X)."""
 import sys,io,json,struct; sys.path.insert(0,'.'); import numpy as np
 from PIL import Image; from assemble import *
 def finer(p,limit):

@@ -1,6 +1,7 @@
 import data from "./skeleton.json";
 import { RAD } from "../../game/athlete/anatomy";
 import { ANKLE_ABOVE_BASE } from "../../game/athlete/ski";
+import { piecesOf } from "./binding";
 import { X, about, add, after, along, axes, between, cross, distance, dot, inverse, mirror, mul, onto, pitch, roll,
   shortest, solveSmall, square, sub, turned, unit, unturned, vector, byVector, yaw, type Place, type Turn, type V3 } from "./space";
 
@@ -46,7 +47,12 @@ export interface Arm { clavicle: Place; shoulder: V3; elbow: V3; wrist: V3; grip
    * and the shaft, on the skis. */
   strain: number; turn: number; tilt: number; bend: number; angle?: number }
 export interface Trunk { hips: V3; pelvis: Place; spine: [Place, Place, Place]; chest: Place; neck: Place; head: Place }
-export interface Figure extends Trunk { mounts: [Place, Place]; legs: [Leg, Leg]; arms: [Arm, Arm] }
+/** A ski: under its boot, or on its own once its binding has opened, from 0 to 1. */
+export interface Ski extends Place { open: number }
+/** `mounts` are the boots, in the frame of the ski they are made to stand on. */
+export interface Figure extends Trunk { mounts: [Place, Place]; skis: [Ski, Ski]; legs: [Leg, Leg]; arms: [Arm, Arm] }
+/** The skis of a racer who stands on them. */
+export const worn = ([right, left]: readonly [Place, Place]): [Ski, Ski] => [{ ...right, open: 0 }, { ...left, open: 0 }];
 
 /* ---------------------------------------------------------------- trunk */
 
@@ -306,7 +312,7 @@ export function buildArm(chest: Place, i: number, g: Reach, loose = 0, last?: La
 /** Turns of the parts of a racer who is no longer over his skis (fall.ts). */
 export interface Turns {
   hips: V3; pelvis: Turn; chest: Turn; head: Turn;
-  thighs: Two<Turn>; shins: Two<Turn>; mounts: Two<Turn>; arms: Two<Turn>; fores: Two<Turn>; hands: Two<Turn>; poles: Two<Turn>;
+  thighs: Two<Turn>; shins: Two<Turn>; mounts: Two<Turn>; skis: Two<Ski>; arms: Two<Turn>; fores: Two<Turn>; hands: Two<Turn>; poles: Two<Turn>;
   /** Way to each hand from its shoulder at rest, and what its wrist does. */
   ways: Two<V3>; wrists: Two<Wrist>;
 }
@@ -337,7 +343,7 @@ export function figureOf(t: Turns): Figure {
   return { hips: t.hips, pelvis: { at: sub(t.hips, turned(t.pelvis, sub(HIPS, TRUNK.pelvis))), turn: t.pelvis },
     spine: [0, 1, 2].map(k => ({ at: spots[k], turn: between(t.pelvis, t.chest, SHARES[k + 1]) })) as [Place, Place, Place], chest,
     neck: { at: spots[4], turn: between(t.chest, t.head, NECK_SHARE) }, head: { at: add(spots[4], neckOf(t.chest, t.head)), turn: t.head },
-    mounts: both(i => ({ at: sub(legs[i].ankle, turned(t.mounts[i], ANKLE)), turn: t.mounts[i] })), legs, arms };
+    mounts: both(i => ({ at: sub(legs[i].ankle, turned(t.mounts[i], ANKLE)), turn: t.mounts[i] })), skis: t.skis, legs, arms };
 }
 
 /* ----------------------------------------------------------------- pole */
@@ -366,6 +372,9 @@ export function bonesOf(f: Figure): Record<string, Place> {
     const thigh = swing(after(inverse(f.pelvis.turn), leg.thigh), REST.thigh[i]);
     put("thigh", leg.hip, leg.thigh); put("thigh0", leg.hip, after(f.pelvis.turn, thigh)); put("hip", leg.hip, after(f.pelvis.turn, byVector(mul(vector(thigh), .5))));
     put("knee", leg.knee, between(leg.thigh, leg.shin, .5)); put("shin", leg.knee, leg.shin);
+    const ski = f.skis[i];
+    put("ski", ski.at, ski.turn);
+    for (const [name, piece] of Object.entries(piecesOf(ski, ski.open))) put(name, piece.at, piece.turn);
     put("mount", mount.at, mount.turn); put("cuff", leg.ankle, onto(CUFF, X, sub(leg.knee, leg.ankle), mount.turn[0]));
     out["clavicle" + s] = arm.clavicle;
     const upper = swing(after(inverse(arm.clavicle.turn), arm.arm), REST.arm[i]);
