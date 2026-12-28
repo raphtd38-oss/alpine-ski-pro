@@ -285,7 +285,7 @@ pilote, pas de la règle.
 - Les cinq montages d'essai lancent la chute en moins de 0,1 s (sauf deux en slalom). L'enchaînement
   avec la posture de course n'est donc testé que par la chute après 2 s de ski.
 - Les filets ne se déforment pas. Ils retiennent le corps par une perte fixe de vitesse
-  tangentielle à chaque contact.
+  tangentielle à chaque contact. *Corrigé le 28 décembre 2026 : [filets souples](FILETS_SOUPLES.md).*
 - La masse du panneau (0,3 kg) est estimée.
 
 ## Fichiers

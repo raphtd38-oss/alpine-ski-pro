@@ -17,7 +17,7 @@ const LONGEST = 3;
 /** How far (m) a frame of the same fall may be from the place kept. */
 const SAME = 2;
 
-const slideOf = (f: Frame): Slide => ({ x: f.x, z: f.z, vx: f.vx ?? 0, vz: f.vz ?? 0, time: f.gateCrashElapsed!, side: (f.gateCrashSide ?? 1) < 0 ? -1 : 1, severity: f.gateCrashSeverity ?? .7 });
+const slideOf = (f: Frame): Slide => ({ x: f.x, z: f.z, height: f.height, vx: f.vx ?? 0, vz: f.vz ?? 0, time: f.gateCrashElapsed!, side: (f.gateCrashSide ?? 1) < 0 ? -1 : 1, severity: f.gateCrashSeverity ?? .7 });
 const both = <T, U>(f: (a: T, b: T) => U, a: Two<T>, b: Two<T>): Two<U> => [f(a[0], b[0]), f(a[1], b[1])];
 /** Posture `u` of the way from one to the next. */
 function blend(a: Turns, b: Turns, u: number): Turns {

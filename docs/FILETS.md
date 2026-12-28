@@ -35,9 +35,9 @@ saute avec lui, donc le filet aussi. La physique remettait alors le coureur du b
   l'on se déplace. Le calcul est exact entre deux mesures, où la largeur change régulièrement
   (`pisteNet`, `src/game/corridor-geometry.ts`).
 - **La direction du choc suit.** Le filet repousse droit vers le point de la piste qui le tient à cet endroit.
-- **Le filet dessiné suit le filet qui retient.** Il est tracé le long de lui-même, un brin tous les 50 cm
-  (`src/render/nets.ts`). Avant, il était tracé ligne par ligne vers l'aval : les brins s'écartaient quand la piste partait en
-  travers.
+- **Le filet dessiné suit le filet qui retient.** Il est tracé le long de lui-même, un point tous les 50 cm. Avant, il était tracé
+  ligne par ligne vers l'aval : les brins s'écartaient quand la piste partait en travers. Depuis, il est redessiné en entier :
+  [filets souples](FILETS_SOUPLES.md).
 - **Les arbres, les spectateurs et la neige damée** suivent la même ligne, sans autre changement.
 
 La piste n'est nulle part plus étroite qu'avant : la nouvelle contient l'ancienne. Sur plus de la moitié des filets rien ne bouge de
@@ -53,7 +53,7 @@ Un point coûte de 1 à 3 millionièmes de seconde à mesurer, comme avant.
 ## Limites
 
 - Entre deux mesures du relevé, la largeur réelle de la piste n'est pas connue : le jeu la suppose régulière.
-- Le filet est encore rigide. Un vrai filet de type A se creuse et ralentit le coureur sur plusieurs mètres.
+- Le filet était encore rigide. Il cède maintenant sur plusieurs mètres : [filets souples](FILETS_SOUPLES.md).
 - À l'entrée de l'aire d'arrivée, le filet laisse la place à la barrière matelassée. Leurs deux directions diffèrent un peu : un
   coureur qui glisse là peut être déplacé de 23 cm en géant.
 

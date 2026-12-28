@@ -9,12 +9,12 @@ import {
 import { gradient, terrainHeight } from "./course";
 import { safetyNet } from "./finish-compound";
 import { stepAthlete, stepFallenAthlete, TOTAL_MASS } from "./athlete/dynamics";
-import { holdInNets, laneSpeed, netGive, NET_BODY, NET_HIGH, NET_NEAR, NET_TANGLE } from "./soft-net";
+import { CATCHES, holdInNets, netGive, NET_BODY, NET_HIGH, NET_NEAR, NET_TANGLE, stopInLane } from "./soft-net";
 import { ATHLETE_MASS } from "./athlete/anatomy";
 import { SKI_SYSTEM_MASS } from "./athlete/ski";
 import { type PhysicsDiscipline } from "./discipline-physics";
 import { beginMajorCrash, secondaryImpact, CRASH_SETTLE_SECONDS } from "./crash";
-import { slideVelocity,netVelocityAlong } from "./crash-slide";
+import { followSnow,netVelocityAlong,slideVelocity,suitFriction } from "./crash-slide";
 export const FIXED_DT = 1 / 120;
 /** Athlete + boots/skis/poles. SI constants; tuning, not measured athlete data. */
 export const SKIER_MASS_KG = ATHLETE_MASS + 2 * SKI_SYSTEM_MASS;
@@ -106,9 +106,9 @@ export function stepPhysics(
     s.chatter=smooth(s.chatter,0,8,dt);
     const h = terrainHeight(s.x,s.z,c);
     const [gx,gz] = gradient(s.x,s.z,c);
+    // Behind the nets nobody has groomed the snow.
+    const deep=s.nets?Math.max(depth,Math.min(1,safetyNet(s.x,s.z,c).edge/2)):depth;
     if (s.height <= 0) {
-      // Behind the nets nobody has groomed the snow.
-      const deep=s.nets?Math.max(depth,Math.min(1,safetyNet(s.x,s.z,c).edge/2)):depth;
       const v=slideVelocity(s.vx,s.vz,gx,gz,ice,deep,s.gateCrashElapsed,dt);
       s.vx=v.vx;s.vz=v.vz;
     }
@@ -118,25 +118,25 @@ export function stepPhysics(
     s.x += s.vx*dt; s.z += s.vz*dt;
     // The racing branch used to bypass ALL safety nets after the first fall.
     // Keep the sliding body within the same curved piste envelope.
-    const {vx,vz}=s;
+    const {vx,vz,verticalSpeed}=s;
     if(s.height<NET_HIGH&&inNets(s,c,dt))secondaryImpact(s,safetyNet(s.x,s.z,c).side,Math.hypot(s.vx-vx,s.vz-vz)*.4);
-    const net=safetyNet(s.x,s.z,c),give=netGive(s.z,c);
-    if(net.edge>give){
+    const net=safetyNet(s.x,s.z,c),give=net.edge>-NET_NEAR?netGive(s.z,c,net.side):0;
+    if(give>0){
+      secondaryImpact(s,net.side,stopInLane(s,net.nx,net.nz,give-net.edge)*.4);
+      const back=Math.min(net.edge-give,Math.hypot(s.x-oldX,s.z-oldZ));
+      if(back>0){s.x-=net.nx*back;s.z-=net.nz*back;}
+    } else if(net.edge>give){
       const v=netVelocityAlong(s.vx,s.vz,net.nx,net.nz),back=net.edge-give+.025;
       s.x-=net.nx*back;s.z-=net.nz*back;
       s.vx=v.vx;s.vz=v.vz;
       secondaryImpact(s,net.side,v.normal/18);
-    } else if(give>0){
-      const over=s.vx*net.nx+s.vz*net.nz-laneSpeed(give-net.edge);
-      if(over>0){s.vx-=net.nx*over;s.vz-=net.nz*over;}
     }
+    // Over the snow the nets do not throw him up the slope: they hold him, and he comes down along them.
+    if(s.height>0)s.verticalSpeed=Math.sign(verticalSpeed)*Math.max(0,Math.abs(verticalSpeed)-CATCHES*Math.hypot(s.vx-vx,s.vz-vz));
     s.distance += Math.hypot(s.x-oldX,s.z-oldZ);
-    if (s.height > 0) {
-      s.height = Math.max(0,h+s.height+s.verticalSpeed*dt-4.905*dt*dt-terrainHeight(s.x,s.z,c));
-      const impact=s.verticalSpeed-9.81*dt;
-      if(s.height<=0)secondaryImpact(s,s.gateCrashSide,Math.max(0,-impact)/20);
-      s.verticalSpeed = s.height > 0 ? impact : 0;
-    }
+    const met=followSnow(s,h,s.height>0?s.verticalSpeed:gx*s.vx+gz*s.vz,
+      {height:(x,z)=>terrainHeight(x,z,c),slope:(x,z)=>gradient(x,z,c)},suitFriction(ice,deep),dt);
+    secondaryImpact(s,s.gateCrashSide,met/20);
     s.heading += s.yawRate*dt;
     s.yawRate *= Math.exp(-2.2*dt);
     stepFallenAthlete(s,c,dt);
@@ -161,7 +161,7 @@ export function stepPhysics(
   // Same net geometry as the rendered nets and the course setter: the true
   // distance to the piste axis, pushed back along its outward normal.
   const net = safetyNet(s.x, s.z, c), side = net.side;
-  const give = netGive(s.z, c), penetration = net.edge - give;
+  const give = net.edge > -NET_NEAR ? netGive(s.z, c, net.side) : 0, penetration = net.edge - give;
   if (s.height < NET_HIGH) {
     if (net.edge > -NET_BODY && give > 0) {
       const into = s.vx * net.nx + s.vz * net.nz;

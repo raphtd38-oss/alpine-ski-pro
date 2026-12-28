@@ -1,3 +1,13 @@
+## Les filets cèdent et freinent le coureur — 28 décembre 2026
+
+- Un coureur qui part dans le filet s'y enfonce de quelques mètres. Le filet se creuse, les piquets s'arrachent, il s'arrête. Avant, le
+  filet était un mur. [Avant et maintenant](captures/filets-souples/avant-apres.jpg)
+- Le filet a sa vraie taille : 2 m de haut, un piquet tous les 1,90 m, une à trois rangées selon le danger.
+- Arbres, juges, public et pylônes sont derrière un couloir vide de 8 m.
+- Qui frôle le filet y laisse de la vitesse et repart.
+- Un coureur tombé suit le vrai terrain : un talus le ralentit, une bosse le lance en l'air. Avant, il glissait comme sur un rail.
+- [Causes, mesures, sources et limites](FILETS_SOUPLES.md)
+
 ## De vraies ombres : le coureur touche la neige — 28 décembre 2026
 
 - Le coureur a une ombre nette, à 2 ou 3 mm près, qui part de ses skis. Avant, elle commençait 22 à 30 cm plus loin, et il semblait

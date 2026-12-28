@@ -101,6 +101,8 @@ const DOWN = { from: .5, over: .5, high: .36, by: .16, push: 5, fold: 5, long: .
  * the end of a limb seen from the pelvis, nor his centre of mass off the snow,
  * nor a ski that is off. */
 const FASTEST = { turn: 40, move: 13, end: 7.5, leap: 3, flies: 6 } as const;
+/** Height (m) from which a slide has left the snow for more than a bump. */
+const ALOFT = .05;
 /** Is a part at rest? */
 const lies = (s: Solid) => size(s.v) < .06 && size(s.w) < .35;
 const atMost = (v: V3, most: number) => { const n = size(v); return n > most ? mul(v, most / n) : v; };
@@ -131,9 +133,10 @@ export interface Snow {
   /** How far beyond the nets a place is (m), and the way out through them. */
   net?(x: number, z: number): { edge: number; nx: number; nz: number };
 }
-/** What the physics says of the fall: place, speed, and time since it began;
- * side (+1 toward his left) and how hard it is (.5 to 1). */
-export interface Slide { x: number; z: number; vx: number; vz: number; time: number; side: number; severity: number }
+/** What the physics says of the fall: place, height over the snow, level speed,
+ * and time since it began; side (+1 toward his left) and how hard it is (.5 to
+ * 1). */
+export interface Slide { x: number; z: number; height: number; vx: number; vz: number; time: number; side: number; severity: number }
 /** The racer as drawn. */
 export interface Drawn { figure: Figure; stage: Stage }
 
@@ -217,6 +220,7 @@ export class Fall {
       s.w = add(atMost(turn, 9), add(spin, tip));
     });
     this.offset = sub(centre, [now.x, centre[1], now.z]);
+    this.above = centre[1] - snow.height(now.x, now.z) - now.height;
 
     const link = (a: Solid, b: Solid, tone: readonly [number, number], goal: () => Turn): Link => { const first = after(inverse(b.t), a.t); return { a, b, first, goal, tone, want: first, k: 0 }; };
     this.links = [
@@ -283,11 +287,14 @@ export class Fall {
   advance(slide: Slide) {
     const from = this.slide, ticks = Math.round((slide.time - from.time) / TICK);
     if (ticks < 1) return;
+    const y = (s: Slide) => this.snow.height(s.x, s.z) + s.height, low = y(from), up = (y(slide) - low) / (slide.time - from.time);
+    this.flies = Math.min(from.height, slide.height) > ALOFT;
+    if (!this.flies) this.above = this.centre()[1] - y(slide);
     for (let n = 0; n < ticks; n++) {
       this.loose.forEach((t, i) => { if (t !== undefined) this.loose[i] = t + TICK; });
       if (this.calm >= SETTLED) { if (!this.stray()) break; continue; }
       this.age += TICK; this.look(APART * TICK); this.brace();
-      for (let k = 1; k <= STEPS; k++) { const t = (n + k / STEPS) / ticks, at = (a: number, b: number) => a + (b - a) * t; this.step(STEP, at(from.x, slide.x), at(from.z, slide.z), [at(from.vx, slide.vx), 0, at(from.vz, slide.vz)]); }
+      for (let k = 1; k <= STEPS; k++) { const t = (n + k / STEPS) / ticks, at = (a: number, b: number) => a + (b - a) * t; this.step(STEP, [at(from.x, slide.x), low + up * t * (slide.time - from.time), at(from.z, slide.z)], [at(from.vx, slide.vx), up, at(from.vz, slide.vz)]); }
       this.calm = this.his.every(lies) ? this.calm + TICK : 0;
       if (this.calm >= SETTLED) { this.ready(); for (const s of this.his) s.weigh(Infinity); }
     }
@@ -332,7 +339,7 @@ export class Fall {
    * that. */
   private release(h: number, pace: V3) {
     for (const i of [0, 1]) if (this.loose[i] === undefined) {
-      this.felt[i] = mix(this.felt[i], this.aside === ZERO ? this.twisted(i) : ZERO, 1 - Math.exp(-h * size(pace) / WINDS));
+      this.felt[i] = mix(this.felt[i], this.aside === ZERO ? this.twisted(i) : ZERO, 1 - Math.exp(-h * Math.hypot(pace[0], pace[2]) / WINDS));
       if (letsGo(this.felt[i])) { this.loose[i] = 0; this.went[i] = size(this.skis[i].v) + 3; this.count(); }
     }
   }
@@ -352,7 +359,9 @@ export class Fall {
   private aside: V3 = ZERO; private against: V3 = ZERO;
   /** How long he has been held up over the snow (s). */
   private held = 0;
-  private step(h: number, x: number, z: number, pace: V3) {
+  /** Does the physics fly, and how far above its way he was when that began (m)? */
+  private flies = false; private above = 0;
+  private step(h: number, way: V3, pace: V3) {
     this.release(h, pace);
     if (this.aside !== ZERO) {
       for (const s of [this.pelvis, this.chest, this.head]) s.v = along(s.v, this.aside, h);
@@ -363,10 +372,9 @@ export class Fall {
     this.bind(h); this.grasp(h);
     for (const f of this.near.feet) f.load = 0;
     this.hold(h);
-    // Limits are taken along the snow: down a steep slope at 130 km/h he comes
+    // Limits are taken along his way: down a steep slope at 130 km/h he comes
     // down at 17 m/s.
-    const down: V3 = [pace[0], this.fall[0] * pace[0] + this.fall[1] * pace[2], pace[2]];
-    for (const s of this.his) { s.settle(h); s.w = atMost(s.w, FASTEST.turn); s.v = add(down, atMost(sub(s.v, down), FASTEST.move)); }
+    for (const s of this.his) { s.settle(h); s.w = atMost(s.w, FASTEST.turn); s.v = add(pace, atMost(sub(s.v, pace), FASTEST.move)); }
     this.alone(h);
     this.temper([this.chest, this.head], HEAD_FOOT);
     for (const i of [0, 1]) { this.temper([this.arms[i], this.fores[i], this.poles[i]], ELBOW_IN_FORE[i], WRIST_IN_FORE[i]); this.temper([this.thighs[i], this.shins[i], this.boots[i], ...(this.loose[i] === undefined ? [this.skis[i]] : [])], KNEE_IN_SHIN[i], ANKLE_IN_SHIN[i]); }
@@ -376,9 +384,11 @@ export class Fall {
     for (const i of [0, 1]) { brake(this.poles[i], this.fores[i], 1 - Math.exp(-h * 3)); if (this.loose[i] === undefined) brake(this.boots[i], this.skis[i], 1 - Math.exp(-h * DAMPING)); }
     // His centre of mass goes where the physics slides him.
     const c = this.centre(), v = mul(this.his.reduce((sum, s) => along(sum, s.v, s.mass), ZERO), 1 / this.mass), fade = Math.exp(-this.age / .8), [gx, gz] = this.fall;
-    const dx = pace[0] - this.offset[0] * fade / .8 + 9 * (x + this.offset[0] * fade - c[0]) - v[0], dz = pace[2] - this.offset[2] * fade / .8 + 9 * (z + this.offset[2] * fade - c[2]) - v[2];
-    // It leaves the snow, but no faster than a body thrown by a bump.
-    const rise = this.touching ? gx * dx + gz * dz : 0, leap = v[1] + rise - gx * pace[0] - gz * pace[2], pull: V3 = [dx, rise - Math.max(0, leap - FASTEST.leap), dz];
+    const dx = pace[0] - this.offset[0] * fade / .8 + 9 * (way[0] + this.offset[0] * fade - c[0]) - v[0], dz = pace[2] - this.offset[2] * fade / .8 + 9 * (way[2] + this.offset[2] * fade - c[2]) - v[2];
+    // It leaves the snow, but no faster than a body thrown by a bump. Behind a
+    // crest it flies as the physics does.
+    const rise = this.touching ? gx * dx + gz * dz : 0, leap = v[1] + rise - pace[1];
+    const pull: V3 = [dx, this.flies ? pace[1] + 9 * (way[1] + this.above - c[1]) - v[1] : rise - Math.max(0, leap - FASTEST.leap), dz];
     for (const s of this.his) s.v = add(s.v, pull);
   }
   /** Slows a limb whose end whips: its joints go no faster than `FASTEST.end`

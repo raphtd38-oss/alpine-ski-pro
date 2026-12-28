@@ -1,3 +1,11 @@
+## Filets souples · 28 décembre 2026
+
+Le filet était une ligne qui ôtait au coureur toute sa vitesse vers elle en un cent-vingtième de seconde. C'est maintenant une corde de
+petites masses tenue par des piquets qui plient, se couchent et s'arrachent. Le coureur s'y enfonce de quelques mètres et s'arrête en une
+seconde environ. Le filet dessiné suit ce calcul et s'enroule autour du corps. Il a deux ou trois rangées là où l'on arrive vite, et un
+couloir vide de 8 m derrière lui. Ensuite : la jambe intérieure, encore trop pliée en super-G et en descente.
+[Causes, mesures, sources et limites](FILETS_SOUPLES.md)
+
 ## Ombres · 28 décembre 2026
 
 Le coureur semblait flotter : son ombre commençait 22 à 30 cm trop loin et sa carte avait des points de 7,6 cm. Il a maintenant une carte

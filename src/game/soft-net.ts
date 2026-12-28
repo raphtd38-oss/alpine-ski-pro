@@ -1,4 +1,4 @@
-import { courseCenterX, courseNet, courseNetLine, courseNetX } from "./course";
+import { courseCenterX, courseNet, courseNetLine, courseNetX, terrainHeight } from "./course";
 import { FUNNEL_M, safetyNet } from "./finish-compound";
 import { biarcLine } from "./racing-line";
 import { measuredRacingPath } from "./race-spline";
@@ -15,8 +15,9 @@ const NETTING = .25, STRETCH = 12000, SLACK = .06;
 /** A pole: mass (kg), push that bends it by one metre (N), how far it bends before its foot gives (m), and how far
  * the foot is dragged before it comes out of the snow (m). */
 const POLE = .9, BENDS = 240, FOLDS = .55, OUT = 1.5;
-/** Friction of the net on the racer, that catches skis and boots, and on the snow. */
-const CATCHES = .6, DRAGS = .4;
+/** Friction of the net on the racer, whose skis and boots it catches, and on the snow. */
+export const CATCHES = .6;
+const DRAGS = .4;
 /** Push of the net on a racer who is pressed one metre deep into its meshes (N). */
 const MESHES = 15000;
 
@@ -52,12 +53,32 @@ function threats(course: Course, rows: readonly NetRow[]) {
   return into.map(at => at.map((_, i) => { let most = 0; for (let j = Math.max(0, i - below); j <= Math.min(at.length - 1, i + above); j++) most = Math.max(most, at[j]); return most; }));
 }
 
-const rowsOf = new WeakMap<Course, { corridor: unknown; length: number; rows: NetRow[] }>();
+/** Ground that nobody may be let slide into (slope, and change of slope over a metre): a rock face, a ditch, a drop. */
+const STEEP = 1, CREASE = .7;
+/** How far a racer can go behind the first net before he meets such ground (m), metre by metre down the course: his
+ * limbs reach that much further than he does, and no net holds with less room than that. */
+const LIMBS = 1.2, LEAST_ROOM = 2;
+function roomBehind({ side, x, z }: NetRow, course: Course) {
+  const room = new Float32Array(Math.ceil(course.length) + 2).fill(NET_LANE);
+  for (let i = 2; i + 2 < x.length; i += 2) {
+    const dx = x[i + 2] - x[i - 2], dz = z[i + 2] - z[i - 2], long = Math.hypot(dx, dz), nx = side * dz / long, nz = -side * dx / long, at = Math.round(z[i]);
+    const slopes = Array.from({ length: NET_LANE + LIMBS + 2 }, (_, d) => terrainHeight(x[i] + nx * d, z[i] + nz * d, course)).map((h, d, all) => all[d + 1] - h);
+    const free = slopes.findIndex((g, d) => Math.abs(g) > STEEP || Math.abs(slopes[d + 1] - g) > CREASE);
+    if (free >= 0 && room[at] !== undefined) room[at] = Math.min(room[at], Math.max(LEAST_ROOM, free - LIMBS));
+  }
+  // It narrows and widens slowly along the way.
+  for (let i = 1; i < room.length; i++) room[i] = Math.min(room[i], room[i - 1] + .3);
+  for (let i = room.length - 2; i >= 0; i--) room[i] = Math.min(room[i], room[i + 1] + .3);
+  return room;
+}
+
+const rowsOf = new WeakMap<Course, { corridor: unknown; length: number; rows: NetRow[]; room: Float32Array[] }>();
 /** The rows of nets of a course: one all along each side of the piste, and one or two more behind it where who
  * falls would run into it fast. */
-export function netRows(course: Course): NetRow[] {
+export const netRows = (course: Course): NetRow[] => hang(course).rows;
+function hang(course: Course) {
   const known = rowsOf.get(course);
-  if (known && known.corridor === course.corridor && known.length === course.length) return known.rows;
+  if (known && known.corridor === course.corridor && known.length === course.length) return known;
   const end = course.length - FUNNEL_M, row = (side: number, out: number, from: number, to: number): NetRow => {
     const line = course.corridor ? courseNetLine(course, side, from, to, NET_STEP, out)
       : Array.from({ length: Math.ceil((to - from) / NET_STEP) }, (_, i) => [courseCenterX(from + i * NET_STEP, course) + side * (courseNetX(from + i * NET_STEP, side, course) + out), from + i * NET_STEP]);
@@ -71,8 +92,9 @@ export function netRows(course: Course): NetRow[] {
       if (rows[k].z[last] > rows[k].z[i] + 5) rows.push(row(rows[k].side, (n + 1) * ROWS_APART, rows[k].z[i], rows[k].z[last]));
       i = last;
     }
-  rowsOf.set(course, { corridor: course.corridor, length: course.length, rows });
-  return rows;
+  const hung = { corridor: course.corridor, length: course.length, rows, room: rows.slice(0, 2).map(row => roomBehind(row, course)) };
+  rowsOf.set(course, hung);
+  return hung;
 }
 
 /** A stretch of a row that nobody has touched yet, from point `from` to point `to`. */
@@ -210,10 +232,21 @@ export function holdInNets(nets: PushedNet[], p: Pusher, mass: number, course: C
 export const NET_BODY = .45, NET_NEAR = 2.5, NET_HIGH = 2, NET_TANGLE = 1.5;
 /** Width of the lane behind the first net where nothing stands (m). */
 export const NET_LANE = 8;
-/** How far past the line of the first net a racer can come. Towards the finish the nets lead to the padded fence,
- * that holds him .7 m before it. */
-export const netGive = (z: number, course: Course) => -.7 + (NET_LANE + .7) * Math.max(0, Math.min(1, (course.length - FUNNEL_M - 5 - z) / 40));
+/** How far past the line of the first net a racer can come: the width of the lane, or on that side less of it where a
+ * rock face or a ditch lies there. Towards the finish the nets lead to the padded fence, that holds him .7 m before it. */
+export function netGive(z: number, course: Course, side = 0) {
+  const room = side ? hang(course).room[side < 0 ? 0 : 1] : undefined, at = Math.max(0, Math.min(course.length - 1, z)), i = Math.floor(at);
+  return -.7 + ((room ? room[i] + (room[i + 1] - room[i]) * (at - i) : NET_LANE) + .7) * Math.max(0, Math.min(1, (course.length - FUNNEL_M - 5 - z) / 40));
+}
 /** The end of the lane stops who gets that far, with no more than this (m/s²). */
 const LANE_STOPS = 150;
-/** Greatest speed away from the piste (m/s) with `left` metres of the lane before him. */
-export const laneSpeed = (left: number) => Math.sqrt(2 * LANE_STOPS * Math.max(0, left));
+/** What the end of the lane does to a racer with `left` metres before him, (nx, nz) being the way out: he goes no
+ * faster toward it than it can stop him, and slides along it as along a net. */
+export function stopInLane(p: { vx: number; vz: number }, nx: number, nz: number, left: number) {
+  const over = p.vx * nx + p.vz * nz - Math.sqrt(2 * LANE_STOPS * Math.max(0, left));
+  if (over <= 0) return 0;
+  p.vx -= nx * over; p.vz -= nz * over;
+  const along = p.vz * nx - p.vx * nz, less = Math.sign(along) * Math.min(Math.abs(along), CATCHES * over);
+  p.vx += nz * less; p.vz -= nx * less;
+  return over;
+}
