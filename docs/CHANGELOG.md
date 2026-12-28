@@ -1,3 +1,10 @@
+## Des filets sans marche — 28 décembre 2026
+
+- Là où la piste tourne serré, les filets avaient des marches : 9,2 m d'un coup en géant, 5,5 m en descente. Il n'y en a plus.
+  [Avant et maintenant](captures/filets/avant-apres.jpg)
+- Un coureur tombé qui glissait contre eux pouvait être déplacé de 5,8 m d'une image à l'autre. C'est fini.
+- Le filet dessiné est exactement celui qui retient le coureur. [Détails et limites](FILETS.md)
+
 ## Une vraie position de vitesse — 28 décembre 2026
 
 - En descente et en super-G, le coureur se met en boule pour de bon : dos à plat, cuisses presque couchées. Son casque est à

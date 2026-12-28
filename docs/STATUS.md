@@ -1,3 +1,10 @@
+## Filets sans marche · 28 décembre 2026
+
+La distance au filet sautait de plusieurs mètres dans les virages serrés de la piste. Le filet avait des marches, et un coureur tombé
+était déplacé d'un coup. La piste est maintenant l'union de disques posés le long de son milieu : son bord est continu, et le filet
+est dessiné le long de ce bord. Ensuite : les piquets couchés au slalom et les panneaux de porte qui se détachent.
+[Cause, mesures et limites](FILETS.md)
+
 ## Position de vitesse · 28 décembre 2026
 
 En descente et en super-G, le coureur se mettait en boule beaucoup trop haut : son dos était compté depuis la verticale, pas depuis la

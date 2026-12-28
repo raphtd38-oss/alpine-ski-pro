@@ -118,7 +118,7 @@ Chaque ligne : le défaut constaté, puis sa cause.
 - **Le départ passait sur un pli de neige** jusqu'à 7,6° : la piste lisse commence maintenant 45 m plus haut.
 - **Derrière la ligne**, des filets invisibles faisaient tomber le coureur. Il met maintenant ses skis en travers, s'arrête et se
   redresse. Sur 300 arrêts simulés : 0 chute, tous arrêtés en moins de 6 s. L'aire d'arrivée est damée : au plus
-  1,9 m de neige déplacée en descente, 1,2 m ailleurs.
+  2,2 m de neige déplacée au plus en descente, 1,6 m en super-G, 1 m ailleurs.
 - **Tombé à 130 km/h, le skieur planait** 4 m au-dessus de la neige. Il glisse maintenant dessus.
 - **Une chute pouvait tourner une hanche de 97°**, ou laisser le skieur accroupi sur ses skis. Causes et remède :
   [Chutes](SKIEUR.md#chutes).

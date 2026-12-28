@@ -227,7 +227,14 @@ Deux défauts trouvés pendant l'audit :
   encoche invisible passait à 1 m de la ligne de course.
 
 Correction : la distance au filet est désormais la vraie distance au polyligne de l'axe,
-moins la demi-largeur lue à la station du point le plus proche. Elle est utilisée par :
+moins la demi-largeur lue à la station du point le plus proche.
+
+> Depuis le 28 décembre 2026, seul le traceur garde ce calcul : il sautait là où la piste tourne plus
+> serré qu'elle n'est large. Les autres usages lisent la distance au bord d'une union de disques,
+> `pisteNet`, sans marche. Les filets sont dessinés le long d'eux-mêmes par `src/render/nets.ts`.
+> [FILETS.md](FILETS.md)
+
+Elle était utilisée par :
 
 | Usage | Fichier |
 |---|---|

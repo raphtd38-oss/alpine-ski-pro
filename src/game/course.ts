@@ -2,7 +2,7 @@ import type { Course, Discipline, Equipment } from "./types";
 import { activeVenetoTerrain, loadVenetoTerrain, MEASURED_SITES, type MeasuredSite, type VenetoTerrain } from "./veneto-terrain";
 import { CORRIDOR_LIMITS, loadCortinaSurroundings, measuredCorridor } from "./cortina-surroundings";
 import { halfWidthAt } from "./setter-line";
-import { corridorEdge, corridorNetX, pisteAxis, type PisteAxis } from "./corridor-geometry";
+import { corridorNetX, netLine, pisteAxis, pisteNet, type PisteAxis } from "./corridor-geometry";
 import { raceSet } from "./race-sets";
 import { registerStartHouse, setStartHeading, startPose } from "./start-gate";
 import { startLine } from "./race-spline";
@@ -72,6 +72,10 @@ export function courseNetX(z: number, side: number, c: Course<"SG" | "SL" | "GS"
   if (!c.corridor) return c.width / 2;
   return corridorNetX(courseAxis(c), c.corridor, c.width / 2, courseCenterX(z, c), z, side);
 }
+/** The net on one side of a measured piste, a point every `step` metres. */
+export function courseNetLine(c: Course<"SG" | "SL" | "GS" | "DH">, side: number, from: number, to: number, step: number) {
+  return netLine(courseAxis(c), c.corridor, c.width / 2, z => courseCenterX(z, c), from, to, side, step);
+}
 /** Perpendicular distance outside (+) or inside (-) the safety nets: the
  * true distance to the piste axis minus the corridor half-width. */
 export function courseEdgeDistance(x: number, z: number, c: Course<"SG" | "SL" | "GS" | "DH">): number {
@@ -87,8 +91,7 @@ export function courseNet(x: number, z: number, c: Course<"SG" | "SL" | "GS" | "
     const slope = courseCenterX(z + .5, c) - courseCenterX(z - .5, c), scale = 1 / Math.hypot(1, slope);
     return { edge: Math.abs(local) - c.width / 2, side, nx: side * scale, nz: -side * slope * scale };
   }
-  const { edge, frame, side } = corridorEdge(courseAxis(c), c.corridor, c.width / 2, x, z);
-  return { edge, side, nx: frame.nx, nz: frame.nz };
+  return pisteNet(courseAxis(c), c.corridor, c.width / 2, x, z);
 }
 
 /** Race skis. FIS minimum radii (Alpine equipment rules, men): SL 1.65 m
