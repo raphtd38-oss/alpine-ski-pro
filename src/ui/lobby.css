@@ -209,3 +209,10 @@
 @media (prefers-reduced-motion: reduce) {
   .asp-lobby *, .asp-lobby *::before, .asp-lobby *::after { animation: none !important; transition: none !important; }
 }
+
+.asp-cards.asp-demo { grid-template-columns: minmax(230px, 1fr) 2fr; }
+.asp-upgrade { background: rgba(6,19,32,.84); align-self: stretch; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 1.5rem; border-left: 1px solid #ffffff36; }
+.asp-upgrade h3 { font: 700 32px/1 var(--display); margin: 12px 0; }
+.asp-upgrade p { color: #ccdce8; max-width: 48ch; line-height: 1.4; margin: 12px 0 20px; }
+@media (max-width: 700px) { .asp-cards.asp-demo { grid-template-columns: 1fr; } }
+.asp-upgrade .asp-secondary:disabled { opacity: .8; }

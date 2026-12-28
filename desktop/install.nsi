@@ -1,0 +1,44 @@
+Unicode true
+RequestExecutionLevel user
+Name "${TITLE}"
+Icon "icon.ico"
+UninstallIcon "icon.ico"
+OutFile "..\release\${TITLE}-${REVISION}-Setup.exe"
+InstallDir "$LOCALAPPDATA\Programs\${TITLE}"
+VIProductVersion "${REVISION}"
+VIAddVersionKey "ProductName" "${TITLE}"
+VIAddVersionKey "FileDescription" "${TITLE} Setup"
+VIAddVersionKey "FileVersion" "${REVISION}"
+VIAddVersionKey "LegalCopyright" "Alpine Ski Pro"
+Page instfiles
+UninstPage uninstConfirm
+UninstPage instfiles
+!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${TITLE}"
+
+Section
+  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${TITLE}"
+  IfFileExists "$INSTDIR\${TITLE}.exe" 0 continue
+  ClearErrors
+  Delete "$INSTDIR\${TITLE}.exe"
+  IfErrors 0 continue
+  MessageBox MB_OK "Close ${TITLE} before installing."
+  Abort
+  continue:
+  SetOutPath "$INSTDIR"
+  ; Remove stale hashed Vite bundles on update. Profiles live in AppData\Roaming.
+  RMDir /r "$INSTDIR\resources\app\game"
+  File /r "..\release\win32-${EDITION}\*"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  CreateShortcut "$SMPROGRAMS\${TITLE}.lnk" "$INSTDIR\${TITLE}.exe"
+  WriteRegStr HKCU "${KEY}" "DisplayName" "${TITLE}"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "${REVISION}"
+  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\${TITLE}.exe"
+  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+SectionEnd
+
+Section "Uninstall"
+  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${TITLE}"
+  Delete "$SMPROGRAMS\${TITLE}.lnk"
+  DeleteRegKey HKCU "${KEY}"
+  RMDir /r "$INSTDIR"
+SectionEnd

@@ -1,3 +1,5 @@
+import { demo, defaultEvent, available } from "./edition";
+import { priceEUR, storeURL } from "../commercial/config.json";
 import "@fontsource/barlow/latin-400.css";
 import "@fontsource/barlow/latin-500.css";
 import "@fontsource/barlow/latin-600.css";
@@ -17,7 +19,7 @@ import { COURSE_CARDS } from "./ui/course-cards";
 import { SETUP_RANGES, FIS_MINIMUM, defaultSetup, normalizeSetup, isStockSetup, equipmentWithSetup, type SkiSetup } from "./game/ski-setup";
 
 const params = new URLSearchParams(location.search);
-const courses = COURSE_CARDS;
+const courses = COURSE_CARDS.filter(c=>available(c.id));
 type CourseCard = (typeof courses)[number];
 const validDiscipline = (id: string | null): id is Discipline => courses.some(c=>c.id===id);
 const TIPS = [
@@ -59,9 +61,9 @@ function profile(){
 function lobby() {
   const root = document.querySelector<HTMLElement>("#app")!;
   const settings = readSettings();
-  let selected: CourseCard | undefined;
+  let selected: CourseCard | undefined = demo ? courses[0] : undefined;
   let view = "race";
-  let gearDiscipline: Discipline = "SG";
+  let gearDiscipline: Discipline = defaultEvent;
   const gearDraft: Partial<Record<Discipline, SkiSetup>> = {};
   const BENCH_KMH: Record<Discipline, readonly number[]> = {SL:[30,40,50],GS:[45,60,75],SG:[65,85,105],DH:[75,100,120]};
   const num=(v:number,digits=0)=>v.toLocaleString("fr-FR",{minimumFractionDigits:digits,maximumFractionDigits:digits});
@@ -116,7 +118,7 @@ function lobby() {
       <nav class="asp-nav" aria-label="Menu principal">${views.map(([id,name,sub],i)=>`<button data-view="${id}" aria-label="${name}" aria-pressed="${id===view}"><span class="asp-nav-n" aria-hidden="true">0${i+1}</span><span class="asp-nav-t" aria-hidden="true">${name}<small>${sub}</small></span></button>`).join("")}</nav>
       <main class="asp-main" id="asp-content"></main>
     </div>
-    <footer class="asp-footer"><span class="asp-keys" id="asp-keys"></span><span>SIMULATION ALPINE · 4 DISCIPLINES · PROGRESSION LOCALE</span></footer>
+    <footer class="asp-footer"><span class="asp-keys" id="asp-keys"></span><span>SIMULATION ALPINE · ${demo?"DÉMO · SL":"4 DISCIPLINES"} · PROGRESSION LOCALE</span></footer>
   </div>`;
   const content = root.querySelector<HTMLElement>("#asp-content")!;
   const keys = root.querySelector<HTMLElement>("#asp-keys")!;
@@ -165,10 +167,18 @@ function lobby() {
       : "<kbd>Échap</kbd> Retour";
     if(view==="race") {
       content.innerHTML=`<section class="asp-event">
-      <div class="asp-heading"><div><div class="asp-kicker">CIRCUIT ALPIN · SAISON 2026</div><h2>Choisissez votre discipline</h2></div><span>4 ÉPREUVES</span></div>
-      <div class="asp-cards">${courses.map(c=>{const r=bestTime(c.id);return `<button class="asp-card" data-course="${c.id}" aria-pressed="${selected?.id===c.id}" style="--accent:${c.color}"><span class="asp-card-code" aria-hidden="true">${c.id}</span><span class="asp-card-top"><span>${c.country} · ${c.place}</span><span class="asp-card-tag">${c.tag}</span></span><span class="asp-card-gate">${gate(c.id)}</span><span class="asp-card-name">${c.title}</span><span class="asp-card-place">${c.piste}</span><span class="asp-card-stats"><span><b>${c.length}</b>longueur</span><span><b>${c.drop}</b>dénivelé</span><span><b>${c.ski}</b>ski</span></span><span class="asp-card-best">RECORD <b>${r.best===undefined?"—":clock(r.best)}</b></span></button>`;}).join("")}</div>
+      <div class="asp-heading"><div><div class="asp-kicker">CIRCUIT ALPIN · SAISON 2026</div><h2>${demo?"Schladming · Planai":"Choisissez votre discipline"}</h2></div><span>${demo?"DÉMO":"4 ÉPREUVES"}</span></div>
+      <div class="asp-cards ${demo?"asp-demo":""}">${courses.map(c=>{const r=bestTime(c.id);return `<button class="asp-card" data-course="${c.id}" aria-pressed="${selected?.id===c.id}" style="--accent:${c.color}"><span class="asp-card-code" aria-hidden="true">${c.id}</span><span class="asp-card-top"><span>${c.country} · ${c.place}</span><span class="asp-card-tag">${c.tag}</span></span><span class="asp-card-gate">${gate(c.id)}</span><span class="asp-card-name">${c.title}</span><span class="asp-card-place">${c.piste}</span><span class="asp-card-stats"><span><b>${c.length}</b>longueur</span><span><b>${c.drop}</b>dénivelé</span><span><b>${c.ski}</b>ski</span></span><span class="asp-card-best">RECORD <b>${r.best===undefined?"—":clock(r.best)}</b></span></button>`;}).join("")}
+      ${demo?`<aside class="asp-upgrade"><div class="asp-kicker">ÉDITION COMPLÈTE</div><h3>Quatre pistes, quatre disciplines</h3>
+        <p>Du slalom de Schladming à la descente de Wengen. Découvrez aussi le géant d’Adelboden et le Super-G de Cortina, avec leurs réglages de skis et leurs records.</p>
+        <button type="button" class="asp-secondary" id="asp-store" ${storeURL?"":"disabled"}>${storeURL?"Boutique":"Boutique à venir"} · ${num(priceEUR,2)} €</button></aside>`:""}</div>
       <section class="asp-selection ${selected?"":"empty"}" aria-live="polite" style="--accent:${selected?.color??"#ff6a45"}"><div class="asp-sel-info"><small>${selected ? selected.country+" · "+selected.place : "AUCUNE ÉPREUVE SÉLECTIONNÉE"}</small><h3>${selected ? selected.title+" · "+selected.piste : "Sélectionnez une épreuve"}</h3><p>${selected?.desc ?? "Choisissez une carte, puis prenez le départ d’une course chronométrée ou d’un entraînement."}</p></div>${selected?`<dl class="asp-sel-facts"><div><dt>Météo</dt><dd>${["Grand beau","Couvert","Neige / brume"][["clear","overcast","snow"].indexOf(settings.weather)]??"—"}</dd></div><div><dt>Circuit</dt><dd>${circuitChoice(selected.id)}</dd></div><div><dt>À battre</dt><dd id="asp-target">…</dd></div><div><dt>Assistance</dt><dd>${assistLabel(normalizeAssistLevel(settings.assist))}</dd></div><div><dt>Ski</dt><dd>${settings.setups?.[selected.id]?`${Math.round(settings.setups[selected.id]!.length*100)} cm · R ${num(settings.setups[selected.id]!.radius,1)} m · réglé`:`${selected.ski} · R ${selected.radius}`}</dd></div></dl>`:""}<div class="asp-actions"><button class="asp-primary" id="asp-race" ${selected?"":"disabled"}>COURSE CHRONOMÉTRÉE <span aria-hidden="true">→</span></button><button class="asp-secondary" id="asp-training" ${selected?"":"disabled"}>ENTRAÎNEMENT</button></div></section></section>`;
       content.querySelectorAll<HTMLButtonElement>("[data-course]").forEach(b=>b.onclick=()=>select(courses.find(c=>c.id===b.dataset.course)));
+      const store=content.querySelector<HTMLButtonElement>("#asp-store");
+      if(store && /^https:\/\/[a-z0-9-]+\.itch\.io\//i.test(storeURL)) store.onclick=()=>{
+        if(window.desktop) window.desktop.store();
+        else window.open(storeURL, "_blank", "noopener,noreferrer");
+      };
       const circuit=content.querySelector<HTMLSelectElement>("#asp-circuit");
       if(circuit) circuit.onchange=()=>{(settings.circuits??={})[selected!.id]=Number(circuit.value) as Circuit;writeSettings(settings);showTarget();};
       showTarget();
@@ -233,7 +243,7 @@ function lobby() {
       e.preventDefault();
       const step=e.key==="ArrowRight"?1:-1;
       select(courses[index<0?(step>0?0:courses.length-1):(index+step+courses.length)%courses.length]);
-    } else if(/^[1-4]$/.test(e.key)) select(courses[Number(e.key)-1]);
+    } else if(/^[1-4]$/.test(e.key)&&courses[Number(e.key)-1]) select(courses[Number(e.key)-1]);
     else if(e.key==="Enter"&&selected&&(!target.closest("button,a")||(target.closest<HTMLElement>("[data-course]")?.dataset.course===selected.id))){e.preventDefault();launch("race");}
     else if((e.key==="t"||e.key==="T")&&selected) launch("training");
   });
@@ -243,7 +253,7 @@ function lobby() {
 // Last, once everything the lobby uses is defined: a record shown there called
 // `clock` before its definition, and the page stopped with no event to choose.
 // Explicit deep links and developer inspection routes keep their original behavior.
-if (validDiscipline(params.get("discipline")) || ["terrain","anatomie","quality"].some(k=>params.has(k))) {
+if (validDiscipline(params.get("discipline")) || (!demo && ["terrain","anatomie","quality"].some(k=>params.has(k)))) {
   const id=params.get("discipline");
   const card=courses.find(c=>c.id===(validDiscipline(id)?id:"SG"))!;
   const event=document.querySelector("#loading-event");

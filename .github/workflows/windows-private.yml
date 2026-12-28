@@ -1,0 +1,38 @@
+name: Windows development packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [commercial/desktop-preparation]
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.event.repository.private == true
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix desktop
+      - name: Locate NSIS
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y }
+          "${env:ProgramFiles(x86)}\NSIS" >> $env:GITHUB_PATH
+      - run: npm run build:windows -- --demo
+      - run: npm run build:windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-dev-${{ github.run_number }}
+          path: release/*-Setup.exe
+          if-no-files-found: error
+          retention-days: 7

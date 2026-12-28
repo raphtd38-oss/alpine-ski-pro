@@ -1,3 +1,4 @@
+import { available } from "../edition";
 import type { Course, Discipline, Equipment } from "./types";
 import { activeVenetoTerrain, loadVenetoTerrain, MEASURED_SITES, type MeasuredSite, type VenetoTerrain } from "./veneto-terrain";
 import { CORRIDOR_LIMITS, loadCortinaSurroundings, measuredCorridor } from "./cortina-surroundings";
@@ -172,6 +173,7 @@ const SOURCE: Readonly<Record<MeasuredSite, string>> = Object.freeze({
  * line, nets on the measured forest edges and rock walls, FIS gates and
  * start house facing the piste. Only one site is loaded at a time. */
 export async function configureMeasuredCourse(base: URL, discipline: Discipline) {
+  if (!available(discipline)) throw Error("Unavailable course");
   const site = DISCIPLINE_SITE[discipline];
   const [terrain,surroundings]=await Promise.all([loadVenetoTerrain(base,site),loadCortinaSurroundings(base,site)]);
   const c=COURSES[discipline];

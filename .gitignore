@@ -34,3 +34,5 @@ public/terrain/*
 !public/terrain/wengen-landcover.u8
 __pycache__/
 .cache/
+
+release/

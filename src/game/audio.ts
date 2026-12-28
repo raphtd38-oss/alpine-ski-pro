@@ -1,3 +1,4 @@
+import { retail } from "../edition";
 import { computeSkiSoundMix, type SkiSoundMix, type SkiSoundExtra } from "./audio-mix";
 import type { PassBy } from "./pass-by";
 import { poleImpactMix } from "./pole-sound";
@@ -152,6 +153,7 @@ export class SkiAudio {
     const ctx = this.ctx!;
     await Promise.all(
       PACKAGED_SOUNDS
+        .filter(name => !retail || name.startsWith("pole-"))
         .map(async (name) => {
           try {
             const extension = name.startsWith("pole-") ? ".wav" : ".mp3";

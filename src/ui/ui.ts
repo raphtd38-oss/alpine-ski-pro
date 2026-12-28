@@ -1,3 +1,4 @@
+import { available } from "../edition";
 import { PLAYER_BIB } from "../game/bib";
 import { keyLabels, type KeyboardLayout, type MoveKeyLabels } from "../game/input";
 import type { SkiSetup } from "../game/ski-setup";
@@ -441,7 +442,7 @@ export class UI {
       const current = EQUIPMENT[this.settings.equipment];
       this.panel(
         "Votre skieur",
-        `<div class="gear-grid">${Object.values(EQUIPMENT)
+        `<div class="gear-grid">${Object.values(EQUIPMENT).filter(e=>available(e.id))
           .map(
             (e) =>
               `<div class="gear-card ${e.id === current.id ? "selected" : ""}"><small>${e.id} · RACE SERIES</small><h3>${e.name}</h3><p>${Math.round(e.length * 100)} cm <b>·</b> rayon ${e.radius} m</p><label>Accroche <meter min="0" max="1.2" value="${e.grip}"></meter></label><label>Réactivité <meter min="0" max="7" value="${e.response}"></meter></label><label>Stabilité <meter min="0" max="1" value="${e.stability}"></meter></label></div>`,

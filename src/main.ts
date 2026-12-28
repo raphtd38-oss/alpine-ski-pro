@@ -1,3 +1,4 @@
+import { demo } from "./edition";
 import "@fontsource/barlow/latin-400.css";
 import "@fontsource/barlow/latin-500.css";
 import "@fontsource/barlow/latin-600.css";
@@ -1153,7 +1154,7 @@ async function boot(discipline: Discipline = "SG") {
   }
 }
 const requestedDiscipline = new URLSearchParams(location.search).get("discipline");
-const launch = boot(requestedDiscipline === "SL" || requestedDiscipline === "GS" || requestedDiscipline === "DH"
+const launch = boot(demo ? "SL" : requestedDiscipline === "SL" || requestedDiscipline === "GS" || requestedDiscipline === "DH"
   ? requestedDiscipline : "SG");
 launch.catch((error) => {
   console.error(error);
