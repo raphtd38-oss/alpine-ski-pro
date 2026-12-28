@@ -52,7 +52,9 @@ un test, sans navigateur.
 - **Bras.** Chaque discipline a sa façon de porter les mains. Dans un virage, la main extérieure descend vers l'avant et
   la main intérieure reste haute. En slalom, la main extérieure croise pour écarter le piquet. Un bras qui rencontre le
   corps, un ski ou la neige fait le plus petit détour possible.
-- **Recherche de vitesse.** Poings devant le menton, avant-bras devant les genoux, bâtons autour des hanches.
+- **Recherche de vitesse.** Poings devant le menton, avant-bras devant les genoux, bâtons autour des hanches, dos à plat le long
+  de la neige ([POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)).
+- **Skis.** Ils plient et se tordent sous les forces. À grande vitesse, leurs deux bouts battent sur les petites bosses.
 - **Départ.** Les bâtons sont plantés, les mains les tiennent jusqu'au bout de la poussée, puis suivent leur élan.
 - **Tête.** Elle regarde la piste que le skieur atteindra dans une seconde environ.
 

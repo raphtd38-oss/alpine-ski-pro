@@ -54,7 +54,7 @@ compensait à chaque instant, par à-coups : près de 8 g sur la tête en géant
 5. **Le ski intérieur avance.** Une jambe pliée a son pied devant la hanche. Le ski intérieur glisse donc devant l'autre,
    de 18 cm au plus, et le tibia reste contre la languette.
 6. **La recherche de vitesse s'ouvre avec les carres.** Tôt en slalom et en géant (6 à 22°), plus tard en super-G et en
-   descente (18 à 40°).
+   descente (28 à 45° depuis le 28 décembre 2026, 18 à 40° avant : [POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)).
 
 Chaque discipline a sa posture, dans la table `STANCES`.
 

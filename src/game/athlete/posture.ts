@@ -40,8 +40,14 @@ export const MAX_INCLINE = 68 * RAD;
  * angle from the ski normal before the cuff flexes (13 to 17° on current
  * race boots, manufacturers' data). The cuff flexion adds to it. */
 export const BOOT_LEAN = 15 * RAD;
-/** Drawn trunk flexion from the vertical, within the 80° of the audit. */
-export const TRUNK_FLEX_MAX = 79 * RAD;
+/** Lean of the back over the normal of the skis in a full tuck, and the most of
+ * it from the vertical (rad). The air passes along the snow: the back lies
+ * along it whatever the slope, as low as lets him look down the piste, his neck
+ * bent back as far as it goes. */
+const TUCK_BACK = 70 * RAD;
+export const TRUNK_FLEX_MAX = 104 * RAD;
+/** The most of it as he pushes on his poles or stands (rad). */
+const PUSH_FLEX = 79 * RAD;
 
 /** How the racers of a discipline stand (rad). The knees are those Alhammoud
  * et al. (2020) measured on national-team racers through a turn: at the edge
@@ -50,23 +56,26 @@ export interface Stance {
   /** Knee flexion gliding, as the skis pass under the body from one turn to
    * the next, and of the outside leg through the turn. */
   glide: number; cross: number; long: number;
-  /** Lean of the back, from the hips to the neck, over the normal of the skis. */
-  back: number;
+  /** Lean of the back, from the hips to the neck, over the normal of the skis,
+   * how much less and how much more of it balances the body, and the share of
+   * that more he does without while his legs pass under him: in the short turns
+   * the back keeps still, in the long ones it folds with the legs. */
+  back: number; less: number; more: number; still: number;
   /** Share of the lean of the body that the chest keeps. */
   chest: number;
   /** Edge angles between which a tuck gives way to the turn. */
   flatFrom: number; flatTo: number;
 }
-const stance = (glide: number, cross: number, long: number, back: number, chest: number, flatFrom: number, flatTo: number): Stance =>
-  ({ glide: glide * RAD, cross: cross * RAD, long: long * RAD, back: back * RAD, chest, flatFrom: flatFrom * RAD, flatTo: flatTo * RAD });
+const stance = (glide: number, cross: number, long: number, back: number, less: number, more: number, still: number, chest: number, flatFrom: number, flatTo: number): Stance =>
+  ({ glide: glide * RAD, cross: cross * RAD, long: long * RAD, back: back * RAD, less: less * RAD, more: more * RAD, still, chest, flatFrom: flatFrom * RAD, flatTo: flatTo * RAD });
 export const STANCES: Record<PhysicsDiscipline, Stance> = {
-  SL: stance(64, 95, 51, 34, .35, 6, 18),
-  GS: stance(64, 89, 48, 38, .48, 8, 22),
-  SG: stance(72, 91, 53, 44, .55, 18, 38),
-  DH: stance(80, 90, 52, 52, .55, 18, 40),
+  SL: stance(64, 95, 51, 34, 8, 11, .8, .35, 6, 18),
+  GS: stance(64, 89, 48, 38, 8, 11, .8, .48, 8, 22),
+  SG: stance(88, 92, 53, 54, 3, 18, 0, .55, 28, 45),
+  DH: stance(92, 92, 52, 64, 3, 18, 0, .55, 28, 45),
 };
 /** Knee flexion in the tuck (rad). */
-const TUCK_KNEE = 90 * RAD;
+const TUCK_KNEE = 96 * RAD;
 export const POSE_TUNING = {
   /** Time constants (s) of the snow forces and of the load share the racer
    * reads, and natural frequency (rad/s) of the lean he takes from them. */
@@ -107,10 +116,12 @@ const PELVIS_BETWEEN = .55;
  * leaning in their boots, the chest doing the rest, and the most of each
  * (rad). The step (rad) with which their effect is told. */
 const BALANCE = { legs: .6, mostLegs: 4 * RAD, mostChest: 18 * RAD } as const, PROBE = .02;
-/** How far the back leans less and more than the stance to balance the body
- * along the skis, then how far the shins lean back from the tongue and press
- * on it (rad). */
-const BACK_LESS = 8 * RAD, BACK_MORE = 11 * RAD, SHIN_BACK = 8 * RAD, SHIN_DRIVE = 8 * RAD;
+/** Share of what his back may lean to balance him that he does without in a
+ * tuck: the legs take the bumps, his back and his head keep still in the air. */
+const TUCK_STILL = .8;
+/** How far the shins lean back from the tongue and press on it to balance him
+ * along the skis (rad). */
+const SHIN_BACK = 8 * RAD, SHIN_DRIVE = 8 * RAD;
 /** Knee flexions that no leg goes past (rad). */
 const KNEE_LEAST = 5 * RAD, KNEE_MOST = 135 * RAD;
 
@@ -372,8 +383,8 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
   const t = Math.tan(st.lean), mass = lowerMass(body), side = Math.cos(body.roll + SPINE_SHARE * (chest - body.roll));
   const lack = (base + t * (mass[1] - pressure[1]) - mass[2]) / (HAT_MASS * HAT_REACH);
   const balanced = Math.atan(t * side) + Math.asin(clamp(lack / Math.hypot(1, t * side), -1, 1));
-  const normal = Math.asin(clamp(on[0] * fromBoot(boots[0], 0, 1, 0)[2] + on[1] * fromBoot(boots[1], 0, 1, 0)[2], -1, 1)), back = mix(normal + S.back, TRUNK_FLEX_MAX, tuck), passing = smooth(T.passFrom, T.passTo, Math.abs(st.legRate)) * (1 - reach);
-  const least = Math.min(TRUNK_FLEX_MAX, mix(p.trunk, Math.max(p.trunk, back - BACK_LESS), by)), most = Math.min(TRUNK_FLEX_MAX, mix(TRUNK_FLEX_MAX, back + BACK_MORE * (1 - .8 * passing), by));
+  const normal = Math.asin(clamp(on[0] * fromBoot(boots[0], 0, 1, 0)[2] + on[1] * fromBoot(boots[1], 0, 1, 0)[2], -1, 1)), back = normal + mix(S.back, TUCK_BACK, tuck), passing = smooth(T.passFrom, T.passTo, Math.abs(st.legRate)) * (1 - reach);
+  const least = Math.min(TRUNK_FLEX_MAX, mix(p.trunk, Math.max(p.trunk, back - S.less), by)), most = Math.min(TRUNK_FLEX_MAX, mix(PUSH_FLEX, back + S.more * (1 - Math.max(S.still * passing, TUCK_STILL * tuck)), by));
   const flexing = clamp(balanced, least, Math.max(least, most));
   // Metres the centre of mass is still behind its line, over what a radian of
   // the shins moves it.

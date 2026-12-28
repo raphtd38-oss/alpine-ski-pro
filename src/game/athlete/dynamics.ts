@@ -305,10 +305,12 @@ const HIP_LOW=.34;
 /** Bend of his knees (rad), straight on and leaning, and of his back once he
  * stands up behind the line. */
 const UPRIGHT_KNEES=[.4,.75] as const, UPRIGHT_TRUNK=.14;
-/** Bend (rad) he aims for in the outside knee between two turns, and in the
- * middle of one. Alhammoud et al. (2020) measured 87/78/82/85° at the change of
- * edges and 51/48/53/52° at the longest (SL/GS/SG/DH). */
-const KNEES:Record<PhysicsDiscipline,readonly [number,number]>={SL:[1,1.1],GS:[.85,.83],SG:[1.2,.95],DH:[1.3,.95]};
+/** Bend (rad) he aims for in the outside knee between two turns, in the middle
+ * of one, and in both in his tuck. Alhammoud et al. (2020) measured 87/78/82/85°
+ * at the change of edges and 51/48/53/52° at the longest (SL/GS/SG/DH). In a
+ * tuck the thighs lie almost along the snow: each degree they stand up costs
+ * more air than one of the back (Elfmark et al. 2021). */
+const KNEES:Record<PhysicsDiscipline,readonly [number,number,number]>={SL:[1,1.1,1.24],GS:[.85,.83,1.09],SG:[1.2,.95,1.66],DH:[1.3,.95,1.74]};
 /** Edge angle of the skis for a lean of one: they are tilted more than the body. */
 const EDGE_OVER_LEAN=1.15;
 /** Height (m) of the hips over the skis with this lean and this knee (rad): the
@@ -536,7 +538,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   const settle=clamp((gx*Math.sin(travelNow)+gz*Math.cos(travelNow))*m.gain,-4,4), weight=GRAVITY+settle;
   const straightBraking=input.brake ? 1-(m.skidding??0) : 0, feetShare=m.skis.map((_,i)=>shareOf(m,stanceSign(i),straightBraking));
   const stand=clamp(input.stand??0,0,1), upright=(racing:number,standing:number)=>racing+(standing-racing)*stand;
-  const turned=upright(KNEES[discipline][1],UPRIGHT_KNEES[1]), fold=upright(KNEES[discipline][0]+.24*tuck+(plant?pushPosture(m)[1]:0),UPRIGHT_KNEES[0]), lag=muscleLag(m), late=(m.heave??0)-settle;
+  const turned=upright(KNEES[discipline][1],UPRIGHT_KNEES[1]), fold=upright(KNEES[discipline][tuck ? 2 : 0]+(plant?pushPosture(m)[1]:0),UPRIGHT_KNEES[0]), lag=muscleLag(m), late=(m.heave??0)-settle;
   const above=m.pelvisY-feetShare[0]*m.skis[0].y-feetShare[1]*m.skis[1].y, rising=m.vy-feetShare[0]*m.skis[0].vy-feetShare[1]*m.skis[1].vy;
   const aims=balancedHeights(m,fold,turned,LONG_SLANT[discipline]);
   const plan=m.plan=planBody(m.plan,arcs,BODY_LEVER*Math.sin(m.bank.angle),above+rising*lag+.5*late*lag*lag,rising+late*lag+snow.high[1]/AHEAD_STEP_S,

@@ -87,7 +87,7 @@ export interface TrunkGoal {
   gaze: number; look: number; level: number;
 }
 /** Neck and head over the chest: 70 degrees back, 45 aside, 70 around. */
-export const NECK = { back: 62 * RAD, forward: 40 * RAD, aside: 42 * RAD, around: 65 * RAD } as const;
+export const NECK = { back: 67 * RAD, forward: 40 * RAD, aside: 42 * RAD, around: 65 * RAD } as const;
 /** Ends of its ranges, by the angles that the audit measures. */
 const NECK_END = { back: 69 * RAD, forward: 44 * RAD, aside: 44 * RAD, around: 69 * RAD } as const;
 /** A turn of the head on the chest, held within these ends: the crown leans,

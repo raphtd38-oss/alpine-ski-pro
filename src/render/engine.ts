@@ -35,6 +35,7 @@ import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
 import { facingSun, measuredSun, snowExposure } from "./measured-light";
 import { AdaptiveQuality } from "../game/performance";
 import { cameraShake, speedFov } from "../game/camera-rig";
+import { sampleSnowSurface } from "../game/surface";
 import { CHASE, ChaseCamera, helmetView, NEAR_CHASE, SKETCH_CHASE, type ChaseView } from "../game/chase-camera";
 import { planSuperGBroadcastShot, broadcastFlightFraming } from "./superg-broadcast-shot";
 import { planStartBroadcast } from "./worldcup-start-broadcast";
@@ -230,6 +231,8 @@ export class Renderer {
     this.arenaAsset = arena;
     this.folk = peopleFile(people, motions && readMotions(motions));
   }
+  /** How soft the snow is under a racer: 0 on a race piste, 1 in deep snow. */
+  private softness(f: Frame) { return sampleSnowSurface(f.x, f.z, this.course, this.weather).depth; }
   /** The public waits for the racer to leave, and quietens down once they have finished. */
   private passing(f: Frame, dt: number) {
     const to = this.menu || (f.startPhase ?? 1) < 0 ? 0 : f.finishMood ? .45 : 1;
@@ -352,7 +355,7 @@ export class Renderer {
     dt = Math.min(0.1, dt);
     // His gestures take the time of the race: slower in slow motion, and none
     // while the game is paused.
-    this.athlete.update(f, this.course, Math.min(.1, raced));
+    this.athlete.update(f, this.course, Math.min(.1, raced), this.softness(f));
     this.world.updateCortinaLights(f.z);
     this.world.updateProps(this.camera.getPosition());
     this.world.people?.update(raced, f.x, f.z, this.passing(f, raced));
@@ -366,7 +369,7 @@ export class Renderer {
     if (this.world.startArch)
       this.world.startArch.enabled = this.menu || f.z < 7;
     this.ghost.root.enabled = ghostFrame !== null;
-    if (ghostFrame) this.ghost.update(ghostFrame, this.course, dt);
+    if (ghostFrame) this.ghost.update(ghostFrame, this.course, dt, this.softness(ghostFrame));
     this.effects.update(s, raced, underway, this.athlete);
     const y = terrainHeight(f.x, f.z, this.course) + f.height;
     const [vx, vz] = massVelocity(s), speed = Math.hypot(vx, vz);
