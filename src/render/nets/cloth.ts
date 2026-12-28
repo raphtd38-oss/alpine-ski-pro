@@ -33,7 +33,7 @@ const LIES = 1, SETTLES = 1.2, RESTS = 28, SLEEPS = 2.2;
  * and how far past the end of a limb its push fades. */
 const ROUND = .1, HOOKS = .3, BEHIND = 2.5, FADES = .2;
 /** Fastest it falls or springs back by itself, and fastest it gets out of him (m/s). */
-const FALLS = 3.5, LEAVES = 4;
+const FALLS = 3.5, LEAVES = 8;
 /** Steps of the string and of the sheet (s). */
 const TICK = 1 / 120, HALVES = 2;
 /** It is still when nothing goes faster than this (m/s) for this long (s). */
@@ -62,7 +62,7 @@ export class NetCloth {
   private v: Float64Array; private was: Float64Array;
   /** What touches the racer goes with him: his way beside each point (m in a step), if any. */
   private ride: Float64Array;
-  private long: Float64Array; private chain?: PushedNet; private beat = TICK / HALVES; private still = 0; private calm = 0;
+  private readonly lay = new Float64Array(LEVELS * 3); private long: Float64Array; private chain?: PushedNet; private beat = TICK / HALVES; private still = 0; private calm = 0;
   constructor(readonly hung: HungRow) {
     const { rest } = hung, n = rest.length / 3 / LEVELS;
     this.p = Float64Array.from(rest); this.v = new Float64Array(rest.length); this.was = new Float64Array(rest.length); this.ride = new Float64Array(rest.length); this.long = new Float64Array(n * LEVELS);
@@ -97,13 +97,19 @@ export class NetCloth {
     const d = Math.sqrt(d2), most = l * (1 + loose), s = (d > most ? d - most + EASE * loose * l : EASE * (d - l)) / (d * (wa + wb));
     p[a] += dx * s * wa; p[a + 1] += dy * s * wa; p[a + 2] += dz * s * wa; p[b] -= dx * s * wb; p[b + 1] -= dy * s * wb; p[b + 2] -= dz * s * wb;
   }
+  /** Puts point `a` of a pole at its distance from point `b`, over the snow. */
+  private keep(a: number, b: number) {
+    const p = this.p, dx = p[a] - p[b], dy = p[a + 1] - p[b + 1], dz = p[a + 2] - p[b + 2], s = UP / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1);
+    const y = Math.max(p[b + 1] + dy * s, OFF), rise = y - p[b + 1], flat = Math.sqrt(Math.max(0, UP * UP - rise * rise)) / (Math.sqrt(dx * dx + dz * dz) || 1);
+    p[a] = p[b] + dx * flat; p[a + 1] = y; p[a + 2] = p[b + 2] + dz * flat;
+  }
   /** One step of the sheet; `before`: part of the step of the string that is still to come. Returns its greatest speed. */
   private once(now: Float64Array, old: Float64Array, radii: Float64Array, before: number) {
     const { p, v, was, ride, long, hung: { rest, up }, beat: h } = this, chain = this.chain!, { first } = chain, W = 1 / NET_KG, WP = 1 / POLE_KG, all = rest.length / 3 / LEVELS, wide = LEVELS * 3;
     let pace = 0; for (let k = 0; k < now.length; k += 3) pace = Math.max(pace, Math.hypot(now[k] - old[k], now[k + 2] - old[k + 2]) / h);
     this.calm = pace < LIES ? this.calm + h : 0; const damps = DAMPS + (RESTS - DAMPS) * Math.min(1, this.calm / SETTLES);
-    // One column more than what moved on either side: those stand still and hold the rest.
-    const from = Math.max(first, 1, this.from - 2), to = Math.min(first + chain.x.length - 1, all - 2, this.to + 2); if (to < from) return 0;
+    // One column more than what moved on either side: those stand still and hold the rest. The end of a row is free.
+    const from = Math.max(first, this.from - 2), to = Math.min(first + chain.x.length - 1, all - 1, this.to + 2); if (to < from) return 0;
     was.set(p.subarray(from * wide, (to + 1) * wide), from * wide); ride.fill(NaN, from * wide, (to + 1) * wide);
     for (let c = from, k = from * wide; c <= to; c++) for (const thin = c % BAY ? AIR[0] : AIR[1], end = k + wide; k < end; k += 3) {
       const slows = 1 / (1 + h * (damps + thin * Math.sqrt(v[k] * v[k] + v[k + 1] * v[k + 1] + v[k + 2] * v[k + 2])));
@@ -117,7 +123,7 @@ export class NetCloth {
         const i = c - first, holds = chain.holds[i] === 1, k = (c * LEVELS + (c % BAY === 0 && holds ? HIGH : LOW)) * 3, high = holds ? HIGH * UP : 0;
         p[k] += (chain.x[i] - chain.vx[i] * back + up[c * 3] * high - p[k]) * FOLLOWS; p[k + 2] += (chain.z[i] - chain.vz[i] * back + up[c * 3 + 2] * high - p[k + 2]) * FOLLOWS;
       }
-      const link = (c: number) => { for (let j = 0; j < LEVELS; j++) { const a = (c * LEVELS + j) * 3; this.tie(a, a + wide, long[c * LEVELS + j], weight(c, j), weight(c + 1, j), LOOSE); } };
+      const link = (c: number) => { if (c >= 0 && c + 1 < all) for (let j = 0; j < LEVELS; j++) { const a = (c * LEVELS + j) * 3; this.tie(a, a + wide, long[c * LEVELS + j], weight(c, j), weight(c + 1, j), LOOSE); } };
       for (let c = beside; c <= to; c++) link(c);
       for (let c = beside - 1; c >= from - 1; c--) link(c);
       for (let c = from; c <= to; c++) {
@@ -137,17 +143,37 @@ export class NetCloth {
       }
     }
     this.push(now, old, radii, from, to, false);
-    // Nothing throws it but him: it goes little faster than he does.
-    const most = FALLS + 1.1 * pace; let speed = 0;
+    // Nothing throws it but him: it goes little faster than he does, and hardly any more once he lies still.
+    const most = (FALLS * (1 - .9 * Math.min(1, this.calm / SETTLES)) + 1.1 * pace) * h; let speed = 0;
     for (let k = from * wide; k < (to + 1) * wide; k += 3) {
       const under = OFF - p[k + 1];
       if (under > 0) {
         p[k + 1] = OFF; const dx = p[k] - was[k], dz = p[k + 2] - was[k + 2], d = Math.hypot(dx, dz), s = d > 1e-9 ? Math.max(0, 1 - SNOW * (G * h * h + .1 * under) / d) : 0;
         p[k] = was[k] + dx * s; p[k + 2] = was[k + 2] + dz * s;
       }
-      if (ride[k] === ride[k]) { v[k] = ride[k] / h; v[k + 1] = ride[k + 1] / h; v[k + 2] = ride[k + 2] / h; }
-      else { v[k] = (p[k] - was[k]) / h; v[k + 1] = (p[k + 1] - was[k + 1]) / h; v[k + 2] = (p[k + 2] - was[k + 2]) / h; }
-      const fast = Math.sqrt(v[k] * v[k] + v[k + 1] * v[k + 1] + v[k + 2] * v[k + 2]); if (fast > most) { v[k] *= most / fast; v[k + 1] *= most / fast; v[k + 2] *= most / fast; } speed = Math.max(speed, Math.min(fast, most));
+      const dx = p[k] - was[k], dy = p[k + 1] - was[k + 1], dz = p[k + 2] - was[k + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz); speed = Math.max(speed, Math.min(d, most) / h);
+      if (d > most) { p[k] = was[k] + dx * most / d; p[k + 1] = was[k + 1] + dy * most / d; p[k + 2] = was[k + 2] + dz * most / d; }
+    }
+    // A pole keeps its length: from its hole in the snow, or else from where he pushes it, or from its middle.
+    for (let c = Math.ceil(from / BAY) * BAY; c <= to; c += BAY) {
+      const base = c * wide, holds = chain.holds[c - first] === 1; let j0 = holds ? 0 : -1;
+      if (!holds) for (let j = 0; j < LEVELS; j++) if (ride[base + j * 3] === ride[base + j * 3] && (j0 < 0 || Math.abs(j - 2) < Math.abs(j0 - 2))) j0 = j;
+      const pushed = !holds && j0 >= 0; if (j0 < 0) j0 = 2;
+      for (let again = 0; j0 >= 0 && again < 3; again++) {
+        for (let j = j0 + 1; j < LEVELS; j++) this.keep(base + j * 3, base + j * 3 - 3);
+        for (let j = j0 - 1; j >= 0; j--) this.keep(base + j * 3, base + j * 3 + 3);
+        if (!pushed) break;
+        // Stiff as it is, it may now cut into him elsewhere: it goes on from there.
+        for (let q = 0; q < wide; q++) this.lay[q] = p[base + q];
+        this.push(now, old, radii, c, c, false); let far = .01; j0 = -1;
+        for (let j = 0; j < LEVELS; j++) { const q = j * 3, d = Math.hypot(p[base + q] - this.lay[q], p[base + q + 1] - this.lay[q + 1], p[base + q + 2] - this.lay[q + 2]); if (d > far) { far = d; j0 = j; } }
+      }
+      // Two ways to lie on him are as good as each other: it does not go to and fro between them once he lies still.
+      if (pushed && this.calm > 0) for (let q = base, slow = .85 * Math.min(1, this.calm / SETTLES); q < base + wide; q++) p[q] += (was[q] - p[q]) * slow;
+    }
+    for (let k = from * wide; k < (to + 1) * wide; k += 3) {
+      const goes = ride[k] === ride[k], dx = goes ? ride[k] : p[k] - was[k], dy = goes ? ride[k + 1] : p[k + 1] - was[k + 1], dz = goes ? ride[k + 2] : p[k + 2] - was[k + 2], s = Math.min(1, most / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1)) / h;
+      v[k] = dx * s; v[k + 1] = dy * s; v[k + 2] = dz * s;
     }
     return speed;
   }
@@ -188,8 +214,8 @@ export class NetCloth {
         if (lift > 0) { p[k + 1] += lift; for (let e = 0; e < 3; e++) ride[k + e] = (now[on + e] - old[on + e] + now[on + 3 + e] - old[on + 3 + e]) / 2; }
         if (by < 0) continue;
         const m = by * 6, mx = (now[m] - old[m]) * (1 - share) + (now[m + 3] - old[m + 3]) * share, mz = (now[m + 2] - old[m + 2]) * (1 - share) + (now[m + 5] - old[m + 5]) * share;
-        // It is light: it takes the speed that he has there, however deep in him it was.
-        far = Math.min(far, Math.max(0, mx * ox + mz * oz) + LEAVES * this.beat);
+        // It is light: it goes on with him, whatever pulls it back, and what was deep in him gets out little by little.
+        far = Math.min(far, Math.max(0, was[k] * ox + was[k + 2] * oz + Math.max(0, mx * ox + mz * oz) + LEAVES * this.beat - out));
         ride[k] = mx; ride[k + 1] = 0; ride[k + 2] = mz; p[k] += ox * far; p[k + 2] += oz * far; if (!rub) continue;
         const slip = ((mx - p[k] + was[k]) * tx + (mz - p[k + 2] + was[k + 2]) * tz) * CATCH; p[k] += tx * slip; p[k + 2] += tz * slip;
       }

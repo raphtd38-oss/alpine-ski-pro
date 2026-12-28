@@ -66,7 +66,10 @@ class Moving {
     const { data, points, corners, instance, box } = this; instance.visible = corners > 0; if (!corners) return;
     new Float32Array(this.vertices.lock() as ArrayBuffer).set(data.subarray(0, points * VERTEX)); this.vertices.unlock();
     new Uint32Array(this.indices.lock() as ArrayBuffer).set(this.order.subarray(0, corners)); this.indices.unlock();
-    instance.mesh!.primitive[0].count = corners; box.compute(data as unknown as number[], points); instance.setCustomAabb(box);
+    const least = [Infinity, Infinity, Infinity], most = [-Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < points * VERTEX; k += VERTEX) for (let e = 0; e < 3; e++) { least[e] = Math.min(least[e], data[k + e]); most[e] = Math.max(most[e], data[k + e]); }
+    box.setMinMax(new pc.Vec3(least), new pc.Vec3(most));
+    instance.mesh!.primitive[0].count = corners; instance.setCustomAabb(box);
   }
 }
 

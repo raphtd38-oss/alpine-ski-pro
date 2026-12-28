@@ -175,13 +175,15 @@ export function pushNet(net: PushedNet, row: NetRow, p: Pusher, mass: number, h:
   return push;
 }
 
-/** Points of net on either side of the racer that are worked out, and how near to an end of them he may come. */
-const REACH = Math.round(60 / NET_STEP), MARGIN = Math.round(30 / NET_STEP);
-/** The stretch of a row around a racer at (x, z), as it hangs: a new one, or that one made longer where he comes near its end. */
+/** Points of net on either side of the racer that are worked out, how near to an end of them he may come, and how near
+ * what he pulls out behind him: the pull runs up the net much faster than he goes. */
+const REACH = Math.round(60 / NET_STEP), MARGIN = Math.round(30 / NET_STEP), PULLED = Math.round(6 / NET_STEP);
+/** The stretch of a row around a racer at (x, z), as it hangs: a new one, or that one made longer where he or what he moves comes near its end. */
 export function netAround(net: PushedNet | undefined, row: NetRow, index: number, x: number, z: number): PushedNet {
   if (!net) { const at = nearestPoint(row, x, z); return restingNet(row, index, at - REACH, at + REACH); }
-  const at = net.first + nearestPoint(net, x, z), last = net.first + net.x.length - 1;
-  const from = at < net.first + MARGIN ? Math.max(0, net.first - REACH) : net.first, to = at > last - MARGIN ? Math.min(row.x.length - 1, last + REACH) : last;
+  const at = net.first + nearestPoint(net, x, z), last = net.first + net.x.length - 1, moved = (i: number) => Math.abs(net.x[i - net.first] - row.x[i]) + Math.abs(net.z[i - net.first] - row.z[i]) > .01;
+  const from = at < net.first + MARGIN || moved(net.first + PULLED) ? Math.max(0, net.first - REACH) : net.first;
+  const to = at > last - MARGIN || moved(last - PULLED) ? Math.min(row.x.length - 1, last + REACH) : last;
   if (from === net.first && to === last) return net;
   const longer = restingNet(row, index, from, to), skip = net.first - from;
   for (const key of ["x", "z", "vx", "vz", "ax", "az", "holds"] as const) longer[key].set(net[key], skip);
