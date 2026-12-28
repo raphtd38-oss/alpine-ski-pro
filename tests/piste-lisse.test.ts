@@ -2,6 +2,7 @@
 // the measured ground, the same on the screen and under the skis.
 import { describe, expect, it } from "vitest";
 import { courseEdgeDistance, measuredTerrain, terrainHeight } from "../src/game/course";
+import { safetyNet } from "../src/game/finish-compound";
 import { finishGeometry } from "../src/game/finish-timing";
 import { measuredRacingLine } from "../src/game/race-spline";
 import type { VenetoTerrain } from "../src/game/veneto-terrain";
@@ -108,13 +109,17 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("smooth piste of the %s", id =>
     let apart = 0, arena = 0, wall = 0;
     for (let z = 1; z < course.length + 140; z += .4) {
       const x = ground.center(z) + 100 * (next() - .5), change = Math.abs(ground.height(x, z) - raster.height(x, z));
-      if (courseEdgeDistance(x, z, course) < 0) if (z < course.length + 5) apart = Math.max(apart, change); else arena = Math.max(arena, change);
+      if (z < course.length + 5 && courseEdgeDistance(x, z, course) < 0) apart = Math.max(apart, change);
       if (Math.hypot(...raster.slope(x, z)) > 1.7) wall = Math.max(wall, change);
     }
     // A crest or a bank is rounded over 5 m, never moved.
     expect(apart).toBeLessThan(.9);
-    // The snowcats prepare the arena behind the line.
-    expect(arena).toBeLessThan(2);
+    // The snowcats prepare the arena behind the line, all of it up to its fence:
+    // 2.2 m of snow moved in downhill, 1.6 in super-G, 1 or less elsewhere.
+    const { x: middle } = finishGeometry(course);
+    for (let z = course.length + 5; z < course.length + 100; z += .5) for (let x = middle - 50; x <= middle + 50; x += .5)
+      if (safetyNet(x, z, course).edge < 0) arena = Math.max(arena, Math.abs(ground.height(x, z) - raster.height(x, z)));
+    expect(arena).toBeLessThan(2.3);
     expect(wall).toBeLessThan(1e-9);
   }, 60000);
   it("the arena behind the line has no bend that a racer who arrives fast would hit", async () => {

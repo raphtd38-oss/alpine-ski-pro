@@ -6,7 +6,7 @@ import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
 import type { Place } from "../game/rivals";
 import { AlpineAssets } from "./alpine-assets";
-import { terrainHeight, courseCenterX, courseSite, courseEdgeDistance, courseHalfWidth, courseNetX } from "../game/course";
+import { terrainHeight, courseCenterX, courseSite, courseEdgeDistance, courseHalfWidth } from "../game/course";
 import { activeCortinaSurroundings } from "../game/cortina-surroundings";
 import { activeFarRelief } from "./far-relief";
 import { Forest, forestFile } from "./forest/forest";
@@ -15,6 +15,7 @@ import { shadeOfTrees, shadeOnGround, type SunWay } from "./forest/shade";
 import { fadeInShade, MountainShade, setMountainShade } from "./mountain-shade";
 import type { Mountains } from "./mountains/mountains";
 import type { House } from "./mountains/relief";
+import { safetyNets } from "./nets";
 import { clearOfHouses, housesOf, type Village } from "./village";
 import { activeVenetoTerrain, type VenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
@@ -42,7 +43,6 @@ import type { Course, Quality, Weather } from "../game/types";
 import { measuredRacingLine } from "../game/race-spline";
 import { paintRaceTracks, raceTrackPoints, TRACK_REPEAT_M } from "./race-tracks";
 import { FinishArena } from "./finish-arena";
-import { FUNNEL_M } from "../game/finish-compound";
 import { PropBatches } from "./prop-batches";
 import { printed, write } from "./print";
 import { SafetyMats, type Snow } from "./safety-mats";
@@ -1108,60 +1108,14 @@ export class World {
     mat.cull = pc.CULLFACE_NONE;
     mat.update();
     // Real mesh strands rather than an opaque wall: batched quads, no per-strand draw calls.
-    const p: number[] = [],
-      idx: number[] = [];
-    const quad = (a: number[], b: number[], thick: number) => {
-      const n = p.length / 3;
-      p.push(
-        a[0],
-        a[1],
-        a[2],
-        a[0],
-        a[1] + thick,
-        a[2],
-        b[0],
-        b[1] + thick,
-        b[2],
-        b[0],
-        b[1],
-        b[2],
-      );
-      idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-    };
-    const segment=measured?2:6;
-    // The nets stand where the physics and the course setter put them
-    // (courseNetX: the measured corridor, perpendicular to the axis).
-    const netX = (z: number, side: number) => courseCenterX(z, this.course) + side * courseNetX(z, side, this.course);
-    for (const side of [-1, 1]) {
-      for (let z = 0; z < this.course.length - FUNNEL_M; z += segment) {
-        const x = netX(z, side);
-        const nextX = netX(z + segment, side);
-        const a = terrainHeight(x, z, this.course);
-        const b = terrainHeight(nextX, z + segment, this.course);
-        for (let y = 0.25; y <= 1.25; y += measured ? .125 : .25)
-          quad([x, a + y, z], [nextX, b + y, z + segment], measured ? .045 : .025);
-        // Flexible safety net strands trace the serpentine piste, not x=const.
-        for (let dz = 0; dz < segment; dz += measured ? 0.5 : 0.75) {
-          const xx = netX(z + dz, side);
-          const y = terrainHeight(xx, z + dz, this.course);
-          const n = p.length / 3;
-          p.push(xx, y + 0.2, z + dz,
-            xx, y + 1.3, z + dz,
-            xx, y + 1.3, z + dz + (measured ? 0.045 : 0.02),
-            xx, y + 0.2, z + dz + (measured ? 0.045 : 0.02));
-          idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-        }
-        if (z % 24 === 0)
-          shape(this.root, "cylinder", "Net support",
-            [x, a + 0.7, z], [0.06, 1.6, 0.06], this.red);
-      }
-    }
+    const { place, indices, posts } = safetyNets(this.course, (x, z) => terrainHeight(x, z, this.course), Boolean(measured));
+    for (const [x, y, z] of posts) shape(this.root, "cylinder", "Net support", [x, y + 0.7, z], [0.06, 1.6, 0.06], this.red);
     const e = meshEntity(
       this.app.graphicsDevice,
       this.root,
       "Safety net strands",
-      p,
-      idx,
+      place,
+      indices,
       mat,
     );
     e.render!.castShadows = false;
