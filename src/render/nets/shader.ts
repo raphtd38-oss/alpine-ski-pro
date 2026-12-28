@@ -52,7 +52,8 @@ fn netStrands(at: vec2f, wide: vec2f, seen: vec2f) -> vec3f {
 const netting = {
   opacity: { glsl: /* glsl */`${MOUNTAIN_SUN.glsl}${lines.glsl}
 uniform float material_opacity;
-vec3 dNetPart = vec3(0.0), dNetAlong = vec3(1.0, 0.0, 0.0), dNetHigh = vec3(0.0, 1.0, 0.0);
+uniform vec2 netStripes;   /* the poles are stripes of the netting from the first to the second (m), modelled nearer */
+vec3 dNetEye = vec3(0.0, 0.0, 1.0), dNetPart = vec3(0.0), dNetAlong = vec3(1.0, 0.0, 0.0), dNetHigh = vec3(0.0, 1.0, 0.0);
 void getOpacity() {
   vec2 at = vVertexColor.xy, ax = dFdx(at), ay = dFdy(at);
   vec3 px = dFdx(vPositionW), py = dFdy(vPositionW);
@@ -60,13 +61,17 @@ void getOpacity() {
   dNetAlong = normalize((px * ay.y - py * ax.y) * way + vec3(1e-9, 0.0, 0.0));
   dNetHigh = normalize((py * ax.x - px * ay.x) * way + vec3(0.0, 1e-9, 0.0));
   vec3 across = normalize(cross(dNetAlong, dNetHigh) + vec3(0.0, 0.0, 1e-9));
-  float va = dot(dViewDirW, dNetAlong), vh = dot(dViewDirW, dNetHigh), vn = max(abs(dot(dViewDirW, across)), 0.01);
+  dNetEye = normalize(view_position - vPositionW);
+  float va = dot(dNetEye, dNetAlong), vh = dot(dNetEye, dNetHigh), vn = max(abs(dot(dNetEye, across)), 0.01);
   vec2 wide = min(sqrt(vec2(va * va, vh * vh) + vn * vn) / vn, vec2(${f(MOST)}));
   dNetPart = netStrands(at, wide, max(abs(ax) + abs(ay), vec2(1e-5)));
+  dNetPart.z *= smoothstep(netStripes.x, netStripes.y, distance(view_position, vPositionW));
   dAlpha = material_opacity * (1.0 - (1.0 - dNetPart.x) * (1.0 - dNetPart.y) * (1.0 - dNetPart.z));
 }
 `, wgsl: /* wgsl */`${MOUNTAIN_SUN.wgsl}${lines.wgsl}
 uniform material_opacity: f32;
+uniform netStripes: vec2f;
+var<private> dNetEye: vec3f = vec3f(0.0, 0.0, 1.0);
 var<private> dNetPart: vec3f = vec3f(0.0);
 var<private> dNetAlong: vec3f = vec3f(1.0, 0.0, 0.0);
 var<private> dNetHigh: vec3f = vec3f(0.0, 1.0, 0.0);
@@ -81,11 +86,13 @@ fn getOpacity() {
   dNetAlong = normalize((px * ay.y - py * ax.y) * way + vec3f(1e-9, 0.0, 0.0));
   dNetHigh = normalize((py * ax.x - px * ay.x) * way + vec3f(0.0, 1e-9, 0.0));
   let across = normalize(cross(dNetAlong, dNetHigh) + vec3f(0.0, 0.0, 1e-9));
-  let va = dot(dViewDirW, dNetAlong);
-  let vh = dot(dViewDirW, dNetHigh);
-  let vn = max(abs(dot(dViewDirW, across)), 0.01);
+  dNetEye = normalize(uniform.view_position - vPositionW);
+  let va = dot(dNetEye, dNetAlong);
+  let vh = dot(dNetEye, dNetHigh);
+  let vn = max(abs(dot(dNetEye, across)), 0.01);
   let wide = min(sqrt(vec2f(va * va, vh * vh) + vn * vn) / vn, vec2f(${f(MOST)}));
   dNetPart = netStrands(at, wide, max(abs(ax) + abs(ay), vec2f(1e-5)));
+  dNetPart.z = dNetPart.z * smoothstep(uniform.netStripes.x, uniform.netStripes.y, distance(uniform.view_position, vPositionW));
   dAlpha = uniform.material_opacity * (1.0 - (1.0 - dNetPart.x) * (1.0 - dNetPart.y) * (1.0 - dNetPart.z));
 }
 ` },
@@ -100,7 +107,7 @@ float netTwine(vec3 axis, vec3 eye, vec3 sun) {
 }
 float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
   float all = dNetPart.x + dNetPart.y + dNetPart.z;
-  return (netTwine(dNetHigh, viewDir, -lightDirNorm) * (dNetPart.x + dNetPart.z) + netTwine(dNetAlong, viewDir, -lightDirNorm) * dNetPart.y) / max(all, 1e-4)
+  return (netTwine(dNetHigh, dNetEye, -lightDirNorm) * (dNetPart.x + dNetPart.z) + netTwine(dNetAlong, dNetEye, -lightDirNorm) * dNetPart.y) / max(all, 1e-4)
     * mountainSun(vPositionW) * racerSun(vPositionW, vec3(0.0), lightDirNorm);
 }
 `, wgsl: /* wgsl */`${RACER_SUN.wgsl}
@@ -114,7 +121,7 @@ fn netTwine(axis: vec3f, eye: vec3f, sun: vec3f) -> f32 {
 }
 fn getLightDiffuse(worldNormal: vec3f, viewDir: vec3f, lightDirNorm: vec3f) -> f32 {
   let all = dNetPart.x + dNetPart.y + dNetPart.z;
-  return (netTwine(dNetHigh, viewDir, -lightDirNorm) * (dNetPart.x + dNetPart.z) + netTwine(dNetAlong, viewDir, -lightDirNorm) * dNetPart.y) / max(all, 1e-4)
+  return (netTwine(dNetHigh, dNetEye, -lightDirNorm) * (dNetPart.x + dNetPart.z) + netTwine(dNetAlong, dNetEye, -lightDirNorm) * dNetPart.y) / max(all, 1e-4)
     * mountainSun(vPositionW) * racerSun(vPositionW, vec3f(0.0), lightDirNorm);
 }
 ` },
@@ -143,6 +150,14 @@ fn getOpacity() {
 };
 export const NET_CHUNKS = { netting, shade };
 
+type V3 = readonly [number, number, number];
+/** How many times wider the strands up and along the net seem from a way (to the eye or to the sun): `along` and `up` need not be of length one. */
+export function wideFor(way: V3, along: V3, up: V3): [number, number] {
+  const unit = (v: V3): V3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const w = unit(way), a = unit(along), u = unit(up), n = unit([a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]]), vn = Math.max(.01, Math.abs(dot(w, n)));
+  return [dot(w, a), dot(w, u)].map(v => Math.min(MOST, Math.hypot(v, vn) / vn)) as [number, number];
+}
+
 /** Makes a plain material that of the netting, or that of its shade on the snow. Each vertex carries as its colour the
  * metres along the net and up it, and for the shade how many times wider its strands are for the sun. */
 export function weave(material: pc.StandardMaterial, kind: keyof typeof NET_CHUNKS) {
@@ -153,6 +168,8 @@ export function weave(material: pc.StandardMaterial, kind: keyof typeof NET_CHUN
   }
   material.shaderChunksVersion = pc.version.split(".").slice(0, 2).join(".");
   material.opacityVertexColor = true; material.opacityVertexColorChannel = "a";
+  // Dull: neither the twine nor the snow in its shade throws the sun back like a mirror.
+  material.useMetalness = false; material.specular.set(0, 0, 0); material.gloss = 0;
   material.blendType = pc.BLEND_NORMAL; material.depthWrite = false; material.cull = pc.CULLFACE_NONE;
   if (kind === "shade") { material.depthBias = -1; material.slopeDepthBias = -1; material.setDefine(THROWS_NONE, ""); }
   material.update();

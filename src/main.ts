@@ -47,6 +47,7 @@ import { LiveGap } from "./game/live-gap";
 import { UI, type Settings } from "./ui/ui";
 import type { Frame, Controls, CrashCause, Discipline } from "./game/types";
 import { beginMajorCrash } from "./game/crash";
+import { nearestPoint, netRows } from "./game/soft-net";
 import { angleDiff, massSpeed } from "./game/types";
 
 async function boot(discipline: Discipline = "SG") {
@@ -679,6 +680,7 @@ async function boot(discipline: Discipline = "SG") {
     );
     // The poles fall under the racer who is drawn, in a race as in its replay.
     const { struck, back } = renderer.world.updateGates(race.gateStatus, realDt, state.z, raced, renderer.athlete.striking);
+    renderer.world.updateNets(raced, playing ? frame : undefined, playing ? renderer.athlete.striking : undefined, renderer.camera);
     for (const hit of struck) audio.impact(hit.speed, hit.part.endsWith("L") ? 1 : -1, true, /^(thigh|shank|cuff|foot)/.test(hit.part) ? "shin" : "arm");
     for (const pole of back) audio.rebound(pole.side, pole.strength);
     if (playing) anatomy?.update(renderer, frame,replaying?undefined:state);
@@ -754,6 +756,7 @@ async function boot(discipline: Discipline = "SG") {
         document.getElementById("worldcup-tv-start-lowerthird")?.classList.remove("active");
         renderer.world.updateCortinaLights(z);
         renderer.world.updateGates(race.gateStatus, 0, z, 0);
+        renderer.world.updateNets(0, undefined, undefined, renderer.camera);
         renderer.alpineAssets.updateVisuals(.1, renderer.camera.getPosition(), renderer.quality);
       }
       renderer.camera.camera!.fov = sceneryInspection ? 58 : 35;
@@ -1074,8 +1077,20 @@ async function boot(discipline: Discipline = "SG") {
         drawOn: (n: number) => {
           for (let k = 0; k < n; k++) {
             for (let i = 0; i < 2; i++) fixed(FIXED_DT, { steer: 0, tuck: false, brake: false, jump: false });
-            renderer.athlete.update(snapshot(race.time), race.course, 2 * FIXED_DT);
+            const frame = snapshot(race.time); renderer.athlete.update(frame, race.course, 2 * FIXED_DT);
+            renderer.world.updateNets(2 * FIXED_DT, frame, renderer.athlete.striking, renderer.camera);
           }
+        },
+        /** DEV ONLY: the racer 4 m before the net of this side, on his way into it at `speed` m/s, `angle` degrees
+         * from the line of the net, on his skis or already down. */
+        runIntoNet: (z: number, side: -1 | 1, speed: number, angle: number, down = true) => {
+          const c = race.course, row = netRows(c)[side < 0 ? 0 : 1], i = Math.max(4, nearestPoint(row, courseCenterX(z, c) + side * courseNetX(z, side, c), z));
+          const dx = row.x[i + 4] - row.x[i - 4], dz = row.z[i + 4] - row.z[i - 4], l = Math.hypot(dx, dz), a = angle * Math.PI / 180, along = [dx / l, dz / l], out = [side * dz / l, -side * dx / l];
+          const way = [0, 1].map(k => along[k] * Math.cos(a) + out[k] * Math.sin(a)), back = 4 / Math.sin(a), x = row.x[i] - way[0] * back, at = row.z[i] - way[1] * back;
+          state = { ...initialState(), x, z: at, vx: way[0] * speed, vz: way[1] * speed, heading: Math.atan2(way[0], way[1]) };
+          previous = { ...state }; race.phase = "racing"; race.startGateOpened = true; race.launchTime = 2;
+          renderer.athlete.update(snapshot(race.time), c, 0);
+          if (down) beginMajorCrash(state, "edge", side, .8);
         },
         /** DEV ONLY: run a crash fixture with the real solver and audit the
          * drawn rig every `stride` ticks, through the fall and the slide.

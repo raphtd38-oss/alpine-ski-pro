@@ -16,8 +16,10 @@ const LEAN = Math.tan(10 * Math.PI / 180);
 const LOOSE = .05, EASE = .12;
 /** Weight of a point of the net alone and of one on a pole, only their ratio counts. */
 const NET_KG = .03, POLE_KG = .21;
-/** Bending of a pole between two of its points (N/m): a tube of polycarbonate of 35 mm. */
-const POLE_BENDS = 620;
+/** Bending of a pole between two of its points (N/m). A tube of polycarbonate of 35 mm has about 700; here the net
+ * pulls it with more force than any real one, as it goes where the string goes: this keeps the same arcs. Out of
+ * the snow nothing holds it against that pull and it stays nearly straight. */
+const POLE_BENDS = 5000, POLE_FREE = 25000;
 /** Share of the way to the string of the physics that a point makes in a round, and the levels that follow it: the
  * racer pushes a standing pole about a metre high, and pulls along by the foot what is out of the snow. */
 const FOLLOWS = .5, HIGH = 2, LOW = 1;
@@ -122,7 +124,7 @@ export class NetCloth {
         const base = c * wide, i = c - first, holds = chain.holds[i] === 1;
         if (c % BAY) { for (let j = 0; j + 1 < LEVELS; j++) this.tie(base + j * 3, base + j * 3 + 3, UP, W, W, 0); continue; }
         // Bending, as of an elastic rod: from the hole in the snow to the first point, then over each three of them.
-        const soft = 3 / (POLE_BENDS * h * h);
+        const soft = 3 / ((holds ? POLE_BENDS : POLE_FREE) * h * h);
         if (holds) {
           p[base] = chain.ax[i]; p[base + 1] = OFF; p[base + 2] = chain.az[i];
           for (let q = 0; q < 3; q++) p[base + 3 + q] -= (p[base + 3 + q] - p[base + q] - up[c * 3 + q] * UP) * WP / (WP + soft);

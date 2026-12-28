@@ -15,7 +15,7 @@ import { shadeOfTrees, shadeOnGround, type SunWay } from "./forest/shade";
 import { fadeInShade, MountainShade, setMountainShade } from "./mountain-shade";
 import type { Mountains } from "./mountains/mountains";
 import type { House } from "./mountains/relief";
-import { safetyNets } from "./nets";
+import { SafetyNets } from "./nets/view";
 import { clearOfHouses, housesOf, type Village } from "./village";
 import { activeVenetoTerrain, type VenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
@@ -55,6 +55,7 @@ export class World {
   root = new pc.Entity("Alpine world");
   gateEntities: pc.Entity[] = [];
   realGateRigs: RealisticSuperGGate[] = [];
+  nets: SafetyNets | null = null;
   startArch: pc.Entity | null = null;
   startWands: pc.Entity[] = [];
   startBooth: pc.Entity | null = null;
@@ -1003,25 +1004,12 @@ export class World {
     m.update();
     return { m, width, height };
   }
+  /** The nets on both sides, which give way under the racer (nets/view.ts). */
   fences() {
-    const measured=activeVenetoTerrain();
-    const mat = this.mat("Safety mesh", measured ? "#ec5428" : "#f47242");
-    mat.opacity = measured ? 0.83 : 0.57;
-    mat.blendType = pc.BLEND_NORMAL;
-    mat.cull = pc.CULLFACE_NONE;
-    mat.update();
-    // Real mesh strands rather than an opaque wall: batched quads, no per-strand draw calls.
-    const { place, indices, posts } = safetyNets(this.course, (x, z) => terrainHeight(x, z, this.course), Boolean(measured));
-    for (const [x, y, z] of posts) shape(this.root, "cylinder", "Net support", [x, y + 0.7, z], [0.06, 1.6, 0.06], this.red);
-    const e = meshEntity(
-      this.app.graphicsDevice,
-      this.root,
-      "Safety net strands",
-      place,
-      indices,
-      mat,
-    );
-    e.render!.castShadows = false;
+    const sun=measuredSun(activeVenetoTerrain()?cortinaLightingMode(window.location.search,true):"daylight"),way=Math.hypot(sun.x,sun.rise,sun.z);
+    const pole=this.mat("Safety net pole","#ffffff",0,.55);pole.diffuseVertexColor=true;pole.update();
+    this.nets=new SafetyNets(this.app,this.root,this.course,this.quality,this.weather==="clear"?[sun.x/way,sun.rise/way,sun.z/way]:null,
+      {netting:this.mat("Safety netting","#ffffff"),shade:this.mat("Shade of the safety nets","#ffffff"),pole});
   }
   buildings() {
     const timber = this.mat("Larch timber", "#5a3a2b");
@@ -1208,6 +1196,9 @@ export class World {
     return { struck, back };
   }
 
+  /** The nets, `dt` seconds of the race later: who runs into them is at `at`, with his limbs as they are drawn. */
+  updateNets(dt: number, at: { x: number; z: number } | undefined, body: Striking | undefined, eye: pc.Entity) { this.nets?.update(dt, at, body, eye); }
+
   /** The gate poles of this part of the course, in the world. */
   shafts(from: number, to: number) { return this.realGateRigs.filter((_, i) => this.course.gates[i].z > from && this.course.gates[i].z < to).flatMap(rig => rig.shafts); }
 
@@ -1226,6 +1217,7 @@ export class World {
     this.distantWoods?.destroy();
     this.woods = this.distantWoods = null;
     this.people?.destroy();
+    this.nets?.destroy();
     this.realGateRigs.forEach((rig) => rig.destroy());
     this.root.destroy();
     this.resources.forEach((t) => t.destroy());
