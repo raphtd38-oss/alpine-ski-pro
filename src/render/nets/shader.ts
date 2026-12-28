@@ -126,14 +126,16 @@ fn getLightDiffuse(worldNormal: vec3f, viewDir: vec3f, lightDirNorm: vec3f) -> f
 }
 ` },
 };
-/* Snow without the sun, over the part of the snow that the net hides from it. The width of the sun blurs it, the more the higher the strand. */
+/* Snow without the sun, over the part of the snow that the net hides from it. The width of the sun blurs it, the more the higher the strand.
+ * Where a tree, a mountain or the racer already hides the sun there is nothing left to take: the sun is counted, too faint to be seen, to know how much of it gets here. */
+const FAINT = .001;
 const shade = {
   opacity: { glsl: /* glsl */`${MOUNTAIN_SUN.glsl}${lines.glsl}
 uniform float material_opacity;
 void getOpacity() {
   vec2 at = vVertexColor.xy, wide = vVertexColor.zw, seen = abs(dFdx(at)) + abs(dFdy(at));
   vec3 part = netStrands(at, wide, max(seen, at.y * ${f(SUN * 1.9)} * wide + 1e-5));
-  dAlpha = material_opacity * (1.0 - (1.0 - part.x) * (1.0 - part.y) * (1.0 - part.z)) * mountainSun(vPositionW);
+  dAlpha = material_opacity * (1.0 - (1.0 - part.x) * (1.0 - part.y) * (1.0 - part.z));
 }
 `, wgsl: /* wgsl */`${MOUNTAIN_SUN.wgsl}${lines.wgsl}
 uniform material_opacity: f32;
@@ -142,11 +144,14 @@ fn getOpacity() {
   let wide = vVertexColor.zw;
   let seen = abs(dpdx(at)) + abs(dpdy(at));
   let part = netStrands(at, wide, max(seen, at.y * ${f(SUN * 1.9)} * wide + 1e-5));
-  dAlpha = uniform.material_opacity * (1.0 - (1.0 - part.x) * (1.0 - part.y) * (1.0 - part.z)) * mountainSun(vPositionW);
+  dAlpha = uniform.material_opacity * (1.0 - (1.0 - part.x) * (1.0 - part.y) * (1.0 - part.z));
 }
 ` },
   colour: { glsl: `void getAlbedo() { dAlbedo = vec3(${list(SNOW)}); }\n`, wgsl: `fn getAlbedo() { dAlbedo = vec3f(${list(SNOW)}); }\n` },
-  light: { glsl: `float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) { return 0.0; }\n`, wgsl: `fn getLightDiffuse(worldNormal: vec3f, viewDir: vec3f, lightDirNorm: vec3f) -> f32 { return 0.0; }\n` },
+  light: { glsl: `${RACER_SUN.glsl}float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) { return ${f(FAINT)} * mountainSun(vPositionW) * racerSun(vPositionW, vec3(0.0), lightDirNorm); }\n`,
+    wgsl: `${RACER_SUN.wgsl}fn getLightDiffuse(worldNormal: vec3f, viewDir: vec3f, lightDirNorm: vec3f) -> f32 { return ${f(FAINT)} * mountainSun(vPositionW) * racerSun(vPositionW, vec3f(0.0), lightDirNorm); }\n` },
+  /* The sun is the last light that the engine counts, its shadows too. */
+  alpha: { glsl: `gl_FragColor.a = litArgs_opacity * clamp(dAtten * ${f(1 / FAINT)}, 0.0, 1.0);\n`, wgsl: `output.color = vec4f(output.color.rgb, litArgs_opacity * clamp(dAtten * ${f(1 / FAINT)}, 0.0, 1.0));\n` },
 };
 export const NET_CHUNKS = { netting, shade };
 
@@ -165,6 +170,7 @@ export function weave(material: pc.StandardMaterial, kind: keyof typeof NET_CHUN
   for (const [language, key] of languages) {
     const chunks = material.getShaderChunks(language);
     chunks.set("opacityPS", parts.opacity[key]); chunks.set("diffusePS", parts.colour[key]); chunks.set("lightDiffuseLambertPS", parts.light[key]);
+    if ("alpha" in parts) chunks.set("outputAlphaPS", parts.alpha[key]);
   }
   material.shaderChunksVersion = pc.version.split(".").slice(0, 2).join(".");
   material.opacityVertexColor = true; material.opacityVertexColorChannel = "a";

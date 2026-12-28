@@ -162,12 +162,14 @@ export function stepPhysics(
   // distance to the piste axis, pushed back along its outward normal.
   const net = safetyNet(s.x, s.z, c), side = net.side;
   const give = netGive(s.z, c), penetration = net.edge - give;
-  if (s.height < NET_HIGH && net.edge > -NET_BODY && give > 0) {
-    const into = s.vx * net.nx + s.vz * net.nz;
-    if (into > 0) s.fallen = Math.max(s.fallen, .3);
-    if (into > NET_FALL_MS || net.edge > NET_TANGLE) beginMajorCrash(s, "boundary", side, Math.min(1, speed / 36));
+  if (s.height < NET_HIGH) {
+    if (net.edge > -NET_BODY && give > 0) {
+      const into = s.vx * net.nx + s.vz * net.nz;
+      if (into > 0) s.fallen = Math.max(s.fallen, .3);
+      if (into > NET_FALL_MS || net.edge > NET_TANGLE) beginMajorCrash(s, "boundary", side, Math.min(1, speed / 36));
+    }
+    inNets(s, c, dt);
   }
-  inNets(s, c, dt);
   if (penetration > 0) {
     const nx = net.nx, nz = net.nz;
     const into = s.vx * nx + s.vz * nz;

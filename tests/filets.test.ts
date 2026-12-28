@@ -4,13 +4,14 @@ import { EQUIPMENT, courseAxis, courseCenterX, courseEdgeDistance, courseNet, co
 import { beginMajorCrash } from "../src/game/crash";
 import { FUNNEL_M } from "../src/game/finish-compound";
 import { FIXED_DT, initialState, stepPhysics } from "../src/game/physics";
+import { NET_LANE, NET_STEP, netRows, ROWS_APART } from "../src/game/soft-net";
 import type { Course, Discipline, SkierState } from "../src/game/types";
-import { netFeet, safetyNets } from "../src/render/nets";
+import { hangRow, LEVELS, NET_TALL } from "../src/render/nets/cloth";
 import { dice, loadCourse } from "./drawn-run";
 
 // The nets have no steps (docs/FILETS.md): how far they are changes no faster
-// than one moves, they are drawn where they stop a racer, and one who slides
-// along them is never put aside at once.
+// than one moves, they are drawn where a racer runs into them, and one who slides
+// along them is never put aside at once. How they give way: filets-souples.test.ts.
 
 for (const id of ["SL", "GS", "SG", "DH"] as Discipline[]) describe("the nets · " + id, () => {
   let course: Course;
@@ -34,34 +35,38 @@ for (const id of ["SL", "GS", "SG", "DH"] as Discipline[]) describe("the nets ·
 
   it("leave the piste as wide as it was measured, and a few metres wider where it had a step", () => {
     const axis = courseAxis(course), wider: number[] = [];
-    for (const side of [-1, 1]) for (const [x, z] of netFeet(course, side, .5)) wider.push(corridorEdge(axis, course.corridor, course.width / 2, x, z).edge);
+    for (const row of netRows(course).slice(0, 2)) row.x.forEach((x, i) => wider.push(corridorEdge(axis, course.corridor, course.width / 2, x, row.z[i]).edge));
     wider.sort((a, b) => a - b);
     expect(wider[0]).toBeGreaterThan(-.01);
     expect(wider[Math.floor(wider.length / 2)]).toBeLessThan(.2);
     expect(wider.at(-1)).toBeLessThan(11);
   });
 
-  it("are drawn where they stop a racer, without a gap", () => {
-    for (const side of [-1, 1]) {
-      const feet = netFeet(course, side, .5);
-      expect(feet[0][1]).toBeLessThan(2); expect(feet.at(-1)![1]).toBeGreaterThan(end() - .01);
-      feet.forEach(([x, z], i) => {
-        expect(Math.abs(courseEdgeDistance(x, z, course))).toBeLessThan(.01);
-        if (i) expect(Math.hypot(x - feet[i - 1][0], z - feet[i - 1][1])).toBeLessThan(.51);
-      });
-    }
-    const ground = (x: number, z: number) => terrainHeight(x, z, course), { place, indices, posts } = safetyNets(course, ground, true);
-    let lowest = Infinity, highest = -Infinity;
-    for (let i = 0; i < place.length; i += 3) { const over = place[i + 1] - ground(place[i], place[i + 2]); lowest = Math.min(lowest, over); highest = Math.max(highest, over); }
-    expect(lowest).toBeGreaterThan(0); expect(highest).toBeLessThan(1.7);
-    expect(indices.every(i => i < place.length / 3)).toBe(true);
-    expect(posts.length).toBeGreaterThan(2 * end() / 24 - 2);
+  it("are drawn where a racer runs into them, without a gap", () => {
+    const rows = netRows(course), ground = (x: number, z: number) => terrainHeight(x, z, course);
+    expect(rows.slice(0, 2).map(r => [r.side, r.out])).toEqual([[-1, 0], [1, 0]]);
+    rows.forEach((row, r) => {
+      const last = row.x.length - 1; expect([0, ROWS_APART, 2 * ROWS_APART]).toContain(row.out);
+      if (r < 2) { expect(row.z[0]).toBeLessThan(2); expect(row.z[last]).toBeGreaterThan(end() - NET_STEP); }
+      let off = 0, gap = 0;
+      for (let i = 0; i <= last; i++) {
+        off = Math.max(off, Math.abs(courseEdgeDistance(row.x[i], row.z[i], course) - row.out));
+        if (i) gap = Math.max(gap, Math.hypot(row.x[i] - row.x[i - 1], row.z[i] - row.z[i - 1]));
+      }
+      expect(off).toBeLessThan(.05); expect(gap).toBeLessThan(NET_STEP * 1.02);
+      const { rest } = hangRow(row, r, ground); let lowest = Infinity, highest = 0, aside = 0;
+      for (let k = 0; k < rest.length; k += 3) {
+        const c = Math.floor(k / 3 / LEVELS); lowest = Math.min(lowest, rest[k + 1]); highest = Math.max(highest, rest[k + 1]);
+        if (k / 3 % LEVELS === 0) aside = Math.max(aside, Math.hypot(rest[k] - row.x[c], rest[k + 2] - row.z[c]));
+      }
+      expect(aside).toBeLessThan(.02); expect(lowest).toBeGreaterThan(0); expect(highest).toBeLessThanOrEqual(NET_TALL); expect(highest).toBeGreaterThan(1.9);
+    });
   });
 
   it("let a fallen racer slide along them without ever putting him aside at once", () => {
-    const roll = dice(7), nets = [-1, 1].map(side => netFeet(course, side, .5)); let held = 0, worst = 0;
+    const roll = dice(7), nets = netRows(course); let held = 0, worst = 0;
     for (let k = 0; k < 60; k++) {
-      const side = k % 2 ? 1 : -1, feet = nets[k % 2], [x, z] = feet[Math.floor(roll() * .95 * feet.length)], net = courseNet(x, z, course), speed = 12 + 16 * roll(), out = .5 * roll();
+      const side = k % 2 ? 1 : -1, row = nets[k % 2], i = Math.floor(roll() * .95 * row.x.length), x = row.x[i], z = row.z[i], net = courseNet(x, z, course), speed = 12 + 16 * roll(), out = .5 * roll();
       // From a metre before the net, down along it and a little into it.
       const s: SkierState = { ...initialState(), x: x - 1.2 * net.nx, z: z - 1.2 * net.nz, vx: speed * (out * net.nx - side * net.nz), vz: speed * (out * net.nz + side * net.nx) };
       s.heading = Math.atan2(s.vx, s.vz);
@@ -72,7 +77,7 @@ for (const id of ["SL", "GS", "SG", "DH"] as Discipline[]) describe("the nets ·
         if (s.z > end()) break;
         const edge = courseEdgeDistance(s.x, s.z, course);
         if (edge > -.8) held++;
-        expect(edge).toBeLessThan(-.6);
+        expect(edge).toBeLessThan(NET_LANE + .01);
         worst = Math.max(worst, Math.hypot(s.x - from.x, s.z - from.z) - 2 * fast * FIXED_DT);
       }
     }

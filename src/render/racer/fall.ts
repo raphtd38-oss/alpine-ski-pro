@@ -147,6 +147,8 @@ export class Fall {
   readonly solids: Solid[];
   /** Time (s) since each binding has let go of its boot. */
   readonly loose: [number | undefined, number | undefined];
+  /** How far past the first net each ski was when it came off (m). */
+  private readonly past: [number | undefined, number | undefined] = [undefined, undefined];
   /** His own bodies, and what carries him: the skis he still has on are there. */
   private his: Solid[] = []; private under: Solid[] = [];
   private mass = 0;
@@ -410,7 +412,7 @@ export class Fall {
       const { gap, n, one, two, on } = this.alongShaft(o, k), pole = this.poles[o.pole];
       if (gap < o.room[k]) part(pole, sub(one, pole.c), on, sub(two, on.c), n, this.off(o.room[k] - gap));
     }
-    // A ski that is off stops at the nets.
+    // A ski that is off stops at the nets, or where the net was when it came off under a racer lying in it.
     for (const w of this.near.walls) for (const end of [-1, 1]) {
       const s = this.skis[w.ski], r = turned(s.t, [0, 0, end * .48 * this.equipment.length]), out = w.edge + dot(w.n, sub(add(s.c, r), w.from));
       if (out > 0) s.push(r, mul(w.n, -out / s.give(r, w.n)));
@@ -662,7 +664,9 @@ export class Fall {
     }
     const near = this.snow.net, walls = [0, 1].flatMap((ski): Wall[] => {
       const from = this.skis[ski].c, net = near && off(ski) ? near(from[0], from[2]) : undefined;
-      return net && net.edge > -2 ? [{ ski, edge: net.edge, n: [net.nx, 0, net.nz], from }] : [];
+      if (!net) return [];
+      const edge = net.edge - (this.past[ski] ??= Math.max(0, net.edge));
+      return edge > -2 ? [{ ski, edge, n: [net.nx, 0, net.nz], from }] : [];
     });
     this.near = {
       offShaft, walls, pairs: keep(lying ? this.pairs.filter(p => p.skis) : this.pairs, ROOM, p => this.between(p).gap),

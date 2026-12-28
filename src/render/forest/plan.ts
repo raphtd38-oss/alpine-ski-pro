@@ -1,5 +1,6 @@
 import type { Course, Quality } from "../../game/types";
 import { courseEdgeDistance } from "../../game/course";
+import { NET_LANE } from "../../game/soft-net";
 import { activeCortinaSurroundings } from "../../game/cortina-surroundings";
 import { activeVenetoTerrain, type VenetoTerrain } from "../../game/veneto-terrain";
 import { ENVIRONMENT_PROFILES, forestEcology } from "../environment-profile";
@@ -14,6 +15,8 @@ const SPACING = 5;
 /** Metres from the axis of the piste: up to there each tree stands on its own. Further on they are
  * painted with the mountains (scripts/mountains); over the last stretch both are mixed. */
 export const WOODS_REACH = 1300, WOODS_FADE = 200;
+/** Room for a trunk and for a racer's body beyond the lane that the nets need to stop him (m). */
+const BARK = .8;
 /** Metres kept between those trees and the end of the measured ground they stand on. */
 const MARGIN = 20;
 
@@ -47,7 +50,7 @@ function wholeForest(course: Course) {
     // Beside the piste nothing hides the foot of a tree on a cliff; further off, the steep forests of the valleys are left whole.
     if (slope > (near ? .95 : 1.3)) continue;
     if (near) {
-      if (courseEdgeDistance(x, z, course) < 3) continue;
+      if (courseEdgeDistance(x, z, course) < NET_LANE + BARK) continue;
       // Clear the start and finish compounds.
       if ((z < 30 || z > course.length - 55) && Math.abs(x - terrain.center(z)) < 90) continue;
     }

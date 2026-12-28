@@ -1,8 +1,9 @@
 import * as pc from "playcanvas";
 import { gradient, terrainHeight } from "../../game/course";
 import { safetyNet } from "../../game/finish-compound";
-import { BAY, NET_NEAR, NET_STEP, netRows } from "../../game/soft-net";
+import { BAY, FLOWN, NET_HIGH, NET_NEAR, NET_STEP, netRows } from "../../game/soft-net";
 import type { Course, Quality } from "../../game/types";
+import { SHADE_ON_SNOW } from "../geometry";
 import type { Striking } from "../racer/striking";
 import { hangRow, LEVELS, NET_TALL, NetCloth, type Body, type HungRow } from "./cloth";
 import poleModel from "./pole.json";
@@ -26,11 +27,10 @@ const BEHIND = .036;
 const FOOT = .06, SPIKE = .5;
 /** Poles that can be drawn bent at once. */
 const BENT = 72;
-/** What lies on the snow is drawn before all that stands on it. */
-export const ON_SNOW = 200;
 /** A racer who comes from nowhere is brought into the net from here (m), in this many steps (1/60 s). */
 const SWEEP = 2.5, SWEEPS = 40;
 
+interface Spot { x: number; z: number; height?: number }
 type Ground = (x: number, z: number) => number;
 type Eye = { x: number; y: number; z: number };
 /** One still mesh: its triangles, by piece of row, which can be taken out. */
@@ -54,7 +54,7 @@ class Moving {
     this.indices = new pc.IndexBuffer(device, pc.INDEXFORMAT_UINT32, corners, pc.BUFFER_DYNAMIC);
     const mesh = new pc.Mesh(device); mesh.vertexBuffer = this.vertices; mesh.indexBuffer = [this.indices];
     mesh.primitive = [{ type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 0, indexed: true }];
-    this.instance = new pc.MeshInstance(mesh, material); this.instance.visible = false; this.instance.castShadow = false;
+    this.instance = new pc.MeshInstance(mesh, material); this.instance.visible = false; this.instance.castShadows = false;
   }
   clear() { this.points = this.corners = 0; }
   room(points: number, corners: number) { return (this.points + points) * VERTEX <= this.data.length && this.corners + corners <= this.order.length; }
@@ -89,12 +89,12 @@ export class SafetyNets {
     if (simple) this.sun = null;
     this.pieces = this.hung.map(() => []); this.hang(device);
     this.moved = new Moving(device, materials.netting, 16000, 90000);
-    if (this.sun) { this.shadeMoved = new Moving(device, materials.shade, 9000, 50000); this.shadeMoved.instance.drawBucket = ON_SNOW; }
+    if (this.sun) { this.shadeMoved = new Moving(device, materials.shade, 9000, 50000); this.shadeMoved.instance.drawBucket = SHADE_ON_SNOW; }
     if (!simple) {
       this.bent = new Moving(device, materials.pole, BENT * POLE_POINTS, BENT * poleModel.index.length);
       const mesh = new pc.Mesh(device), colours = poleModel.colour.flatMap(c => [...poleModel.colours[c], 1]); mesh.setPositions(poleModel.place); mesh.setNormals(poleModel.normal); mesh.setColors(colours); mesh.setIndices(poleModel.index); mesh.update();
       const data = new Float32Array(16 * 512), buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), 512, { usage: pc.BUFFER_DYNAMIC, data: data.buffer });
-      const instance = new pc.MeshInstance(mesh, materials.pole); instance.setInstancing(buffer); instance.instancingCount = 0; instance.castShadow = false; this.poles = { instance, buffer, data };
+      const instance = new pc.MeshInstance(mesh, materials.pole); instance.setInstancing(buffer); instance.instancingCount = 0; instance.castShadows = false; this.poles = { instance, buffer, data };
     }
     const all = [...this.still.net, ...this.still.shade].map(s => s.instance); for (const m of [this.moved, this.shadeMoved, this.bent, this.poles]) if (m) all.push(m.instance);
     this.entity.addComponent("render", { meshInstances: all, castShadows: false, receiveShadows: true }); parent.addChild(this.entity); app.on("prerender", this.look, this);
@@ -133,7 +133,7 @@ export class SafetyNets {
         }
       }
       const netting = this.mesh(device, this.materials.netting, net, netOrder), shades = this.sun ? this.mesh(device, this.materials.shade, shade, shadeOrder) : undefined;
-      this.still.net.push(netting); if (shades) { shades.instance.drawBucket = ON_SNOW; this.still.shade.push(shades); }
+      this.still.net.push(netting); if (shades) { shades.instance.drawBucket = SHADE_ON_SNOW; this.still.shade.push(shades); }
       list.forEach(({ row, from }, i) => { this.pieces[row][from / PIECE] = { net: netting, shade: shades, netAt: starts[i][0], shadeAt: starts[i][1] }; });
     }
     if (Math.abs(PIECE * NET_STEP / bay - Math.round(PIECE * NET_STEP / bay)) > 1e-6) throw new Error("A piece of net must hold whole bays");
@@ -146,7 +146,7 @@ export class SafetyNets {
     const low = new pc.Vec3(Infinity, Infinity, Infinity), high = new pc.Vec3(-Infinity, -Infinity, -Infinity), p = new pc.Vec3();
     for (let i = 0; i < data.length; i += VERTEX) { p.set(data[i], data[i + 1], data[i + 2]); low.min(p); high.max(p); }
     box.setMinMax(low, high); mesh.aabb = box;
-    const instance = new pc.MeshInstance(mesh, material); instance.castShadow = false;
+    const instance = new pc.MeshInstance(mesh, material); instance.castShadows = false;
     return { instance, buffer, order: shown, shown: shown.slice(), middle: box.center.clone(), dirty: false };
   }
 
@@ -167,8 +167,9 @@ export class SafetyNets {
     this.cut.clear(); this.cloths.clear(); this.send(); for (const m of [this.moved, this.shadeMoved, this.bent]) if (m) { m.clear(); m.send(); }
   }
 
-  /** `dt` seconds later: the racer, whom the physics has at (x, z), with his limbs as they are drawn; `eye`: the camera. */
-  update(dt: number, at: { x: number; z: number } | undefined, limbs: Striking | undefined, eye: pc.Entity) {
+  /** `dt` seconds later: the racer, whom the physics has at (x, z), `height` above the snow, with his limbs as they
+   * are drawn; `eye`: the camera. */
+  update(dt: number, at: Spot | undefined, limbs: Striking | undefined, eye: pc.Entity) {
     if (at && limbs) {
       const again = limbs.elsewhere || !this.was;
       if (again) { this.reset(); this.fresh = true; }
@@ -185,15 +186,15 @@ export class SafetyNets {
   }
   private beside(s: Still, eye: Eye) { const { center, halfExtents } = s.instance.mesh!.aabb; return Math.hypot(Math.max(0, Math.abs(eye.x - center.x) - halfExtents.x), Math.max(0, Math.abs(eye.z - center.z) - halfExtents.z)); }
 
-  private push(dt: number, at: { x: number; z: number }, limbs: Striking) {
-    const net = safetyNet(at.x, at.z, this.course), touched: number[] = [];
+  private push(dt: number, at: Spot, limbs: Striking) {
+    const net = safetyNet(at.x, at.z, this.course), touched: number[] = [], over = (at.height ?? 0) >= NET_HIGH;
     this.hung.forEach(({ row }, r) => {
       const last = row.x.length - 1, beside = row.side === net.side && net.edge > row.out - NET_NEAR && at.z > row.z[0] - 1 && at.z < row.z[last] + 1;
-      if (beside && !this.cloths.has(r)) this.cloths.set(r, new NetCloth(this.hung[r])); const cloth = this.cloths.get(r);
+      if (beside && !this.cloths.has(r) && !over && (this.fresh || net.edge < row.out + FLOWN)) this.cloths.set(r, new NetCloth(this.hung[r])); const cloth = this.cloths.get(r);
       if (cloth && (beside || cloth.moves)) touched.push(r);
     });
     if (!touched.length) { this.fresh = false; return; }
-    const n = limbs.to.length, body: Body = { from: new Float64Array(n), to: new Float64Array(n), radii: limbs.radii, was: this.was ?? [at.x, at.z], at: [at.x, at.z] };
+    const n = limbs.to.length, body: Body = { from: new Float64Array(n), to: new Float64Array(n), radii: limbs.radii, was: this.was ?? [at.x, at.z], at: [at.x, at.z], over };
     const put = (into: Float64Array, places: Float64Array, dx: number, dz: number) => { for (let k = 0; k < n; k += 3) { const x = places[k], z = places[k + 2]; into[k] = x + dx; into[k + 1] = places[k + 1] - this.ground(x, z); into[k + 2] = z + dz; } };
     const step = (h: number) => { for (const r of touched) this.cloths.get(r)!.step(h, body); };
     if (this.fresh) {

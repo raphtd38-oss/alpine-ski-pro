@@ -1,7 +1,8 @@
 import * as pc from "playcanvas";
 import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import type { Course, Quality, Weather } from "../game/types";
-import { courseCenterX, terrainHeight } from "../game/course";
+import { courseCenterX, courseEdgeDistance, terrainHeight } from "../game/course";
+import { NET_LANE } from "../game/soft-net";
 import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { activeFarRelief } from "./far-relief";
 import { beam, color, material, meshEntity, shape } from "./geometry";
@@ -17,6 +18,9 @@ export const CORTINA_LIGHT_STATIONS = [
   78, 205, 338, 482, 622, 775, 927, 1065,
   1210, 1350, 1480, 1625, 1760, 1895, 2040,
 ] as const;
+
+/** Half a pylon with its mats, and room for a racer's body (m). */
+const PYLON_ROOM = 1.5;
 
 /** Seamless direction-space noise: natural cloud shapes instead of sine stripes. */
 function cloudNoise(x:number,z:number,seed:number):number {
@@ -195,8 +199,9 @@ export function createCortinaAtmosphere(
   for (const [i, station] of CORTINA_LIGHT_STATIONS.entries()) {
     const z=station*stationScale;
     const side = i % 2 === 0 ? -1 : 1;
-    const x = courseCenterX(z, course) +
-      side * (course.width / 2 + 16 + (i % 3) * 1.6);
+    let x = courseCenterX(z, course) + side * (course.width / 2 + 16 + (i % 3) * 1.6);
+    // Nothing hard in the lane that the nets need to stop a racer.
+    for (let k = 0; k < 200 && courseEdgeDistance(x, z, course) < NET_LANE + PYLON_ROOM; k++) x += side * .2;
     const y = terrainHeight(x, z, course);
     const top = y + 18.5;
     const column = shape(root, "cylinder", "Cortina floodlight pylon",

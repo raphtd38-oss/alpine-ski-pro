@@ -54,7 +54,7 @@ export function hangRow(row: NetRow, index: number, ground: (x: number, z: numbe
 
 /** The racer who pushes the net, at the last picture and at this one: the ends of each limb (a, b: x, height above the
  * snow, z) and its radius at each end, and the place where the physics has him (x, z). */
-export interface Body { from: Float64Array; to: Float64Array; radii: Float64Array; was: readonly [number, number]; at: readonly [number, number] }
+export interface Body { from: Float64Array; to: Float64Array; radii: Float64Array; was: readonly [number, number]; at: readonly [number, number]; /** He flies over it. */ over?: boolean }
 
 export class NetCloth {
   /** Places of its points; the same as at rest out of `from`..`to` (columns), which were moved. */
@@ -81,7 +81,7 @@ export class NetCloth {
     this.beat = h / HALVES;
     let speed = 0;
     for (let s = 0; s < steps; s++) {
-      disc.x = was[0] + disc.vx * h * (s + 1); disc.z = was[1] + disc.vz * h * (s + 1); pushNet(chain, row, disc, 0, h);
+      disc.x = was[0] + disc.vx * h * (s + 1); disc.z = was[1] + disc.vz * h * (s + 1); pushNet(chain, row, disc, 0, h, body.over ? [] : undefined);
       for (let i = 0; i < chain.x.length; i++) {
         const c = i + chain.first; if (c >= this.from && c <= this.to || Math.abs(chain.x[i] - row.x[c]) + Math.abs(chain.z[i] - row.z[c]) < .004) continue;
         this.from = Math.min(this.from, c); this.to = Math.max(this.to, c);

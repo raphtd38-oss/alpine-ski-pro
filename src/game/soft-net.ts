@@ -187,13 +187,16 @@ export function netAround(net: PushedNet | undefined, row: NetRow, index: number
   for (const key of ["x", "z", "vx", "vz", "ax", "az", "holds"] as const) longer[key].set(net[key], skip);
   return longer;
 }
+/** Further behind an untouched row than this in one step nobody has gone through it (m). */
+export const FLOWN = 1;
 /** The nets that a racer runs into, and what they do to him. `nets` keeps the stretches that he has pushed. */
 export function holdInNets(nets: PushedNet[], p: Pusher, mass: number, course: Course, h: number) {
   const rows = netRows(course), { edge, side } = safetyNet(p.x, p.z, course); let push = 0;
   rows.forEach((row, index) => {
     if (row.side !== side) return;
     const at = nets.findIndex(n => n.row === index);
-    if (at < 0 && (edge + p.r < row.out - .3 || p.z < row.z[0] || p.z > row.z[row.z.length - 1])) return;
+    // Who comes to stand behind a row, over it or round its end, does not push it.
+    if (at < 0 && (edge + p.r < row.out - .3 || edge > row.out + FLOWN || p.z < row.z[0] || p.z > row.z[row.z.length - 1])) return;
     const net = netAround(nets[at], row, index, p.x, p.z); if (at < 0) nets.push(net); else nets[at] = net;
     push += pushNet(net, row, p, mass, h);
   });

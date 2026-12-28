@@ -45,7 +45,7 @@ import { PropBatches } from "./prop-batches";
 import { printed, write } from "./print";
 import { SafetyMats, type Snow } from "./safety-mats";
 import { applyTerrainShading, encodeCover, encodeEdge, terrainTextures, type Ground } from "./terrain-shading";
-import { material, meshEntity, shape, beam, rng, color } from "./geometry";
+import { lieOnSnow, material, meshEntity, shape, beam, rng, color } from "./geometry";
 import { cortinaLightingMode, cortinaHorizonHex, mistHex } from "./cortina-sky-profile";
 import { measuredSun, mountainSunVisibility, terrainLightTint } from "./measured-light";
 /** Snow stays on steeper ground at the 5 m grid than at the 50 m one (tangent):
@@ -580,6 +580,7 @@ export class World {
       positions, indices, mat,
     );
     this.trainingGuide.render!.castShadows = false;
+    lieOnSnow(this.trainingGuide);
     this.trainingGuide.enabled = false;
   }
   mountains() {
@@ -933,6 +934,7 @@ export class World {
     mat.opacity=.86;mat.update();
     const mesh=meshEntity(this.app.graphicsDevice,this.root,
       "FIS inspired sprayed blue piste edges gate approaches and jump lines",p,indices,mat,rgba,uv);
+    lieOnSnow(mesh);
     mesh.render!.castShadows=false;
     mesh.render!.receiveShadows=true;
   }
@@ -960,6 +962,7 @@ export class World {
     mat.depthBias=-1;mat.slopeDepthBias=-1;
     fadeInShade(this.app.graphicsDevice,mat,.4);
     const mesh=meshEntity(this.app.graphicsDevice,this.root,"Race line ski traces",positions,indices,mat,colors,uvs);
+    lieOnSnow(mesh);
     mesh.render!.castShadows=false;
     mesh.render!.receiveShadows=true;
   }
@@ -1197,7 +1200,7 @@ export class World {
   }
 
   /** The nets, `dt` seconds of the race later: who runs into them is at `at`, with his limbs as they are drawn. */
-  updateNets(dt: number, at: { x: number; z: number } | undefined, body: Striking | undefined, eye: pc.Entity) { this.nets?.update(dt, at, body, eye); }
+  updateNets(dt: number, at: { x: number; z: number; height?: number } | undefined, body: Striking | undefined, eye: pc.Entity) { this.nets?.update(dt, at, body, eye); }
 
   /** The gate poles of this part of the course, in the world. */
   shafts(from: number, to: number) { return this.realGateRigs.filter((_, i) => this.course.gates[i].z > from && this.course.gates[i].z < to).flatMap(rig => rig.shafts); }
