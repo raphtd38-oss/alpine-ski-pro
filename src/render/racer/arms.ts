@@ -231,12 +231,13 @@ const share = (a: Reach, b: Reach, t: number): Reach => ({ grip: mix(a.grip, b.g
 /** Slalom: the outside hand crosses to strike the pole away with its guard as
  * the shin passes it; the inside hand stays out of the way. */
 function cross_(want: Reach, gate: { at: V3; time: number }, i: number, hub: V3, frame: Turn, open: number): Reach {
-  const s = i === 0 ? -1 : 1, time = gate.time - .02 - 2 / GESTURE_RATE, near = Math.exp(-((time / (time > 0 ? .13 : .09)) ** 2)), pole = Math.sign(gate.at[0]) || 1;
+  const s = i === 0 ? -1 : 1, time = gate.time - .05 - 2 / GESTURE_RATE, near = Math.exp(-((time / (time > 0 ? .16 : .09)) ** 2)), pole = Math.sign(gate.at[0]) || 1;
   const reach = near * open * (1 - smooth(.75, 1.15, Math.abs(gate.at[0] - hub[0])));
   if (reach < .01) return want;
   if (pole === s) return { ...want, grip: add(want.grip, mul(turned(frame, [s * .05, .02, -.05]), reach)) };
-  // Fist in front of the pole, a forearm ahead of the chest.
-  const to = unturned(frame, sub([gate.at[0], hub[1] - .24, hub[2] + .50], hub)), grip = add(hub, turned(frame, [clip(to[0], -.24, .24), clip(to[1], -.34, -.10), clip(to[2], .40, .56)]));
+  // Fist in front of the pole, a forearm ahead of the chest: it is there before
+  // his head, which leans over the foot of the pole.
+  const to = unturned(frame, sub([gate.at[0], hub[1] - .36, hub[2] + .50], hub)), grip = add(hub, turned(frame, [clip(to[0], -.32, .32), clip(to[1], -.46, -.10), clip(to[2], .40, .56)]));
   return { ...want, grip: mix(want.grip, grip, reach), elbow: unit(mix(want.elbow, turned(frame, [s * .75, -.45, -.2]), reach)), shaft: unit(mix(want.shaft, turned(frame, [s * .78, -.55, -.30]), reach)) };
 }
 

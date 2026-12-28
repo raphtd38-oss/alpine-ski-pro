@@ -10,6 +10,7 @@ import { Body, archivedStance, hasFallen, stageOf, type Stage } from "./body";
 import { BONES, SHIN_LENGTH, THIGH_LENGTH, ankleOf, bonesOf, shaftOf, type Figure } from "./figure";
 import { distance, dot, quaternion, sub, unturned, type Place, type V3 } from "./space";
 import { BeatingSkis } from "./flutter";
+import { Striking } from "./striking";
 import { edgesOf, partsOf } from "./touch";
 import { bibTexture, setAccent, takeAccent } from "./wardrobe";
 
@@ -48,6 +49,8 @@ export class Racer {
   private cuffs = [0, 0];
   private readonly bent: [number, number][] = [[0, 0], [0, 0]];
   private readonly beating = new BeatingSkis();
+  /** What of him strikes the gates, in the last two drawings. */
+  readonly striking = new Striking();
 
   constructor(readonly app: pc.AppBase, asset: pc.Asset, readonly equipment: RaceEquipment, { bib = 27, place = "", other = false, ghost = false }: Outfit = {}) {
     const container = asset.resource as pc.ContainerResource & { materials: pc.Asset[] };
@@ -101,7 +104,7 @@ export class Racer {
   /** `soft`: from 0 on a race piste to 1 in fresh snow. */
   update(f: Frame, c: Track, dt: number, soft = 0) {
     const stage = this.stage = stageOf(f, c), figure = this.figure = this.body.pose(f, c, dt, stage), sample = f.athlete ?? archivedStance(f, c);
-    this.frame = f; this.cuffs = sample.legs.map(l => l.cuff);
+    this.frame = f; this.cuffs = sample.legs.map(l => l.cuff); this.striking.record(figure, stage, this.equipment.id === "SL", dt);
     this.root.setPosition(stage.x, stage.y, stage.z); this.root.setEulerAngles(0, f.heading / RAD, 0);
     for (const [name, place] of Object.entries(bonesOf(figure))) this.put(this.bones[name], place);
     // Nothing bends the skis of a racer who is down.

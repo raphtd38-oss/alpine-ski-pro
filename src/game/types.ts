@@ -18,6 +18,9 @@ export interface Gate {
   /** Local-X side of the turning pole (see gate-geometry.ts). Absent: by id
    * parity, as in the older gate sets. */
   turnSide?: -1 | 1;
+  /** Distance (m) that the racing line keeps from the turning pole here. Absent:
+   * the one of the discipline (race-spline.ts). */
+  room?: number;
   /** Vertical (closed) gate: the pole-to-pole line runs down the fall line
    * and the racer crosses it sideways (ICR 803.3). */
   vertical?: boolean;
@@ -142,8 +145,6 @@ export interface SkierState extends SkiContactTelemetry {
   crashSecondaryShock?: number;
   /** Internal contact debounce in seconds (not persisted). */
   crashSecondaryCooldown?: number;
-  /** Collision constraint for the sliding body, not the race/replay score. */
-  crashBarrier?: {gate: Gate; side: number; entry: number};
   gateCrashElapsed: number;
   gateCrashSide: number;
   gateCrashSeverity: number;

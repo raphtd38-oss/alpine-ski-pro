@@ -1,3 +1,11 @@
+## Piquets et panneaux qui cèdent · 28 décembre 2026
+
+Le piquet dessiné ne voyait pas le coureur, ne bougeait pas dans les reprises, et le coureur de slalom passait trop loin pour le
+toucher. Un panneau arrêtait net un coureur qui tombait dedans. Les piquets sont maintenant calculés contre le corps que l'on voit, les
+portes de slalom sont plus près de la trajectoire, et un panneau s'ouvre. Chaque piquet prend un peu de vitesse : au plus une
+demi-seconde sur une course. Ensuite : les chutes, skis qui se détachent et filets souples.
+[Causes, mesures, sources et limites](PIQUETS.md)
+
 ## Filets sans marche · 28 décembre 2026
 
 La distance au filet sautait de plusieurs mètres dans les virages serrés de la piste. Le filet avait des marches, et un coureur tombé

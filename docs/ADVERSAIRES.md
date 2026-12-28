@@ -42,14 +42,15 @@ La moitié des coureurs d'un circuit se retrouve dans le suivant : le milieu de 
 
 | Temps en s | Régional : 1er / 3e / dernier | National | International |
 |---|---|---|---|
-| Slalom | 64,0 / 65,6 / 71,7 | 61,7 / 62,1 / 67,9 | 60,4 / 60,7 / 64,8 |
-| Géant | 79,4 / 79,9 / 92,9 | 78,0 / 78,2 / 82,7 | 77,6 / 77,7 / 79,9 |
-| Super-G | 91,7 / 92,1 / 103,2 | 87,9 / 88,4 / 95,6 | 86,2 / 86,4 / 91,3 |
+| Slalom | 64,0 / 65,9 / 71,9 | 61,9 / 62,5 / 67,8 | 60,7 / 60,9 / 64,7 |
+| Géant | 79,6 / 80,1 / 93,0 | 78,3 / 78,4 / 83,0 | 77,9 / 78,0 / 80,1 |
+| Super-G | 91,8 / 92,2 / 103,2 | 87,9 / 88,5 / 95,6 | 86,3 / 86,4 / 91,4 |
 | Descente | 73,4 / 73,8 / 83,3 | 72,9 / 73,0 / 75,6 | 72,6 / 72,6 / 73,8 |
 
 Temps recalculés le 27 décembre 2026 avec les vrais virages et les portes décalées ([VRAIS_VIRAGES.md](VRAIS_VIRAGES.md)) :
 les tracés tournent plus, les courses durent donc plus longtemps. Le super-G et la descente ont été refaits le 28 décembre avec la
-position de vitesse basse ([POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)) : quelques centièmes changent.
+position de vitesse basse ([POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)) : quelques centièmes changent. Le même jour, chaque piquet
+frappé s'est mis à coûter ce qu'il pèse ([PIQUETS.md](PIQUETS.md)) : 0,3 s de plus en slalom et en géant.
 
 Les temps à chaque porte sont gardés dans `src/game/rival-times/`, deux caractères par porte. Quand il neige, la glisse
 est plus lente pour tout le monde : leurs temps sont allongés de 3,9 à 7,2 % selon la discipline, mesurés de la même façon.
@@ -62,13 +63,13 @@ les virages, dès qu'il va un dixième trop vite pour son allure.
 
 | | Ne freine jamais | Allure 100 % | Prudent, 80 % | Très prudent, 60 % |
 |---|---|---|---|---|
-| Slalom | 1er | 1er | 12e | 20e |
+| Slalom | 1er | 1er | 14e | 18e |
 | Géant | 1er | 1er | 8e | 25e |
 | Super-G | 1er | 1er | 13e | 27e |
-| Descente | 1er | 1er | 6e | 22e |
+| Descente | 1er | 1er | 7e | 24e |
 
-À l'International, celui qui ne freine jamais gagne le géant. Il finit 6e en super-G, 10e en slalom et 14e en descente, à moins
-de huit dixièmes du premier : le dernier circuit reste gagnable.
+À l'International, celui qui ne freine jamais gagne le géant. Il finit 6e en super-G, 9e en slalom et 13e en descente, à moins
+de sept dixièmes du premier : le dernier circuit reste gagnable.
 
 ## Fichiers
 

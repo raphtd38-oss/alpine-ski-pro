@@ -1,13 +1,14 @@
 import { describe,it,expect } from "vitest";
 import { initialState,stepPhysics,FIXED_DT } from "../src/game/physics";
 import { COURSES,EQUIPMENT,courseCenterX } from "../src/game/course";
-import { PoleSimulation } from "../src/game/poles";
+import { PANEL_RELEASE_NS, PoleSimulation } from "../src/game/poles";
+import { TOTAL_MASS } from "../src/game/athlete/dynamics";
 import { detectBannerContact,BANNER_PANEL_WIDTH_M } from "../src/game/banner-contact";
 import { gateWorld } from "../src/game/gate-frame";
 import { Race,replayAt } from "../src/game/race";
 import { slideVelocity,netVelocity } from "../src/game/crash-slide";
 import type { Frame } from "../src/game/types";
-import { beginMajorCrash,contactLevel,crashSettled,poleApproachSpeed } from "../src/game/crash";
+import { beginMajorCrash,crashSettled } from "../src/game/crash";
 const controls={steer:0,tuck:false,brake:false,jump:false};
 const gate={id:0,x:0,z:10,width:7.6};
 const course={...COURSES.SG,gates:[gate],length:100};
@@ -34,48 +35,42 @@ describe("V4 collision integration",()=>{
     const hard=cross(4.19);
     sim.update(hard.a,hard.b,FIXED_DT);
     expect(hard.b.crashCause).toBe("banner");
-    expect(hard.b.z).toBeLessThan(10);
-    for(let i=0;i<120;i++){
-      stepPhysics(hard.b,controls,EQUIPMENT.SG,course,FIXED_DT);
-      if(hard.b.crashBarrier) expect(hard.b.z).toBeLessThanOrEqual(9.77);
-    }
   });
-  it("redirects severe banner impacts into a dissipative slide clear of either panel",()=>{
+  it("lets a severe banner impact through the panel, into a dissipative slide on either side",()=>{
     for(const side of [-1,1]) for(const penetration of [.4,.6]){
       const sim=new PoleSimulation(course);
       const {a,b}=cross(side*(gate.width/2+BANNER_PANEL_WIDTH_M*penetration),24);
       sim.update(a,b,FIXED_DT);
       expect(b.crashCause).toBe("banner");
-      const initialX=b.x;
+      // The panel is no wall: it comes off, and takes 70 N·s at most.
       const speed=Math.hypot(b.vx,b.vz);
-      expect(speed).toBeGreaterThan(4);
-      expect(speed).toBeLessThan(12);
+      expect(b.z).toBe(11);
+      expect(speed).toBeLessThan(24);
+      expect(speed).toBeGreaterThan(24-PANEL_RELEASE_NS/TOTAL_MASS-1e-6);
+      let last=speed;
       for(let i=0;i<120;i++){
-        stepPhysics(b,controls,EQUIPMENT.SG,course,FIXED_DT);
-        if(b.crashBarrier) expect(b.z).toBeLessThanOrEqual(9.77);
+        const x=b.x,z=b.z;
+        stepPhysics(b,controls,EQUIPMENT.SG,course,FIXED_DT);sim.update({...b,x,z},b,FIXED_DT);
+        // Nothing carries him: he goes on as fast as he goes.
+        expect(Math.hypot(b.x-x,b.z-z)).toBeLessThan(last*FIXED_DT*1.05);
+        last=Math.max(Math.hypot(b.vx,b.vz),1);
       }
-      expect(b.crashBarrier).toBeUndefined();
-      expect(Math.abs(b.x-initialX)).toBeGreaterThan(.6);
+      expect(b.z).toBeGreaterThan(20);
+      expect(last).toBeLessThan(speed);
       expect(b.crashCause).toBe("banner");
       expect(b.normalForceLeft+b.normalForceRight).toBe(0);
       expect(b.athlete!.fallShift).toBeDefined();
     }
   });
   it("normal protected SL contact is light, direct fast shin impact is violent",()=>{
-    expect(contactLevel(25,25,.6,"arm","pole",true)).toBe("light");
-    expect(contactLevel(32,32,1,"shin","pole")).toBe("violent");
     const sl={...course,gates:[{...gate,gateKind:"slalom" as const}]};
     const s=new PoleSimulation(sl),a=cross(3.45,24);
     s.update(a.a,a.b,FIXED_DT);
+    expect(s.lastContactLevel).toBe("light");
     expect(s.lastBannerHit).toBe(false);expect(a.b.crashCause).toBeUndefined();
     const sim=new PoleSimulation(course),b=cross(3.8,30);
     sim.update(b.a,b.b,FIXED_DT);
     expect(b.b.crashCause).toBe("pole");
-  });
-  it("uses the pole approach angle rather than the gate plane normal",()=>{
-    expect(poleApproachSpeed(28,0,2,0)).toBeCloseTo(28);
-    expect(poleApproachSpeed(28,0,2,.26)).toBeCloseTo(0);
-    expect(poleApproachSpeed(0,28,.13,2)).toBeCloseTo(28*Math.sqrt(.75));
   });
   it("detects parallel and rotated swept fabric contacts without penalizing an exterior brush",()=>{
     const g={...gate,heading:.65};
@@ -168,16 +163,17 @@ describe("V4 secondary contacts and body slide",()=>{
     expect(s.crashSecondaryImpacts).toBeGreaterThan(0);
     expect(s.crashCause).toBe("edge");expect(crashSettled(s)).toBe(true);
   });
-  it("a fallen skier strikes an untouched banner without restarting the DNF",()=>{
+  it("a fallen skier slides under a panel and strikes its pole without restarting the DNF",()=>{
     const sim=new PoleSimulation(course);
     const {a,b}=cross(4.4,18);
     beginMajorCrash(a,"edge",1,.8);a.gateCrashElapsed=.7;
     Object.assign(b,a,{z:11});
     sim.update(a,b,FIXED_DT);
-    expect(sim.lastBannerHit).toBe(true);expect(sim.lastBannerCrash).toBe(false);
+    // The cloth begins 1.13 m over the snow; the outer pole is 0.43 m from him.
+    expect(sim.lastImpacts).toBe(1);expect(sim.lastBannerCrash).toBe(false);
     expect(b.crashCause).toBe("edge");expect(b.gateCrashElapsed).toBe(.7);
-    expect(b.crashSecondaryImpacts).toBe(1);expect(b.crashBarrier).toBeDefined();
-    expect(b.z).toBeLessThan(10);expect(Math.hypot(b.vx,b.vz)).toBeLessThan(18);
+    expect(b.crashSecondaryImpacts).toBe(1);
+    expect(b.z).toBe(11);expect(Math.hypot(b.vx,b.vz)).toBeLessThan(18);
   });
   it("does not anticipate the crash animation before the recorded contact",()=>{
     const a:Frame={t:1,x:0,z:1,heading:0,edge:0,height:0,tuck:0,fallen:0,gateCrashElapsed:-1};

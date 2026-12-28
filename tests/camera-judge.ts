@@ -36,9 +36,11 @@ function readable(course: Course, n: number, v: ChaseView, see: ReturnType<typeo
   return shown > parts.length / 2;
 }
 
+/** Farther than this before a gate (m), he has not begun to turn round it. */
+const EARLY = 6;
 /** Judges the pictures that a camera takes of a whole race, 60 a second. */
 export function judge(id: Discipline, who: "driver" | "keyboard", camera: { update(f: Chased, dt: number): ChaseView } = new ChaseCamera(COURSES[id])) {
-  const course = COURSES[id], of = { x: [] as number[], feet: [] as number[], tails: [] as number[], head: [] as number[], tall: [] as number[], turn: [] as number[], jerk: [] as number[], above: [] as number[], roll: [] as number[] }, read = [0, 0], seen = [0, 0];
+  const course = COURSES[id], of = { x: [] as number[], feet: [] as number[], tails: [] as number[], head: [] as number[], tall: [] as number[], turn: [] as number[], jerk: [] as number[], above: [] as number[], roll: [] as number[] }, read = [0, 0], seen = [0, 0], early = [0, 0];
   let last: { t: number; around: number; rate: number } | null = null, gate = 0;
   const picture = (f: Frame, s: SkierState) => {
     const v = camera.update(chased(f, s), last ? f.t - last.t : 0), pose = f.athlete!.pose!, dt = last ? f.t - last.t : 0;
@@ -48,9 +50,12 @@ export function judge(id: Discipline, who: "driver" | "keyboard", camera: { upda
     const side = .78 * Math.sin(pose.incline / 2) * Math.cos(pose.flex), fore = .78 * Math.sin(pose.flex), feet: V = [f.x, g + .05, f.z], head: V = [hips[0] + side * c + fore * n, hips[1] + .78 * Math.cos(pose.flex) * Math.cos(pose.incline / 2), hips[2] - side * n + fore * c];
     const a = see(feet), b = see(head), tail = EQUIPMENT[id].length / 2, tz = f.z - tail * c, tx = f.x - tail * n; of.tails.push(see([tx, terrainHeight(tx, tz, course) + f.height, tz]).y); of.x.push(see(hips).x); of.feet.push(a.y); of.head.push(b.y); of.tall.push(Math.hypot(b.x - a.x, b.y - a.y) / 2); of.above.push(v.eye[1] - terrainHeight(v.eye[0], v.eye[2], course)); of.roll.push(Math.abs(v.roll) * DEG);
     while (gate < course.gates.length && course.gates[gate].z < f.z + .5) gate++;
-    for (const k of [0, 1]) if (gate + k < course.gates.length) { seen[k]++; if (readable(course, gate + k, v, see, feet, head)) read[k]++; }
+    for (const k of [0, 1]) if (gate + k < course.gates.length) {
+      const can = readable(course, gate + k, v, see, feet, head); seen[k]++; if (can) read[k]++;
+      if (k === 0 && course.gates[gate].z - f.z > EARLY) { early[0]++; if (can) early[1]++; }
+    }
   };
   if (who === "driver") drawnRun(id, (f, _, __, s) => picture(f, s));
   else { const run = new SimulatedRun(id, { device: "keys", reaction: .2, error: .05, seed: 1, noBrake: true } as ConstructorParameters<typeof SimulatedRun>[1]); for (let k = 0; run.running; k++) { run.step(); if (k % 2 === 0) picture(frameOf(run.state, run.race.time), run.state); } }
-  return { ...of, next: read[0] / seen[0], second: read[1] / seen[1] };
+  return { ...of, next: read[0] / seen[0], second: read[1] / seen[1], early: early[1] / early[0] };
 }

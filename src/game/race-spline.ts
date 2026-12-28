@@ -29,7 +29,7 @@ const DOWNHILL_OPENING_M = 8;
 /** Mean distance (m) from gate to gate that tells a super-G from a giant slalom (set about 26 and 50 m apart). */
 const SUPERG_SPACING_M = 36;
 const superG = (gates:readonly Gate[]) => gates.length>1 && gates.slice(1).reduce((sum,g,i)=>sum+Math.hypot(g.x-gates[i].x,g.z-gates[i].z),0)/(gates.length-1) > SUPERG_SPACING_M;
-const poleClearance = (g:Gate, fast:boolean) => g.gateKind==="slalom" ? SLALOM_POLE_CLEARANCE_M : g.width>=DOWNHILL_OPENING_M ? DOWNHILL_POLE_CLEARANCE_M : fast ? SUPERG_POLE_CLEARANCE_M : SPEED_POLE_CLEARANCE_M;
+const poleClearance = (g:Gate, fast:boolean) => g.room ?? (g.gateKind==="slalom" ? SLALOM_POLE_CLEARANCE_M : g.width>=DOWNHILL_OPENING_M ? DOWNHILL_POLE_CLEARANCE_M : fast ? SUPERG_POLE_CLEARANCE_M : SPEED_POLE_CLEARANCE_M);
 export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] {
   const cached=racingTargets.get(gates);
   if(cached?.end===end)return cached.points;
@@ -65,7 +65,7 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
       const slalom=g.gateKind==="slalom";
       // Towards the outside pole the racer keeps to the middle two thirds of
       // the opening: it never needs the outside pole's margin.
-      const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:1),OFF_CENTRE*g.width));
+      const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?poleClearance(g,fast):1),OFF_CENTRE*g.width));
       const inward=Math.max(0,g.width/2-poleClearance(g,fast));
       const towardPole=turnSide(g);
       const old=offsets[k];
@@ -90,7 +90,7 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
   for(const [k,g] of gates.entries()){
     if(g.combination?.kind!=="delay"||g.vertical)continue;
     const i=k+1,slalom=g.gateKind==="slalom";
-    const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:1),OFF_CENTRE*g.width));
+    const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?poleClearance(g,fast):1),OFF_CENTRE*g.width));
     const inward=Math.max(0,g.width/2-poleClearance(g,fast));
     const window=points.slice(Math.max(0,i-2),Math.min(points.length,i+3));
     const at=i-Math.max(0,i-2);

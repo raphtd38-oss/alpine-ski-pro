@@ -160,7 +160,11 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("%s course audit", { timeout: 1
     // The line passes every turning pole outside the pole, not through it.
     // In giant slalom one metre: the inner boot passes .7 m from the pole and the
     // leaning body brushes the panel, as racers do (docs/VRAIS_VIRAGES.md).
-    for (const g of a) expect(g.lineToTurningPole, `gate ${g.n}`).toBeGreaterThan(d === "SL" ? .4 : d === "GS" ? .9 : 1.2);
+    // In slalom the inner boot passes beside the pole. This asked for 0.4 m
+    // when the racer, who goes a little wide of his line, touched one pole in
+    // four. He strikes them now: how far from them he really passes is checked
+    // in tests/piquets.test.ts (docs/PIQUETS.md).
+    for (const g of a) expect(g.lineToTurningPole, `gate ${g.n}`).toBeGreaterThan(d === "SL" ? .3 : d === "GS" ? .9 : 1.2);
   });
 });
 

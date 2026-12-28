@@ -1,7 +1,8 @@
 ## Réalisme de la course — suites possibles (27 décembre 2026)
 
 - [x] Portes décalées, skis et corps sur deux chemins, force de la neige comme mesurée. [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md)
-- [ ] Slalom : piquets frappés et couchés par le bras extérieur et les tibias.
+- [x] Slalom : piquets frappés et couchés par le bras extérieur et les tibias. Panneaux qui cèdent. [PIQUETS.md](PIQUETS.md)
+- [ ] Chutes : les skis se détachent, comme avec de vraies fixations.
 - [x] Position de vitesse plus basse et plus fréquente en descente et en super-G, skis qui battent. [POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)
 - [x] Filets continus dans les virages serrés : un coureur tombé n'est plus déplacé d'un coup. [FILETS.md](FILETS.md)
 - [ ] Filets souples, qui se creusent et freinent sur plusieurs mètres.

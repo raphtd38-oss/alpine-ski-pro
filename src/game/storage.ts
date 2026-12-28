@@ -29,8 +29,10 @@ export function useFinishTimingNamespace() {
  * (docs/APPUI_CONTINU.md) and, for the downhill, from the start at 1870 m
  * before it moved to 1814 m (docs/DEPART_DESCENTE.md); then, for the three of
  * them, at the speed the game had before docs/VITESSE_REELLE.md, and on the
- * straighter gates it had before docs/VRAIS_VIRAGES.md. */
-const MEASURED_ARCHIVE = { SL: 5, GS: 6, DH: 6 } as const;
+ * straighter gates it had before docs/VRAIS_VIRAGES.md; and, for the slalom and
+ * the giant slalom, before each pole that is struck cost what it weighs
+ * (docs/PIQUETS.md). */
+const MEASURED_ARCHIVE = { SL: 6, GS: 7, DH: 6 } as const;
 type MeasuredCourse = keyof typeof MEASURED_ARCHIVE;
 const measuredKey = (course: MeasuredCourse, archive: number = MEASURED_ARCHIVE[course]) =>
   `alpine-ski-pro:${course.toLowerCase()}-measured:v${archive}`;

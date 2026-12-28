@@ -56,7 +56,7 @@ que les skis tournent déjà. Il a donc fallu séparer les deux chemins, au lieu
 
 | | Avant | Maintenant | Mesuré en Coupe du monde |
 |---|---|---|---|
-| Slalom, décalage | 0,9 m | 1,4 m (jusqu'à 2,9 m) | 3 et 4,5 m dans les essais de Spörri |
+| Slalom, décalage | 0,9 m | 1,4 m (jusqu'à 2,9 m) ; 1,8 m depuis le 28 décembre, [piquets plus près](PIQUETS.md) | 3 et 4,5 m dans les essais de Spörri |
 | Géant, décalage | 2,2 m | 5,2 m | 7,5 ± 2,9 m |
 | Super-G, décalage | 6,3 m | 8,4 m | 12,4 ± 10,1 m |
 | Descente, décalage | 7,3 m | 11,3 m | 29,0 ± 26,9 m |

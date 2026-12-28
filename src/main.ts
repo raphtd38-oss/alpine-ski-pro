@@ -437,14 +437,6 @@ async function boot(discipline: Discipline = "SG") {
       ui.toast("CHUTE · Manche abandonnée"); audio.tone(150,.25);
     }
     if (state.landingShock > previous.landingShock + .08) audio.landing(state.landingShock);
-    if (poles.lastRebounds)
-      audio.rebound(poles.lastReboundSide, poles.lastReboundStrength);
-    if (poles.lastImpacts)
-      audio.impact(
-        Math.hypot(state.vx, state.vz), state.poleImpactSide,
-        true,
-        poles.lastImpactKind === "arm" ? "arm" : "shin",
-      );
     const oldGate = race.nextGate;
     race.update(previous, state, dt, control.tuck);
     if (race.nextGate !== oldGate) {
@@ -675,16 +667,20 @@ async function boot(discipline: Discipline = "SG") {
             race.time,
           )
         : null;
+    const raced = paused ? 0 : !playing ? realDt : replaying ? dt * replaySpeed : raceDt;
     renderer.update(
       state,
       frame,
       realDt,
       playing && !paused && !replaying && (race.phase === "racing" || celebrationPending),
       ghost,
-      paused ? 0 : !playing ? realDt : replaying ? dt * replaySpeed : raceDt,
+      raced,
       playing && !paused && (replaying || race.phase === "racing" || celebrationPending),
     );
-    renderer.world.updateGates(race.gateStatus, poles.poles, realDt, state.z);
+    // The poles fall under the racer who is drawn, in a race as in its replay.
+    const { struck, back } = renderer.world.updateGates(race.gateStatus, realDt, state.z, raced, renderer.athlete.striking);
+    for (const hit of struck) audio.impact(hit.speed, hit.part.endsWith("L") ? 1 : -1, true, /^(thigh|shank|cuff|foot)/.test(hit.part) ? "shin" : "arm");
+    for (const pole of back) audio.rebound(pole.side, pole.strength);
     if (playing) anatomy?.update(renderer, frame,replaying?undefined:state);
     audio.update(
       massSpeed(state),
@@ -757,7 +753,7 @@ async function boot(discipline: Discipline = "SG") {
         renderer.camera.lookAt(x+fx*4,y+Math.max(0,inspection.height)+.65,z+fz*4);
         document.getElementById("worldcup-tv-start-lowerthird")?.classList.remove("active");
         renderer.world.updateCortinaLights(z);
-        renderer.world.updateGates(race.gateStatus, poles.poles, 0, z);
+        renderer.world.updateGates(race.gateStatus, 0, z, 0);
         renderer.alpineAssets.updateVisuals(.1, renderer.camera.getPosition(), renderer.quality);
       }
       renderer.camera.camera!.fov = sceneryInspection ? 58 : 35;
@@ -928,13 +924,7 @@ async function boot(discipline: Discipline = "SG") {
           startGateDegrees: race.startGateDegrees,
           startLaunchTime: race.launchTime,
           timingWandAngle: renderer.world.startWands[0]?.getLocalEulerAngles().y ?? 0,
-          pairedGatePoles: renderer.world.gateEntities.reduce(
-            (count, gate) => count + gate.children.reduce(
-              (n, hinge) => n + hinge.children.filter(
-                (child) => child.name === "Second pole of flag pair",
-              ).length, 0,
-            ), 0,
-          ),
+          pairedGatePoles: renderer.world.realGateRigs.reduce((count, rig) => count + rig.outerPoles, 0),
           celebrationTime,
           finishBeamTime: race.finishBeamTime,
           finishBeamTriggeredBy: race.finishBeamTriggeredBy,
@@ -954,7 +944,7 @@ async function boot(discipline: Discipline = "SG") {
           flexiblePoleTips: renderer.world.gateEntities.reduce(
             (count, gate) => count + gate.children.filter(
               (pivot) => pivot.children.some(
-                (child) => child.name === "Pole elastic upper section",
+                (child) => child.name === "Flexible pole joint",
               ),
             ).length, 0,
           ),
