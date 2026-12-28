@@ -87,10 +87,12 @@ describe("posture solved from the forces", () => {
   });
 
   it("keeps the back within the range of the discipline outside the tuck", () => {
-    // Crouched on braking snow, the balance alone would fold him in two.
+    // Crouched on braking snow, the balance alone would fold him in two. The fast
+    // disciplines let him fold more: the hips of measured racers open to 106 and
+    // 89 degrees at the most there, 126 and 128 in the others (MEASURED_HIPS).
     const deep = input({ knees: [2.0, 2.0], forward: 0, up: 1700, cuffs: [0, 0] });
     expect(run(deep, 240).pose.flex / RAD).toBeGreaterThan(50);
-    for (const [id, most] of [["SL", 45], ["GS", 49], ["SG", 55], ["DH", 63]] as const) expect(run({ ...deep, discipline: id }, 240).pose.flex / RAD, id).toBeLessThanOrEqual(most + .01);
+    for (const [id, most] of [["SL", 45], ["GS", 49], ["SG", 72], ["DH", 82]] as const) expect(run({ ...deep, discipline: id }, 240).pose.flex / RAD, id).toBeLessThanOrEqual(most + .01);
   });
 
   it("lets the skis go over a bump under a body that keeps its way", () => {

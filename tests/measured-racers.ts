@@ -15,3 +15,27 @@ export const MEASURED_KNEES: Record<Discipline, { change: number; outside: numbe
   SG: { change: 98, outside: 127, inside: 60 },
   DH: { change: 95, outside: 128, inside: 58 },
 };
+
+/** Hips of the same racers, same table (deg, 180 is standing up): the most open
+ * outside one of a turn, the most closed inside one, with their standard
+ * deviations. Their angles are filtered at 1 Hz. */
+export const MEASURED_HIPS: Record<Discipline, { outside: number; inside: number; sd: [number, number] }> = {
+  SL: { outside: 126, inside: 93, sd: [15, 21] },
+  GS: { outside: 128, inside: 90, sd: [18, 18] },
+  SG: { outside: 106, inside: 70, sd: [9, 6] },
+  DH: { outside: 89, inside: 66, sd: [6, 3] },
+};
+
+/* Share of a World Cup race spent turning and tucked: Gilgien, Kröll, Spörri,
+ * Crivelli and Müller (2018), Application of dGNSS in Alpine Ski Racing: Basis
+ * for Evaluating Physical Demands and Safety, Frontiers in Physiology 9:145,
+ * doi 10.3389/fphys.2018.00145 (PMC5845727), table 2. Turning: the centre of
+ * mass on a radius under 125 m. Tucked: straighter than that, with the antenna
+ * on the helmet lower than 60 % of the body plus 6 cm. */
+export const MEASURED_TUCK = {
+  GS: { turning: .928, tucked: .018 },
+  SG: { turning: .794, tucked: .162 },
+  DH: { turning: .548, tucked: .368 },
+} as const;
+/** That height for the racer of the game, 1.82 m tall, less 3 cm of antenna (m). */
+export const TUCKED_UNDER = .6 * 1.82 + .06 - .03;

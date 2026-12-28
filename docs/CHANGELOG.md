@@ -1,3 +1,12 @@
+## Une vraie position de vitesse — 28 décembre 2026
+
+- En descente et en super-G, le coureur se met en boule pour de bon : dos à plat, cuisses presque couchées. Son casque est à
+  1,07 m de la neige en super-G (1,33 avant) et 1,09 m en descente (1,27). [Avant et maintenant](captures/position-de-vitesse/avant-apres.jpg)
+- Il y reste autant que de vrais coureurs : 39 % de la descente (mesuré : 37 %) et 16 % du super-G (16 %). Avant : 5 et 2 %.
+- Il ne hoche plus la tête : ses jambes prennent les bosses, son dos reste calme.
+- À grande vitesse, l'avant et l'arrière des skis battent sur les petites bosses, 14 à 22 fois par seconde. On le voit au ralenti.
+- Les temps ne changent pas, à un dixième près. Les records restent. [Détails, sources et limites](POSITION_DE_VITESSE.md)
+
 ## De vrais virages dans les quatre disciplines — 27 décembre 2026
 
 - Les portes étaient presque en ligne. Elles sont décalées de 5,2 m en géant (2,2 avant), 8,4 m en super-G (6,3), 11,3 m en descente

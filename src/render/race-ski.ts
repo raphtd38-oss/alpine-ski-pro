@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { beatAt } from "./racer/flutter";
 import { sectionHeight, sectionRoll, skiThickness, skiWidth, type RaceEquipment } from "../game/athlete/ski";
 
 /** Places along the ski (-1 tail, 1 tip), closer to one another at the ends. */
@@ -34,15 +35,17 @@ export const SKI_FACES: readonly number[] = [
     .flatMap(([p, q, r]) => [p, way > 0 ? r : q, way > 0 ? q : r].map(corner => k * SECTION.length + corner))),
 ];
 export const SKI_CORNERS = STATIONS.length * SECTION.length;
-/** Surface of a ski bent and twisted about the boot plate as the physics does:
- * base at y = 0 under the boot, tip towards +z. */
-export function skiSurface(e: RaceEquipment, bend: number, twist: number, positions: Float32Array, normals: Float32Array) {
-  const half = .5 * e.length;
+const STILL = [0, 0] as const;
+/** Surface of a ski bent and twisted about the boot plate as the physics does,
+ * its tail and its shovel beating: base at y = 0 under the boot, tip towards
+ * +z. */
+export function skiSurface(e: RaceEquipment, bend: number, twist: number, positions: Float32Array, normals: Float32Array, flap: readonly number[] = STILL) {
+  const half = .5 * e.length, high = (z: number) => sectionHeight(z, e.length, bend) + beatAt(z / half, flap);
   let o = 0;
   for (const t of STATIONS) {
     const z = t * half, w = drawnHalfWidth(t, e), thick = skiThickness(t);
-    const turn = sectionRoll(z, e.length, 0, twist), c = Math.cos(turn), s = Math.sin(turn), h = sectionHeight(z, e.length, bend);
-    const slope = (sectionHeight(z + .01, e.length, bend) - sectionHeight(z - .01, e.length, bend)) / .02;
+    const turn = sectionRoll(z, e.length, 0, twist), c = Math.cos(turn), s = Math.sin(turn), h = high(z);
+    const slope = (high(z + .01) - high(z - .01)) / .02;
     for (const q of SECTION) {
       const x = q.x * w, y = q.y * thick + h, nz = -slope * q.n[1], size = 1 / Math.hypot(q.n[0], q.n[1], nz);
       positions[o] = x * c + y * s; positions[o + 1] = y * c - x * s; positions[o + 2] = z;
@@ -53,7 +56,8 @@ export function skiSurface(e: RaceEquipment, bend: number, twist: number, positi
 }
 
 /** A race ski: base, steel edges, sidewalls and top sheet in one mesh, bent
- * and twisted about the boot plate as the physics bends it. */
+ * and twisted about the boot plate as the physics bends it, its ends beating on
+ * the snow. */
 export class RaceSki {
   readonly entity: pc.Entity;
   private readonly positions = new Float32Array(3 * SKI_CORNERS);
@@ -61,6 +65,7 @@ export class RaceSki {
   private readonly mesh: pc.Mesh;
   private lastBend = Infinity;
   private lastTwist = Infinity;
+  private lastFlap: readonly number[] = STILL;
   constructor(app: pc.AppBase, mount: pc.Entity, material: pc.Material, private readonly equipment: RaceEquipment) {
     this.mesh = new pc.Mesh(app.graphicsDevice);
     this.mesh.clear(true, false);
@@ -70,10 +75,10 @@ export class RaceSki {
     this.entity.addComponent("render", { meshInstances: [new pc.MeshInstance(this.mesh, material)], castShadows: true, receiveShadows: true });
     mount.addChild(this.entity);
   }
-  deform(bend: number, twist: number) {
-    if (Math.abs(this.lastBend - bend) < .00015 && Math.abs(this.lastTwist - twist) < .003) return;
-    this.lastBend = bend; this.lastTwist = twist;
-    skiSurface(this.equipment, bend, twist, this.positions, this.normals);
+  deform(bend: number, twist: number, flap: readonly number[] = STILL) {
+    if (Math.abs(this.lastBend - bend) < .00015 && Math.abs(this.lastTwist - twist) < .003 && flap.every((x, i) => Math.abs(this.lastFlap[i] - x) < .0003)) return;
+    this.lastBend = bend; this.lastTwist = twist; this.lastFlap = [...flap];
+    skiSurface(this.equipment, bend, twist, this.positions, this.normals, flap);
     this.mesh.setPositions(this.positions); this.mesh.setNormals(this.normals);
     this.mesh.update(pc.PRIMITIVE_TRIANGLES);
   }

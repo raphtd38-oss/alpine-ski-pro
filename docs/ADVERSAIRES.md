@@ -44,11 +44,12 @@ La moitié des coureurs d'un circuit se retrouve dans le suivant : le milieu de 
 |---|---|---|---|
 | Slalom | 64,0 / 65,6 / 71,7 | 61,7 / 62,1 / 67,9 | 60,4 / 60,7 / 64,8 |
 | Géant | 79,4 / 79,9 / 92,9 | 78,0 / 78,2 / 82,7 | 77,6 / 77,7 / 79,9 |
-| Super-G | 91,8 / 92,1 / 103,2 | 87,9 / 88,4 / 95,4 | 86,2 / 86,4 / 91,3 |
-| Descente | 73,4 / 73,8 / 83,3 | 72,9 / 73,1 / 75,6 | 72,6 / 72,7 / 73,8 |
+| Super-G | 91,7 / 92,1 / 103,2 | 87,9 / 88,4 / 95,6 | 86,2 / 86,4 / 91,3 |
+| Descente | 73,4 / 73,8 / 83,3 | 72,9 / 73,0 / 75,6 | 72,6 / 72,6 / 73,8 |
 
 Temps recalculés le 27 décembre 2026 avec les vrais virages et les portes décalées ([VRAIS_VIRAGES.md](VRAIS_VIRAGES.md)) :
-les tracés tournent plus, les courses durent donc plus longtemps.
+les tracés tournent plus, les courses durent donc plus longtemps. Le super-G et la descente ont été refaits le 28 décembre avec la
+position de vitesse basse ([POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)) : quelques centièmes changent.
 
 Les temps à chaque porte sont gardés dans `src/game/rival-times/`, deux caractères par porte. Quand il neige, la glisse
 est plus lente pour tout le monde : leurs temps sont allongés de 3,9 à 7,2 % selon la discipline, mesurés de la même façon.
@@ -63,10 +64,10 @@ les virages, dès qu'il va un dixième trop vite pour son allure.
 |---|---|---|---|---|
 | Slalom | 1er | 1er | 12e | 20e |
 | Géant | 1er | 1er | 8e | 25e |
-| Super-G | 1er | 1er | 14e | 27e |
-| Descente | 1er | 1er | 7e | 24e |
+| Super-G | 1er | 1er | 13e | 27e |
+| Descente | 1er | 1er | 6e | 22e |
 
-À l'International, celui qui ne freine jamais gagne le géant. Il finit 6e en super-G, 10e en slalom et 13e en descente, à moins
+À l'International, celui qui ne freine jamais gagne le géant. Il finit 6e en super-G, 10e en slalom et 14e en descente, à moins
 de huit dixièmes du premier : le dernier circuit reste gagnable.
 
 ## Fichiers

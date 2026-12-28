@@ -9,6 +9,7 @@ import type { RacerAudit } from "./audit";
 import { Body, archivedStance, hasFallen, stageOf, type Stage } from "./body";
 import { BONES, SHIN_LENGTH, THIGH_LENGTH, ankleOf, bonesOf, shaftOf, type Figure } from "./figure";
 import { distance, dot, quaternion, sub, unturned, type Place, type V3 } from "./space";
+import { BeatingSkis } from "./flutter";
 import { edgesOf, partsOf } from "./touch";
 import { bibTexture, setAccent, takeAccent } from "./wardrobe";
 
@@ -46,6 +47,7 @@ export class Racer {
   private readonly accents: pc.StandardMaterial[] = [];
   private cuffs = [0, 0];
   private readonly bent: [number, number][] = [[0, 0], [0, 0]];
+  private readonly beating = new BeatingSkis();
 
   constructor(readonly app: pc.AppBase, asset: pc.Asset, readonly equipment: RaceEquipment, { bib = 27, place = "", other = false, ghost = false }: Outfit = {}) {
     const container = asset.resource as pc.ContainerResource & { materials: pc.Asset[] };
@@ -96,16 +98,18 @@ export class Racer {
   /** Colour of the accents of the suit, the helmet and the skis. */
   paint(colour: string) { for (const m of this.accents) setAccent(m, colour); }
 
-  update(f: Frame, c: Track, dt: number) {
+  /** `soft`: from 0 on a race piste to 1 in fresh snow. */
+  update(f: Frame, c: Track, dt: number, soft = 0) {
     const stage = this.stage = stageOf(f, c), figure = this.figure = this.body.pose(f, c, dt, stage), sample = f.athlete ?? archivedStance(f, c);
     this.frame = f; this.cuffs = sample.legs.map(l => l.cuff);
     this.root.setPosition(stage.x, stage.y, stage.z); this.root.setEulerAngles(0, f.heading / RAD, 0);
     for (const [name, place] of Object.entries(bonesOf(figure))) this.put(this.bones[name], place);
     // Nothing bends the skis of a racer who is down.
     const ease = Math.exp(-dt / .08);
+    this.beating.move(this.equipment, edgesOf(figure, stage, this.equipment), [f.normalForceLeft, f.normalForceRight], dt, soft);
     sample.legs.forEach((leg, i) => {
       this.bent[i] = hasFallen(f) ? [this.bent[i][0] * ease, this.bent[i][1] * ease] : [leg.bend, leg.twist];
-      this.skis[i].deform(...this.bent[i]);
+      this.skis[i].deform(...this.bent[i], this.beating.flap(i));
     });
   }
   private put(node: pc.Entity, { at, turn }: Place) {
