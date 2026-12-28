@@ -175,19 +175,26 @@ export function pushNet(net: PushedNet, row: NetRow, p: Pusher, mass: number, h:
   return push;
 }
 
-/** Metres of net on either side of the racer that are worked out. */
-const REACH = Math.round(60 / NET_STEP);
+/** Points of net on either side of the racer that are worked out, and how near to an end of them he may come. */
+const REACH = Math.round(60 / NET_STEP), MARGIN = Math.round(30 / NET_STEP);
+/** The stretch of a row around a racer at (x, z), as it hangs: a new one, or that one made longer where he comes near its end. */
+export function netAround(net: PushedNet | undefined, row: NetRow, index: number, x: number, z: number): PushedNet {
+  if (!net) { const at = nearestPoint(row, x, z); return restingNet(row, index, at - REACH, at + REACH); }
+  const at = net.first + nearestPoint(net, x, z), last = net.first + net.x.length - 1;
+  const from = at < net.first + MARGIN ? Math.max(0, net.first - REACH) : net.first, to = at > last - MARGIN ? Math.min(row.x.length - 1, last + REACH) : last;
+  if (from === net.first && to === last) return net;
+  const longer = restingNet(row, index, from, to), skip = net.first - from;
+  for (const key of ["x", "z", "vx", "vz", "ax", "az", "holds"] as const) longer[key].set(net[key], skip);
+  return longer;
+}
 /** The nets that a racer runs into, and what they do to him. `nets` keeps the stretches that he has pushed. */
 export function holdInNets(nets: PushedNet[], p: Pusher, mass: number, course: Course, h: number) {
   const rows = netRows(course), { edge, side } = safetyNet(p.x, p.z, course); let push = 0;
   rows.forEach((row, index) => {
     if (row.side !== side) return;
-    let net = nets.find(n => n.row === index);
-    if (!net) {
-      if (edge + p.r < row.out - .3 || p.z < row.z[0] || p.z > row.z[row.z.length - 1]) return;
-      const at = nearestPoint(row, p.x, p.z);
-      nets.push(net = restingNet(row, index, at - REACH, at + REACH));
-    }
+    const at = nets.findIndex(n => n.row === index);
+    if (at < 0 && (edge + p.r < row.out - .3 || p.z < row.z[0] || p.z > row.z[row.z.length - 1])) return;
+    const net = netAround(nets[at], row, index, p.x, p.z); if (at < 0) nets.push(net); else nets[at] = net;
     push += pushNet(net, row, p, mass, h);
   });
   return push;

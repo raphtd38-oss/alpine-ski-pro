@@ -1,13 +1,14 @@
-import { BAY, NET_STEP, type NetRow } from "../../game/soft-net";
+import { BAY, NET_BODY, netAround, pushNet, type NetRow, type PushedNet, type Pusher } from "../../game/soft-net";
 
-/* A stretch of safety net in the air, for the picture (docs/FILETS_SOUPLES.md): a sheet of points that hangs from
- * poles that bend and come out of the snow. The racer pushes it out of his way; what it does to him is reckoned
- * by the physics (src/game/soft-net.ts), on the same line. */
+/* A row of safety net in the air, for the picture (docs/FILETS_SOUPLES.md). Seen from above it goes where the physics
+ * puts it: the same string of points (src/game/soft-net.ts), pushed by the same racer. Here it gets its height: a
+ * sheet that hangs from poles that bend, falls when they come out of the snow, and lies on who is under it.
+ * All heights are above the snow under each point: a net that is pulled down a slope follows it. */
 
 /** Height of a net (m), and its points one above the other. */
 export const NET_TALL = 2, LEVELS = 5;
 const UP = NET_TALL / (LEVELS - 1), G = 9.81;
-/** Between two poles it sags by this much (m), and lies on the snow. It keeps this far off it (m). */
+/** Between two poles it sags by this much (m). It keeps this far off the snow (m). */
 const SAG = .09, OFF = .03;
 /** The poles are set leaning uphill (Barry's guide: about 10 degrees). */
 const LEAN = Math.tan(10 * Math.PI / 180);
@@ -17,152 +18,179 @@ const LOOSE = .05, EASE = .12;
 const NET_KG = .03, POLE_KG = .21;
 /** Bending of a pole between two of its points (N/m): a tube of polycarbonate of 35 mm. */
 const POLE_BENDS = 620;
-/** How far the foot of a pole is dragged before it is out of the snow (m). */
-const FREE = .7;
-/** Air holds it back (1/s); friction on the snow and on the racer. */
-const AIR = 1.6, SNOW = .5, CATCH = .5;
+/** Share of the way to the string of the physics that a point makes in a round, and the levels that follow it: the
+ * racer pushes a standing pole about a metre high, and pulls along by the foot what is out of the snow. */
+const FOLLOWS = .5, HIGH = 2, LOW = 1;
+/** The air holds it back, the more the faster it goes: its thin strands much more for their weight than the poles
+ * (1/m, from the drag of a cylinder). The rest of what damps it (1/s); friction on the snow and on the racer. */
+const AIR = [.5, .15] as const, DAMPS = 2, SNOW = .5, CATCH = .5;
+/** Once he lies still (m/s) what damps it grows to this (1/s) in this long (s), and it is left alone after this long (s). */
+const LIES = 1, SETTLES = 1.2, RESTS = 28, SLEEPS = 2.2;
 /** The net stays this far from the skin of the racer (m), its points being half a metre apart; it catches on what
- * passes this far above or below a point of it; how far behind him a net is still brought round to his far side. */
-const ROUND = .1, HOOKS = .3, BEHIND = 2.5;
+ * passes this far above or below a point of it; how far behind him a net is still brought round to his far side;
+ * and how far past the end of a limb its push fades. */
+const ROUND = .1, HOOKS = .3, BEHIND = 2.5, FADES = .2;
+/** Fastest it falls or springs back by itself, and fastest it gets out of him (m/s). */
+const FALLS = 3.5, LEAVES = 4;
+/** Steps of the string and of the sheet (s). */
+const TICK = 1 / 120, HALVES = 2;
+/** It is still when nothing goes faster than this (m/s) for this long (s). */
+const STILL = .05, QUIET = .5;
 
-/** The way up of a net at each point of a row: it leans uphill along its line, less where that is level. */
-function upAt(row: NetRow, ground: (x: number, z: number) => number, i: number, up: number[]) {
-  const a = Math.max(0, i - 2), b = Math.min(row.x.length - 1, i + 2), dx = row.x[b] - row.x[a], dz = row.z[b] - row.z[a], l = Math.hypot(dx, dz) || 1;
-  const climb = (ground(row.x[b], row.z[b]) - ground(row.x[a], row.z[a])) / l, lean = LEAN * Math.max(-1, Math.min(1, climb / .12)), s = 1 / Math.hypot(1, lean);
-  up[0] = lean * dx / l * s; up[1] = s; up[2] = lean * dz / l * s;
-}
-/** Where the points of a net stand when nobody has touched it, column after column from the snow up. */
-export function hangingNet(row: NetRow, ground: (x: number, z: number) => number, first: number, n: number) {
-  const at = new Float64Array(n * LEVELS * 3), up = [0, 0, 0];
-  for (let c = 0; c < n; c++) {
-    const i = first + c, x = row.x[i], z = row.z[i], y = ground(x, z), u = i % BAY / BAY, drop = 4 * SAG * u * (1 - u); upAt(row, ground, i, up);
-    for (let j = 0; j < LEVELS; j++) { const s = Math.max(OFF, j * UP - drop), k = (c * LEVELS + j) * 3; at[k] = x + up[0] * s; at[k + 1] = y + up[1] * s; at[k + 2] = z + up[2] * s; }
+/** A row of net when nobody has touched it, column after column from the snow up: x, height, z. */
+export interface HungRow { row: NetRow; index: number; rest: Float32Array; /** Way up of each column: it leans uphill, less where that is level. */ up: Float32Array; /** Way out of the piste (x, z). */ out: Float32Array }
+export function hangRow(row: NetRow, index: number, ground: (x: number, z: number) => number): HungRow {
+  const n = row.x.length, rest = new Float32Array(n * LEVELS * 3), up = new Float32Array(n * 3), out = new Float32Array(n * 2), y = Float64Array.from({ length: n }, (_, i) => ground(row.x[i], row.z[i]));
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2), dx = row.x[b] - row.x[a], dz = row.z[b] - row.z[a], l = Math.hypot(dx, dz) || 1;
+    const lean = LEAN * Math.max(-1, Math.min(1, (y[b] - y[a]) / l / .12)), s = 1 / Math.hypot(1, lean), u = i % BAY / BAY, top = NET_TALL - 4 * SAG * u * (1 - u);
+    up.set([lean * dx / l * s, s, lean * dz / l * s], i * 3); out.set([row.side * dz / l, -row.side * dx / l], i * 2);
+    for (let j = 0; j < LEVELS; j++) { const h = OFF + (top - OFF) * j / (LEVELS - 1), k = (i * LEVELS + j) * 3; rest[k] = row.x[i] + up[i * 3] * h; rest[k + 1] = s * h; rest[k + 2] = row.z[i] + up[i * 3 + 2] * h; }
   }
-  return at;
+  return { row, index, rest, up, out };
 }
 
-/** Round things that push the net: ends of each (a, b) in the world, and its radius at each end. */
-export interface Limbs { from: Float64Array; to: Float64Array; radii: Float64Array }
+/** The racer who pushes the net, at the last picture and at this one: the ends of each limb (a, b: x, height above the
+ * snow, z) and its radius at each end, and the place where the physics has him (x, z). */
+export interface Body { from: Float64Array; to: Float64Array; radii: Float64Array; was: readonly [number, number]; at: readonly [number, number] }
 
 export class NetCloth {
-  p: Float64Array; private v: Float64Array; private was: Float64Array;
+  /** Places of its points; the same as at rest out of `from`..`to` (columns), which were moved. */
+  readonly p: Float64Array; from = Infinity; to = -1;
+  private v: Float64Array; private was: Float64Array;
   /** What touches the racer goes with him: his way beside each point (m in a step), if any. */
   private ride: Float64Array;
-  /** Lengths along and up at rest, feet of the poles, and whether they are still in the snow. */
-  private long: Float64Array; private foot: Float64Array; private lean: Float64Array; holds: Uint8Array;
-  /** Seconds since anything touched it, and greatest speed of a point (m/s). */
-  quiet = 0; speed = 0;
-  constructor(readonly row: NetRow, readonly first: number, readonly n: number, private ground: (x: number, z: number) => number) {
-    this.p = hangingNet(row, ground, first, n); this.v = new Float64Array(this.p.length); this.was = this.p.slice(); this.ride = new Float64Array(this.p.length);
-    this.long = new Float64Array(n * LEVELS); this.foot = new Float64Array(n * 3); this.lean = new Float64Array(n * 3);
-    this.holds = Uint8Array.from({ length: n }, (_, c) => +((first + c) % BAY === 0));
-    const up = [0, 0, 0];
-    for (let c = 0; c < n; c++) {
-      this.foot.set(this.p.subarray(c * LEVELS * 3, c * LEVELS * 3 + 3), c * 3); upAt(row, ground, first + c, up); this.lean.set(up, c * 3);
-      if (c + 1 < n) for (let j = 0; j < LEVELS; j++) { const a = (c * LEVELS + j) * 3, b = a + LEVELS * 3; this.long[c * LEVELS + j] = Math.hypot(this.p[b] - this.p[a], this.p[b + 1] - this.p[a + 1], this.p[b + 2] - this.p[a + 2]); }
-    }
+  private long: Float64Array; private chain?: PushedNet; private beat = TICK / HALVES; private still = 0; private calm = 0;
+  constructor(readonly hung: HungRow) {
+    const { rest } = hung, n = rest.length / 3 / LEVELS;
+    this.p = Float64Array.from(rest); this.v = new Float64Array(rest.length); this.was = new Float64Array(rest.length); this.ride = new Float64Array(rest.length); this.long = new Float64Array(n * LEVELS);
+    for (let k = 0, up = LEVELS * 3; k + up < rest.length; k += 3) this.long[k / 3] = Math.hypot(rest[k + up] - rest[k], rest[k + up + 1] - rest[k + 1], rest[k + up + 2] - rest[k + 2]);
   }
+  /** Whether it still moves. */
+  get moves() { return this.to >= 0 && this.still < QUIET && this.calm < SLEEPS; }
+  /** Whether the pole at a column stands in the snow. */
+  holds(c: number) { const { chain } = this, i = chain ? c - chain.first : -1; return c % BAY === 0 && (!chain || i < 0 || i >= chain.x.length || chain.holds[i] === 1); }
+
+  /** `dt` seconds, the limbs on their way from one picture to the next. */
+  step(dt: number, body: Body) {
+    const { row, index } = this.hung, { from, to, was, at } = body, steps = Math.max(1, Math.ceil(dt / TICK - 1e-6)), h = dt / steps, now = new Float64Array(to.length), old = new Float64Array(to.length);
+    const place = (t: number, into: Float64Array) => { for (let k = 0; k < into.length; k++) into[k] = from[k] + (to[k] - from[k]) * t; };
+    const disc: Pusher = { x: 0, z: 0, vx: (at[0] - was[0]) / dt, vz: (at[1] - was[1]) / dt, r: NET_BODY }, chain = this.chain = netAround(this.chain, row, index, at[0], at[1]);
+    this.beat = h / HALVES;
+    let speed = 0;
+    for (let s = 0; s < steps; s++) {
+      disc.x = was[0] + disc.vx * h * (s + 1); disc.z = was[1] + disc.vz * h * (s + 1); pushNet(chain, row, disc, 0, h);
+      for (let i = 0; i < chain.x.length; i++) {
+        const c = i + chain.first; if (c >= this.from && c <= this.to || Math.abs(chain.x[i] - row.x[c]) + Math.abs(chain.z[i] - row.z[c]) < .004) continue;
+        this.from = Math.min(this.from, c); this.to = Math.max(this.to, c);
+      }
+      for (let half = 0; half < HALVES; half++) { place((s + half / HALVES) / steps, old); place((s + (half + 1) / HALVES) / steps, now); speed = Math.max(speed, this.once(now, old, body.radii, 1 - (half + 1) / HALVES)); }
+    }
+    this.still = speed < STILL ? this.still + dt : 0;
+  }
+
   /** Pulls two points together when they are further apart than `l`; the net eases a little first. */
   private tie(a: number, b: number, l: number, wa: number, wb: number, loose: number) {
-    const p = this.p, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], d2 = dx * dx + dy * dy + dz * dz; if (d2 <= l * l) return;
+    const p = this.p, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], d2 = dx * dx + dy * dy + dz * dz; if (d2 <= l * l || wa + wb === 0) return;
     const d = Math.sqrt(d2), most = l * (1 + loose), s = (d > most ? d - most + EASE * loose * l : EASE * (d - l)) / (d * (wa + wb));
     p[a] += dx * s * wa; p[a + 1] += dy * s * wa; p[a + 2] += dz * s * wa; p[b] -= dx * s * wb; p[b + 1] -= dy * s * wb; p[b + 2] -= dz * s * wb;
   }
-  /** `dt` seconds in steps of 1/240 s at most, the limbs on their way from one picture to the next. */
-  step(dt: number, limbs?: Limbs) {
-    const steps = Math.max(1, Math.ceil(dt * 240 - 1e-6)), h = dt / steps, count = limbs ? limbs.radii.length / 2 : 0, now = new Float64Array(count * 6), old = new Float64Array(count * 6);
-    let touched = false;
-    for (let s = 0; s < steps; s++) {
-      if (limbs) for (let k = 0; k < now.length; k++) { const d = limbs.to[k] - limbs.from[k]; old[k] = limbs.from[k] + d * s / steps; now[k] = limbs.from[k] + d * (s + 1) / steps; }
-      if (this.once(h, now, old, limbs?.radii)) touched = true;
+  /** One step of the sheet; `before`: part of the step of the string that is still to come. Returns its greatest speed. */
+  private once(now: Float64Array, old: Float64Array, radii: Float64Array, before: number) {
+    const { p, v, was, ride, long, hung: { rest, up }, beat: h } = this, chain = this.chain!, { first } = chain, W = 1 / NET_KG, WP = 1 / POLE_KG, all = rest.length / 3 / LEVELS, wide = LEVELS * 3;
+    let pace = 0; for (let k = 0; k < now.length; k += 3) pace = Math.max(pace, Math.hypot(now[k] - old[k], now[k + 2] - old[k + 2]) / h);
+    this.calm = pace < LIES ? this.calm + h : 0; const damps = DAMPS + (RESTS - DAMPS) * Math.min(1, this.calm / SETTLES);
+    // One column more than what moved on either side: those stand still and hold the rest.
+    const from = Math.max(first, 1, this.from - 2), to = Math.min(first + chain.x.length - 1, all - 2, this.to + 2); if (to < from) return 0;
+    was.set(p.subarray(from * wide, (to + 1) * wide), from * wide); ride.fill(NaN, from * wide, (to + 1) * wide);
+    for (let c = from, k = from * wide; c <= to; c++) for (const thin = c % BAY ? AIR[0] : AIR[1], end = k + wide; k < end; k += 3) {
+      const slows = 1 / (1 + h * (damps + thin * Math.sqrt(v[k] * v[k] + v[k + 1] * v[k + 1] + v[k + 2] * v[k + 2])));
+      v[k] *= slows; v[k + 1] = v[k + 1] * slows - G * h; v[k + 2] *= slows; p[k] += v[k] * h; p[k + 1] += v[k + 1] * h; p[k + 2] += v[k + 2] * h;
     }
-    this.quiet = touched ? 0 : this.quiet + dt;
-  }
-  private once(h: number, now: Float64Array, old: Float64Array, radii: Float64Array | undefined) {
-    const { p, v, was, ride, n, row, first, holds, foot, lean, long, ground } = this, count = radii ? radii.length / 2 : 0, air = Math.exp(-AIR * h), W = 1 / NET_KG, WP = 1 / POLE_KG;
-    was.set(p);
-    for (let k = 0; k < p.length; k += 3) { v[k] *= air; v[k + 1] = v[k + 1] * air - G * h; v[k + 2] *= air; p[k] += v[k] * h; p[k + 1] += v[k + 1] * h; p[k + 2] += v[k + 2] * h; }
-    const pole = (c: number) => (first + c) % BAY === 0, weight = (c: number, j: number) => c === 0 || c === n - 1 ? 0 : pole(c) ? j === 0 && holds[c] ? 0 : WP : W;
-    // The column that the racer is beside: the net follows him from there.
-    let lead = n >> 1; if (count) { let least = Infinity; const x = now[count * 6 - 6], z = now[count * 6 - 4]; for (let c = 0; c < n; c++) { const d = (p[c * LEVELS * 3 + 3] - x) ** 2 + (p[c * LEVELS * 3 + 5] - z) ** 2; if (d < least) { least = d; lead = c; } } }
-    let touched = false; this.ride.fill(NaN);
+    const weight = (c: number, j: number) => c < from || c > to ? 0 : c % BAY ? W : j === 0 && chain.holds[c - first] ? 0 : WP;
+    const beside = Math.max(from, Math.min(to, this.lead(now, from, to))), back = h * HALVES * before;
     for (let round = 0; round < 3; round++) {
-      if (radii) touched = this.push(now, old, radii, round === 2) || touched;
-      const link = (c: number) => { for (let j = 0; j < LEVELS; j++) { const a = (c * LEVELS + j) * 3; this.tie(a, a + LEVELS * 3, long[c * LEVELS + j], weight(c, j), weight(c + 1, j), LOOSE); } };
-      for (let c = Math.max(0, Math.min(n - 2, lead)); c < n - 1; c++) link(c);
-      for (let c = Math.min(n - 2, lead - 1); c >= 0; c--) link(c);
-      for (let c = 1; c < n - 1; c++) {
-        const base = c * LEVELS * 3;
-        if (!pole(c)) { for (let j = 0; j + 1 < LEVELS; j++) this.tie(base + j * 3, base + j * 3 + 3, UP, W, W, 0); continue; }
-        if (holds[c]) { p[base] = foot[c * 3]; p[base + 1] = foot[c * 3 + 1]; p[base + 2] = foot[c * 3 + 2]; }
+      this.push(now, old, radii, from, to, round === 2);
+      for (let c = from; c <= to; c++) {
+        const i = c - first, holds = chain.holds[i] === 1, k = (c * LEVELS + (c % BAY === 0 && holds ? HIGH : LOW)) * 3, high = holds ? HIGH * UP : 0;
+        p[k] += (chain.x[i] - chain.vx[i] * back + up[c * 3] * high - p[k]) * FOLLOWS; p[k + 2] += (chain.z[i] - chain.vz[i] * back + up[c * 3 + 2] * high - p[k + 2]) * FOLLOWS;
+      }
+      const link = (c: number) => { for (let j = 0; j < LEVELS; j++) { const a = (c * LEVELS + j) * 3; this.tie(a, a + wide, long[c * LEVELS + j], weight(c, j), weight(c + 1, j), LOOSE); } };
+      for (let c = beside; c <= to; c++) link(c);
+      for (let c = beside - 1; c >= from - 1; c--) link(c);
+      for (let c = from; c <= to; c++) {
+        const base = c * wide, i = c - first, holds = chain.holds[i] === 1;
+        if (c % BAY) { for (let j = 0; j + 1 < LEVELS; j++) this.tie(base + j * 3, base + j * 3 + 3, UP, W, W, 0); continue; }
         // Bending, as of an elastic rod: from the hole in the snow to the first point, then over each three of them.
         const soft = 3 / (POLE_BENDS * h * h);
-        if (holds[c]) for (let q = 0; q < 3; q++) p[base + 3 + q] -= (p[base + 3 + q] - foot[c * 3 + q] - lean[c * 3 + q] * (UP - OFF)) * WP / (WP + soft);
+        if (holds) {
+          p[base] = chain.ax[i]; p[base + 1] = OFF; p[base + 2] = chain.az[i];
+          for (let q = 0; q < 3; q++) p[base + 3 + q] -= (p[base + 3 + q] - p[base + q] - up[c * 3 + q] * UP) * WP / (WP + soft);
+        }
         for (let k = base + 3; k < base + (LEVELS - 1) * 3; k++) { const bend = (p[k - 3] - 2 * p[k] + p[k + 3]) * WP / (6 * WP + soft); p[k - 3] -= bend; p[k] += 2 * bend; p[k + 3] -= bend; }
-        for (let j = holds[c] ? 2 : 1; j < LEVELS; j++) {
-          const k = base + j * 3, l = j === 1 ? UP - OFF : UP, dx = p[k] - p[k - 3], dy = p[k + 1] - p[k - 2], dz = p[k + 2] - p[k - 1], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, s = (d - l) / d, down = .5;
+        for (let j = 1; j < LEVELS; j++) {
+          const k = base + j * 3, dx = p[k] - p[k - 3], dy = p[k + 1] - p[k - 2], dz = p[k + 2] - p[k - 1], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, s = (d - UP) / d, down = j === 1 && holds ? 0 : .5;
           p[k - 3] += dx * s * down; p[k - 2] += dy * s * down; p[k - 1] += dz * s * down; p[k] -= dx * s * (1 - down); p[k + 1] -= dy * s * (1 - down); p[k + 2] -= dz * s * (1 - down);
         }
       }
     }
-    if (radii) this.push(now, old, radii, false);
-    // The ends of the stretch hang from the rest of the net, that stands still.
-    for (const c of [0, n - 1]) for (let k = c * LEVELS * 3; k < (c + 1) * LEVELS * 3; k++) { p[k] = was[k]; v[k] = 0; }
-    let speed = 0;
-    for (let c = 1; c < n - 1; c++) {
-      const base = c * LEVELS * 3;
-      for (let j = 0; j < LEVELS; j++) {
-        const k = base + j * 3, low = ground(p[k], p[k + 2]) + OFF, under = low - p[k + 1];
-        if (under > 0) {
-          p[k + 1] = low; const dx = p[k] - was[k], dz = p[k + 2] - was[k + 2], d = Math.hypot(dx, dz), s = d > 1e-9 ? Math.max(0, 1 - SNOW * (G * h * h + .1 * under) / d) : 0;
-          p[k] = was[k] + dx * s; p[k + 2] = was[k + 2] + dz * s;
-        }
-        if (ride[k] === ride[k]) { v[k] = ride[k] / h; v[k + 1] = ride[k + 1] / h; v[k + 2] = ride[k + 2] / h; }
-        else { v[k] = (p[k] - was[k]) / h; v[k + 1] = (p[k + 1] - was[k + 1]) / h; v[k + 2] = (p[k + 2] - was[k + 2]) / h; }
-        const fast = Math.sqrt(v[k] * v[k] + v[k + 1] * v[k + 1] + v[k + 2] * v[k + 2]); if (fast > 30) { v[k] *= 30 / fast; v[k + 1] *= 30 / fast; v[k + 2] *= 30 / fast; } speed = Math.max(speed, fast);
+    this.push(now, old, radii, from, to, false);
+    // Nothing throws it but him: it goes little faster than he does.
+    const most = FALLS + 1.1 * pace; let speed = 0;
+    for (let k = from * wide; k < (to + 1) * wide; k += 3) {
+      const under = OFF - p[k + 1];
+      if (under > 0) {
+        p[k + 1] = OFF; const dx = p[k] - was[k], dz = p[k + 2] - was[k + 2], d = Math.hypot(dx, dz), s = d > 1e-9 ? Math.max(0, 1 - SNOW * (G * h * h + .1 * under) / d) : 0;
+        p[k] = was[k] + dx * s; p[k + 2] = was[k + 2] + dz * s;
       }
-      if (!holds[c]) continue;
-      // Laid flat and pulled further, its foot comes along.
-      const k = base + 3, f = c * 3, dx = p[k] - foot[f], dy = p[k + 1] - foot[f + 1], dz = p[k + 2] - foot[f + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz), far = d - UP - .01; if (far <= 0) continue;
-      foot[f] += dx * far / d; foot[f + 2] += dz * far / d; foot[f + 1] = ground(foot[f], foot[f + 2]) + OFF;
-      if (Math.hypot(foot[f] - row.x[first + c], foot[f + 2] - row.z[first + c]) > FREE) holds[c] = 0;
+      if (ride[k] === ride[k]) { v[k] = ride[k] / h; v[k + 1] = ride[k + 1] / h; v[k + 2] = ride[k + 2] / h; }
+      else { v[k] = (p[k] - was[k]) / h; v[k + 1] = (p[k + 1] - was[k + 1]) / h; v[k + 2] = (p[k + 2] - was[k + 2]) / h; }
+      const fast = Math.sqrt(v[k] * v[k] + v[k + 1] * v[k + 1] + v[k + 2] * v[k + 2]); if (fast > most) { v[k] *= most / fast; v[k + 1] *= most / fast; v[k + 2] *= most / fast; } speed = Math.max(speed, Math.min(fast, most));
     }
-    this.speed = speed;
-    return touched;
+    return speed;
+  }
+  /** The column that the racer is beside: the net follows him from there. */
+  private lead(now: Float64Array, from: number, to: number) {
+    const { p } = this; let best = from, least = Infinity, x = 0, z = 0;
+    for (let k = 0; k < now.length; k += 3) { x += now[k] * 3 / now.length; z += now[k + 2] * 3 / now.length; }
+    for (let c = from; c <= to; c++) { const k = (c * LEVELS + LOW) * 3, d = (p[k] - x) ** 2 + (p[k + 2] - z) ** 2; if (d < least) { least = d; best = c; } }
+    return best;
   }
   /** Out of the way of the racer. What stands at the height of a limb goes to its far side, whatever way he
-   * came: a net is never behind him. What hangs over him lies on him. */
-  private push(now: Float64Array, old: Float64Array, radii: Float64Array, rub: boolean) {
-    const { p, was, ride, n, row, first } = this, count = radii.length / 2; let touched = false, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+   * came: a net is never behind him. What hangs over him lies on him. Past the ends of a limb, above it and
+   * under it the push fades: a hard limit would let a point spring to and fro over it. */
+  private push(now: Float64Array, old: Float64Array, radii: Float64Array, from: number, to: number, rub: boolean) {
+    const { p, was, ride, hung: { out: ways } } = this, count = radii.length / 2; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let k = 0; k < now.length; k += 3) { x0 = Math.min(x0, now[k]); x1 = Math.max(x1, now[k]); z0 = Math.min(z0, now[k + 2]); z1 = Math.max(z1, now[k + 2]); }
     x0 -= BEHIND; x1 += BEHIND; z0 -= BEHIND; z1 += BEHIND;
-    for (let c = 1; c < n - 1; c++) {
-      const i = first + c, a = Math.max(0, i - 1), b = Math.min(row.x.length - 1, i + 1), dx = row.x[b] - row.x[a], dz = row.z[b] - row.z[a], l = Math.hypot(dx, dz) || 1, tx = dx / l, tz = dz / l, ox = row.side * tz, oz = -row.side * tx;
+    for (let c = from; c <= to; c++) {
+      const ox = ways[c * 2], oz = ways[c * 2 + 1], tx = -oz, tz = ox;
       for (let j = 0; j < LEVELS; j++) {
         const k = (c * LEVELS + j) * 3; if (p[k] < x0 || p[k] > x1 || p[k + 2] < z0 || p[k + 2] > z1) continue;
-        const along = p[k] * tx + p[k + 2] * tz; let out = p[k] * ox + p[k + 2] * oz, to = out, by = -1, share = 0, lift = 0, on = 0;
+        const along = p[k] * tx + p[k + 2] * tz, out = p[k] * ox + p[k + 2] * oz; let far = 0, by = -1, share = 0, lift = 0, on = 0;
         for (let q = 0; q < count; q++) {
           const m = q * 6, sa = now[m] * tx + now[m + 2] * tz, sb = now[m + 3] * tx + now[m + 5] * tz, ra = radii[q * 2] + ROUND, rb = radii[q * 2 + 1] + ROUND;
-          if (along < Math.min(sa - ra, sb - rb) || along > Math.max(sa + ra, sb + rb)) continue;
+          if (along < Math.min(sa - ra, sb - rb) - FADES || along > Math.max(sa + ra, sb + rb) + FADES) continue;
           const oa = now[m] * ox + now[m + 2] * oz, ob = now[m + 3] * ox + now[m + 5] * oz;
           for (let e = 0; e < 3; e++) {
-            const t = e === 0 ? Math.abs(sb - sa) > 1e-6 ? Math.max(0, Math.min(1, (along - sa) / (sb - sa))) : 0 : e - 1, r = ra + (rb - ra) * t, off = along - sa - (sb - sa) * t; if (Math.abs(off) >= r) continue;
-            const y = now[m + 1] + (now[m + 4] - now[m + 1]) * t, half = Math.sqrt(r * r - off * off), above = p[k + 1] - y, o = oa + (ob - oa) * t;
-            // Hangs over him: it lies on his back.
-            if (above > r + HOOKS) continue;
-            if (above > r * .6 && j > 1) { const aside = out - o; const high = Math.abs(aside) < half ? Math.sqrt(half * half - aside * aside) - above : 0; if (high > lift) { lift = high; on = m; } continue; }
-            if (above < -r - HOOKS || o + half <= to) continue;
-            to = o + half; by = q; share = t;
+            const t = e === 0 ? Math.abs(sb - sa) > 1e-6 ? Math.max(0, Math.min(1, (along - sa) / (sb - sa))) : 0 : e - 1, r = ra + (rb - ra) * t, past = Math.abs(along - sa - (sb - sa) * t); if (past >= r + FADES) continue;
+            const y = now[m + 1] + (now[m + 4] - now[m + 1]) * t, half = past < r ? Math.sqrt(r * r - past * past) : 0, above = p[k + 1] - y, o = oa + (ob - oa) * t;
+            if (above > r * .6 && j > 1) {
+              const aside = out - o, high = Math.abs(aside) < half ? Math.sqrt(half * half - aside * aside) - above : 0; if (high > lift) { lift = high; on = m; }
+              if (above > r) continue;
+            }
+            const need = (o + half - out) * Math.min(1, (r + FADES - past) / FADES, above > 0 ? j > 1 ? (r - above) / (r * .4) : (r + HOOKS - above) / HOOKS : (r + HOOKS + above) / HOOKS);
+            if (need > far) { far = need; by = q; share = t; }
           }
         }
-        if (lift > 0) { p[k + 1] += lift; touched = true; for (let e = 0; e < 3; e++) ride[k + e] = (now[on + e] - old[on + e] + now[on + 3 + e] - old[on + 3 + e]) / 2; }
+        if (lift > 0) { p[k + 1] += lift; for (let e = 0; e < 3; e++) ride[k + e] = (now[on + e] - old[on + e] + now[on + 3 + e] - old[on + 3 + e]) / 2; }
         if (by < 0) continue;
         const m = by * 6, mx = (now[m] - old[m]) * (1 - share) + (now[m + 3] - old[m + 3]) * share, mz = (now[m + 2] - old[m + 2]) * (1 - share) + (now[m + 5] - old[m + 5]) * share;
         // It is light: it takes the speed that he has there, however deep in him it was.
-        ride[k] = mx; ride[k + 1] = 0; ride[k + 2] = mz; touched = true; p[k] += ox * (to - out); p[k + 2] += oz * (to - out); if (!rub) continue;
+        far = Math.min(far, Math.max(0, mx * ox + mz * oz) + LEAVES * this.beat);
+        ride[k] = mx; ride[k + 1] = 0; ride[k + 2] = mz; p[k] += ox * far; p[k + 2] += oz * far; if (!rub) continue;
         const slip = ((mx - p[k] + was[k]) * tx + (mz - p[k + 2] + was[k + 2]) * tz) * CATCH; p[k] += tx * slip; p[k + 2] += tz * slip;
       }
     }
-    return touched;
   }
 }
