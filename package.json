@@ -16,7 +16,7 @@
     "assets:alpine": "node scripts/fetch_alpine_assets.mjs",
     "assets:search": "node scripts/asset_search.mjs",
     "assets:doctor": "node scripts/asset_tools.mjs doctor",
-    "rights:check": "node scripts/commercial-audit.mjs && node --test scripts/commercial-audit.test.mjs",
+    "rights:check": "node scripts/commercial-audit.mjs && node --test scripts/check-commercial-package.mjs",
     "assets:audit": "node scripts/asset_audit.mjs",
     "studio:doctor": "node scripts/studio.mjs doctor",
     "studio:inspect": "node scripts/studio.mjs inspect",
