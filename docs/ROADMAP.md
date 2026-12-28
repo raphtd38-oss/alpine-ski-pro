@@ -3,7 +3,7 @@
 - [x] Portes décalées, skis et corps sur deux chemins, force de la neige comme mesurée. [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md)
 - [x] Slalom : piquets frappés et couchés par le bras extérieur et les tibias. Panneaux qui cèdent. [PIQUETS.md](PIQUETS.md)
 - [x] Chutes : les skis se détachent, comme avec de vraies fixations. [FIXATIONS.md](FIXATIONS.md)
-- [ ] Ombres fines sous les skis et au pied des piquets : le coureur semble flotter sur la neige.
+- [x] Ombres fines sous les skis et au pied des piquets : le coureur ne flotte plus. [OMBRES.md](OMBRES.md)
 - [x] Position de vitesse plus basse et plus fréquente en descente et en super-G, skis qui battent. [POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)
 - [x] Filets continus dans les virages serrés : un coureur tombé n'est plus déplacé d'un coup. [FILETS.md](FILETS.md)
 - [ ] Filets souples, qui se creusent et freinent sur plusieurs mètres.

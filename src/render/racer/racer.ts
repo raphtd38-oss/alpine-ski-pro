@@ -35,6 +35,7 @@ export interface Outfit {
  * whose bones follow the posture of body.ts. */
 export class Racer {
   readonly root = new pc.Entity("Skier");
+  readonly crown = new pc.Entity("Whole head");
   readonly rig: pc.Entity;
   readonly bones: Record<string, pc.Entity> = {};
   readonly joints: Record<string, pc.Entity> = {};
@@ -65,6 +66,7 @@ export class Racer {
     const slalom = equipment.id === "SL";
     for (const [part, shown] of [["shaft-bent", !slalom], ["shaft-straight", slalom], ["slalom", slalom]] as const) find(part).enabled = shown;
     for (const name of BONES) this.bones[name] = find(name);
+    this.bones.head.addChild(this.crown);
     for (const [alias, bone] of Object.entries(JOINT_BONES)) this.joints[alias] = this.bones[bone];
     for (const side of ["L", "R"]) for (const [alias, bone] of Object.entries(SIDE_BONES)) this.joints[side + alias] = this.bones[bone + side];
 
@@ -127,6 +129,36 @@ export class Racer {
   skiClearances(c: Track) {
     return this.skis.map((ski, i) => ({ position: this.bones["ski" + "RL"[i]].getPosition(), clearance: ski.minimumClearance((x, z) => terrainHeight(x, z, c)) }));
   }
+  /** Seen from his own helmet, he has no head. The bone `crown` keeps it, for his shadow. */
+  hideHead(hidden: boolean) {
+    const size = hidden ? 1e-4 : 1, { head } = this.bones;
+    if (head.getLocalScale().x === size) return;
+    head.setLocalScale(size, size, size); this.crown.setLocalScale(1 / size, 1 / size, 1 / size);
+  }
+  /** Meshes drawn of him and of what he wears; `ski`: that of a ski, 0 on the right, 1 on the left, -1: none. */
+  parts() {
+    return (this.rig.findComponents("render") as pc.RenderComponent[]).filter(r => r.entity.enabled)
+      .flatMap(r => r.meshInstances.map(part => ({ part, ski: this.skis.findIndex(s => s.entity === r.entity) })));
+  }
+  /** Do the maps of the sun hold his shadow? All of it or none, or that of each ski. */
+  throwShadow(all: boolean | readonly boolean[]) {
+    for (const r of this.rig.findComponents("render") as pc.RenderComponent[]) {
+      const i = this.skis.findIndex(s => s.entity === r.entity), throws = typeof all === "boolean" ? all : i >= 0 && all[i];
+      if (r.castShadows !== throws) r.castShadows = throws;
+    }
+  }
+  /** Has each ski come off and gone away from him? */
+  farSkis() { const from = this.bones.pelvis.getPosition(); return [0, 1].map(i => (this.figure?.skis[i].open ?? 0) > 0 && this.bones["ski" + "RL"[i]].getPosition().distance(from) > 1.6); }
+  /** The ends of him and of what he wears, in the world, without the skis that are `far`; his feet and the top of his head. */
+  ends(far: readonly boolean[]) {
+    const place = (bone: pc.Entity, x: number, y: number, z: number) => { const p = bone.getWorldTransform().transformPoint(new pc.Vec3(x, y, z)); return [p.x, p.y, p.z] as const; };
+    const at = (bone: string, x = 0, y = 0, z = 0) => place(this.bones[bone], x, y, z), head = place(this.crown, 0, .2, .02), mounts = [at("mountR"), at("mountL")] as const, half = this.equipment.length / 2;
+    const skis = [0, 1].flatMap(i => far[i] ? [] : [half, -half].map(z => at("ski" + "RL"[i], 0, 0, z))), shafts = this.poleShafts().flatMap(s => s.map(p => [p.x, p.y, p.z] as const));
+    return { head, feet: [0, 1, 2].map(k => (mounts[0][k] + mounts[1][k]) / 2) as unknown as V3,
+      points: [head, at("pelvis"), ...mounts, ...["handR", "handL", "foreR", "foreL", "shinR", "shinL"].map(b => at(b)), ...skis, ...shafts] };
+  }
+  /** Shape of each ski, right then left (race-ski.ts). */
+  skiShapes() { return this.skis.map(s => s.shape()); }
   /** Lower edge of each ski under the boot, in the world. */
   getSkiContacts() {
     const [left, right] = ["R", "L"].map(side => {

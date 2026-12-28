@@ -36,6 +36,8 @@ export const SKI_FACES: readonly number[] = [
 ];
 export const SKI_CORNERS = STATIONS.length * SECTION.length;
 const STILL = [0, 0] as const;
+/** Rows of the tail, of the boot and of the shovel, where it begins to rise. */
+const SHAPED = [-.94, 0, .88].map(t => STATIONS.reduce((best, s, k) => Math.abs(s - t) < Math.abs(STATIONS[best] - t) ? k : best, 0));
 /** Surface of a ski bent and twisted about the boot plate as the physics does,
  * its tail and its shovel beating: base at y = 0 under the boot, tip towards
  * +z. */
@@ -81,6 +83,16 @@ export class RaceSki {
     skiSurface(this.equipment, bend, twist, this.positions, this.normals, flap);
     this.mesh.setPositions(this.positions); this.mesh.setNormals(this.normals);
     this.mesh.update(pc.PRIMITIVE_TRIANGLES);
+  }
+  /** Its shape in short, in the world: the middle of its section is at middle + u half + u² bend, u from -1 at the tail to 1 at the tip.
+   * Its half width under the boot, which grows by the share `grows` of u², and half its thickness. */
+  shape() {
+    const [tail, foot, front] = SHAPED, m = this.entity.getWorldTransform(), corner = (k: number, c: number) => m.transformPoint(new pc.Vec3(this.positions[3 * (k * SECTION.length + c)], this.positions[3 * (k * SECTION.length + c) + 1], this.positions[3 * (k * SECTION.length + c) + 2]));
+    const row = (k: number) => { const [a, b, c, d] = [0, 1, 6, 7].map(c => corner(k, c)); return { mid: a.clone().add(b).add(c).add(d).mulScalar(.25), wide: b.clone().sub(a).mulScalar(.5), high: c.add(d).sub(a).sub(b).length() / 4 }; };
+    const [t, o, f] = [tail, foot, front].map(row), a = STATIONS[tail] - STATIONS[foot], b = STATIONS[front] - STATIONS[foot], along = t.mid.sub(o.mid), before = f.mid.sub(o.mid);
+    const bend = before.clone().mulScalar(1 / b).sub(along.clone().mulScalar(1 / a)).mulScalar(1 / (b - a)), half = along.mulScalar(1 / a).sub(bend.clone().mulScalar(a)), broad = o.wide.length();
+    const list = (v: pc.Vec3) => [v.x, v.y, v.z] as const;
+    return { middle: list(o.mid), half: list(half), bend: list(bend), wide: list(o.wide), grows: (t.wide.length() / broad + f.wide.length() / broad - 2) / (a * a + b * b), thick: o.high };
   }
   /** Lowest height (m) of the base over the snow, `floor` giving its height. */
   minimumClearance(floor: (x: number, z: number) => number) {

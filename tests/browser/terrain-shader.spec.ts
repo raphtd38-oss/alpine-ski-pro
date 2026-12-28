@@ -62,8 +62,8 @@ for (const type of ["webgl2", "webgpu"] as const) {
         const material = new pc.StandardMaterial();
         material.useMetalness = true;
         if (mapped) {
-          for (const slot of ["diffuseMap", "diffuseDetailMap", "normalMap", "normalDetailMap", "glossMap"]) material[slot] = maps.noise;
-          material.bumpiness = material.normalDetailMapBumpiness = .1; // noise is no normal map: keep it faint
+          for (const slot of ["diffuseMap", "diffuseDetailMap", "normalMap", "normalDetailMap", "glossMap"]) material[slot] = maps.rock;
+          material.bumpiness = material.normalDetailMapBumpiness = .1; // the rock is no normal map here: keep it faint
         }
         applyTerrainShading(material, maps, { window: [-400, -400, 400, 400], way: [0, 1], shade, reach: 85, dark: mapped ? 1 : 0, painted: mapped });
         const entity = new pc.Entity();

@@ -1,9 +1,15 @@
+## Ombres · 28 décembre 2026
+
+Le coureur semblait flotter : son ombre commençait 22 à 30 cm trop loin et sa carte avait des points de 7,6 cm. Il a maintenant une carte
+à lui, avec des points de 2 à 3 mm, qui le suit. Par ciel couvert, la neige perd sous lui la lumière du ciel qu'il cache, réglée sur
+Blender. Les piquets proches ont une ombre calculée au trait près. Ensuite : des filets souples, qui se creusent et freinent.
+[Causes, mesures, coût et limites](OMBRES.md)
+
 ## Skis qui se détachent · 28 décembre 2026
 
 Les skis restaient collés aux pieds dans toutes les chutes, et la fixation était un bloc sans détail. La chaussure est maintenant tenue
 par une fixation réglée comme en course. Elle s'ouvre quand la neige tord le ski assez fort et assez longtemps, dans environ une chute
-sur dix. Le ski part seul, freine et s'arrête. La fixation et son frein sont modelés dans Blender. Ensuite : des ombres fines sous les
-skis, car le coureur semble flotter, puis les filets souples. [Causes, mesures, sources et limites](FIXATIONS.md)
+sur dix. Le ski part seul, freine et s'arrête. La fixation et son frein sont modelés dans Blender. [Causes, mesures, sources et limites](FIXATIONS.md)
 
 ## Piquets et panneaux qui cèdent · 28 décembre 2026
 
