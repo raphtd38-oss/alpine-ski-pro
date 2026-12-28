@@ -14,8 +14,6 @@ import { SKI_SYSTEM_MASS } from "./athlete/ski";
 import { type PhysicsDiscipline } from "./discipline-physics";
 import { beginMajorCrash, secondaryImpact, CRASH_SETTLE_SECONDS } from "./crash";
 import { slideVelocity,netVelocityAlong } from "./crash-slide";
-import { gateLocal, gateWorld } from "./gate-frame";
-import { BANNER_PANEL_WIDTH_M } from "./banner-contact";
 export const FIXED_DT = 1 / 120;
 /** Athlete + boots/skis/poles. SI constants; tuning, not measured athlete data. */
 export const SKIER_MASS_KG = ATHLETE_MASS + 2 * SKI_SYSTEM_MASS;
@@ -115,20 +113,6 @@ export function stepPhysics(
       s.x-=net.nx*back;s.z-=net.nz*back;
       s.vx=v.vx;s.vz=v.vz;
       secondaryImpact(s,net.side,v.normal/18);
-    }
-    const barrier=s.crashBarrier;
-    if(barrier){
-      const {gate,side,entry}=barrier;
-      const local=gateLocal(gate,s);
-      const depth=side*local.x-gate.width/2;
-      if(depth<-.28 || depth>BANNER_PANEL_WIDTH_M+.28 || s.height>2.05) s.crashBarrier=undefined;
-      else if(entry*(local.z+.04)<.20){
-        const position=gateWorld(gate,local.x,-.04+entry*.20);
-        s.x=position.x;s.z=position.z;
-        const v=gateLocal(gate,{x:gate.x+s.vx,z:gate.z+s.vz});
-        const tangent=gateWorld(gate,v.x,entry*Math.max(0,entry*v.z));
-        s.vx=tangent.x-gate.x;s.vz=tangent.z-gate.z;
-      }
     }
     s.distance += Math.hypot(s.x-oldX,s.z-oldZ);
     if (s.height > 0) {

@@ -1,6 +1,11 @@
 # Jalon 5 : collisions et chutes
 
-> Le corps au sol (partie 4) est simulé autrement depuis le 24 décembre 2026 : [SKIEUR.md](SKIEUR.md). Les causes de chute, la glissade et les filets n'ont pas changé.
+> Le corps au sol (partie 4) est simulé autrement depuis le 24 décembre 2026 : [SKIEUR.md](SKIEUR.md). Les causes de chute et la glissade n'ont pas changé.
+>
+> Les contacts avec les portes (parties 1 et 2) sont refaits depuis le 28 décembre 2026 : [PIQUETS.md](PIQUETS.md). Les deux règles
+> restent : un piquet entre les pieds fait tomber dans une porte à panneaux, un frôlement ne fait jamais tomber. Ce qui change : le
+> panneau s'ouvre au lieu d'arrêter le coureur, le piquet extérieur compte comme le panneau, et chaque piquet prend 0,6 à 1 % de la
+> vitesse. Les filets n'ont plus de marches : [FILETS.md](FILETS.md).
 
 Branche `claude/jalon5-collisions`, empilée sur `claude/jalon4-biomecanique` (PR 100).
 Ce document décrit ce qui a changé dans les contacts avec les portes, les chutes et le corps au

@@ -2,29 +2,16 @@ import { clamp, massVelocity, type CrashCause, type SkierState } from "./types";
 
 /** Gameplay tuning, not measured injury thresholds or FIS rules. */
 export type ContactLevel = "light" | "medium" | "violent";
-export type ContactBody = "arm" | "shin" | "torso";
+export type ContactBody = "arm" | "torso";
 export const BANNER_CRITICAL_DEPTH = .30;
 export const CRASH_SETTLE_SECONDS = 3.15;
 
-/** Normal component at a circular pole envelope. Unlike textile normal,
- * this depends on the approach to the post itself, not the gate orientation. */
-export function poleApproachSpeed(vx:number,vz:number,dx:number,dz:number,radius=.26):number {
-  const speed=Math.hypot(vx,vz);
-  if(speed<1e-6 || radius<=0) return 0;
-  const miss=Math.abs(vx*dz-vz*dx)/speed;
-  return speed*Math.sqrt(Math.max(0,1-(miss/radius)**2));
-}
-export function contactLevel(speed: number, normalSpeed: number, penetration: number,
-  body: ContactBody, kind: "banner" | "pole", slalom = false): ContactLevel {
-  const normal = Math.abs(normalSpeed);
-  const p = clamp(penetration, 0, 1);
-  if (kind === "banner") {
-    if (p > BANNER_CRITICAL_DEPTH + 1e-9 || (body === "torso" && normal > 25 && p > .20)) return "violent";
-    return p > .08 || (p > 0 && normal > 12) ? "medium" : "light";
-  }
-  // Protected arm blocks in SL are routine. Direct high-speed shin hits are not.
-  if (body === "shin" && p > .85 && normal > (slalom ? 30 : 23)) return "violent";
-  return body === "arm" && slalom ? "light" : p * speed > 8 ? "medium" : "light";
+/** How bad a hit on the cloth of a panel is: by how much of its width he went
+ * into it (0 to 1), how fast across it, and with what. */
+export function contactLevel(normalSpeed: number, penetration: number, body: ContactBody): ContactLevel {
+  const normal = Math.abs(normalSpeed), p = clamp(penetration, 0, 1);
+  if (p > BANNER_CRITICAL_DEPTH + 1e-9 || (body === "torso" && normal > 25 && p > .20)) return "violent";
+  return p > .08 || (p > 0 && normal > 12) ? "medium" : "light";
 }
 
 /** One-way latch: only an explicit new run resets a major crash. */

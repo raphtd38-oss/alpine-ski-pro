@@ -2,7 +2,7 @@ import { RAD } from "../../game/athlete/anatomy";
 import type { RaceEquipment } from "../../game/athlete/ski";
 import { BOOT_TOP, RADII, overSnow, room, shankOf, skiRoom, thighOf, type Capsule, type Ground } from "./clear";
 import { ankleOf, buildLeg, hipJoints, kneeAhead, kneeAt, kneeTurn, type Leg } from "./figure";
-import { cross, dot, follow, mix, square, sub, unit, Z, type Place, type V3 } from "./space";
+import { cross, distance, dot, follow, mix, size, square, sub, unit, Z, type Place, type V3 } from "./space";
 
 /* The legs between the pelvis and the boots (docs/SKIEUR.md). The pelvis comes
  * from the forces (posture.ts); where that would take a joint out of its range
@@ -54,16 +54,19 @@ const MOST = [16, 30, 18, 12] as const;
 const FADE = 7;
 /** Natural frequency (rad/s) at which a knee swings into the plane of its boot. */
 const KNEE_RATE = 40;
+/** How far a shin leans aside in its cuff (rad), at most, while that plane turns
+ * away from its knee: a leg that folds under a landing is held by the boot. */
+const STRAY = 5 * RAD;
 /** Margins (degrees): the one no knee goes under, the one it keeps at its
  * natural bend and what it adds to that in the plane of its boot; and for how
  * long ahead (s) it reckons with one that shrinks, at the most (degrees),
  * which it slowly forgets (1/s). */
 const ENOUGH = .8, EASY = 2, SOFT = 3, AHEAD = .07, SOONEST = 40, CALM = 12;
 export interface Settled { hips: V3; roll: number; mounts: [Place, Place]; legs: [Leg, Leg] }
-/** The last move, the turn of each knee from its natural bend (rad) and how
- * fast that changed, the room left to each leg and between them, and how fast
- * it shrinks. */
-export interface LegState { move: number[]; turns?: readonly number[]; pace: number[]; rooms?: number[]; near: number[] }
+/** The last move, the turn of each knee from its natural bend (rad), the plane
+ * of its boot where it was free to go there, and how fast that turn changed,
+ * the room left to each leg and between them, and how fast it shrinks. */
+export interface LegState { move: number[]; turns?: readonly number[]; planes?: readonly (number | undefined)[]; pace: number[]; rooms?: number[]; near: number[] }
 export const legState = (): LegState => ({ move: [0, 0, 0, 0, 0], pace: [0, 0], near: [0, 0, 0] });
 
 /** Hips at `hips` (middle of both joints) and leaning by `lean`, over skis
@@ -136,6 +139,11 @@ export function settleLegs(st: LegState, hips: V3, lean: number, skis: readonly 
     // They swing there no faster than legs do, unless something would touch:
     // then each leg as far as it needs, then both.
     const was = st.turns, next = [...was], end = rooms(goal); follow(next, st.pace, goal, KNEE_RATE, dt);
+    for (const k of [0, 1]) if (shares[k] === 1 && st.planes?.[k] !== undefined) {
+      const { knee, ankle } = legAt(at, k, goal[k]), arm = size(square(sub(knee, ankle), unit(sub(at.joints[k], ankle))));
+      const most = Math.max(STRAY * distance(knee, ankle) / arm, Math.abs(was[k] - st.planes[k])), late = next[k] - goal[k];
+      if (Math.abs(late) > most) { next[k] = goal[k] + Math.sign(late) * most; st.pace[k] = (next[k] - was[k]) / dt; }
+    }
     turns = next;
     for (const moved of [[0], [1], [0, 1]]) {
       const start = turns, part = (t: number) => start.map((x, k) => (moved.includes(k) ? x + (goal[k] - x) * t : x));
@@ -145,7 +153,7 @@ export function settleLegs(st: LegState, hips: V3, lean: number, skis: readonly 
       turns = part(hi); for (const k of moved) st.pace[k] = (turns[k] - was[k]) / dt;
     }
   }
-  st.turns = turns; st.rooms = rooms(turns);
+  st.turns = turns; st.planes = full.map((plane, k) => (shares[k] === 1 ? plane : undefined)); st.rooms = rooms(turns);
   const legs = [0, 1].map(i => buildLeg(i, at.joints[i], kneeAt(at.joints[i], at.feet[i], aheads[i], turns[i]))) as [Leg, Leg];
   return { hips: at.hips, roll: at.lean, mounts: at.mounts, legs };
 }

@@ -1,3 +1,14 @@
+## Les piquets se couchent, les panneaux cèdent — 28 décembre 2026
+
+- En slalom, le coureur frappe les piquets de la main : 50 sur 61. 34 se couchent sous lui et se relèvent derrière. Avant, aucun ne
+  se couchait. [Avant et maintenant](captures/piquets/avant-apres.jpg)
+- En géant, il s'appuie dans le panneau : les deux piquets plient, la toile suit.
+- Qui passe au travers d'un panneau l'arrache et tombe. Le panneau ne l'arrête plus comme un mur.
+- C'est pareil au ralenti et dans les reprises.
+- 47 portes de slalom sont 29 cm plus près de la trajectoire. Les records du slalom et du géant repartent à zéro.
+  [Détails, sources et limites](PIQUETS.md)
+- À la réception d'un saut, le tibia ne part plus de côté dans sa chaussure. [Détails](RACCORD_CHAUSSURE_SL.md#réception--le-genou-suit-sa-chaussure)
+
 ## Des filets sans marche — 28 décembre 2026
 
 - Là où la piste tourne serré, les filets avaient des marches : 9,2 m d'un coup en géant, 5,5 m en descente. Il n'y en a plus.

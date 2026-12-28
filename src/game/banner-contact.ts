@@ -8,7 +8,8 @@ import { BANNER_CRITICAL_DEPTH, contactLevel, type ContactLevel, type ContactBod
  * Legal Super-G passage is through the clear corridor between inner poles.
  * The two speed gate banners are cloth OUTSIDE that corridor, not ghost meshes.
  * A shallow strike folds the banner down. Once more than 30% of the cloth width
- * is penetrated by the skier centre, the racer loses balance and crashes.
+ * is penetrated by the skier centre, the racer loses balance and crashes: the
+ * panel comes off its poles and he goes on through it (poles.ts).
  *
  * The contact is resolved in the fixed 120 Hz simulation, NEVER from rendered
  * mesh polygons (render FPS and animation LOD must not affect race outcomes).
@@ -85,7 +86,7 @@ export function detectBannerContact(
     const heading = gate.heading ?? 0;
     const vx = after.vx ?? 0, vz = after.vz ?? 0;
     const normalSpeed = Math.abs(Math.sin(heading)*vx + Math.cos(heading)*vz);
-    const level = contactLevel(Math.hypot(vx,vz), normalSpeed, penetration, body, "banner");
+    const level = contactLevel(normalSpeed, penetration, body);
     const hit = {
       gateId: gate.id,
       side,

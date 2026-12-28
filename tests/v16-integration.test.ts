@@ -7,7 +7,7 @@ import { computeSkiSoundMix } from "../src/game/audio-mix";
 import { poleImpactMix } from "../src/game/pole-sound";
 import { FIXED_DT, initialState, stepPhysics } from "../src/game/physics";
 import { COURSES, EQUIPMENT } from "../src/game/course";
-import { PoleSimulation, tipVibration } from "../src/game/poles";
+import { PoleSimulation } from "../src/game/poles";
 import { replayAt } from "../src/game/race";
 import type { Controls, Frame } from "../src/game/types";
 
@@ -98,13 +98,7 @@ describe("V1.6 — supplied best-of mechanics", () => {
     expect(direct.poles.lastImpactKind).toBe("shin");
     expect(glance.poles.lastImpactKind).toBe("arm");
     expect(direct.s.vz).toBeLessThan(glance.s.vz);
-    expect(direct.poles.poles[1].tipAmp).toBeGreaterThan(0);
-    const first = direct.poles.poles[1].tipAmp;
-    const away = { ...direct.s, z: 40 };
-    for (let i = 0; i < 120; i++)
-      direct.poles.update(away, away, FIXED_DT);
-    expect(direct.poles.poles[1].tipAmp).toBeLessThan(first * 0.01);
-    expect(Number.isFinite(tipVibration(direct.poles.poles[1]))).toBe(true);
+    expect(direct.poles.poles[1].impacts).toBe(1);
     expect(poleImpactMix(20, false, "shin").body)
       .toBeGreaterThan(poleImpactMix(20, false, "arm").body);
   });

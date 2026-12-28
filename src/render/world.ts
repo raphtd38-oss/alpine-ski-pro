@@ -24,10 +24,8 @@ import { snowTexel } from "./snow-texture";
 import { ENVIRONMENT_PROFILES, TERRAIN_MAP_ANISOTROPY, reliefBareness, winterSurface, limestoneTint, rockExposure } from "./environment-profile";
 import { graniteTexel } from "./studio-rock-texel";
 import { gatePoleCanvas, gateBannerCanvas } from "./gate-textures";
-import { gateFlagFlutter } from "../game/gates-visual";
-import type { PoleState } from "../game/poles";
-import { FlexiblePoleMesh } from "./flexible-pole";
-import { RealisticSuperGGate } from "./realistic-gates";
+import { RealisticSuperGGate, type GateHit } from "./realistic-gates";
+import type { Striking } from "./racer/striking";
 import { SUPER_G_ROLLERS, superGSector } from "../game/superg";
 import { WorldCupStartCompound } from "./worldcup-start-compound";
 import { People, type PeopleFile } from "./people/people";
@@ -57,11 +55,6 @@ export class World {
   root = new pc.Entity("Alpine world");
   gateEntities: pc.Entity[] = [];
   realGateRigs: RealisticSuperGGate[] = [];
-  private gatePoleSource?: PoleState[];
-  private gatePoleSides = new Map<number, { left?: PoleState; right?: PoleState }>();
-  /** Order follows PoleSimulation: 2 raced shafts and 2 partners per gate. */
-  flexPoleMeshes: FlexiblePoleMesh[] = [];
-  partnerPoleMeshes: FlexiblePoleMesh[] = [];
   startArch: pc.Entity | null = null;
   startWands: pc.Entity[] = [];
   startBooth: pc.Entity | null = null;
@@ -85,7 +78,6 @@ export class World {
   bluePole: pc.StandardMaterial;
   redFlag: pc.StandardMaterial;
   blueFlag: pc.StandardMaterial;
-  gateVisualTime = 0;
   private propBatches: PropBatches | null = null;
   /** Shared by the LiDAR terrain and the regional relief. */
   /** The trees of a measured course, chosen before the ground they shade. */
@@ -837,37 +829,7 @@ export class World {
     }
   }
 
-  /** Thin shaped fabric between the pair of speed-gate poles.
-   * Mild crown sag and the central crease reproduce the supplied reference.
-   * The gate hinge and deterministic impact handling stay unchanged. */
-  fabricFlag(parent: pc.Entity, side: number, textile: pc.StandardMaterial) {
-    const p: number[] = [], uv: number[] = [], idx: number[] = [];
-    const nx = 16, ny = 8, width = 1.03, height = 0.63;
-    for (let y = 0; y <= ny; y++)
-      for (let x = 0; x <= nx; x++) {
-        const u = x / nx, v = y / ny;
-        const sag = 0.037 * Math.sin(Math.PI * u) * (0.65 + 0.35 * v);
-        const centreCrease = 0.027 * Math.exp(-Math.pow((u - 0.5) * 9, 2)) *
-          Math.sin(v * Math.PI);
-        const billow = 0.039 * Math.sin(Math.PI * u) *
-          Math.sin(v * Math.PI) +
-          0.012 * Math.sin(u * Math.PI * 4 + v * Math.PI);
-        p.push(side * width * u,
-          1.13 + height * v - sag, -0.08 + billow + centreCrease);
-        uv.push(u, 1 - v);
-      }
-    for (let y = 0; y < ny; y++)
-      for (let x = 0; x < nx; x++) {
-        const a = y * (nx + 1) + x, b = a + nx + 1;
-        idx.push(a, b, a + 1, a + 1, b, b + 1);
-      }
-    const flag = meshEntity(this.app.graphicsDevice, parent,
-      "Gate textile flag", p, idx, textile, undefined, uv);
-    flag.render!.castShadows = false;
-    return flag;
-  }
-
-  /** The V2 physically deformable gate rig, while preserving legacyGates() for rollback. */
+  /** Poles on their joints and the cloth between them (realistic-gates.ts). */
   gates() {
     for (const gate of this.course.gates) {
       // FIS: downhill gates are all red; the other disciplines alternate.
@@ -882,65 +844,6 @@ export class World {
       this.gateEntities.push(rig.entity);
     }
     if (hasStartHouse(this.course.id)) this.superGStartBooth();
-  }
-
-  /** Kept unchanged for fallback/testing; not called in the new version. */
-  legacyGates() {
-    const clips = this.mat("Speed gate metal fasteners", "#9aaab5", 0.55, 0.48);
-    for (const g of this.course.gates) {
-      const parent = new pc.Entity(`Gate ${g.id + 1}`);
-      this.root.addChild(parent);
-      const m = g.id % 2 === 0 ? this.redPole : this.bluePole;
-      const textile = g.id % 2 === 0 ? this.redFlag : this.blueFlag;
-      for (const side of [-1, 1]) {
-        const x = g.x + (side * g.width) / 2,
-          h = terrainHeight(x, g.z, this.course);
-        const pivot = new pc.Entity("Pole hinge");
-        pivot.setLocalPosition(x, h, g.z);
-        parent.addChild(pivot);
-        // Supplied flexible-pole pack: real 12-20 ring bending mesh.
-        // Existing collision position, gate position and 120 Hz physics stay.
-        const shaft = new FlexiblePoleMesh(
-          this.app.graphicsDevice, pivot, m, this.quality !== "low",
-        );
-        this.flexPoleMeshes.push(shaft);
-        const boot = shape(pivot, "cylinder", "Rubber flex joint",
-          [0, 0.095, 0], [0.085, 0.19, 0.085], this.dark);
-        boot.render!.castShadows = false;
-        const tip = new pc.Entity("Pole elastic upper section");
-        tip.setLocalPosition(0, 1.98, 0);
-        pivot.addChild(tip);
-        const tipCap = shape(tip, "sphere", "Fibreglass protective end cap",
-          [0, 0, 0], [0.046, 0.048, 0.046], m);
-        tipCap.render!.castShadows = false;
-        // SL retains its real-world flexible bare poles. GS/SG/DH get short
-        // textured fabric panels tethered to their spring hinges; the cloth
-        // moves with a hit rather than remaining frozen in world space.
-        {
-          // A speed-race gate is two separate pole pairs (4 poles total).
-          // Each 0.75 x 0.50 m textile panel spans its own pair, outside
-          // the ski crossing corridor; FIS-style, not FIS-homologated.
-          const partner = new pc.Entity("Second pole of flag pair");
-          partner.setLocalPosition(side * 1.03, 0, -0.08);
-          pivot.addChild(partner);
-          const partnerShaft = new FlexiblePoleMesh(
-            this.app.graphicsDevice, partner, m, this.quality !== "low",
-          );
-          this.partnerPoleMeshes.push(partnerShaft);
-          // Two small straps per shaft; one flag still spans each pole pair.
-          for (const offset of [0, side * 1.03])
-            for (const y of [1.17, 1.69]) {
-              const strap = shape(pivot, "box", "Fabric pole strap",
-                [offset, y, -0.077], [0.082, 0.08, 0.076], clips);
-              strap.render!.castShadows = false;
-            }
-          this.fabricFlag(pivot, side, textile);
-        }
-      }
-      this.gateEntities.push(parent);
-    }
-    if (hasStartHouse(this.course.id)) this.superGStartBooth();
-
   }
 
   /**
@@ -1292,69 +1195,19 @@ export class World {
     this.finishCompound?.showRace({ ...rest, speed: Math.round(speedKmh), clock: formatTime(time) }, picture);
   }
 
-  /** Animate only nearby V2 flags, while gate scoring remains in Race. */
-  updateGates(status: string[], poles: PoleState[], dt = 1 / 60, focusZ?: number) {
-    this.gateVisualTime += Math.min(0.05, Math.max(0, dt));
-    this.finishCompound?.update(Math.min(0.05, Math.max(0, dt)), focusZ);
-    // Poles by gate and side: a Single Pole Slalom gate (ICR 804) has only
-    // its turning pole, so the list is not two poles per gate.
-    if (this.gatePoleSource !== poles) {
-      this.gatePoleSource = poles;
-      this.gatePoleSides = new Map();
-      for (const p of poles) {
-        const e = this.gatePoleSides.get(p.gate) ?? {};
-        if (p.side < 0) e.left = p; else e.right = p;
-        this.gatePoleSides.set(p.gate, e);
-      }
-    }
+  /** The gates `raced` seconds of race later, `body` having gone through them:
+   * what he struck, and the poles that came back upright. Scoring is in Race. */
+  updateGates(status: string[], dt: number, focusZ: number | undefined, raced: number, body?: Striking) {
+    this.finishCompound?.update(Math.min(.05, Math.max(0, dt)), focusZ);
+    const struck: GateHit[] = [], back: { side: number; strength: number }[] = [];
     this.realGateRigs.forEach((rig, i) => {
-      const sides = this.gatePoleSides.get(this.course.gates[i]?.id ?? -1);
-      rig.update(sides?.left, sides?.right, dt, this.gateVisualTime, focusZ);
+      if (body?.elsewhere) rig.reset();
+      rig.update(raced, body, focusZ, struck, back);
       if (status[i] === "passed") this.gateEntities[i]?.tags.add("passed");
     });
+    return { struck, back };
   }
 
-  /** Original renderer retained as inactive fallback. */
-  legacyUpdateGates(status: string[], poles: PoleState[], dt = 1 / 60) {
-    this.gateVisualTime += Math.min(0.05, Math.max(0, dt));
-    this.gateEntities.forEach((g, i) => {
-      const hinges = g.children.filter((p) => p.name === "Pole hinge");
-      hinges.forEach((hinge, j) => {
-        const p = poles[i * 2 + j];
-        if (p) {
-          // Mesh deforms over its full length; the pole pair/flag assembly
-          // receives only a subtle hinge response to avoid rigid rotation.
-          hinge.setLocalEulerAngles(
-            (p.angleX * 180 / Math.PI) * 0.10,
-            0,
-            (p.angleZ * 180 / Math.PI) * 0.10,
-          );
-          const elasticShaft = this.flexPoleMeshes[i * 2 + j];
-          const capPoint = elasticShaft?.bend(
-            p.angleX * 0.84, p.angleZ * 0.84, p.tipAmp, p.tipPhase,
-          );
-          this.partnerPoleMeshes[i * 2 + j]?.bend(
-            p.angleX * 0.34, p.angleZ * 0.34,
-            p.tipAmp * 0.42, p.tipPhase + 0.35,
-          );
-          const cap = hinge.children.find(
-            (e) => e.name === "Pole elastic upper section",
-          );
-          if (cap && capPoint) cap.setLocalPosition(...capPoint);
-          // Tip is placed on the curved shaft end above.
-          const cloth = hinge.children.find((e) => e.name === "Gate textile flag");
-          if (cloth)
-            cloth.setLocalEulerAngles(
-              0,
-              gateFlagFlutter(this.gateVisualTime + i * 0.37,
-                p.angleX, p.omegaX),
-              0,
-            );
-        }
-      });
-      if (status[i] === "passed") g.tags.add("passed");
-    });
-  }
   updateCortinaLights(skierZ: number) {
     this.cortinaLightUpdate?.(skierZ);
   }
