@@ -146,15 +146,16 @@ export function corridorNetX(axis: PisteAxis, corridor: CourseCorridor | undefin
 }
 
 /** The net on one side of the piste from station `from` to station `to`, a
- * point every `step` metres along it. A net that is read row after row of z
- * has its posts far apart where the piste runs across the slope. */
+ * point every `step` metres along it, or a line `out` metres behind it. A net
+ * that is read row after row of z has its posts far apart where the piste runs
+ * across the slope. */
 export function netLine(axis: PisteAxis, corridor: CourseCorridor | undefined, halfWidth: number,
-  centre: (z: number) => number, from: number, to: number, side: number, step: number): [number, number][] {
+  centre: (z: number) => number, from: number, to: number, side: number, step: number, out = 0): [number, number][] {
   const near = (x: number, z: number) => {
     // Back onto the net after a step along it. The net has no corner that
     // points outwards, so that this settles at once.
     let net = pisteNet(axis, corridor, halfWidth, x, z);
-    for (let k = 0; k < 6 && Math.abs(net.edge) > .002; k++) { x -= net.nx * net.edge; z -= net.nz * net.edge; net = pisteNet(axis, corridor, halfWidth, x, z); }
+    for (let k = 0; k < 6 && Math.abs(net.edge - out) > .002; k++) { x -= net.nx * (net.edge - out); z -= net.nz * (net.edge - out); net = pisteNet(axis, corridor, halfWidth, x, z); }
     return { x, z, net };
   };
   let at = near(centre(from) + side * corridorNetX(axis, corridor, halfWidth, centre(from), from, side), from);

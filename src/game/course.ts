@@ -72,9 +72,9 @@ export function courseNetX(z: number, side: number, c: Course<"SG" | "SL" | "GS"
   if (!c.corridor) return c.width / 2;
   return corridorNetX(courseAxis(c), c.corridor, c.width / 2, courseCenterX(z, c), z, side);
 }
-/** The net on one side of a measured piste, a point every `step` metres. */
-export function courseNetLine(c: Course<"SG" | "SL" | "GS" | "DH">, side: number, from: number, to: number, step: number) {
-  return netLine(courseAxis(c), c.corridor, c.width / 2, z => courseCenterX(z, c), from, to, side, step);
+/** The net on one side of a measured piste, a point every `step` metres, or a line `out` metres behind it. */
+export function courseNetLine(c: Course<"SG" | "SL" | "GS" | "DH">, side: number, from: number, to: number, step: number, out = 0) {
+  return netLine(courseAxis(c), c.corridor, c.width / 2, z => courseCenterX(z, c), from, to, side, step, out);
 }
 /** Perpendicular distance outside (+) or inside (-) the safety nets: the
  * true distance to the piste axis minus the corridor half-width. */
