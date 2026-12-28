@@ -71,8 +71,9 @@ de mesure publiée que je puisse lire.
 ## Temps de course
 
 Le coureur de référence met le même temps, au dixième : 83,1 s en super-G et 69,6 s en descente. Ses jambes plus pliées changent un
-peu ses appuis. Les 104 adversaires de ces deux disciplines ont donc recouru leur piste ([ADVERSAIRES.md](ADVERSAIRES.md)). Les
-59 joueurs simulés de chaque discipline passent toutes les portes, comme avant.
+peu ses appuis. Les 104 adversaires de ces deux disciplines ont donc recouru leur piste ([ADVERSAIRES.md](ADVERSAIRES.md)). Dans
+chaque discipline, 263 courses simulées (au clavier et à la souris, de 0 à 0,28 s de réaction, avec ou sans frein) passent toutes les
+portes, comme avant.
 
 ## Tests
 
