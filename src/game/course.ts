@@ -1,3 +1,4 @@
+import { available, retail } from "../edition";
 import type { Course, Discipline, Equipment } from "./types";
 import { activeVenetoTerrain, loadVenetoTerrain, MEASURED_SITES, type MeasuredSite, type VenetoTerrain } from "./veneto-terrain";
 import { CORRIDOR_LIMITS, loadCortinaSurroundings, measuredCorridor } from "./cortina-surroundings";
@@ -127,7 +128,7 @@ export const COURSES: Record<Discipline, Course> = {
   SG: {
     id: "SG",
     name: "Cortina d'Ampezzo — Olympia delle Tofane",
-    subtitle: "Super-G olympique 2026 · Schuss · Duca d'Aosta · Delta · Scarpadon · Rumerlo",
+    subtitle: retail ? "Super-G · Dolomites" : "Super-G olympique 2026 · Schuss · Duca d'Aosta · Delta · Scarpadon · Rumerlo",
     length: CORTINA_2026.officialCourseLengthM,
     grade: CORTINA_2026.verticalDropM / CORTINA_2026.officialCourseLengthM,
     width: 62,
@@ -172,6 +173,7 @@ const SOURCE: Readonly<Record<MeasuredSite, string>> = Object.freeze({
  * line, nets on the measured forest edges and rock walls, FIS gates and
  * start house facing the piste. Only one site is loaded at a time. */
 export async function configureMeasuredCourse(base: URL, discipline: Discipline) {
+  if (!available(discipline)) throw Error("Unavailable course");
   const site = DISCIPLINE_SITE[discipline];
   const [terrain,surroundings]=await Promise.all([loadVenetoTerrain(base,site),loadCortinaSurroundings(base,site)]);
   const c=COURSES[discipline];
@@ -187,7 +189,7 @@ export async function configureMeasuredCourse(base: URL, discipline: Discipline)
   setStartHeading(c.id,terrain.startHeading);
   startLine(c.gates,startPose(c.id));
   const turns=c.gates.filter(g=>g.turning!==false).length;
-  c.subtitle=`${SOURCE[site]} · ${c.gates.length} portes FIS · ${turns} changements de direction`;
+  c.subtitle=`${SOURCE[site]} · ${c.gates.length} portes${retail ? "" : " FIS"} · ${turns} changements de direction`;
   return c;
 }
 

@@ -13,8 +13,18 @@ export const SLALOM_ARROW_RATE = 25;
 export class SteerEase {
   private value = 0;
   reset() { this.value = 0; }
-  apply(target: number, rate: number, dt: number): number {
+  apply(target: number, rate: number, dt: number, direct = false): number {
     if (!(dt > 0)) return this.value;
+    // With direct keys, release the previous edge faster on explicit
+    // countersteer. Spend only the remaining fraction of the tick loading
+    // the other side. The body and snow still limit actual force transfer.
+    if (direct && this.value * target < 0) {
+      // Cap release at the existing slalom rate (25 ms from full lock).
+      const release = Math.min(40, rate * 3);
+      const duration = Math.min(dt, Math.abs(this.value) / release);
+      this.value -= Math.sign(this.value) * release * duration;
+      dt -= duration;
+    }
     const step = rate * dt;
     this.value += Math.max(-step, Math.min(step, target - this.value));
     return this.value;
@@ -23,7 +33,7 @@ export class SteerEase {
 
 /** Who sets the edge: the racer, as much as the turn needs (edge-dosage.ts), or
  * the player, for whom a pressed arrow is then full lock. */
-export type EdgeControl = "racer" | "player";
+export type EdgeControl = "racer" | "player" | "manual";
 
 /** From what the player presses to the edge the athlete sets, one 120 Hz step at
  * a time. The game and the simulated players of the tests both go through it. */
@@ -41,12 +51,22 @@ export class PlayerSteer {
     // The shaping starts an arrow below full lock: there is nothing to soften
     // when the racer doses it.
     if (edge === "racer") c = this.dosage.apply(analog ? c : input, s, course, nextGate, dt);
-    // Whoever sets the edge, the athlete is a racer: he knows the course, turns
+    // Direct mode retains course anticipation. In manual mode use only
+    // the shaper’s forecast of held keys. In direct mode the athlete turns
     // his skis across when he comes too fast, and leans before the turn begins.
-    else if (!s.crashCause) {
+    else if (edge === "player" && !s.crashCause) {
       const racer = raceLineControls(s, course, nextGate, this.margin ?? FOR_A_PLAYER[course.id]);
       c = { ...c, check: racer.check, ahead: expected(racer, s, course, c.steer) };
     }
-    return analog ? c : { ...c, steer: this.ease.apply(c.steer, discipline === "SL" ? SLALOM_ARROW_RATE : ARROW_RATE, dt) };
+    // Ask for early weight transfer only when the player is steering.
+    // The leg controller still needs actual roll towards the requested side.
+    if (edge !== "racer" && c.steer && !s.crashCause) c.transfer = c.steer;
+    if (analog) {
+      // A stick or mouse takes over completely. On returning to the keys,
+      // never resume an old turn from before the device switch.
+      this.ease.reset();
+      return c;
+    }
+    return { ...c, steer: this.ease.apply(c.steer, discipline === "SL" ? SLALOM_ARROW_RATE : ARROW_RATE, dt, edge !== "racer") };
   }
 }

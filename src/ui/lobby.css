@@ -209,3 +209,22 @@
 @media (prefers-reduced-motion: reduce) {
   .asp-lobby *, .asp-lobby *::before, .asp-lobby *::after { animation: none !important; transition: none !important; }
 }
+
+.asp-cards.asp-demo { grid-template-columns: minmax(230px, 1fr) 2fr; }
+.asp-upgrade { background: rgba(6,19,32,.84); align-self: stretch; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 1.5rem; border-left: 1px solid #ffffff36; }
+.asp-upgrade h3 { font: 700 32px/1 var(--display); margin: 12px 0; }
+.asp-upgrade p { color: #ccdce8; max-width: 48ch; line-height: 1.4; margin: 12px 0 20px; }
+@media (max-width: 700px) { .asp-cards.asp-demo { grid-template-columns: 1fr; } }
+.asp-upgrade .asp-secondary:disabled { opacity: .8; }
+.asp-control { grid-template-columns: 1.35fr 1fr; }
+.asp-control [data-action] { font: 600 14px Barlow,sans-serif; padding: 8px; border: 1px solid var(--line); background: #0c2235; color: var(--ice); }
+.asp-control [data-action]:focus { color: var(--accent); }
+.asp-control output { overflow-wrap: anywhere; color: var(--ice); }
+.asp-control input { accent-color: var(--accent); }
+.asp-credits details { padding: .8rem 0; border-top: 1px solid var(--line); }
+.asp-credits summary { cursor:pointer; font-weight:600; }
+.asp-credits pre { white-space: pre-wrap; overflow-wrap:anywhere; font: 15px/1.5 Barlow,sans-serif; }
+.asp-form [hidden] { display:none; }
+#asp-custom label { margin-top:.7rem; }
+.asp-form-actions { flex-wrap:wrap; }
+@media (max-width: 720px) { .asp-control { grid-template-columns: 1fr; } }

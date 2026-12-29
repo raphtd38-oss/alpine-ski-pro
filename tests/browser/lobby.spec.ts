@@ -89,7 +89,9 @@ test("pilot assistance level is selectable and persisted in the lobby", async ({
   await page.goto("./");
   await page.getByRole("button",{name:"Paramètres",exact:true}).click();
   const assistance=page.locator("select[name=assist]");
-  await expect(assistance.locator("option")).toHaveCount(4);
+  await expect(assistance.locator("option")).toHaveText([
+    /0 %$/, /5 %$/, /25 %$/, /50 %$/, /60 %$/, /75 %$/, /90 %$/, /100 %$/
+  ]);
   await expect(assistance).toHaveValue("simulation");
   await assistance.selectOption("intermediate");
   await page.getByRole("button",{name:"ENREGISTRER"}).click();
@@ -118,4 +120,67 @@ test("workshop setup is measured, saved within FIS limits and reset to stock", a
   await page.getByRole("button",{name:"Revenir à la série"}).click();
   await expect(page.locator("#asp-out-radius")).toHaveText("30,0 m");
   expect(errors).toEqual([]);
+});
+
+test("binds keys, rejects conflicts, resets and keeps custom graphics",async({page})=>{
+  await page.goto("./");
+  await page.locator('[data-view=help]').click();
+  const left=page.locator('[data-action=left]');
+  await left.click();
+  await page.keyboard.press("c");
+  await expect(page.locator("#asp-controls-status")).toContainText("déjà utilisée");
+  await left.click();
+  await page.keyboard.press("j");
+  await page.locator('[name=deadZone]').fill("20");
+  await page.locator("#asp-bindings button.asp-primary").click();
+  await page.locator('[data-view=settings]').click();
+  await page.selectOption("[name=quality]","custom");
+  await page.selectOption("[name=scale]","75");
+  await page.selectOption("[name=assist]","automatic");
+  await page.locator("#asp-settings button[type=submit]").click();
+  await page.reload();
+  await page.locator('[data-view=settings]').click();
+  await expect(page.locator("[name=scale]")).toHaveValue("75");
+  await expect(page.locator("[name=assist]")).toHaveValue("automatic");
+  await page.locator('[data-view=help]').click();
+  await expect(left).toHaveText("KeyJ");
+  await expect(page.locator("[name=deadZone]")).toHaveValue("20");
+  await page.locator("#asp-bindings button[type=reset]").click();
+  await expect(left).toContainText("ArrowLeft");
+  await page.locator('[data-view=credits]').click();
+  await page.locator("summary").first().click();
+  await expect(page.locator("pre").first()).toContainText("Veneto");
+});
+
+test("standard controller in slot two, remapped keyboard and release on blur",async({page})=>{
+  await page.goto("./");
+  const controls=await page.evaluate(async()=>{
+    const {Input}=await import(/* @vite-ignore */new URL("./src/game/input.ts",location.href).href);
+    const pad={index:1,connected:true,mapping:"standard",axes:[.6],buttons:Array.from({length:16},(_,i)=>({pressed:i===7}))};
+    Object.defineProperty(navigator,"getGamepads",{value:()=>[null,pad]});
+    const input=new Input({sensitivity:100,deadZone:20,bindings:{left:"KeyJ",restart:"KeyX"}});
+    const commands:string[]=[];
+    input.onAction=(key:string)=>commands.push(key);
+    const stick=input.sample();
+    const press=(code:string)=>document.body.dispatchEvent(new KeyboardEvent("keydown",{bubbles:true,code}));
+    press("KeyJ");press("KeyR");press("KeyX");
+    const keyboard=input.sample();
+    pad.connected=false;
+    window.dispatchEvent(new Event("blur"));
+    return {stick,keyboard,commands,after:input.sample()};
+  });
+  expect(controls.stick.steer).toBeCloseTo(-.5);
+  expect(controls.stick.tuck).toBe(true);
+  expect(controls.keyboard.steer).toBe(1);
+  expect(controls.commands.filter((k:string)=>k==="KeyR")).toHaveLength(1);
+  expect(controls.after.steer).toBe(0);
+});
+
+test("language preference changes the menu after restart",async({page})=>{
+  await page.goto("./");
+  await page.locator("[data-view=settings]").click();
+  await page.selectOption("[name=lang]","en");
+  await page.locator("#asp-settings button[type=submit]").click();
+  await expect(page.getByRole("heading",{name:"Choose your discipline"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Credits"})).toBeVisible();
 });

@@ -118,6 +118,7 @@ export class World {
     private readonly around: Mountains | null = null,
     /** What the houses beside the course look like. */
     private readonly village: Village | null = null,
+    private readonly graphics?: import("../game/graphics").Graphics,
   ) {
     app.root.addChild(this.root);
     this.people = peopleFile && new People(app, quality, peopleFile);
@@ -274,7 +275,7 @@ export class World {
     // CPU-generated PBR maps are created once at level load, not every frame.
     // They provide soft grooming ridges, micro-normal sparkle and varying
     // roughness with no external assets or extra draw calls.
-    const size = ENVIRONMENT_PROFILES[this.quality].snowSize;
+    const size = ENVIRONMENT_PROFILES[this.graphics?.snow??this.quality].snowSize;
     const albedo = document.createElement("canvas");
     const normal = document.createElement("canvas");
     const rough = document.createElement("canvas");
@@ -343,8 +344,8 @@ export class World {
       const thrown=this.thrownSnow=natural("Snow banked up against the mats",5.5);
       // One per-pixel surface for all terrain materials: the border between
       // piste, powder, forest and rock no longer follows the 5 m triangles.
-      const maps=terrainTextures(this.app.graphicsDevice,this.quality==="low"?256:512,
-        TERRAIN_MAP_ANISOTROPY[this.quality],this.alpineAssets?.rockPhoto(this.quality==="low"?512:1024),
+      const maps=terrainTextures(this.app.graphicsDevice,(this.graphics?.snow??this.quality)==="low"?256:512,
+        TERRAIN_MAP_ANISOTROPY[this.graphics?.detail??this.quality],this.alpineAssets?.rockPhoto((this.graphics?.detail??this.quality)==="low"?512:1024),
         courseSite(this.course)==="cortina"?1:.2);
       this.resources.push(maps.relief,maps.rock);
       const light=cortinaLightingMode(window.location.search,true), sun=measuredSun(light);
@@ -654,8 +655,9 @@ export class World {
   /** Chooses the trees of a measured course; returns the map of their shade on the ground. */
   private plantWoods(terrain: VenetoTerrain, sun: SunWay, dark: number, mountains?: MountainShade) {
     const file = forestFile(this.forestAsset), device = this.app.graphicsDevice;
-    const near = file ? clearOfHouses(plantForest(this.course, this.quality, pistePeople(this.course).map(p => p.place)), this.houses) : [];
-    const beyond = file && this.around ? clearOfHouses([...plantBeyond(this.course, this.quality), ...this.around.trees(ENVIRONMENT_PROFILES[this.quality].forestShare)], this.houses) : [], all = [...near, ...beyond];
+    const density=this.graphics?.vegetation??this.quality;
+    const near = file ? clearOfHouses(plantForest(this.course, density, pistePeople(this.course).map(p => p.place)), this.houses) : [];
+    const beyond = file && this.around ? clearOfHouses([...plantBeyond(this.course, density), ...this.around.trees(ENVIRONMENT_PROFILES[density].forestShare)], this.houses) : [], all = [...near, ...beyond];
     this.planted = file && { ...file, near, beyond, sun, dark, shade: shadeOfTrees(all, sun, mountains && ((x, z) => mountains.top(x, z))) };
     const map = near.length ? shadeOnGround(terrain, all, sun, this.houses) : { width: 1, height: 1, data: new Uint8Array(4).fill(255) };
     const shade = new pc.Texture(device, { name: "Shade of the trees on the snow", width: map.width, height: map.height, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4,
@@ -668,7 +670,7 @@ export class World {
       const woods = this.planted, far = activeFarRelief();
       if (!woods) return;
       const from = (z: number) => [courseCenterX(z, this.course), z] as const;
-      this.woods = new Forest(this.app, woods.near, this.quality, woods.meshes, woods.skin, woods.sun, from, { shade: woods.shade, dark: woods.dark });
+      this.woods = new Forest(this.app, woods.near, this.graphics?.detail??this.quality, woods.meshes, woods.skin, woods.sun, from, { shade: woods.shade, dark: woods.dark });
       if (woods.beyond.length && far) this.distantWoods = new Forest(this.app, woods.beyond, this.quality, woods.meshes, woods.skin, woods.sun, from,
         { shade: woods.shade.subarray(woods.near.length), dark: woods.dark, layer: far.layer });
       this.forestTreeCount = woods.near.length;

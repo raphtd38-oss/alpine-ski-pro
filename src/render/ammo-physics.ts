@@ -1,3 +1,4 @@
+import { retail } from "../edition";
 import * as pc from "playcanvas";
 import { terrainHeight } from "../game/course";
 import { gatePoles } from "../game/gate-geometry";
@@ -13,7 +14,7 @@ import type { Course, Frame } from "../game/types";
  * WebAssembly failure must never make the Super-G unplayable.
  */
 export async function loadAmmoPhysics(): Promise<boolean> {
-  if (new URLSearchParams(window.location.search).get("physics") === "off")
+  if (retail || new URLSearchParams(window.location.search).get("physics") === "off")
     return false;
 
   const base = "https://developer.playcanvas.com/assets/modules/ammo/";

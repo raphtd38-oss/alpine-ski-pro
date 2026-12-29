@@ -21,3 +21,34 @@ Maisons et routes
 - Overture Maps, version 2026-12-16.0 : © OpenStreetMap contributors, Overture Maps Foundation (ODbL)
   https://docs.overturemaps.org/attribution
   https://www.openstreetmap.org/copyright
+
+Sources et transformations
+Les altitudes ont été projetées et triangulées. La végétation et les images
+sont des interprétations des couvertures au sol, sans garantie du producteur.
+https://download.mapterhorn.com/attribution.json
+Autriche — BEV, Land Salzburg, Land Oberösterreich, geoland.at et
+Land Kärnten - data.gv.at (CC BY 4.0, selon couverture).
+Italie — Bolzano (Amt für Landesplanung und Kartographie, CC0 1.0),
+Provincia Autonoma di Trento - Ufficio Sistemi Informativi - Servizio
+autorizzazioni e valutazioni ambientali (CC BY 2.5 IT), INGV (TINITALY 1.1, CC BY 4.0).
+https://creativecommons.org/publicdomain/zero/1.0/
+https://creativecommons.org/licenses/by/2.5/it/
+https://creativecommons.org/licenses/by/4.0/
+https://tinitaly.pi.ingv.it/Download_Area1_1.html
+https://www.swisstopo.admin.ch/fr/source-ogd-swisstopo
+https://doi.org/10.5281/zenodo.7254221
+https://dataspace.copernicus.eu/terms-and-conditions
+
+Overture Maps Foundation, thèmes buildings et transportation, sous ODbL 1.0.
+Sources selon couverture, notamment © OpenStreetMap contributors, Microsoft
+Global ML Building Footprints, Esri Community Maps contributors et Google Open
+Buildings (ces deux derniers sous CC BY 4.0), données routières de TomTom.
+Bâtiments simplifiés, orientés, filtrés et posés sur le relief. Routes
+converties en masque de pixels des panoramas.
+https://docs.overturemaps.org/attribution/
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Tarquini S., I. Isola, M. Favalli, A. Battistini, G. Dotta, (2023).
+TINITALY, a digital elevation model of Italy with a 10 meters cell size
+(Version 1.1). Istituto Nazionale di Geofisica e Vulcanologia (INGV).
+https://doi.org/10.13127/tinitaly/1.1

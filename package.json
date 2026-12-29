@@ -1,6 +1,6 @@
 {
   "name": "alpine-ski-pro",
-  "version": "1.18.0",
+  "version": "1.18.3",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,12 +16,18 @@
     "assets:alpine": "node scripts/fetch_alpine_assets.mjs",
     "assets:search": "node scripts/asset_search.mjs",
     "assets:doctor": "node scripts/asset_tools.mjs doctor",
+    "rights:check": "node scripts/commercial-audit.mjs && node --test scripts/check-commercial-package.mjs",
     "assets:audit": "node scripts/asset_audit.mjs",
     "studio:doctor": "node scripts/studio.mjs doctor",
     "studio:inspect": "node scripts/studio.mjs inspect",
     "studio:verify": "node scripts/studio.mjs verify",
     "studio:optimize": "node scripts/studio.mjs optimize",
-    "predev": "node scripts/generate_flex_gate_audio.mjs"
+    "predev": "node scripts/generate_flex_gate_audio.mjs",
+    "build:web": "npm run build",
+    "build:demo": "npm run prebuild && tsc --noEmit && node scripts/edition.mjs demo",
+    "build:full": "npm run prebuild && tsc --noEmit && node scripts/edition.mjs full",
+    "build:desktop": "node desktop/build.mjs",
+    "build:windows": "node desktop/build.mjs win32"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.0",

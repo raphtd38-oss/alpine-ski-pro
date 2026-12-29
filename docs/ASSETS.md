@@ -1,5 +1,19 @@
 # Registre des ressources
 
+## Diagnostic du lancement · 29 décembre 2026
+
+Les captures `docs/commercial/menu-1183.png` et `secours-1183.png` montrent le logiciel complet exécuté localement sous Electron Linux. Elles servent au contrôle de la préversion uniquement et ne font pas partie des paquets. Aucune capture du poste du joueur n’est versée au dépôt.
+
+## Captures de contrôle · 29 décembre 2026
+
+`docs/commercial/appuis-avant.png` et `appuis-apres.png` proviennent du jeu exécuté localement sous Chromium, même essai à Cortina. [Conditions de capture](TRANSFERT_APPUI.md). Documentation technique hors paquets. Les réserves sur les éléments visibles restent celles du registre commercial. Le nouveau panneau réutilise Barlow Condensed et des formes CSS du projet. Aucun nouvel actif tiers.
+
+## Portée de la revue PC · 28 décembre 2026
+
+Le [registre commercial](../ASSET_LICENSES.md) et les [contrôles des sources](../commercial/PREUVES.md) qualifient les éditions 1.18.1.0. Les chapitres antérieurs décrivent aussi des ressources historiques et facultatives. Les neuf GLB du village, les références AssetSmith et les fichiers sonores externes ne sont pas distribués sur PC. Les données MHR v1.2.2 common et lod1 portent la licence Apache livrée. L’empreinte de la référence Blender Studio via OxyBrush correspond à celle du dossier skieur.
+
+Distinguer le DGM Österreich de Mapzen (CC BY 3.0 AT dans cette distribution) et les relevés autrichiens de Mapterhorn (CC BY 4.0). Le relief de Trento relève de CC BY 2.5 IT. Les fichiers d’avis précisent les citations. L’export open-data conserve les axes OSM et les bâtiments Overture exploitables. Garder les réserves du registre pour les couches composites, la titularité interne et les marques.
+
 ## Départ et arrivée du jalon 7
 
 Œuvres originales du projet, calculées au chargement, sans fichier importé : bâches et panneaux imprimés, murs et toit de la
@@ -330,3 +344,7 @@ Les scripts de la nouvelle boîte à outils **n'ajoutent pas automatiquement de 
 ## 22 novembre 2026 — habillage intérieur départ et figurants
 
 Le tissu bleu technique, les bandes d'assemblage, l'enseigne générique, les parements de parka et les animations du second coureur et du personnel sont créés **exclusivement par géométrie, matériaux et code originaux du projet**, sans fichier média tiers. Les réservistes réutilisent l'asset GLB 25 os déjà enregistré et ses matériaux partagés (source/autorisation détaillées dans la section V1.13 ci-dessus). La vidéo de référence ne sert ni de texture ni de piste audio ; marques et anneaux olympiques ne sont pas reproduits. La gestuelle procédurale n'est pas une motion capture licenciée.
+
+## Paquets PC de développement · 28 décembre 2026
+
+[Registre commercial](../ASSET_LICENSES.md) et [inventaire](../commercial/INVENTAIRE.md). desktop/icon.ico réutilise le dessin de public/icon.svg rasterisé dans Chromium et converti en ICO multi-résolution. Les trois MP3 ElevenLabs restent présents dans le projet web et sont exclus des paquets PC. Electron conserve ses notices. Les captures dans docs/commercial sont des images de test réelles du jeu sur cette branche. Leur diffusion commerciale est soumise à la même revue que celle des éléments visibles.

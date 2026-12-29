@@ -1,6 +1,5 @@
 /**
- * Adaptive render resolution with hysteresis. The browser remains free to
- * present as many frames as its refresh rate/GPU permit; no FPS cap exists.
+ * Adaptive render resolution with hysteresis. FrameBudget separately limits presentation.
  * Physics time steps are completely independent of these visual decisions.
  */
 export interface PerformanceTuning {

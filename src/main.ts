@@ -1,3 +1,7 @@
+import { SkiLoadMeter } from "./game/ski-loads";
+import { GateClearance } from "./game/gate-clearance";
+import { FrameBudget } from "./game/graphics";
+import { demo } from "./edition";
 import "@fontsource/barlow/latin-400.css";
 import "@fontsource/barlow/latin-500.css";
 import "@fontsource/barlow/latin-600.css";
@@ -73,10 +77,10 @@ async function boot(discipline: Discipline = "SG") {
     requestedQuality &&
     ["low", "medium", "high", "ultra"].includes(requestedQuality)
   )
-    settings.quality = requestedQuality as Settings["quality"];
+    { settings.quality = requestedQuality as Settings["quality"]; delete settings.graphics; }
   const progress = new Progress(),
     ui = new UI(document.querySelector("#app")!, settings, progress),
-    input = new Input(),
+    input = new Input(settings.controls),
     audio = new SkiAudio();
   // Hints show the letters printed on the player's keys (ZQSD on AZERTY).
   ui.setKeyboardLayout(input.layout);
@@ -87,14 +91,14 @@ async function boot(discipline: Discipline = "SG") {
       const printed = map.get("KeyA");
       if (printed) { input.layout = printed.toLowerCase() === "q" ? "azerty" : "qwerty"; ui.setKeyboardLayout(input.layout); }
     }).catch(() => {});
-  const renderer = await createRenderer(document.querySelector("#game")!, settings.quality, settings.weather);
+  const renderer = await createRenderer(document.querySelector("#game")!, settings.quality, settings.weather, settings.graphics?.aa);
   const speedBlur = new SpeedBlur(document.querySelector("#game")!);
   renderer.build(
     COURSES[settings.course],
     raceEquipment(),
     settings.quality,
     settings.weather,
-    settings.autoPerformance,
+    settings.autoPerformance, settings.graphics,
   );
   renderer.athlete.paint(settings.suit);
   audio.setEnabled(settings.sound);
@@ -119,6 +123,8 @@ async function boot(discipline: Discipline = "SG") {
   let poles = new PoleSimulation(COURSES[settings.course]);
   const clock = new FixedClock();
   const pilotAssist = new PilotAssist();
+  const loads = new SkiLoadMeter();
+  const clearance = new GateClearance();
   const playerSteer = new PlayerSteer();
   let runAssist = normalizeAssistLevel(settings.assist);
   let lastFrames: Frame[] = [];
@@ -173,7 +179,7 @@ async function boot(discipline: Discipline = "SG") {
       raceEquipment(),
       settings.quality,
       settings.weather,
-      settings.autoPerformance,
+      settings.autoPerformance, settings.graphics,
     );
     renderer.athlete.paint(settings.suit);
     ui.updateCourse();
@@ -193,6 +199,10 @@ async function boot(discipline: Discipline = "SG") {
     wasPlanting = false;
     liveGap.reset(progress.data.ghosts[settings.course]?.frames ?? []);
     referenceSplits = progress.data.records[settings.course]?.[0]?.splits;
+    clearance.reset();
+    loads.reset();
+    ui.showLoads();
+    ui.text("gate-clearance","");
     pilotAssist.reset();
     playerSteer.reset();
     runAssist = normalizeAssistLevel(settings.assist);
@@ -292,6 +302,8 @@ async function boot(discipline: Discipline = "SG") {
   };
   ui.replay = () => {
     if (!lastFrames.length) return;
+    ui.text("gate-clearance","");
+    ui.showLoads();
     replaying = true;
     renderer.effects.reset();
     replayTime = 0;
@@ -423,6 +435,16 @@ async function boot(discipline: Discipline = "SG") {
         audio.startGateClick();
       }
     }
+    if (race.training && !state.crashCause) {
+      loads.sample(state);
+      // The centre may have crossed a tick before the trailing boot.
+      for(let i=Math.max(0,race.nextGate-1);i<=race.nextGate;i++){
+        const gate=race.course.gates[i];
+        if(!gate || Math.abs(gate.z-state.z)>gate.width+4)continue;
+        const margin=clearance.sample(gate,previous,state,raceEquipment().length);
+        if(margin)ui.text("gate-clearance",`P${i+1} · SPATULES ${Math.round(margin.tips*100)} · PIEDS ${Math.round(margin.boots*100)} cm`);
+      }
+    }
     poles.update(previous, state, dt);
     if (poles.lastBannerCrash) {
       race.registerBannerCrash(poles.lastBannerGate);
@@ -500,6 +522,9 @@ async function boot(discipline: Discipline = "SG") {
     );
     const left = remainingOnSnow(state.z, race.course);
     ui.text("remaining", String(Math.round(left)));
+    const trainingLoads = playing && race.training && settings.edges && !replaying
+      && race.phase === "racing" && !state.crashCause;
+    ui.showLoads(trainingLoads ? loads.read() : undefined);
     ui.text(
       "edge-label",
       settings.edges
@@ -543,6 +568,13 @@ async function boot(discipline: Discipline = "SG") {
   const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
   /** DEV: the race-line driver steers instead of the player (anatomical audit). */
   let autoDriver = false;
+  const budget=new FrameBudget();
+  if(settings.fpsLimit) {
+    renderer.app.autoRender=false;
+    renderer.app.on("update",(dt:number)=>{
+      if(budget.render(dt,settings.fpsLimit!))renderer.app.renderNextFrame=true;
+    });
+  }
   renderer.app.on("update", (realDt: number) => {
     if (import.meta.env.DEV && inspecting) return;
     // Game pace (docs/RYTHME_CALME.md): fewer race seconds per real second,
@@ -601,7 +633,7 @@ async function boot(discipline: Discipline = "SG") {
         }
       } else {
         alpha = clock.advance(raceDt, (d) => fixed(d,
-          playerSteer.apply(pressed, analog, settings.edge ?? "racer", state, race.course, race.nextGate, d, discipline)));
+          runAssist==="automatic"?pressed:playerSteer.apply(pressed, analog, settings.edge ?? "racer", state, race.course, race.nextGate, d, discipline)));
         frame = snapshot(race.time);
         if (race.phase === "racing" || celebrationPending) {
           // Draw the state between the last two 120 Hz steps: position,
@@ -985,6 +1017,7 @@ async function boot(discipline: Discipline = "SG") {
         freezeSimulation: (frozen: boolean) => { paused = frozen; clock.reset(); },
         // DEV fixture sets initial conditions only; the fixed-step solver creates every impact.
         prepareAthleteTrial: (z:number,speed:number,clearance=0) => {
+          loads.reset();
           const c=race.course,x=courseCenterX(z,c);
           const heading=Math.atan2(courseCenterX(z+1,c)-courseCenterX(z-1,c),2);
           const vx=Math.sin(heading)*speed,vz=Math.cos(heading)*speed;
@@ -1153,7 +1186,7 @@ async function boot(discipline: Discipline = "SG") {
   }
 }
 const requestedDiscipline = new URLSearchParams(location.search).get("discipline");
-const launch = boot(requestedDiscipline === "SL" || requestedDiscipline === "GS" || requestedDiscipline === "DH"
+const launch = boot(demo ? "SL" : requestedDiscipline === "SL" || requestedDiscipline === "GS" || requestedDiscipline === "DH"
   ? requestedDiscipline : "SG");
 launch.catch((error) => {
   console.error(error);

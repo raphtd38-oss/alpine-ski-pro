@@ -399,9 +399,9 @@ const HOLD_K=900, HOLD_C=60, HOLD_MOST=160;
 /** Skis flat on level snow. */
 const LEVEL_SKI={yaw:0,pitch:0,roll:{angle:0}} as unknown as Runner;
 /** Share of the support each leg takes: the outside one most of it. */
-const shareOf=(m:Mechanics,side:number,braking:number)=>.5-side*(OUTSIDE_SHARE-.24*braking)*Math.sin(m.bank.angle);
+const shareOf=(angle:number,side:number,braking:number)=>.5-side*(OUTSIDE_SHARE-.24*braking)*Math.sin(angle);
 
-function legForce(m:Mechanics, ski:Runner, side:number, support:number, heading:number, dt:number,braking:number) {
+function legForce(m:Mechanics, ski:Runner, side:number, support:number, heading:number, dt:number,share:number) {
   // Coupled knee coordinate. Virtual work: F_axial * dL = -tau_knee * dtheta.
   const {dx:lateral,dz:foreAft,dyOffset}=legOffsets(m,ski,side,heading);
   const dy=m.pelvisY-ski.y+dyOffset;
@@ -418,7 +418,7 @@ function legForce(m:Mechanics, ski:Runner, side:number, support:number, heading:
   const lengtheningRate=Math.max(0,-relativeSpeed)/lever;
   const eccentricGain=1+.45*lengtheningRate/(3+lengtheningRate);
   const viscous = damping*relativeSpeed/(1+dt*damping/reducedMass);
-  const push=(1-air)*(shareOf(m,side,braking)*support/upright+viscous)*lever/eccentricGain+air*JOINT.knee.stiffness*(knee-FLIGHT_KNEE);
+  const push=(1-air)*(share*support/upright+viscous)*lever/eccentricGain+air*JOINT.knee.stiffness*(knee-FLIGHT_KNEE);
   const requested=clamp(push,-64,JOINT.knee.maxTorque);
   // Antagonist groups share a co-contraction demand on loaded, unstable
   // snow. Internal tendon tension can rise without net extension torque.
@@ -536,7 +536,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   m.gain=(m.gain??0)+(m.speedChange-(m.gain??0))*(1-Math.exp(-dt/.1));
   // Speeding up down the slope, he weighs less on his skis.
   const settle=clamp((gx*Math.sin(travelNow)+gz*Math.cos(travelNow))*m.gain,-4,4), weight=GRAVITY+settle;
-  const straightBraking=input.brake ? 1-(m.skidding??0) : 0, feetShare=m.skis.map((_,i)=>shareOf(m,stanceSign(i),straightBraking));
+  const straightBraking=input.brake ? 1-(m.skidding??0) : 0, feetShare=m.skis.map((_,i)=>shareOf(m.bank.angle,stanceSign(i),straightBraking));
   const stand=clamp(input.stand??0,0,1), upright=(racing:number,standing:number)=>racing+(standing-racing)*stand;
   const turned=upright(KNEES[discipline][1],UPRIGHT_KNEES[1]), fold=upright(KNEES[discipline][tuck ? 2 : 0]+(plant?pushPosture(m)[1]:0),UPRIGHT_KNEES[0]), lag=muscleLag(m), late=(m.heave??0)-settle;
   const above=m.pelvisY-feetShare[0]*m.skis[0].y-feetShare[1]*m.skis[1].y, rising=m.vy-feetShare[0]*m.skis[0].vy-feetShare[1]*m.skis[1].vy;
@@ -667,10 +667,27 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     const straightBrake=input.brake ? 1-skidding : 0;
     if(m.extension>0 && (!grounded || rising>SPRING_UP || Math.min(m.skis[0].knee,m.skis[1].knee)<SPRING_KNEE)) m.extension=0;
     const wanted=clamp(settle+(m.extension>0 ? Math.max(plan.wanted,SPRING) : plan.wanted),LEAST_PUSH,MOST_PUSH);
-    const held=ATHLETE_MASS*Math.max(0,GRAVITY+wanted);
+    const transfer=input.transfer??0;
+    const changing=grounded && !oldAir && !input.brake && !input.jump && !plant && m.extension<=0
+      && transfer*steer>0 && transfer*m.bank.speed>0;
+    const effort=changing ? Math.min(1,2*Math.abs(transfer)) : 0;
+    // Slalom cross-under. As his skis sweep under him, let the knees
+    // fold instead of extending hard enough to launch him off the snow.
+    // Blend in from 1 to 2.5 rad/s of roll, fading to zero as he comes
+    // upright. Retain the usual support for long speed-event turns.
+    const retract=discipline==="SL" && changing ? effort
+      * clamp((Math.abs(m.bank.speed)-1)/1.5,0,1)
+      * clamp(-Math.sign(transfer)*m.bank.angle/.25,0,1) : 0;
+    const held=ATHLETE_MASS*Math.max(0,GRAVITY+wanted-retract*(wanted-LEAST_PUSH));
+    // Near upright, move effort between the knees one muscle lag ahead.
+    // Redistribute at most .43 * .14 ≈ 6% of the requested support.
+    // Joint limits and contact still determine both actual ski loads.
+    const lead=changing ? clamp(m.bank.speed*muscleLag(m),-.14,.14)
+      * effort*Math.max(0,1-Math.abs(m.bank.angle)/.5) : 0;
+    const supportAngle=m.bank.angle+lead;
     for(const [i,ski] of m.skis.entries()) {
       const side=stanceSign(i);
-      const axial=legForce(m,ski,side,held,s.heading,h,straightBrake);
+      const axial=legForce(m,ski,side,held,s.heading,h,shareOf(supportAngle,side,straightBrake));
       bodySupport+=axial;
       const speedAuthority=edgeAuthority(oldSpeed);
       const edgeGoal=edgeReady*clamp(steer*speedAuthority*profile.maxEdgeRad,-edgeMost,edgeMost)

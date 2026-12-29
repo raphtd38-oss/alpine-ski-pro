@@ -1,3 +1,6 @@
+import type { SkiLoads } from "../game/ski-loads";
+import { translator } from "./i18n";
+import { available, retail } from "../edition";
 import { PLAYER_BIB } from "../game/bib";
 import { keyLabels, type KeyboardLayout, type MoveKeyLabels } from "../game/input";
 import type { SkiSetup } from "../game/ski-setup";
@@ -31,7 +34,7 @@ const cameraIcon =
   '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2.5" y="6" width="12" height="12" rx="1.5"/><path d="m14.5 10 6-3v10l-6-3z"/></svg>';
 const gearIcon =
   '<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.6" fill="currentColor"/><circle cx="15" cy="17" r="2.6" fill="currentColor"/></svg>';
-const key = (k: string) => `<kbd>${k}</kbd>`;
+const command={C:"camera",G:"guide",R:"restart",Espace:"jump",Échap:"pause"} as const;
 /** Movement key: its letter follows the player's keyboard layout. */
 const move = (role: keyof MoveKeyLabels) => `<kbd data-move="${role}">${keyLabels(currentLayout)[role]}</kbd>`;
 let currentLayout: KeyboardLayout = "qwerty";
@@ -46,6 +49,10 @@ export interface Settings {
   course: Discipline;
   equipment: Discipline;
   quality: Quality;
+  graphics?: import("../game/graphics").Graphics;
+  fpsLimit?: number;
+  controls?: import("../game/bindings").ControlsConfig;
+  language?: "fr"|"en";
   autoPerformance: boolean;
   weather: Weather;
   sound: boolean;
@@ -99,14 +106,18 @@ export class UI {
     currentLayout = layout;
     const labels = keyLabels(layout);
     this.el.querySelectorAll<HTMLElement>("kbd[data-move]").forEach(k => {
-      k.textContent = labels[k.dataset.move as keyof MoveKeyLabels] ?? k.textContent;
+      k.textContent = this.settings.controls?.bindings[k.dataset.move as keyof MoveKeyLabels]?.replace(/^Key/, "") ?? labels[k.dataset.move as keyof MoveKeyLabels] ?? k.textContent;
     });
+  }
+  private key(k:keyof typeof command) {
+    return `<kbd>${this.settings.controls?.bindings[command[k]]?.replace(/^Key/,"")??k}</kbd>`;
   }
   constructor(
     public el: HTMLElement,
     public settings: Settings,
     public progress: Progress,
   ) {
+    const t = translator(settings.language);
     el.innerHTML = `<div class="vignette"></div>
   <header id="header"><a class="brand" href="#" aria-label="Accueil Alpine Ski Pro"><span class="brand-mark" aria-hidden="true"></span><span>ALPINE <b>SKI PRO</b><small>ALPINE RACING SIMULATION</small></span></a><nav aria-label="Menu de l’épreuve"><button data-nav="play" class="active">Jouer</button><button data-nav="career">Carrière</button><button data-nav="gear">Skieur</button><button data-nav="leaderboard">Records</button></nav><button class="icon-button" data-nav="settings" aria-label="Paramètres">${gearIcon}</button></header>
   <main id="menu">
@@ -117,7 +128,7 @@ export class UI {
       <p class="course-link" id="course-subtitle"></p>
       <div class="course-stats"><div><strong id="course-gates">42</strong><small>PORTES</small></div><div><strong id="course-length">2 105 m</strong><small>LONGUEUR</small></div><div><strong id="course-drop">635 m</strong><small>DÉNIVELÉ</small></div><div><strong id="course-ski">212 cm</strong><small>SKI · RAYON <span id="course-radius">46</span> M</small></div></div>
       <div class="hero-actions"><button class="primary" id="play">PRENDRE LE DÉPART ${arrowIcon}</button><button class="secondary" id="train">S’entraîner</button></div>
-      <div class="hint">${move("left")}${move("right")} carver <span class="separator">·</span> ${move("tuck")} schuss <span class="separator">·</span> ${move("brake")} freiner <span class="separator">·</span> ${key("Échap")} pause</div>
+      <div class="hint">${move("left")}${move("right")} carver <span class="separator">·</span> ${move("tuck")} schuss <span class="separator">·</span> ${move("brake")} freiner <span class="separator">·</span> ${this.key("Échap")} pause</div>
     </section>
     <aside class="course-preview">
       <div class="preview-top"><span>FICHE DE L’ÉPREUVE</span><span class="live-dot" aria-hidden="true"></span></div>
@@ -135,12 +146,18 @@ export class UI {
   </main>
   <section id="hud" hidden>
     <div class="race-top">
-      <div class="timing" role="timer" aria-label="Chronomètre">
+      <div class="timing">
         <div class="tv-head"><span class="tv-bib" id="hud-bib">${PLAYER_BIB}</span><span class="tv-name" id="hud-name">ATHLÈTE</span><span class="tv-disc" id="hud-disc">SG</span></div>
-        <strong id="time">00:00.00</strong>
+        <strong id="time" role="timer" aria-label="Chronomètre">00:00.00</strong>
         <div class="tv-split"><span id="split">À vous de tracer la ligne</span><b id="split-delta"></b></div>
         <div class="tv-chase" id="chase-row" hidden><b id="chase-rank"></b><span id="chase-name"></span><em id="chase-gap"></em></div>
         <div class="tv-live" id="live-gap-row" hidden><span>RECORD PERSO</span><b id="live-gap"></b></div>
+        <div id="ski-loads" hidden>
+          <div class="load-side">${t("GAUCHE")}<b id="load-left"></b></div>
+          <div class="load-sum">${t("APPUIS")}<b id="load-total"></b></div>
+          <div class="load-side">${t("DROITE")}<b id="load-right"></b></div>
+          <div class="load-bars" aria-hidden="true"><i></i><i></i></div>
+        </div>
       </div>
       <div class="race-brand"><span class="bug-live"><i></i>EN COURSE</span><span class="bug-logo">ALPINE <b>SKI PRO</b></span><small id="hud-course">CORTINA · OLYMPIA DELLE TOFANE · SG</small></div>
       <div class="race-actions"><button id="change-camera" class="icon-button" aria-label="Changer de caméra" title="Changer de caméra (C)">${cameraIcon}</button><button id="pause" class="icon-button" aria-label="Pause" title="Pause (Échap)"><span class="pause-bars"></span></button></div>
@@ -154,10 +171,10 @@ export class UI {
       <div class="race-instruments">
         <span id="race-status" class="status-pill">EN PISTE</span>
         <div class="gate-info"><span class="gate-label">PORTES</span><strong id="gates">0 / 42</strong><span class="gate-next" id="next-gate">PORTE 01 · 55 m</span></div>
-        <div class="race-keys"><span data-steer-hint>${steerHint(settings.steering)}</span> direction ${move("tuck")} schuss ${move("brake")} frein ${key("Espace")} impulsion ${key("C")} caméra ${key("R")} recommencer</div>
+        <div class="race-keys"><span data-steer-hint>${steerHint(settings.steering)}</span> direction ${move("tuck")} schuss ${move("brake")} frein ${this.key("Espace")} impulsion ${this.key("C")} caméra ${this.key("R")} recommencer</div>
       </div>
       <div class="altitude">
-        <div class="edge-info"><span id="equipment-label">SUPER-G 212</span><span id="surface-label">NEIGE DAMÉE</span><span id="edge-label"></span><span id="pilot-assist-label"></span><span id="fps-meter" aria-label="Images par seconde">FPS —</span></div>
+        <div class="edge-info"><span id="equipment-label">SUPER-G 212</span><span id="surface-label">NEIGE DAMÉE</span><span id="edge-label"></span><span id="gate-clearance"></span><span id="pilot-assist-label"></span><span id="fps-meter" aria-label="Images par seconde">FPS —</span></div>
         <div class="remaining"><small>RESTANT</small><strong id="remaining">2105</strong><span>m</span></div>
         <div class="course-progress"><i></i></div>
       </div>
@@ -169,7 +186,7 @@ export class UI {
       <button data-touch="brake">FREIN</button>
     </div>
   </section>
-  <div id="replay-controls" hidden aria-label="Commandes du replay"><span class="replay-title"><i></i>REPLAY · ANALYSE DE LA TRAJECTOIRE</span><div class="replay-toolbar"><span id="replay-timecode">00:00.00 / 00:00.00</span><input id="replay-seek" aria-label="Position de la vidéo" type="range" min="0" max="1000" value="0"><div class="replay-speeds" aria-label="Vitesse de lecture"><button type="button" data-replay-speed="0.5">0,5×</button><button type="button" data-replay-speed="1" class="active">1×</button><button type="button" data-replay-speed="2">2×</button></div><span class="replay-key">${key("C")} caméra</span></div></div>
+  <div id="replay-controls" hidden aria-label="Commandes du replay"><span class="replay-title"><i></i>REPLAY · ANALYSE DE LA TRAJECTOIRE</span><div class="replay-toolbar"><span id="replay-timecode">00:00.00 / 00:00.00</span><input id="replay-seek" aria-label="Position de la vidéo" type="range" min="0" max="1000" value="0"><div class="replay-speeds" aria-label="Vitesse de lecture"><button type="button" data-replay-speed="0.5">0,5×</button><button type="button" data-replay-speed="1" class="active">1×</button><button type="button" data-replay-speed="2">2×</button></div><span class="replay-key">${this.key("C")} caméra</span></div></div>
   <div id="modal" class="modal-backdrop" hidden></div><div id="toast" role="status"></div>`;
     this.menu = el.querySelector("#menu")!;
     this.hud = el.querySelector("#hud")!;
@@ -214,6 +231,20 @@ export class UI {
     const seek = this.el.querySelector<HTMLInputElement>("#replay-seek");
     if (seek) seek.value = String(Math.round(1000 * Math.max(0, Math.min(1, time / Math.max(0.001, duration)))));
   }
+  showLoads(loads?: SkiLoads) {
+    const panel = this.el.querySelector<HTMLElement>("#ski-loads")!;
+    if (panel.hidden !== !loads) panel.hidden = !loads;
+    if (!loads) return;
+    const contact = typeof loads === "object";
+    const left = contact ? loads.left : 0, right = contact ? loads.right : 0;
+    this.text("load-left", contact ? left + " %" : "—");
+    this.text("load-right", contact ? right + " %" : "—");
+    this.text("load-total", contact ? loads.newtons + " N" :
+      translator(this.settings.language)(loads === "air" ? "EN VOL" : "SANS APPUI"));
+    panel.style.setProperty("--left", left + "%");
+    panel.style.setProperty("--right", right + "%");
+    panel.dataset.dominant = left > 55 ? "left" : right > 55 ? "right" : "";
+  }
   text(id: string, text: string) {
     const el = this.el.querySelector("#" + id);
     if (el && el.textContent !== text) el.textContent = text;
@@ -230,7 +261,7 @@ export class UI {
     this.text("course-name", c.name);
     this.text("discipline-label", DISCIPLINE_LABEL[c.id]);
     this.text("event-round", c.slalomRun ? `MANCHE ${c.slalomRun}` : "MANCHE UNIQUE");
-    this.text("course-subtitle", c.id === "SG" && measured ? "LiDAR 5 m · axe estimé · FIS 2 105 m" : c.subtitle);
+    this.text("course-subtitle", c.id === "SG" && measured ? (retail ? "LiDAR 5 m · axe estimé" : "LiDAR 5 m · axe estimé · FIS 2 105 m") : c.subtitle);
     this.text("course-gates", String(c.gates.length));
     this.text("course-length", Math.round(remainingOnSnow(0, c)) + " m");
     this.text("course-drop", Math.round(c.length * c.grade) + " m");
@@ -410,10 +441,10 @@ export class UI {
     if (view === "settings") {
       this.panel(
         "Paramètres",
-        `<div class="settings-grid"><label>Qualité graphique<select id="quality">${(["low", "medium", "high", "ultra"] as Quality[]).map((q, i) => `<option value="${q}" ${q === this.settings.quality ? "selected" : ""}>${["Faible", "Moyenne", "Élevée", "Ultra"][i]}</option>`).join("")}</select></label><label>Conditions<select id="weather">${(["clear", "overcast", "snow"] as Weather[]).map((q) => `<option value="${q}" ${q === this.settings.weather ? "selected" : ""}>${WEATHER_LABEL[q]}</option>`).join("")}</select></label><label>Assistance au pilotage<select id="assist">${ASSIST_LEVELS.map((l) => `<option value="${l.id}" ${l.id === normalizeAssistLevel(this.settings.assist) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Rythme de jeu<select id="pace">${GAME_PACES.map((l) => `<option value="${l.id}" ${l.id === normalizeGamePace(this.settings.pace) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Direction<select id="steering"><option value="keys" ${this.settings.steering !== "mouse" ? "selected" : ""}>Clavier ou manette</option><option value="mouse" ${this.settings.steering === "mouse" ? "selected" : ""}>Souris (gauche-droite)</option></select></label><label>Prise de carre<select id="edge"><option value="racer" ${this.settings.edge !== "player" ? "selected" : ""}>Dosée par le skieur</option><option value="player" ${this.settings.edge === "player" ? "selected" : ""}>Directe : flèche = carre à fond</option></select></label></div><div class="toggles">${[
+        `<div class="settings-grid"><label>Qualité graphique<select id="quality">${(["low", "medium", "high", "ultra"] as Quality[]).map((q, i) => `<option value="${q}" ${q === this.settings.quality ? "selected" : ""}>${["Faible", "Moyenne", "Élevée", "Ultra"][i]}</option>`).join("")}</select></label><label>Conditions<select id="weather">${(["clear", "overcast", "snow"] as Weather[]).map((q) => `<option value="${q}" ${q === this.settings.weather ? "selected" : ""}>${WEATHER_LABEL[q]}</option>`).join("")}</select></label><label>Assistance au pilotage<select id="assist">${ASSIST_LEVELS.map((l) => `<option value="${l.id}" ${l.id === normalizeAssistLevel(this.settings.assist) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Rythme de jeu<select id="pace">${GAME_PACES.map((l) => `<option value="${l.id}" ${l.id === normalizeGamePace(this.settings.pace) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Direction<select id="steering"><option value="keys" ${this.settings.steering !== "mouse" ? "selected" : ""}>Clavier ou manette</option><option value="mouse" ${this.settings.steering === "mouse" ? "selected" : ""}>Souris (gauche-droite)</option></select></label><label>Prise de carre<select id="edge"><option value="racer" ${this.settings.edge !== "player" && this.settings.edge !== "manual" ? "selected" : ""}>Dosée par le skieur</option><option value="player" ${this.settings.edge === "player" ? "selected" : ""}>Directe : flèche = carre à fond</option><option value="manual" ${this.settings.edge === "manual" ? "selected" : ""}>Manuelle sans anticipation</option></select></label></div><div class="toggles">${[
           ["sound", "Ambiance sonore"],
           ["ghost", "Fantôme du meilleur chrono"],
-          ["edges", "Télémétrie (carres, FPS)"],
+          ["edges", translator(this.settings.language)("Télémétrie (carres, appuis, FPS)")],
           ["autoPerformance", "Fluidité automatique"],
           ["motionBlur", "Flou de vitesse en bordure (rythme Course)"],
         ]
@@ -421,15 +452,17 @@ export class UI {
             ([id, name]) =>
               `<label>${name}<input type="checkbox" id="${id}" ${(id === "motionBlur" ? this.settings.motionBlur !== false : this.settings[id as "sound" | "ghost" | "edges" | "autoPerformance"]) ? "checked" : ""}></label>`,
           )
-          .join("")}</div><button id="apply" class="primary">APPLIQUER ${checkIcon}</button><details class="credits"><summary>Notes, sources et licences</summary><p class="footnote">Les courses assistées ne modifient pas les records en simulation. La fluidité automatique ajuste légèrement la résolution et les ombres uniquement si nécessaire. Le rythme Calme ou Détente ralentit l’horloge de course sans changer la physique : vitesses et chronos restent ceux de la course. La brume réduit la visibilité et l’adhérence. Une course en cours recommence si le rendu est reconstruit. Musique, impacts et public créés avec <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>.</p><p class="footnote">Relief : <a href="https://idt2.regione.veneto.it/nuovo-dtm-derivato-da-dati-lidar/" target="_blank" rel="noopener">Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale</a> · <a href="https://www.swisstopo.admin.ch/fr/modele-altimetrique-swissalti3d" target="_blank" rel="noopener">swissALTI3D © swisstopo</a> (Adelboden, Wengen) · <a href="https://www.data.gv.at/katalog/dataset/dgm" target="_blank" rel="noopener">DGM Österreich © geoland.at, CC BY 4.0</a> (Schladming) · <a href="https://esa-worldcover.org" target="_blank" rel="noopener">ESA WorldCover 2021, CC BY 4.0</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>. Tracés et portes estimés, non officiels. Montagnes et villages : <a href="https://github.com/mapterhorn/mapterhorn" target="_blank" rel="noopener">Mapterhorn</a> (swissALTI3D © swisstopo, BEV, Land Salzburg, geoland.at, Provincia autonoma di Bolzano, Provincia autonoma di Trento, TINITALY © INGV) · contient des données Copernicus Sentinel modifiées (2021 et 2023) · <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps Foundation, © OpenStreetMap contributors (ODbL)</a>.</p><p class="footnote">Skieur : corps adapté du <a href="https://github.com/facebookresearch/MHR" target="_blank" rel="noopener">Momentum Human Rig © Meta</a> (<a href="${racerNotice}" target="_blank" rel="noopener">Apache 2.0</a>), visage d’après les <a href="https://www.blender.org/download/demo-files/" target="_blank" rel="noopener">Human Base Meshes de Blender Studio</a> (CC0). Personnage inventé.</p><p class="footnote">Licences du jeu · <a href="${rocketboxNotice}" target="_blank" rel="noopener">Personnel de piste</a> · <a href="${playcanvasNotice}" target="_blank" rel="noopener">PlayCanvas</a> · <a href="${barlowNotice}" target="_blank" rel="noopener">Barlow</a> · <a href="${condensedNotice}" target="_blank" rel="noopener">Barlow Condensed</a></p></details>`,
+          .join("")}</div><button id="apply" class="primary">APPLIQUER ${checkIcon}</button><details class="credits"><summary>Notes, sources et licences</summary><p class="footnote">Les courses assistées ne modifient pas les records en simulation. La fluidité automatique ajuste légèrement la résolution et les ombres uniquement si nécessaire. Le rythme Calme ou Détente ralentit l’horloge de course sans changer la physique : vitesses et chronos restent ceux de la course. La brume réduit la visibilité et l’adhérence. Une course en cours recommence si le rendu est reconstruit. ${retail ? "Effets de jeu synthétisés en temps réel. Données © OpenStreetMap contributors et Overture Maps Foundation (ODbL), © swisstopo, geoland.at et Regione del Veneto. Consultez Crédits au menu principal pour les licences et les données ouvertes." : `Musique, impacts et public créés avec <a href="https://elevenlabs.io" target="_blank" rel="noopener noreferrer">ElevenLabs</a>.</p><p class="footnote">Relief : <a href="https://idt2.regione.veneto.it/nuovo-dtm-derivato-da-dati-lidar/" target="_blank" rel="noopener">Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale</a> · <a href="https://www.swisstopo.admin.ch/fr/modele-altimetrique-swissalti3d" target="_blank" rel="noopener">swissALTI3D © swisstopo</a> (Adelboden, Wengen) · <a href="https://www.data.gv.at/katalog/dataset/dgm" target="_blank" rel="noopener">DGM Österreich © offene Daten Österreichs, CC BY 3.0 AT</a> (Schladming) · <a href="https://esa-worldcover.org" target="_blank" rel="noopener">ESA WorldCover 2021, CC BY 4.0</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a>. Tracés et portes estimés, non officiels. Montagnes et villages : <a href="https://github.com/mapterhorn/mapterhorn" target="_blank" rel="noopener">Mapterhorn</a> (swissALTI3D © swisstopo, BEV, Land Salzburg, geoland.at, Provincia autonoma di Bolzano, Provincia autonoma di Trento, TINITALY © INGV) · contient des données Copernicus Sentinel modifiées (2021 et 2023) · <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps Foundation, © OpenStreetMap contributors (ODbL)</a>.</p><p class="footnote">Skieur : corps adapté du <a href="https://github.com/facebookresearch/MHR" target="_blank" rel="noopener">Momentum Human Rig © Meta</a> (<a href="${racerNotice}" target="_blank" rel="noopener">Apache 2.0</a>), visage d’après les <a href="https://www.blender.org/download/demo-files/" target="_blank" rel="noopener">Human Base Meshes de Blender Studio</a> (CC0). Personnage inventé.</p><p class="footnote">Licences du jeu · <a href="${rocketboxNotice}" target="_blank" rel="noopener">Personnel de piste</a> · <a href="${playcanvasNotice}" target="_blank" rel="noopener">PlayCanvas</a> · <a href="${barlowNotice}" target="_blank" rel="noopener">Barlow</a> · <a href="${condensedNotice}" target="_blank" rel="noopener">Barlow Condensed</a>`}</p></details>`,
       );
       this.modal.querySelector("#apply")!.addEventListener("click", () => {
-        this.settings.quality = (this.modal.querySelector("#quality") as HTMLSelectElement).value as Quality;
+        const quality = (this.modal.querySelector("#quality") as HTMLSelectElement).value as Quality;
+        if(quality!==this.settings.quality)delete this.settings.graphics;
+        this.settings.quality=quality;
         this.settings.weather = (this.modal.querySelector("#weather") as HTMLSelectElement).value as Weather;
         this.settings.assist = normalizeAssistLevel((this.modal.querySelector("#assist") as HTMLSelectElement).value);
         this.settings.pace = normalizeGamePace((this.modal.querySelector("#pace") as HTMLSelectElement).value);
         this.settings.steering = (this.modal.querySelector("#steering") as HTMLSelectElement).value === "mouse" ? "mouse" : "keys";
-        this.settings.edge = (this.modal.querySelector("#edge") as HTMLSelectElement).value === "player" ? "player" : "racer";
+        this.settings.edge = (this.modal.querySelector("#edge") as HTMLSelectElement).value as EdgeControl;
         this.setSteeringHint(this.settings.steering);
         for (const k of ["sound", "ghost", "edges", "autoPerformance", "motionBlur"] as const)
           this.settings[k] = (this.modal.querySelector("#" + k) as HTMLInputElement).checked;
@@ -441,7 +474,7 @@ export class UI {
       const current = EQUIPMENT[this.settings.equipment];
       this.panel(
         "Votre skieur",
-        `<div class="gear-grid">${Object.values(EQUIPMENT)
+        `<div class="gear-grid">${Object.values(EQUIPMENT).filter(e=>available(e.id))
           .map(
             (e) =>
               `<div class="gear-card ${e.id === current.id ? "selected" : ""}"><small>${e.id} · RACE SERIES</small><h3>${e.name}</h3><p>${Math.round(e.length * 100)} cm <b>·</b> rayon ${e.radius} m</p><label>Accroche <meter min="0" max="1.2" value="${e.grip}"></meter></label><label>Réactivité <meter min="0" max="7" value="${e.response}"></meter></label><label>Stabilité <meter min="0" max="1" value="${e.stability}"></meter></label></div>`,
@@ -509,7 +542,7 @@ export class UI {
     const c = COURSES[this.settings.course];
     this.panel(
       "Pause",
-      `<p class="panel-intro">${DISCIPLINE_NAME[c.id]} · ${esc(c.name)}<br><span>Le chronomètre est arrêté.</span></p><div class="pause-buttons"><button id="continue" class="menu-item primary-item">Reprendre <span>${key("Échap")}</span></button><button id="restart" class="menu-item">Recommencer <span>${key("R")}</span></button><button id="restart-film" class="menu-item">Recommencer avec la cinématique</button>${guide ? `<label class="menu-item menu-toggle">Trajectoire pointillée<input type="checkbox" id="race-line" ${guide.enabled ? "checked" : ""}></label>` : ""}<button id="home" class="menu-item">Menu de l’épreuve</button><a href="./" class="menu-item">Menu principal · changer de discipline</a></div><div class="pause-keys">${steerHint(this.settings.steering)} direction ${move("tuck")} schuss ${move("brake")} frein ${key("Espace")} impulsion ${key("C")} caméra ${key("G")} trajectoire</div>`,
+      `<p class="panel-intro">${DISCIPLINE_NAME[c.id]} · ${esc(c.name)}<br><span>Le chronomètre est arrêté.</span></p><div class="pause-buttons"><button id="continue" class="menu-item primary-item">Reprendre <span>${this.key("Échap")}</span></button><button id="restart" class="menu-item">Recommencer <span>${this.key("R")}</span></button><button id="restart-film" class="menu-item">Recommencer avec la cinématique</button>${guide ? `<label class="menu-item menu-toggle">Trajectoire pointillée<input type="checkbox" id="race-line" ${guide.enabled ? "checked" : ""}></label>` : ""}<button id="home" class="menu-item">Menu de l’épreuve</button><a href="./" class="menu-item">Menu principal · changer de discipline</a></div><div class="pause-keys">${steerHint(this.settings.steering)} direction ${move("tuck")} schuss ${move("brake")} frein ${this.key("Espace")} impulsion ${this.key("C")} caméra ${this.key("G")} trajectoire</div>`,
       "pause",
     );
     const line = this.modal.querySelector<HTMLInputElement>("#race-line");

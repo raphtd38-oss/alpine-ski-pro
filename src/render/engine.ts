@@ -1,3 +1,4 @@
+import type { Graphics } from "../game/graphics";
 import { START_HOUSE_DIMENSIONS } from "./worldcup-start-compound";
 import * as pc from "playcanvas";
 import { ENVIRONMENT_PROFILES } from "./environment-profile";
@@ -116,6 +117,16 @@ export class Renderer {
     device: pc.GraphicsDevice,
   ) {
     this.app = new pc.Application(canvas, { graphicsDevice: device });
+    let last = performance.now(), frames = 0;
+    this.app.on("prerender", () => {
+      const now = performance.now();
+      frames++;
+      if (now - last >= 500) {
+        this.fps = frames * 1000 / (now - last);
+        frames = 0;
+        last = now;
+      }
+    });
     this.app.maxDeltaTime = 0.25;
     installMountainShade(device);
     this.poleShade = new PoleShade(device);
@@ -256,7 +267,7 @@ export class Renderer {
     const each = c.gates.map(({ x, z }) => facingSun(sun, (at(x + step, z) - at(x - step, z)) / (2 * step), (at(x, z + step) - at(x, z - step)) / (2 * step)));
     return each.length ? each.reduce((a, b) => a + b) / each.length : .65;
   }
-  build(c: Course, e: Equipment, quality: Quality, weather: Weather, adaptive = true) {
+  build(c: Course, e: Equipment, quality: Quality, weather: Weather, adaptive = true, graphics?: Graphics) {
     this.physics?.destroy();
     this.physics = null;
     this.world?.destroy();
@@ -275,7 +286,7 @@ export class Renderer {
     this.chase = new ChaseCamera(c);
     const place = { cortina: "Cortina", planai: "Schladming", adelboden: "Adelboden", wengen: "Wengen" }[courseSite(c) ?? "cortina"];
     this.startTVEvent.textContent = `Direct · ${place} ${{ SG: "Super-G", GS: "Géant", SL: "Slalom", DH: "Descente" }[c.id]}`;
-    const baseRatio = {
+    const baseRatio = graphics ? Math.min(window.devicePixelRatio,1)*graphics.scale/100 : {
       low: 0.65,
       medium: 1,
       high: Math.min(1.5, window.devicePixelRatio),
@@ -291,8 +302,8 @@ export class Renderer {
     this.adaptiveQuality = new AdaptiveQuality(baseRatio, minRatio);
     this.app.graphicsDevice.maxPixelRatio = baseRatio;
     this.app.resizeCanvas();
-    this.sun.light!.castShadows = quality !== "low";
-    this.baseShadowResolution =
+    this.sun.light!.castShadows = graphics ? graphics.shadows>0 : quality !== "low";
+    this.baseShadowResolution = graphics ? graphics.shadows || 512 :
       quality === "ultra" ? 4096 : quality === "high" ? 2048 : 1024;
     this.sun.light!.shadowResolution = this.baseShadowResolution;
     this.sun.light!.shadowDistance = ENVIRONMENT_PROFILES[quality].shadowDistance;
@@ -316,7 +327,7 @@ export class Renderer {
     this.world = new World(this.app, c, quality, this.alpineAssets,
       this.asset,
       this.folk,this.assetSmithWaitingSkierAsset,weather,this.forestAsset,this.startObjectsAsset,this.matsAsset,this.arenaAsset,
-      weather === "snow" ? null : this.mountains, this.village);
+      weather === "snow" ? null : this.mountains, this.village, graphics);
     void this.mountains?.paint(weather, quality);
     for (const woods of [this.world.woods, this.world.distantWoods]) woods?.follow(this.camera, this.sun);
     this.world.people?.follow(this.camera);
@@ -351,7 +362,7 @@ export class Renderer {
     /** Is the racer on his way, live or in a replay? */
     underway = active,
   ) {
-    this.fps += (1 / Math.max(0.001, dt) - this.fps) * Math.min(1, dt * 2);
+
     const update = this.adaptiveQuality?.sample(
       dt,
       this.adaptiveEnabled && !document.hidden && (active || this.menu),
@@ -685,9 +696,9 @@ async function usableWebGpu(): Promise<boolean> {
     probe?.destroy();
   }
 }
-export async function createRenderer(canvas: HTMLCanvasElement, quality: Quality = "high", weather: Weather = "clear") {
+export async function createRenderer(canvas: HTMLCanvasElement, quality: Quality = "high", weather: Weather = "clear", aa?:boolean) {
   const params = new URLSearchParams(location.search),
-    antialias = params.get("quality") !== "low";
+    antialias = aa ?? (quality !== "low");
   const useWebGpu =
     params.get("renderer") !== "webgl2" && (await usableWebGpu());
   let device: pc.GraphicsDevice;
