@@ -1,3 +1,7 @@
+## Démarrage Windows · 29 décembre 2026
+
+Consulter le test Windows de la préversion 1.18.3, puis vérifier sur le poste concerné la mise à jour, les modes normal et secours et la conservation des données. Reprendre ensuite les essais de transfert.
+
 ## Après les mesures de transfert · 29 décembre 2026
 
 [Protocole, relevés et limites](TRANSFERT_APPUI.md). Revoir en premier le retard de transfert après relâchement du frein à 8 m/s en SL manuel et les pics du GS. Vérifier les trajectoires, la charge de chaque pied et la pose affichée. Puis mesurer le changement de direction au stick et au passage d’une bosse. Voir la [feuille PC](../ROADMAP.md).

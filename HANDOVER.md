@@ -1,6 +1,15 @@
 # Transmission à Claude et Codex · 29 décembre 2026
 
-## Dernière passe · virages et entraînement 1.18.2.0
+## Dernière passe · démarrage 1.18.3.0
+
+La fenêtre Windows grise se produit avant l’affichage du menu. Une 404 vide reproduit le symptôme. Le diagnostic exact du poste du joueur reste ouvert. [Bilan et empreintes](DEVELOPMENT_STATUS.md) · [Dépannage](commercial/DISTRIBUTION.md).
+
+1. Vérifier [Windows startup smoke test](https://github.com/raphtd38-oss/alpine-ski-pro/actions/workflows/windows-launch.yml) pour la branche PC. Tester le passage 1.18.2 → 1.18.3 sur Windows réel, les raccourcis et les sauvegardes. Aucun installateur dans Git.
+2. En cas de retour du joueur, vérifier le code et les dernières lignes de `demarrage.log`. Distinguer une erreur de lecture dans `desktop/game-protocol.cjs` d’un rendu absent après « Menu prêt ». Vérifier le raccourci « Alpine Ski Pro - Secours » en fermant d’abord la session active. Conserver la même origine et le profil. Ne jamais demander de désactiver les protections.
+3. Rejouer le test navigateur de collision de 368aaa9 qui avait dépassé le temps imparti dans `tests/browser/collision-v4.spec.ts`, ligne 24. Vérifier les échanges Playwright pendant la glissade sans réduire les exigences physiques. Reprendre ensuite le SL manuel.
+4. Essais de démarrage sous Linux validés avec `node --test desktop/check-security.cjs`, `npm run build:desktop` et, sur écran virtuel isolé, `node desktop/check-launch.mjs --ci-no-sandbox`. Ce dernier argument est réservé à cet essai en environnement isolé. Le logiciel livré conserve son bac à sable.
+
+## Passe précédente · virages et entraînement 1.18.2.0
 
 Sur `commercial/desktop-preparation`, reprendre la [PR 162](https://github.com/raphtd38-oss/alpine-ski-pro/pull/162). La révision précédente f08f534 a passé les contrôles de vérification et de menu. La reprise des ombres de main 6d325b2 dans dc83df3 conserve les deux historiques. Aucun déploiement.
 

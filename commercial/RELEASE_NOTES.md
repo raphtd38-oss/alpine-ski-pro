@@ -1,3 +1,9 @@
+# Préversion PC 1.18.3.0 · 29 décembre 2026
+
+- Correction du démarrage sur une fenêtre vide lorsque la lecture de la page d’accueil échoue. Le jeu charge directement ses fichiers locaux.
+- Le raccourci « Alpine Ski Pro - Secours » lance une fenêtre avec des réglages graphiques de dépannage. Un diagnostic local aide à identifier les erreurs de chargement.
+- Les sauvegardes et réglages restent dans le profil existant. Cette version de test est non signée. Validation Windows en cours.
+
 # Notes de préversion · PC 1.18.2.0
 
 - Entraînement sur grand écran, activez « Télémétrie des carres » pour comparer l’appui du ski gauche à celui du ski droit. Les barres disparaissent quand les skis quittent la neige.

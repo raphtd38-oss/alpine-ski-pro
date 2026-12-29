@@ -1,5 +1,26 @@
 # État de développement · 29 décembre 2026
 
+## Fenêtre grise avant le menu · PC 1.18.3.0
+
+Le joueur a observé une fenêtre Windows au titre « Alpine Ski Pro » sans contenu. La cause exacte sur ce poste reste inconnue. Sous Linux, la 1.18.2 ouvrait le menu dans un chemin comportant accents, espaces, `%` et `#`. En retirant la page d’accueil **d’une copie de test**, la session se retrouvait avec un titre et un document vides. Une réponse 404 sans corps suffisait à produire ce symptôme sans échec explicite de la navigation.
+
+- 9eb3fe9 remplace le détour par le chargement Chromium de fichiers `file:` par une lecture locale avec types explicites dans `desktop/game-protocol.cjs`. L’origine `ski://game`, les profils, les préférences et la CSP sont conservés. Les accès restent limités à l’arborescence du jeu. Les fichiers vides, absents ou inaccessibles sont signalés.
+- `desktop/main.cjs` contrôle la présence du menu et des styles et surveille le démarrage pendant 20 secondes. En cas d’échec, il propose de relancer en mode secours. Le raccourci du menu Démarrer installé par `desktop/install.nsi` ajoute `--ski-compat`. Ce mode démarre en fenêtre et désactive la composition GPU et le cache disque des shaders pour cette exécution. Le journal `demarrage.log` est local au profil.
+- 4776a05 ajoute le contrôle `desktop/check-launch.mjs` et le workflow [Windows startup smoke test](https://github.com/raphtd38-oss/alpine-ski-pro/actions/workflows/windows-launch.yml). Le workflow installe la complète dans une session Windows éphémère. Aucun téléversement de l’exécutable, du profil ou des captures.
+
+### Essais locaux
+
+- Les cinq tests de `node --test desktop/check-security.cjs` passent. Vérification des types, chemins accentués, appareils réservés Windows, origines non autorisées et documents manquants ou vides.
+- Electron Linux avec profil temporaire et écran virtuel, option de test sans bac à sable. Le [menu complet](docs/commercial/menu-1183.png) affiche quatre pistes dans les deux modes. La sélection SL est active. Une valeur de test reste disponible à la relance. Une 404 vide injectée dans le processus de test produit le diagnostic `MENU`. Le test intercepte le dialogue, sans vérifier un clic dans la boîte Windows.
+- Une vérification séparée a lancé la [piste de Schladming en mode secours](docs/commercial/secours-1183.png) avec Chromium logiciel et WebGL2. La scène de départ affiche 0/61. Aucune erreur de page, réponse HTTP en échec ou requête externe observée pendant cet essai. Aucun chiffre de performance déduit.
+- TypeScript, construction Linux complète, constructions Windows démo et complète, `desktop/verify.mjs`, `npm run rights:check`, tests 7-Zip et comparaison des fichiers extraits de `resources/app` aux paquets réussis. L’avertissement de taille de Vite subsiste. Les ZIP de test ont été comparés octet par octet aux répertoires Windows, 196 fichiers en complète et 166 en démo.
+- Préversion non signée. **Aucune exécution Windows locale**. Confirmer le résultat du workflow et la mise à jour sur le poste du joueur. Sur 368aaa9 le contrôle unitaire, le menu et le rig sont passés. Un [test navigateur de collision avec la banderole](https://github.com/raphtd38-oss/alpine-ski-pro/actions/runs/52468954499/job/162324238111) a dépassé 180 secondes pendant la fin de glissade. Ce contrôle indépendant reste à reprendre. La suite intégrale n’a pas été relancée localement.
+
+| Installateur local | Octets | SHA-256 |
+|---|---:|---|
+| Alpine Ski Pro Demo-1.18.3.0-Setup.exe | 207 065 202 | `98e113cfe94848204f259ab4aecd8c73ff427718a1f82358c2ecc5f85a153284` |
+| Alpine Ski Pro-1.18.3.0-Setup.exe | 227 920 648 | `26ba7c190554748aa88865e94986df946cda75bbc518945a4fbad3b6cb8f0077` |
+
 ## Appuis et réactivité · PC 1.18.2.0
 
 [Résultats détaillés](docs/TRANSFERT_APPUI.md) · [Avant](docs/commercial/appuis-avant.png) · [Après](docs/commercial/appuis-apres.png) · [320 paires de mesures](docs/transfert-appui-120hz.csv).

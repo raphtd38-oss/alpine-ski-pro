@@ -1,5 +1,9 @@
 # Préparation à la vente
 
+## Préversion PC 1.18.3.0
+
+Le [guide Windows](commercial/DISTRIBUTION.md) couvre les fenêtres grises, le raccourci de secours et le journal local. Le workflow `windows-launch.yml` vérifie le démarrage sans téléverser le jeu, les captures ni le profil. Le workflow de paquets privés reste séparé. Aucun actif ou service tiers ajouté. Les réserves de droits, de signature et d’essai sur matériel réel restent ouvertes.
+
 ## Préversion PC 1.18.2.0
 
 Les [installateurs locaux et leurs empreintes](DEVELOPMENT_STATUS.md) incluent les changements de pilotage et le [panneau des appuis](docs/TRANSFERT_APPUI.md). Le manifeste de contenu et les dépendances restent inchangés. Les captures d’essai figées servent au contrôle interne. Les droits encore ouverts, la qualification Windows et la signature restent à traiter avant diffusion.

@@ -1,5 +1,9 @@
 # Registre des ressources
 
+## Diagnostic du lancement · 29 décembre 2026
+
+Les captures `docs/commercial/menu-1183.png` et `secours-1183.png` montrent le logiciel complet exécuté localement sous Electron Linux. Elles servent au contrôle de la préversion uniquement et ne font pas partie des paquets. Aucune capture du poste du joueur n’est versée au dépôt.
+
 ## Captures de contrôle · 29 décembre 2026
 
 `docs/commercial/appuis-avant.png` et `appuis-apres.png` proviennent du jeu exécuté localement sous Chromium, même essai à Cortina. [Conditions de capture](TRANSFERT_APPUI.md). Documentation technique hors paquets. Les réserves sur les éléments visibles restent celles du registre commercial. Le nouveau panneau réutilise Barlow Condensed et des formes CSS du projet. Aucun nouvel actif tiers.

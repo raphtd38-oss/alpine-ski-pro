@@ -4,6 +4,9 @@ Reprendre par le premier point ouvert réalisable. Conserver le [détail histori
 
 ## Avant tout test externe
 
+- [x] Reproduire un accueil vide sur erreur de lecture et vérifier la détection dans les builds Electron Linux. Ajouter le mode secours et un test d’installation Windows sans publication d’artefact.
+- [ ] Confirmer l’ouverture sur le PC Windows ayant montré une fenêtre grise. Lire les résultats du contrôle Windows de la branche et le [guide de dépannage](commercial/DISTRIBUTION.md). Contrôler le retour à l’affichage habituel après le lancement de secours.
+
 - [x] Isoler les éditions, exclure les médias ElevenLabs et les actifs des autres courses de la démo, conserver le build navigateur.
 - [x] Générer les exécutables x64 et installer une chaîne NSIS locale, valider le démarrage de Schladming sous Electron Linux.
 - [ ] Qualifier sur Windows réel les deux installateurs et la désinstallation, relance à froid, sauvegarde N→N+1, réseau coupé, DPI, écran secondaire, Alt-Tab, clavier, Xbox et PlayStation en USB et Bluetooth.

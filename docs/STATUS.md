@@ -1,3 +1,7 @@
+## Fenêtre grise au démarrage · 29 décembre 2026
+
+Le chargement Electron utilise les fichiers locaux avec des types explicites. Le contrôle de présence du menu, le journal et le mode de secours sont vérifiés dans la [préversion Linux](../DEVELOPMENT_STATUS.md). [Procédure Windows](../commercial/DISTRIBUTION.md). La cause exacte sur le poste du joueur reste à confirmer.
+
 ## Transfert d’appui et télémétrie · 29 décembre 2026
 
 [Essais à 120 Hz](TRANSFERT_APPUI.md) et [bilan PC 1.18.2.0](../DEVELOPMENT_STATUS.md). Clavier, changement de périphérique, effort différencié des jambes et flexion du SL. Le panneau d’entraînement indique les deux appuis et se vide en vol. Sur 304 inversions comparables, le délai moyen passe de 332 à 294 ms. 38 restent plus lentes. Tests Windows et revue finale des droits en attente.
