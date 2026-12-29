@@ -1,5 +1,13 @@
 /** French source strings. Keep the keys stable for additional locales. */
 const en = {
+  GAUCHE: "LEFT",
+  DROITE: "RIGHT",
+  APPUIS: "SKI LOAD",
+  "EN VOL": "AIRBORNE",
+  "SANS APPUI": "UNLOADED",
+  "Télémétrie (carres, appuis, FPS)": "Telemetry (edges, ski load, FPS)",
+  "Télémétrie des carres": "Edge telemetry",
+  "Angle de carre, FPS et répartition des appuis à l’entraînement": "Edge angle, FPS and ski load distribution in practice",
   "Manuelle sans anticipation": "Manual without anticipation",
   Jouer: "Play",
   "Course et entraînement": "Race and practice",

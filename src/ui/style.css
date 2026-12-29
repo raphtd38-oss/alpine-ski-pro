@@ -129,11 +129,32 @@ kbd {
 /* ---------- Race HUD ---------- */
 #hud { position: absolute; inset: 0; }
 .race-top { position: absolute; top: 22px; left: 24px; right: 24px; display: flex; align-items: flex-start; justify-content: flex-end; gap: 14px; }
-.timing { margin-right: auto; width: 252px; color: var(--ice); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); font-variant-numeric: tabular-nums; }
+.timing { position: relative; margin-right: auto; width: 252px; color: var(--ice); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); font-variant-numeric: tabular-nums; }
 .tv-head { display: flex; align-items: stretch; height: 30px; background: var(--ink); font: 700 14px/30px var(--display); letter-spacing: 0.06em; }
 .tv-bib { min-width: 38px; text-align: center; color: var(--accent-ink); background: var(--ice); font-size: 17px; }
 .tv-name { flex: 1; padding: 0 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tv-disc { padding: 0 10px; color: var(--accent-ink); background: var(--accent); }
+/* Each half shows the share on that foot, growing out from the centre. */
+#ski-loads {
+  position: absolute; top: calc(100% + 8px); width: 100%; padding: 8px 11px 10px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: start;
+  background: var(--ink-a); font: 700 11px/1 var(--display); letter-spacing: .13em;
+  color: #c5d6e0; box-shadow: 0 5px 14px #0002;
+}
+.load-side b { display: block; color: var(--ice); font-size: 24px; letter-spacing: .015em; margin-top: 2px; }
+.load-side:nth-child(3) { text-align: right; }
+.load-sum { text-align: center; }
+.load-sum b { display: block; margin-top: 6px; font-size: 15px; letter-spacing: .055em; color: var(--ice); }
+.load-bars { grid-column: 1/-1; display: flex; gap: 4px; margin-top: 7px; }
+.load-bars i { flex: 1; background: var(--line-strong); }
+.load-bars i::after { content: ""; height: 6px; display: block; width: var(--right); background: var(--ice); }
+.load-bars i:first-child::after { margin-left: auto; width: var(--left); }
+#ski-loads[data-dominant="left"] .load-bars i:first-child::after,
+#ski-loads[data-dominant="right"] .load-bars i:last-child::after { background: var(--accent); }
+#hud.in-replay #ski-loads, #hud:not(.telemetry) #ski-loads, .finished #ski-loads { display: none; }
+@media (max-width: 760px), (max-height: 519px) {
+  #ski-loads { display: none; }
+}
 .timing > strong { display: block; padding: 4px 12px 2px; background: rgba(238, 245, 249, 0.96); color: var(--ink); font: 700 40px/1.05 var(--display); letter-spacing: 0.01em; }
 .tv-split { display: flex; align-items: stretch; min-height: 26px; background: var(--ink-a); font: 600 13px/26px var(--display); letter-spacing: 0.06em; }
 .tv-split #split { flex: 1; padding: 0 10px; overflow: hidden; white-space: pre; text-overflow: ellipsis; color: #cbd9e3; }

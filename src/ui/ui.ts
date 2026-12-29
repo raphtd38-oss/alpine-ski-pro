@@ -1,3 +1,5 @@
+import type { SkiLoads } from "../game/ski-loads";
+import { translator } from "./i18n";
 import { available, retail } from "../edition";
 import { PLAYER_BIB } from "../game/bib";
 import { keyLabels, type KeyboardLayout, type MoveKeyLabels } from "../game/input";
@@ -115,6 +117,7 @@ export class UI {
     public settings: Settings,
     public progress: Progress,
   ) {
+    const t = translator(settings.language);
     el.innerHTML = `<div class="vignette"></div>
   <header id="header"><a class="brand" href="#" aria-label="Accueil Alpine Ski Pro"><span class="brand-mark" aria-hidden="true"></span><span>ALPINE <b>SKI PRO</b><small>ALPINE RACING SIMULATION</small></span></a><nav aria-label="Menu de l’épreuve"><button data-nav="play" class="active">Jouer</button><button data-nav="career">Carrière</button><button data-nav="gear">Skieur</button><button data-nav="leaderboard">Records</button></nav><button class="icon-button" data-nav="settings" aria-label="Paramètres">${gearIcon}</button></header>
   <main id="menu">
@@ -143,12 +146,18 @@ export class UI {
   </main>
   <section id="hud" hidden>
     <div class="race-top">
-      <div class="timing" role="timer" aria-label="Chronomètre">
+      <div class="timing">
         <div class="tv-head"><span class="tv-bib" id="hud-bib">${PLAYER_BIB}</span><span class="tv-name" id="hud-name">ATHLÈTE</span><span class="tv-disc" id="hud-disc">SG</span></div>
-        <strong id="time">00:00.00</strong>
+        <strong id="time" role="timer" aria-label="Chronomètre">00:00.00</strong>
         <div class="tv-split"><span id="split">À vous de tracer la ligne</span><b id="split-delta"></b></div>
         <div class="tv-chase" id="chase-row" hidden><b id="chase-rank"></b><span id="chase-name"></span><em id="chase-gap"></em></div>
         <div class="tv-live" id="live-gap-row" hidden><span>RECORD PERSO</span><b id="live-gap"></b></div>
+        <div id="ski-loads" hidden>
+          <div class="load-side">${t("GAUCHE")}<b id="load-left"></b></div>
+          <div class="load-sum">${t("APPUIS")}<b id="load-total"></b></div>
+          <div class="load-side">${t("DROITE")}<b id="load-right"></b></div>
+          <div class="load-bars" aria-hidden="true"><i></i><i></i></div>
+        </div>
       </div>
       <div class="race-brand"><span class="bug-live"><i></i>EN COURSE</span><span class="bug-logo">ALPINE <b>SKI PRO</b></span><small id="hud-course">CORTINA · OLYMPIA DELLE TOFANE · SG</small></div>
       <div class="race-actions"><button id="change-camera" class="icon-button" aria-label="Changer de caméra" title="Changer de caméra (C)">${cameraIcon}</button><button id="pause" class="icon-button" aria-label="Pause" title="Pause (Échap)"><span class="pause-bars"></span></button></div>
@@ -221,6 +230,20 @@ export class UI {
     this.text("replay-timecode", `${formatTime(time)} / ${formatTime(duration)}`);
     const seek = this.el.querySelector<HTMLInputElement>("#replay-seek");
     if (seek) seek.value = String(Math.round(1000 * Math.max(0, Math.min(1, time / Math.max(0.001, duration)))));
+  }
+  showLoads(loads?: SkiLoads) {
+    const panel = this.el.querySelector<HTMLElement>("#ski-loads")!;
+    if (panel.hidden !== !loads) panel.hidden = !loads;
+    if (!loads) return;
+    const contact = typeof loads === "object";
+    const left = contact ? loads.left : 0, right = contact ? loads.right : 0;
+    this.text("load-left", contact ? left + " %" : "—");
+    this.text("load-right", contact ? right + " %" : "—");
+    this.text("load-total", contact ? loads.newtons + " N" :
+      translator(this.settings.language)(loads === "air" ? "EN VOL" : "SANS APPUI"));
+    panel.style.setProperty("--left", left + "%");
+    panel.style.setProperty("--right", right + "%");
+    panel.dataset.dominant = left > 55 ? "left" : right > 55 ? "right" : "";
   }
   text(id: string, text: string) {
     const el = this.el.querySelector("#" + id);
@@ -421,7 +444,7 @@ export class UI {
         `<div class="settings-grid"><label>Qualité graphique<select id="quality">${(["low", "medium", "high", "ultra"] as Quality[]).map((q, i) => `<option value="${q}" ${q === this.settings.quality ? "selected" : ""}>${["Faible", "Moyenne", "Élevée", "Ultra"][i]}</option>`).join("")}</select></label><label>Conditions<select id="weather">${(["clear", "overcast", "snow"] as Weather[]).map((q) => `<option value="${q}" ${q === this.settings.weather ? "selected" : ""}>${WEATHER_LABEL[q]}</option>`).join("")}</select></label><label>Assistance au pilotage<select id="assist">${ASSIST_LEVELS.map((l) => `<option value="${l.id}" ${l.id === normalizeAssistLevel(this.settings.assist) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Rythme de jeu<select id="pace">${GAME_PACES.map((l) => `<option value="${l.id}" ${l.id === normalizeGamePace(this.settings.pace) ? "selected" : ""}>${l.label}</option>`).join("")}</select></label><label>Direction<select id="steering"><option value="keys" ${this.settings.steering !== "mouse" ? "selected" : ""}>Clavier ou manette</option><option value="mouse" ${this.settings.steering === "mouse" ? "selected" : ""}>Souris (gauche-droite)</option></select></label><label>Prise de carre<select id="edge"><option value="racer" ${this.settings.edge !== "player" && this.settings.edge !== "manual" ? "selected" : ""}>Dosée par le skieur</option><option value="player" ${this.settings.edge === "player" ? "selected" : ""}>Directe : flèche = carre à fond</option><option value="manual" ${this.settings.edge === "manual" ? "selected" : ""}>Manuelle sans anticipation</option></select></label></div><div class="toggles">${[
           ["sound", "Ambiance sonore"],
           ["ghost", "Fantôme du meilleur chrono"],
-          ["edges", "Télémétrie (carres, FPS)"],
+          ["edges", translator(this.settings.language)("Télémétrie (carres, appuis, FPS)")],
           ["autoPerformance", "Fluidité automatique"],
           ["motionBlur", "Flou de vitesse en bordure (rythme Course)"],
         ]

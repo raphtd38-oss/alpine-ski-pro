@@ -1,3 +1,4 @@
+import { SkiLoadMeter } from "./game/ski-loads";
 import { GateClearance } from "./game/gate-clearance";
 import { FrameBudget } from "./game/graphics";
 import { demo } from "./edition";
@@ -122,6 +123,7 @@ async function boot(discipline: Discipline = "SG") {
   let poles = new PoleSimulation(COURSES[settings.course]);
   const clock = new FixedClock();
   const pilotAssist = new PilotAssist();
+  const loads = new SkiLoadMeter();
   const clearance = new GateClearance();
   const playerSteer = new PlayerSteer();
   let runAssist = normalizeAssistLevel(settings.assist);
@@ -198,6 +200,8 @@ async function boot(discipline: Discipline = "SG") {
     liveGap.reset(progress.data.ghosts[settings.course]?.frames ?? []);
     referenceSplits = progress.data.records[settings.course]?.[0]?.splits;
     clearance.reset();
+    loads.reset();
+    ui.showLoads();
     ui.text("gate-clearance","");
     pilotAssist.reset();
     playerSteer.reset();
@@ -299,6 +303,7 @@ async function boot(discipline: Discipline = "SG") {
   ui.replay = () => {
     if (!lastFrames.length) return;
     ui.text("gate-clearance","");
+    ui.showLoads();
     replaying = true;
     renderer.effects.reset();
     replayTime = 0;
@@ -431,6 +436,7 @@ async function boot(discipline: Discipline = "SG") {
       }
     }
     if (race.training && !state.crashCause) {
+      loads.sample(state);
       // The centre may have crossed a tick before the trailing boot.
       for(let i=Math.max(0,race.nextGate-1);i<=race.nextGate;i++){
         const gate=race.course.gates[i];
@@ -516,6 +522,9 @@ async function boot(discipline: Discipline = "SG") {
     );
     const left = remainingOnSnow(state.z, race.course);
     ui.text("remaining", String(Math.round(left)));
+    const trainingLoads = playing && race.training && settings.edges && !replaying
+      && race.phase === "racing" && !state.crashCause;
+    ui.showLoads(trainingLoads ? loads.read() : undefined);
     ui.text(
       "edge-label",
       settings.edges
@@ -1008,6 +1017,7 @@ async function boot(discipline: Discipline = "SG") {
         freezeSimulation: (frozen: boolean) => { paused = frozen; clock.reset(); },
         // DEV fixture sets initial conditions only; the fixed-step solver creates every impact.
         prepareAthleteTrial: (z:number,speed:number,clearance=0) => {
+          loads.reset();
           const c=race.course,x=courseCenterX(z,c);
           const heading=Math.atan2(courseCenterX(z+1,c)-courseCenterX(z-1,c),2);
           const vx=Math.sin(heading)*speed,vz=Math.cos(heading)*speed;
