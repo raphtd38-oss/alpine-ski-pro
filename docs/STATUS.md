@@ -1,3 +1,7 @@
+## Transfert d’appui et télémétrie · 29 décembre 2026
+
+[Essais à 120 Hz](TRANSFERT_APPUI.md) et [bilan PC 1.18.2.0](../DEVELOPMENT_STATUS.md). Clavier, changement de périphérique, effort différencié des jambes et flexion du SL. Le panneau d’entraînement indique les deux appuis et se vide en vol. Sur 304 inversions comparables, le délai moyen passe de 332 à 294 ms. 38 restent plus lentes. Tests Windows et revue finale des droits en attente.
+
 ## Droits et paquets PC 1.18.1.0 · 28 décembre 2026
 
 [Revue et limites](../commercial/PREUVES.md) · [Vérifications](../DEVELOPMENT_STATUS.md). 17 textes accessibles sans connexion, sons de piquets synthétisés, variante FFmpeg avec sources, contrôle des actifs et des bases dérivées. Installateurs extraits et vérifiés sous Linux. Aucune validation Windows ou autorisation de vente.

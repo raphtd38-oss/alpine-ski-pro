@@ -1,3 +1,10 @@
+# Notes de préversion · PC 1.18.2.0
+
+- Entraînement sur grand écran, activez « Télémétrie des carres » pour comparer l’appui du ski gauche à celui du ski droit. Les barres disparaissent quand les skis quittent la neige.
+- Au clavier, maintenez une direction et pressez l’autre pour enchaîner les virages. La deuxième touche prend la main. Passer au stick ou à la souris efface la consigne précédente.
+- En prise de carre directe ou manuelle, le skieur prépare le transfert entre les deux jambes. En slalom, il peut fléchir pendant le changement d’appui pour garder le contact. Certains changements à basse vitesse après freinage restent lents.
+- Reprise des ombres des skis et piquets de la branche principale. Installateurs de développement non signés, essais Windows et vérifications des droits toujours ouverts.
+
 # Notes de préversion · PC 1.18.1.0
 
 - Quinze notices et deux avis géographiques consultables depuis Crédits. Les bases dérivées sont accessibles localement avec leurs conditions de réutilisation.

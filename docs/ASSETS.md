@@ -1,5 +1,9 @@
 # Registre des ressources
 
+## Captures de contrôle · 29 décembre 2026
+
+`docs/commercial/appuis-avant.png` et `appuis-apres.png` proviennent du jeu exécuté localement sous Chromium, même essai à Cortina. [Conditions de capture](TRANSFERT_APPUI.md). Documentation technique hors paquets. Les réserves sur les éléments visibles restent celles du registre commercial. Le nouveau panneau réutilise Barlow Condensed et des formes CSS du projet. Aucun nouvel actif tiers.
+
 ## Portée de la revue PC · 28 décembre 2026
 
 Le [registre commercial](../ASSET_LICENSES.md) et les [contrôles des sources](../commercial/PREUVES.md) qualifient les éditions 1.18.1.0. Les chapitres antérieurs décrivent aussi des ressources historiques et facultatives. Les neuf GLB du village, les références AssetSmith et les fichiers sonores externes ne sont pas distribués sur PC. Les données MHR v1.2.2 common et lod1 portent la licence Apache livrée. L’empreinte de la référence Blender Studio via OxyBrush correspond à celle du dossier skieur.

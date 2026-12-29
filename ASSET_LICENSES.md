@@ -10,6 +10,10 @@ L’inventaire contient les 68 fichiers de public après génération et import 
 - **ORANGE** — preuve, étendue ou obligations restant à confirmer avant vente.
 - **ROUGE** — usage incompatible ou interdit. Aucune interdiction commerciale certaine identifiée parmi les fichiers actifs. Ne pas classer une absence de preuve comme une interdiction. Exclure toute ressource incompatible jusqu’à remplacement.
 
+## Contrôle différentiel du 29 décembre 2026 · PC 1.18.2.0
+
+Aucun nouveau média distribué ni changement de dépendance. Le panneau des appuis réutilise la police et la feuille de style du jeu. L’inventaire par fichier a été régénéré sans différence. Les contrôles des deux éditions et des notices ont réussi. Les [deux captures de contrôle](docs/TRANSFERT_APPUI.md) sont réservées au dossier de développement, hors des paquets. Les conditions et réserves de la revue ci-dessous sont maintenues.
+
 ## Éditions PC 1.18.1.0
 
 [Preuves et conditions par fournisseur](commercial/PREUVES.md) · [48 empreintes de contrôle](commercial/sources.sha256) · [Fiche privée du titulaire](commercial/TITULARITE.md) · [93 fichiers statiques de la complète](commercial/pc-files.json).

@@ -1,3 +1,7 @@
+## Après les mesures de transfert · 29 décembre 2026
+
+[Protocole, relevés et limites](TRANSFERT_APPUI.md). Revoir en premier le retard de transfert après relâchement du frein à 8 m/s en SL manuel et les pics du GS. Vérifier les trajectoires, la charge de chaque pied et la pose affichée. Puis mesurer le changement de direction au stick et au passage d’une bosse. Voir la [feuille PC](../ROADMAP.md).
+
 ## Droits de diffusion · 28 décembre 2026
 
 Poursuivre la [liste PC](../ROADMAP.md) sur les millésimes des mosaïques, le partage des transformations, le nom, les droits internes et les composants natifs. Pour les évolutions, comparer les empreintes et rejouer npm run rights:check avec les deux versions construites.

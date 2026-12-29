@@ -1,4 +1,33 @@
-# État de développement · 28 décembre 2026
+# État de développement · 29 décembre 2026
+
+## Appuis et réactivité · PC 1.18.2.0
+
+[Résultats détaillés](docs/TRANSFERT_APPUI.md) · [Avant](docs/commercial/appuis-avant.png) · [Après](docs/commercial/appuis-apres.png) · [320 paires de mesures](docs/transfert-appui-120hz.csv).
+
+| Sujet | Vérification locale |
+|---|---|
+| Direction | En mode direct et manuel, l’inversion de consigne à pleine amplitude prend 4 pas au lieu de 7 en GS, SG et DH. Le SL reste à 4. La dernière flèche pressée gagne pendant le chevauchement. Le stick efface l’ancienne consigne du clavier. |
+| Appui | Redistribution de poussée entre les genoux et flexion en SL. Sur 304 inversions comparables, délai moyen de 332 à 294 ms. 223 plus rapides, 43 identiques, 38 plus lentes. Sur l’ensemble des 320 essais, 24 avec une charge totale sous 2 % du poids auparavant, aucun après. |
+| Limites | Le SL manuel à faible vitesse après freinage reste plus lent dans 16 des 22 cas comparables. Sur la première série, la force maximale du GS augmente de 4,46 à 4,69 fois le poids. Ces essais de virage excluent les piquets et le délai matériel. |
+| Entraînement | Répartition des charges et force totale dans le HUD sur grand écran, réglage de télémétrie existant, textes FR et EN. Aucune modification du classement, du format de sauvegarde ou des ressources PC. |
+| Navigateur | Playwright sur Chromium Linux et WebGL2 logiciel, scénario `tests/browser/transfert.spec.ts` réussi. Appui gauche 35 %, droit 65 %, total 895 N. Vérification du clavier, du vol et du retour à la course. Une pose en virage vérifiée. Aucune nouvelle qualification de chute, de bannière ou de GPU. |
+| Automatique | Un parcours par épreuve avec le solveur du jeu. Portes validées SL 61/61, GS 49/49, SG 41/41, DH 22/22. Ces quatre résultats ne couvrent pas toutes les météos. |
+
+Les modifications se trouvent dans 426e6a9 et 73f899f, après la reprise des ombres des skis et des piquets de la PR 163. [Transmission](HANDOVER.md).
+
+### Vérifications 1.18.2.0
+
+- TypeScript et `npm run build:web` réussis. L’avertissement de taille du module principal Vite subsiste. Vitest a exécuté 13 fichiers ciblés avec 91 réussites. Seul le générateur des tables de réponse, réservé à `GENERATE=1`, est désactivé. La suite intégrale reste à suivre dans la [CI de la PR 162](https://github.com/raphtd38-oss/alpine-ski-pro/pull/162/checks).
+- `npm run build:desktop -- --demo`, deux tests de sécurité et `desktop/smoke.mjs` sous Electron Linux avec profil temporaire, écran virtuel et option de test sans bac à sable. Le test vérifie l’absence d’API Node dans le renderer, les 17 notices locales, les modes d’écran, le départ sur Planai, la fermeture puis la relecture des préférences.
+- `npm run build:windows -- --demo` puis `npm run build:windows` sous Linux. `desktop/verify.mjs` confirme les exécutables x64, icônes, versions et contenus. Extraction 7-Zip, 166 et 196 fichiers. Chaque arborescence est identique au répertoire de compilation hors désinstalleur généré par NSIS.
+- `npm run rights:check` réussi, y compris le refus de contenu non recensé et de crédit manquant. Démo avec 1 axe et 1 561 maisons, complète avec 4 axes et 3 370 maisons. Inventaire de licences régénéré sans changement. Les [réserves de droits](ASSET_LICENSES.md) restent en vigueur.
+
+| Installateur local non signé | Octets | SHA-256 |
+|---|---:|---|
+| Alpine Ski Pro Demo-1.18.2.0-Setup.exe | 207 062 975 | `294d00bc75d9166b9e8de31e4088ec7136ecdd0159e9b3a6faf82660f6b577be` |
+| Alpine Ski Pro-1.18.2.0-Setup.exe | 227 918 418 | `dc4b7002e4ad2833755b475fda99cd7752f4b793ac8dc21b607697ad581a2a44` |
+
+Les installateurs restent locaux. Aucun essai Windows réel, aucune signature, publication ou mise à jour de la version publique.
 
 ## Revue des droits · PC 1.18.1.0
 

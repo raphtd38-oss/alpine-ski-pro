@@ -1,5 +1,9 @@
 # Préparation à la vente
 
+## Préversion PC 1.18.2.0
+
+Les [installateurs locaux et leurs empreintes](DEVELOPMENT_STATUS.md) incluent les changements de pilotage et le [panneau des appuis](docs/TRANSFERT_APPUI.md). Le manifeste de contenu et les dépendances restent inchangés. Les captures d’essai figées servent au contrôle interne. Les droits encore ouverts, la qualification Windows et la signature restent à traiter avant diffusion.
+
 ## Droits et composants de la version 1.18.1
 
 Lire le [registre](ASSET_LICENSES.md) et les [vérifications des fournisseurs](commercial/PREUVES.md). Les autorisations restantes sont consignées dans la [fiche à compléter hors dépôt](commercial/TITULARITE.md). Le [projet de licence joueur](commercial/LICENCE_JOUEUR_PROJET.md) est une proposition distincte des paquets et reste à valider. Ne jamais imposer de restrictions sur les bases ODbL, les composants libres ou le remplacement et le débogage de FFmpeg. Les médias sonores des éditions PC sont synthétisés à l’exécution.

@@ -1,6 +1,15 @@
-# Transmission à Claude et Codex · 28 décembre 2026
+# Transmission à Claude et Codex · 29 décembre 2026
 
-## Dernière passe · droits commerciaux 1.18.1.0
+## Dernière passe · virages et entraînement 1.18.2.0
+
+Sur `commercial/desktop-preparation`, reprendre la [PR 162](https://github.com/raphtd38-oss/alpine-ski-pro/pull/162). La révision précédente f08f534 a passé les contrôles de vérification et de menu. La reprise des ombres de main 6d325b2 dans dc83df3 conserve les deux historiques. Aucun déploiement.
+
+- 426e6a9 traite le chevauchement de touches dans `src/game/input.ts`, l’effacement d’une ancienne consigne dans `player-steer.ts` et la répartition des efforts dans `athlete/dynamics.ts`. La flexion rapide est limitée au SL. Ne pas l’étendre sans reprendre les essais de vitesse.
+- 73f899f ajoute le panneau des appuis. `src/game/ski-loads.ts` utilise le repère du skieur et les huit derniers pas de contact. `src/main.ts` échantillonne la physique. `src/ui/ui.ts` et `style.css` affichent les valeurs. Les canaux du replay restent intacts.
+- [Mesures et protocole](docs/TRANSFERT_APPUI.md) · [Données](docs/transfert-appui-120hz.csv) · [Builds, tests et limites](DEVELOPMENT_STATUS.md). 91 tests ciblés réussis, un générateur optionnel désactivé, Chromium et démo Electron Linux contrôlés. Les deux installateurs ont été vérifiés par extraction sous Linux. Il manque toujours la qualification Windows.
+- **Prochain travail de jeu** — reprendre le SL manuel à 8 m/s avec frein pendant l’ancien virage, d’abord z = 55 m, sens initial +1, temps clair. Le transfert passe de 46 à 60 pas. Comparer les efforts de chaque jambe et la rotation du bassin quand le frein est relâché. Vérifier ensuite les cas à 13 m/s, les pentes réservées et les 4 pilotes de référence. Les mesures se relancent avec `MEASURE_TRANSFERS=1 npx vitest run tests/transfert.test.ts`.
+
+## Passe précédente · droits commerciaux 1.18.1.0
 
 [Preuves techniques](commercial/PREUVES.md) · [Contrôles et empreintes des deux installateurs](DEVELOPMENT_STATUS.md) · [Registre](ASSET_LICENSES.md). Le dossier ne vaut pas autorisation de vente. Ne jamais remplir ou publier les pièces privées à la place du titulaire.
 
@@ -24,7 +33,7 @@ Départ main 28df556. Main 08dd87d a ensuite été intégré dans la branche PC 
 
 1. Lire les contrôles de la PR. Si la CI signale une régression, reproduire le test isolément avec le même jeu de données et conserver la mesure brute. Ne pas assouplir les seuils pour faire passer la CI.
 2. Sur Windows, tester avec un compte standard la démo puis la complète, réseau coupé, pilotes réels, sauvegarde N→N+1, réinstallation et manettes. [Procédure](commercial/DISTRIBUTION.md). Les captures de cette session viennent de Linux.
-3. En l’absence de Windows, étendre le scénario de changement de carre au transfert de charge du ski extérieur pour les quatre disciplines et les trois météos. Relever les délais aux inversions de commande, de force normale et de courbure. Comparer les manches avec et sans freinage. Tester ensuite la lecture des marges en entraînement à vitesse réelle et en SL simple.
+3. Si Windows reste indisponible, traiter les inversions lentes décrites en tête de ce fichier puis le pic en GS. Tester ensuite la lecture des marges de passage en entraînement à vitesse réelle.
 4. Avant toute vente, traiter les points ouverts du registre et faire compléter la fiche privée par le titulaire. Ne pas réintégrer les sons, archives ni modèles facultatifs sans preuve spécifique. Les droits sur les sons exclus ne bloquent pas cette édition.
 
 [Résultats et limites](DEVELOPMENT_STATUS.md) · [Roadmap](ROADMAP.md) · [Dossier de vente](COMMERCIALIZATION.md)
@@ -33,6 +42,6 @@ Départ main 28df556. Main 08dd87d a ensuite été intégré dans la branche PC 
 
 Depuis la racine, avec Node 24, installer les deux verrous. Exécuter npx vitest run tests/commercial.test.ts tests/gate-clearance.test.ts tests/pilot-assist.test.ts tests/storage.test.ts tests/game-pace.test.ts tests/performance.test.ts tests/collisions-jalon5.test.ts, puis CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e -- tests/browser/lobby.spec.ts sous Linux. Ne pas modifier le code pendant Playwright, car le serveur Vite peut recharger la page pendant une interaction. Pour la validation complète, utiliser une révision figée et laisser la CI exécuter les autres suites. Ne pas déduire une validation globale des essais ciblés.
 
-Les commandes et l’état des licences figurent dans [COMMERCIALIZATION.md](COMMERCIALIZATION.md). Les captures datent de la mise au point du menu et du démarrage, avant le dernier ajout de la marge d’entraînement. Les captures n’autorisent aucune diffusion commerciale.
+Les commandes et l’état des licences figurent dans [COMMERCIALIZATION.md](COMMERCIALIZATION.md). Les captures initiales datent de la mise au point du menu et du démarrage, avant le dernier ajout de la marge d’entraînement. Les captures n’autorisent aucune diffusion commerciale.
 
-La passe globale npm test a été interrompue localement après 30 minutes sans verdict. Priorité au suivi des contrôles GitHub sur la révision figée. Les installateurs décompressés avec 7-Zip ont été comparés aux deux dossiers compilés. Vérification des exécutables, des empreintes et du contenu réussie. Validation Windows toujours ouverte.
+La passe globale npm test de la session précédente avait été interrompue localement après 30 minutes sans verdict. Priorité au suivi des contrôles GitHub sur la révision figée. Les installateurs décompressés avec 7-Zip ont été comparés aux deux dossiers compilés. Vérification des exécutables, des empreintes et du contenu réussie. Validation Windows toujours ouverte.
