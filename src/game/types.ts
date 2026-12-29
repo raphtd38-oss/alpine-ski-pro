@@ -72,6 +72,8 @@ export interface Controls {
   tuck: boolean;
   brake: boolean;
   jump: boolean;
+  /** Signed voluntary transfer towards the outside ski of the next turn. */
+  transfer?: number;
   /** How hard (0 to 1) the racer checks his speed in the turn, by turning his
    * skis further than he travels. */
   check?: number;

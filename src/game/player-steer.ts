@@ -19,7 +19,8 @@ export class SteerEase {
     // countersteer. Spend only the remaining fraction of the tick loading
     // the other side. The body and snow still limit actual force transfer.
     if (direct && this.value * target < 0) {
-      const release = rate * 1.6;
+      // Cap release at the existing slalom rate (25 ms from full lock).
+      const release = Math.min(40, rate * 3);
       const duration = Math.min(dt, Math.abs(this.value) / release);
       this.value -= Math.sign(this.value) * release * duration;
       dt -= duration;
@@ -57,6 +58,15 @@ export class PlayerSteer {
       const racer = raceLineControls(s, course, nextGate, this.margin ?? FOR_A_PLAYER[course.id]);
       c = { ...c, check: racer.check, ahead: expected(racer, s, course, c.steer) };
     }
-    return analog ? c : { ...c, steer: this.ease.apply(c.steer, discipline === "SL" ? SLALOM_ARROW_RATE : ARROW_RATE, dt, edge !== "racer") };
+    // Ask for early weight transfer only when the player is steering.
+    // The leg controller still needs actual roll towards the requested side.
+    if (edge !== "racer" && c.steer && !s.crashCause) c.transfer = c.steer;
+    if (analog) {
+      // A stick or mouse takes over completely. On returning to the keys,
+      // never resume an old turn from before the device switch.
+      this.ease.reset();
+      return c;
+    }
+    return { ...c, steer: this.ease.apply(c.steer, discipline === "SL" ? SLALOM_ARROW_RATE : ARROW_RATE, dt, edge !== "racer") };
   }
 }

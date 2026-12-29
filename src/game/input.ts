@@ -165,28 +165,38 @@ export class Input {
     return code?this.keys.has(code):held(this.keys,keys[action]);
   }
   sample(): Controls {
-    let steer = steeringFromDirections(this.down("left"), this.down("right"));
+    // During a quick reversal the fingers can overlap. A Set iterates in
+    // press order, unaffected by OS repeat, including remapped keys.
+    let steer = 0;
+    for (const code of this.keys) {
+      const action = this.codes.get(code);
+      if (action === "left") steer = 1;
+      if (action === "right") steer = -1;
+    }
     let tuck = this.touches.tuck.size > 0 || this.down("tuck"),
       brake = this.touches.brake.size > 0 || this.down("brake"),
       jump = this.down("jump");
     const pad = this.pad();
-    const touchSteer = steeringFromDirections(this.touches.left.size > 0, this.touches.right.size > 0);
+    // Opposed touches or D-pad directions still cancel each other. In that
+    // case a drifting stick or a parked mouse must not take over.
+    const tapping = this.touches.left.size > 0 || this.touches.right.size > 0;
+    const dLeft = !!pad?.buttons[14]?.pressed, dRight = !!pad?.buttons[15]?.pressed;
+    if (!steer && tapping) steer = steeringFromDirections(this.touches.left.size > 0, this.touches.right.size > 0);
+    else if (!steer && (dLeft || dRight)) steer = steeringFromDirections(dLeft, dRight);
+    const digital = steer !== 0 || tapping || dLeft || dRight;
     this.analogSteer = false;
     if (pad) {
       const stick=axisResponse(pad.axes[0],this.config.deadZone/100,this.config.sensitivity);
       // Deliberate digital directions have priority over stick drift.
-      if(!steer && !touchSteer){
-        steer = steeringFromDirections(!!pad.buttons[14]?.pressed, !!pad.buttons[15]?.pressed);
-        if (!steer && stick) { steer = steeringFromAnalog(stick); this.analogSteer = true; }
-      }
+      if (!digital && stick) { steer = steeringFromAnalog(stick); this.analogSteer = true; }
       tuck ||= !!pad.buttons[7]?.pressed || !!pad.buttons[12]?.pressed;
       brake ||= !!pad.buttons[6]?.pressed || !!pad.buttons[13]?.pressed;
       jump ||= !!pad.buttons[0]?.pressed;
     }
-    if (!steer && !touchSteer && !this.analogSteer && this.mouseSteering && this.mouseOffset !== null) {
+    if (!digital && !this.analogSteer && this.mouseSteering && this.mouseOffset !== null) {
       steer = axisResponse(steeringFromMouse(this.mouseOffset),0,this.config.sensitivity);
       this.analogSteer = true;
     }
-    return { steer: steer || touchSteer, tuck, brake, jump };
+    return { steer, tuck, brake, jump };
   }
 }
