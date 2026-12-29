@@ -22,7 +22,7 @@ Section
   ClearErrors
   Delete "$INSTDIR\${TITLE}.exe"
   IfErrors 0 continue
-  MessageBox MB_OK "Close ${TITLE} before installing."
+  MessageBox MB_OK "Fermez ${TITLE} avant de continuer."
   Abort
   continue:
   SetOutPath "$INSTDIR"
@@ -32,6 +32,7 @@ Section
   File /r "..\release\win32-${EDITION}\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${TITLE}.lnk" "$INSTDIR\${TITLE}.exe"
+  CreateShortcut "$SMPROGRAMS\${TITLE} - Secours.lnk" "$INSTDIR\${TITLE}.exe" "--ski-compat"
   WriteRegStr HKCU "${KEY}" "DisplayName" "${TITLE}"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${REVISION}"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\${TITLE}.exe"
@@ -41,6 +42,7 @@ SectionEnd
 Section "Uninstall"
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${TITLE}"
   Delete "$SMPROGRAMS\${TITLE}.lnk"
+  Delete "$SMPROGRAMS\${TITLE} - Secours.lnk"
   DeleteRegKey HKCU "${KEY}"
   RMDir /r "$INSTDIR"
 SectionEnd

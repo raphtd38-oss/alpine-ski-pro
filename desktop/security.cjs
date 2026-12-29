@@ -7,12 +7,25 @@ function display(value) {
 function resource(url) {
   try {
     const u = new URL(url);
-    if (u.protocol !== "ski:" || u.host !== "game" || u.username || u.password)
+    if (
+      u.protocol !== "ski:" ||
+      u.host !== "game" ||
+      u.port ||
+      u.username ||
+      u.password
+    )
       return null;
     const file = decodeURIComponent(u.pathname.slice(1)) || "index.html";
     if (
       !/^[\w.-]+(?:\/[\w.-]+)*$/.test(file) ||
-      file.split("/").some((part) => part.startsWith(".") || part.endsWith("."))
+      file
+        .split("/")
+        .some(
+          (part) =>
+            part.startsWith(".") ||
+            part.endsWith(".") ||
+            /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part),
+        )
     )
       return null;
     return file;

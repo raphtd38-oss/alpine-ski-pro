@@ -46,7 +46,12 @@ const { mediaLibrary } = await import("./ffmpeg.mjs");
 await mediaLibrary(target, platform, true);
 await rm(resolve(target, "resources/default_app.asar"), { force: true });
 await cp("release/" + edition, resolve(root, "game"), { recursive: true });
-for (const f of ["main.cjs", "security.cjs", "preload.cjs"])
+for (const f of [
+  "main.cjs",
+  "security.cjs",
+  "preload.cjs",
+  "game-protocol.cjs",
+])
   await cp("desktop/" + f, resolve(root, f));
 await writeFile(
   resolve(root, "package.json"),

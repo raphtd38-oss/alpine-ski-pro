@@ -29,6 +29,7 @@ for (const edition of ["demo", "full"]) {
   const app = join(dir, "resources", "app");
   assert.deepEqual((await readdir(app)).sort(), [
     "game",
+    "game-protocol.cjs",
     "main.cjs",
     "package.json",
     "preload.cjs",

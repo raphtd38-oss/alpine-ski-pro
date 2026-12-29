@@ -5,12 +5,12 @@ const {
   protocol,
   session,
   screen,
-  net,
+  dialog,
   shell,
 } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
-const { pathToFileURL } = require("node:url");
+const { gameProtocol } = require("./game-protocol.cjs");
 const { display, resource, sizes } = require("./security.cjs");
 const { storeURL, productName } = require("./package.json");
 
@@ -30,9 +30,98 @@ protocol.registerSchemesAsPrivileged([
     },
   },
 ]);
+const compatibility = process.argv.includes("--ski-compat");
+if (compatibility) {
+  // Keep the 3D context available. Only desktop compositing is forced to CPU.
+  app.commandLine.appendSwitch("disable-gpu-compositing");
+  app.commandLine.appendSwitch("disable-gpu-shader-disk-cache");
+}
+
+const reportPath = path.join(profile, "demarrage.log");
+function log(event) {
+  try {
+    const line = new Date().toISOString() + " " + event + "\n";
+    // A best-effort local log, with no uploaded reports or player data.
+    fs.writeFileSync(reportPath, line, {
+      flag:
+        fs.statSync(reportPath, { throwIfNoEntry: false })?.size > 65536
+          ? "w"
+          : "a",
+    });
+  } catch {
+    // Read-only profiles must not hide a launch error.
+  }
+}
+
+function reportReadError(code, file) {
+  log("Lecture " + code + " " + file.slice(0, 120));
+}
+
+function startMenu(window) {
+  const page = window.webContents;
+  let diagnosed = false;
+  const timer = setTimeout(() => failure("DELAI"), 20000);
+  window.once("closed", () => clearTimeout(timer));
+  function failure(code) {
+    clearTimeout(timer);
+    if (diagnosed || window.isDestroyed() || win !== window) return;
+    diagnosed = true;
+    log("Échec " + code);
+    const buttons = compatibility
+      ? ["Fermer"]
+      : ["Relancer en dépannage", "Fermer"];
+    dialog
+      .showMessageBox(window, {
+        type: "error",
+        title: productName,
+        message: "Le jeu n’a pas pu afficher la fenêtre.",
+        detail:
+          "Code " +
+          code +
+          "\n\n" +
+          (compatibility
+            ? "Vérifie que tous les fichiers du jeu sont présents."
+            : "Le mode dépannage essaie un affichage fenêtré différent sans modifier tes sauvegardes.") +
+          "\n\nJournal local\n" +
+          reportPath,
+        buttons,
+        cancelId: buttons.length - 1,
+      })
+      .then(({ response }) => {
+        if (window.isDestroyed() || win !== window) return;
+        if (!compatibility && response === 0)
+          app.relaunch({ args: ["--ski-compat"] });
+        app.quit();
+      })
+      .catch(() => app.quit());
+  }
+  page.on("render-process-gone", (_event, details) =>
+    failure("RENDU-" + details.reason),
+  );
+  page.on("preload-error", () => failure("PRECHARGEMENT"));
+  page.on("did-fail-load", (_event, error, _reason, _url, mainFrame) => {
+    if (mainFrame && error !== -3) failure("PAGE-" + error);
+  });
+  // An HTTP-style 404 can resolve loadURL successfully with an empty document.
+  // Check the actual menu as well, even if Electron reported a successful load.
+  window
+    .loadURL("ski://game/")
+    .then(async () => {
+      if (window.isDestroyed() || win !== window || diagnosed) return;
+      if (page.getURL() !== "ski://game/") return failure("ORIGINE");
+      const ready = await page.executeJavaScript(
+        '!!document.querySelector("#app.asp-lobby .asp-nav [data-view]") && !!document.styleSheets.length',
+      );
+      if (!ready) return failure("MENU");
+      clearTimeout(timer);
+      log("Menu prêt");
+    })
+    .catch(() => failure("CHARGEMENT"));
+}
+
 let win;
 let current = { mode: "windowed", size: "1280x720" };
-if (fs.existsSync(preferences)) {
+if (!compatibility && fs.existsSync(preferences)) {
   try {
     current =
       display(JSON.parse(fs.readFileSync(preferences, "utf8"))) ?? current;
@@ -73,7 +162,7 @@ function openGame() {
   win.webContents.on("will-navigate", (event, url) => {
     if (!isGame(url)) event.preventDefault();
   });
-  win.loadURL("ski://game/");
+  startMenu(win);
 }
 
 function handle(channel, fn) {
@@ -89,50 +178,52 @@ function handle(channel, fn) {
 }
 if (!app.requestSingleInstanceLock()) app.quit();
 else
-  app.whenReady().then(() => {
-    session.defaultSession.setPermissionRequestHandler(
-      (_contents, _permission, done) => done(false),
-    );
-    session.defaultSession.setPermissionCheckHandler(() => false);
-    protocol.handle("ski", async (request) => {
-      const file = resource(request.url);
-      if (!file || request.method !== "GET")
-        return new Response(null, { status: 403 });
-      try {
-        const result = await net.fetch(
-          pathToFileURL(path.join(__dirname, "game", file)).href,
-        );
-        const headers = new Headers(result.headers);
-        headers.set(
-          "Content-Security-Policy",
-          "default-src 'self'; connect-src 'self' blob: data:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'",
-        );
-        return new Response(result.body, { headers, status: result.status });
-      } catch {
-        return new Response(null, { status: 404 });
-      }
-    });
-    handle("display:get", () => ({ ...current, sizes }));
-    handle("display:set", (value) => {
-      const next = display(value);
-      if (!next) return false;
-      fs.writeFileSync(preferences + ".new", JSON.stringify(next));
-      fs.renameSync(preferences + ".new", preferences);
-      current = next;
-      const old = win;
+  app
+    .whenReady()
+    .then(() => {
+      session.defaultSession.setPermissionRequestHandler(
+        (_contents, _permission, done) => done(false),
+      );
+      session.defaultSession.setPermissionCheckHandler(() => false);
+      log(
+        productName +
+          " " +
+          app.getVersion() +
+          (compatibility ? " dépannage" : " normal"),
+      );
+      protocol.handle(
+        "ski",
+        gameProtocol(path.join(__dirname, "game"), reportReadError),
+      );
+      handle("display:get", () => ({ ...current, sizes }));
+      handle("display:set", (value) => {
+        const next = display(value);
+        if (!next) return false;
+        fs.writeFileSync(preferences + ".new", JSON.stringify(next));
+        fs.renameSync(preferences + ".new", preferences);
+        current = next;
+        const old = win;
+        openGame();
+        old.close();
+        return true;
+      });
+      handle("app:quit", () => app.quit());
+      handle("app:store", () => {
+        if (/^https:\/\/[a-z0-9-]+\.itch\.io\//i.test(storeURL))
+          return shell.openExternal(storeURL);
+      });
+      app.on("second-instance", () => {
+        win.restore();
+        win.focus();
+      });
       openGame();
-      old.close();
-      return true;
+    })
+    .catch(() => {
+      log("Échec INITIALISATION");
+      dialog.showErrorBox(
+        productName,
+        "Initialisation impossible. Vérifie l’installation du jeu.",
+      );
+      app.quit();
     });
-    handle("app:quit", () => app.quit());
-    handle("app:store", () => {
-      if (/^https:\/\/[a-z0-9-]+\.itch\.io\//i.test(storeURL))
-        return shell.openExternal(storeURL);
-    });
-    app.on("second-instance", () => {
-      win.restore();
-      win.focus();
-    });
-    openGame();
-  });
 app.on("window-all-closed", () => app.quit());
