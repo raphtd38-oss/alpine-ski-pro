@@ -1,0 +1,49 @@
+name: Windows startup smoke test
+on:
+  push:
+    branches: [commercial/desktop-preparation]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/windows-launch.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+
+# No uploads, release or store publishing. Run on a fresh machine so neither
+# the silent install nor the test profile can touch a player's local copy.
+jobs:
+  launch:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix desktop
+      - run: node --test desktop/check-security.cjs
+      - name: Locate NSIS
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis -y
+          }
+          "${env:ProgramFiles(x86)}\NSIS" >> $env:GITHUB_PATH
+      - run: npm run build:windows
+      - name: Install for the runner account
+        shell: pwsh
+        run: |
+          $setup = Get-Item "release\Alpine Ski Pro-*-Setup.exe"
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "NSIS exited with $($p.ExitCode)" }
+          $programs = [Environment]::GetFolderPath("Programs")
+          if (!(Test-Path "$programs\Alpine Ski Pro - Secours.lnk")) { throw "Missing recovery shortcut" }
+      - name: Check normal and recovery modes, local data and startup diagnostics
+        run: node desktop/check-launch.mjs
