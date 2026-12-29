@@ -91,8 +91,8 @@ J'ai suivi 22 skis perdus jusqu'à l'arrêt :
 ## Limites
 
 - Le ski est rigide pendant la chute : il ne plie pas quand il tape.
-- Un ski posé sur la neige n'a pas d'ombre visible, pas plus que ceux du coureur : la carte d'ombre du jeu est trop grossière. C'est la
-  correction suivante.
+- Un ski parti loin du coureur n'a qu'une ombre grossière. Près de lui, elle est nette depuis la correction suivante :
+  [OMBRES.md](OMBRES.md).
 - La fixation ne s'ouvre qu'une fois : personne ne vient ramasser le ski.
 - Le coureur ne cherche pas à relever ses skis, comme le font les vrais.
 - Calculer une chute prend toujours environ 3 ms par image dans le conteneur de développement.

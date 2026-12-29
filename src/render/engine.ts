@@ -16,6 +16,9 @@ import { readMotions } from "./people/motion";
 import { PLAYER_BIB } from "../game/bib";
 import { World, configureWeather } from "./world";
 import { installFarRelief, type FarRelief } from "./far-relief";
+import { PoleShade } from "./pole-shade";
+import { RacerShade } from "./racer-shade";
+import { installCastShadows, SHADOW_MAPS } from "./cast-shadows";
 import { AlpineAssets } from "./alpine-assets";
 import { SnowEffects } from "./effects";
 import { terrainHeight, courseCenterX, courseNetX, courseSite } from "../game/course";
@@ -52,6 +55,9 @@ export class Renderer {
   camera: pc.Entity;
   sun: pc.Entity;
   farRelief!: FarRelief;
+  /** The shadow of the racer, in a map of its own. */
+  racerShade!: RacerShade;
+  private readonly poleShade: PoleShade;
   world!: World;
   alpineAssets!: AlpineAssets;
   athlete!: Racer;
@@ -123,6 +129,8 @@ export class Renderer {
     });
     this.app.maxDeltaTime = 0.25;
     installMountainShade(device);
+    this.poleShade = new PoleShade(device);
+    installCastShadows(device);
     setMountainShade(device, null);
     this.camera = new pc.Entity("Camera");
     this.sun = new pc.Entity("Sun");
@@ -170,8 +178,8 @@ export class Renderer {
       shadowDistance: 155,
       shadowResolution: 2048,
       shadowBias: 0.08,
-      normalOffsetBias: 0.045,
-      numCascades: 3,
+      normalOffsetBias: 0,
+      ...SHADOW_MAPS,
     });
     // Directional light altitude ~16 degrees at dusk. Warm direct light,
     // cooler ambient fill and the depth fog are kept separate.
@@ -183,6 +191,9 @@ export class Renderer {
     // shaded in full and painted over (docs/COUT_IMAGE.md).
     this.app.scene.layers.getLayerById(pc.LAYERID_WORLD)!.opaqueSortMode = pc.SORTMODE_FRONT2BACK;
     this.farRelief = installFarRelief(this.app, this.camera, this.sun);
+    this.racerShade = new RacerShade(this.app, this.camera, this.sun);
+    // Everything stands where it will be drawn.
+    this.app.scene.on("prerender", (seen: pc.CameraComponent) => { if (seen === this.camera.camera && this.course) this.shadePoles(); });
     window.addEventListener("resize", () => this.app.resizeCanvas());
     this.app.resizeCanvas();
   }
@@ -260,6 +271,7 @@ export class Renderer {
     this.physics?.destroy();
     this.physics = null;
     this.world?.destroy();
+    this.racerShade.clear(); this.poleShade.clear();
     this.athlete?.destroy();
     this.ghost?.destroy();
     this.effects?.destroy();
@@ -322,6 +334,7 @@ export class Renderer {
     this.farRelief.setEnabled(this.world.farRelief);
     if (this.ammoEnabled) this.physics = new AmmoGateSensors(this.app, c);
     this.athlete = new Racer(this.app, this.asset, e, { bib: PLAYER_BIB, place: bibPlace(c) });
+    this.racerShade.wear(this.athlete, quality, weather !== "clear");
     this.ghost = new Racer(this.app, this.asset, e, { ghost: true });
     this.ghost.root.enabled = false;
     const sun = measuredSun(cortinaLightingMode(window.location.search, !!activeVenetoTerrain()));
@@ -367,6 +380,7 @@ export class Renderer {
     // His gestures take the time of the race: slower in slow motion, and none
     // while the game is paused.
     this.athlete.update(f, this.course, Math.min(.1, raced), this.softness(f));
+    this.racerShade.follow(this.athlete);
     this.world.updateCortinaLights(f.z);
     this.world.updateProps(this.camera.getPosition());
     this.world.people?.update(raced, f.x, f.z, this.passing(f, raced));
@@ -606,12 +620,16 @@ export class Renderer {
     const lens = this.camera.camera!;
     lens.fov = tvStart && broadcastCut ? targetFov :
       lens.fov + (targetFov - lens.fov) * (1 - Math.exp(-dt * 5));
-    // Seen from his own helmet, the racer has no head.
-    const head = this.athlete.bones.head, seen = view && this.cameraMode === 2 ? 1e-4 : 1;
-    if (head.getLocalScale().x !== seen) head.setLocalScale(seen, seen, seen);
+    this.athlete.hideHead(!!view && this.cameraMode === 2);
     // Optional CC0 scenery has camera-range LOD with hysteresis; the
     // original cheap batched alpine background remains continuously visible.
     this.alpineAssets.updateVisuals(dt, this.camera.getPosition(), this.quality);
+  }
+  /** Behind the clouds, nothing as thin as a gate pole has a shadow. */
+  private shadePoles() {
+    if (this.weather !== "clear") return;
+    const racer = this.athlete.bones.pelvis.getPosition(), { forward } = this.camera, { up } = this.sun, on = Math.hypot(forward.x, forward.z) || 1;
+    this.poleShade.follow(this.world.shafts(racer.z - 150, racer.z + 150), [racer.x, racer.y, racer.z], [forward.x / on, forward.z / on], [-up.x, -up.y, -up.z], (x, z) => terrainHeight(x, z, this.course));
   }
   changeCamera() {
     this.cameraMode = (this.cameraMode + 1) % CAMERAS.length;
