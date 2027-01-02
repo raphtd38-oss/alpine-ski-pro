@@ -25,6 +25,9 @@ type Track = Course<PhysicsDiscipline>;
 /** Most of the turn of the shoulders over the pelvis (rad), a little inside
  * the 30 degrees of thoracolumbar rotation (38 CFR 4.71a, note 2). */
 const TRUNK_TURN = 27 * RAD;
+/** His back twists by no more than this between the pelvis and the chest
+ * (rad): beyond it the hips turn over the thighs with the shoulders. */
+const TWIST = 7 * RAD;
 /** Room (m) the shoulders keep over the legs and what they like to have more,
  * the most the back rises for it (rad) and the natural frequency with which it
  * does (rad/s). */
@@ -141,15 +144,15 @@ export class Body {
     this.clock = reacting ? this.clock + dt : 0;
     const gesture = reacting ? finishGesture(f.finishMood!, f.finishReaction!, f.finishLookYaw ?? 0, this.clock) : undefined, by = gesture?.share ?? 0;
     const lifted = skis.map(m => skiHeight(m, stage.ground, this.equipment) - .02) as [number, number];
-    const settled = settleLegs(this.legs, hips, lean, skis, lifted, stage.ground, this.equipment, dt), mounts = settled.mounts;
+    const axial = clamp((sample.axial ?? 0) + by * .22 * (gesture?.look ?? 0), -TRUNK_TURN, TRUNK_TURN), turn = axial - TWIST * Math.tanh(axial / TWIST);
+    const settled = settleLegs(this.legs, hips, lean, skis, lifted, stage.ground, this.equipment, dt, turn), mounts = settled.mounts;
 
     const down = -.5 * (boots[0].pitch + boots[1].pitch), slope = this.slope = first ? down : this.slope! + (down - this.slope!) * (1 - Math.exp(-dt * SLOPE_RATE));
     const flex = (pose?.flex ?? sample.trunk) + by * (gesture?.flex ?? 0), eye: V3 = add(settled.hips, [0, .62 * Math.cos(flex) + .1, .62 * Math.sin(flex)]);
     const gate = this.nextGate(f, c, stage), sight = sample.gaze ? { look: sample.gaze[0], down: sample.gaze[1] } : this.sight(f, c, stage, eye);
     this.look += (sight.look - this.look) * (first ? 1 : 1 - Math.exp(-dt * LOOK_RATE));
-    const axial = clamp((sample.axial ?? 0) + by * .22 * (gesture?.look ?? 0), -TRUNK_TURN, TRUNK_TURN);
     const trunkAt = (flex: number) => buildTrunk({
-      hips: settled.hips, roll: settled.roll, bend: lean + bend - settled.roll, axial, flex, tilt: HIP_FLEX - Math.max(...settled.legs.map(l => thighFlex(l, settled.roll))),
+      hips: settled.hips, roll: settled.roll, bend: lean + bend - settled.roll, axial, turn, flex, round: pose?.round, tilt: HIP_FLEX - Math.max(...settled.legs.map(l => thighFlex(l, settled.roll))),
       gaze: sight.down * (1 - by) + by * (gesture?.nod ?? 0), look: this.look * (1 - by) + by * (gesture?.look ?? 0),
       // The eyes stay closer to level than the shoulders.
       level: .35 * (lean + bend),
