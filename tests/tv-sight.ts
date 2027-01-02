@@ -1,18 +1,23 @@
 import { readFileSync } from "node:fs";
 import { terrainHeight } from "../src/game/course";
+import { finishCompound, type Plot } from "../src/game/finish-compound";
 import { netRows } from "../src/game/soft-net";
+import { fromStartFrame } from "../src/game/start-gate";
+import { PLATFORM, type Platform } from "../src/game/tv-camera";
 import type { Course } from "../src/game/types";
 import { floodlightPlaces } from "../src/render/cortina-atmosphere";
 import { LOOKS, lookOf } from "../src/render/forest/looks";
 import { plantForest } from "../src/render/forest/plan";
 import { readHouses, type MountainsFile } from "../src/render/mountains/relief";
-import { pistePeople } from "../src/render/people/places";
+import { finishPublic, finishStaff, pistePeople, startPublic, trodden } from "../src/render/people/places";
+import { finishRow, MAT, RAMP_SCALE, rampRows } from "../src/render/safety-mats";
+import { START_HOUSE_DIMENSIONS } from "../src/render/worldcup-start-compound";
 import { clearOfHouses, housesOf } from "../src/render/village";
 
 /* What stands between a lens and the racer (docs/TELEVISION.md): the snow, and everything that the game sets beside the piste. */
 
 export type V3 = readonly [number, number, number];
-export type Hider = "snow" | "tree" | "house" | "person" | "pylon";
+export type Hider = "snow" | "tree" | "house" | "person" | "pylon" | "mat" | "finish" | "platform";
 /** Something upright: round, `r` at its foot and, if it is a cone, nothing at its top; or a box, half sizes `long` along `way` and `wide`. */
 interface Solid { kind: Hider; x: number; z: number; y: number; high: number; r: number; cone: boolean; box?: { sin: number; cos: number; long: number; wide: number } }
 
@@ -26,7 +31,7 @@ const FAR = 270;
 export class Sight {
   private readonly solids: Solid[] = [];
   private readonly cells = new Map<number, number[]>();
-  private readonly seen: Int32Array;
+  private seen: Int32Array;
   private turn = 0;
   private readonly net = { x: [] as number[], z: [] as number[], joined: [] as boolean[] };
   private readonly x0: number; private readonly z0 = -80; private readonly nx: number; private readonly nz: number; private readonly high: Float32Array;
@@ -39,20 +44,42 @@ export class Sight {
     const site = JSON.parse(readFileSync(`public/mountains/${{ SL: "planai", GS: "adelboden", SG: "cortina", DH: "wengen" }[course.id]}.json`, "utf8")) as MountainsFile;
     const bytes = readFileSync(`public/mountains/${{ SL: "planai", GS: "adelboden", SG: "cortina", DH: "wengen" }[course.id]}.bin`), houses = housesOf(course, readHouses(site, new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)));
     for (const h of houses) this.solids.push({ kind: "house", x: h.x, z: h.z, y: h.y, high: h.tall, r: Math.hypot(h.long, h.wide) / 2, cone: false, box: { sin: Math.sin(h.way), cos: Math.cos(h.way), long: h.long / 2, wide: h.wide / 2 } });
-    const people = pistePeople(course);
-    for (const { place } of people) this.solids.push({ kind: "person", x: place.x, z: place.z, y: place.y, high: 1.85, r: .3, cone: false });
+    const finish = finishCompound(course), { halfWidth, frontZ } = START_HOUSE_DIMENSIONS, here = (x: number, z: number) => terrainHeight(...fromStartFrame(course.id, x, z), course);
+    for (const { place } of [...pistePeople(course), ...startPublic(course, here, halfWidth, frontZ), ...finishPublic(course, finish, "ultra"), ...finishStaff(finish)]) this.solids.push({ kind: "person", x: place.x, z: place.z, y: place.y, high: 1.85, r: .3, cone: false });
     for (const { x, z } of floodlightPlaces(course)) this.solids.push({ kind: "pylon", x, z, y: terrainHeight(x, z, course), high: 16, r: .5, cone: false });
-    if (trees) for (const t of clearOfHouses(plantForest(course, trees === "low" ? "low" : "ultra", people.map(p => p.place)), houses)) {
+    const mats = [...rampRows(halfWidth, frontZ).map(({ line }) => ({ high: MAT.height * RAMP_SCALE, line: line.map(([x, z]) => fromStartFrame(course.id, x, z)) })), { high: MAT.height, line: finishRow(finish).line }];
+    for (const { high, line } of mats) for (let k = 0; k + 1 < line.length; k++) {
+      const [ax, az] = line[k], [bx, bz] = line[k + 1], long = Math.hypot(bx - ax, bz - az) / 2, x = (ax + bx) / 2, z = (az + bz) / 2;
+      this.solids.push({ kind: "mat", x, z, y: terrainHeight(x, z, course), high, r: Math.hypot(long, MAT.depth / 2), cone: false, box: { sin: (bx - ax) / 2 / long, cos: (bz - az) / 2 / long, long, wide: MAT.depth / 2 } });
+    }
+    const plot = ({ u, v, yaw, wide, deep, level }: Plot, over: number) => {
+      const foot = finish.ground(u, v);
+      this.solids.push({ kind: "finish", x: finish.line.x + u, z: finish.line.z + v, y: foot, high: level + over - foot, r: Math.hypot(wide, deep), cone: false, box: { sin: Math.sin(yaw), cos: Math.cos(yaw), long: deep, wide } });
+    };
+    for (const p of finish.tents) plot(p, 3.4);
+    plot(finish.cabin, 2.9); plot(finish.tower, 1.2);
+    for (const p of finish.archTowers) plot(p, 7);
+    if (trees) for (const t of clearOfHouses(plantForest(course, trees === "low" ? "low" : "ultra", trodden(course)), houses)) {
       const look = LOOKS[lookOf(t.kind, t.seed).look];
       this.solids.push({ kind: "tree", x: t.x, z: t.z, y: t.y, high: t.height, r: look.radius * t.height / look.height, cone: true });
     }
-    this.solids.forEach((s, k) => {
-      for (let i = Math.floor((s.x - s.r) / CELL); i <= Math.floor((s.x + s.r) / CELL); i++) for (let j = Math.floor((s.z - s.r) / CELL); j <= Math.floor((s.z + s.r) / CELL); j++) {
-        const key = i * 65536 + j, list = this.cells.get(key);
-        if (list) list.push(k); else this.cells.set(key, [k]);
-      }
-    });
     this.seen = new Int32Array(this.solids.length);
+    this.solids.forEach((_, k) => this.file(k));
+  }
+  /** The scaffolds of the operators, each with its operator. */
+  raise(platforms: readonly Platform[]) {
+    for (const { x, z, yaw, level, tall } of platforms) {
+      this.solids.push({ kind: "platform", x, z, y: level - tall, high: tall + 1.9, r: PLATFORM.half * Math.SQRT2, cone: false, box: { sin: Math.sin(yaw), cos: Math.cos(yaw), long: PLATFORM.half, wide: PLATFORM.half } });
+      this.file(this.solids.length - 1);
+    }
+    this.seen = new Int32Array(this.solids.length);
+  }
+  private file(k: number) {
+    const s = this.solids[k];
+    for (let i = Math.floor((s.x - s.r) / CELL); i <= Math.floor((s.x + s.r) / CELL); i++) for (let j = Math.floor((s.z - s.r) / CELL); j <= Math.floor((s.z + s.r) / CELL); j++) {
+      const key = i * 65536 + j, list = this.cells.get(key);
+      if (list) list.push(k); else this.cells.set(key, [k]);
+    }
   }
 
   /** Height of the snow, from a grid of a metre. */
@@ -61,6 +88,13 @@ export class Sight {
     if (i < 0 || j < 0 || i >= this.nx - 1 || j >= this.nz - 1) return -1e9;
     const a = u - i, b = v - j, k = j * this.nx + i, h = this.high;
     return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + this.nx] * (1 - a) + h[k + this.nx + 1] * a) * b;
+  }
+
+  /** Metres from a point of the snow to the nearest pylon or house. Trees and people keep away from the platforms by themselves. */
+  room(x: number, z: number) {
+    let least = Infinity;
+    for (const s of this.solids) if (s.kind === "pylon" || s.kind === "house") least = Math.min(least, Math.hypot(s.x - x, s.z - z) - s.r);
+    return least;
   }
 
   /** What hides the point `at` from `eye`, if anything does. */
@@ -80,6 +114,8 @@ export class Sight {
     return undefined;
   }
   private stops(s: Solid, eye: V3, dx: number, dy: number, dz: number, flat: number) {
+    // He stands on this one himself.
+    if (s.kind === "platform" && Math.hypot(s.x - eye[0], s.z - eye[2]) < 1) return false;
     const near = Math.max(0, Math.min(1, ((s.x - eye[0]) * dx + (s.z - eye[2]) * dz) / flat / flat));
     if (flat * (1 - near) < .6) return false;
     const h = (eye[1] + dy * near - s.y) / s.high;

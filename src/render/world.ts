@@ -29,7 +29,8 @@ import type { Striking } from "./racer/striking";
 import { SUPER_G_ROLLERS, superGSector } from "../game/superg";
 import { WorldCupStartCompound } from "./worldcup-start-compound";
 import { People, type PeopleFile } from "./people/people";
-import { pistePeople } from "./people/places";
+import { trodden } from "./people/places";
+import { TvStands } from "./tv-stands";
 import { ALPINE_START_GATE, hasStartHouse } from "../game/start-gate";
 import { addCortinaScenery } from "./cortina-scenery";
 import { createCortinaAtmosphere } from "./cortina-atmosphere";
@@ -67,6 +68,8 @@ export class World {
   resources: pc.Texture[] = [];
   materials: pc.StandardMaterial[] = [];
   finishCompound: FinishArena | null = null;
+  /** The platforms of the television along the piste. */
+  filming: TvStands | null = null;
   private mats: SafetyMats | null = null;
   private banks: Snow | null = null;
   /** Loose snow on the measured terrain. */
@@ -656,7 +659,7 @@ export class World {
   /** Chooses the trees of a measured course; returns the map of their shade on the ground. */
   private plantWoods(terrain: VenetoTerrain, sun: SunWay, dark: number, mountains?: MountainShade) {
     const file = forestFile(this.forestAsset), device = this.app.graphicsDevice;
-    const near = file ? clearOfHouses(plantForest(this.course, this.quality, pistePeople(this.course).map(p => p.place)), this.houses) : [];
+    const near = file ? clearOfHouses(plantForest(this.course, this.quality, trodden(this.course)), this.houses) : [];
     const beyond = file && this.around ? clearOfHouses([...plantBeyond(this.course, this.quality), ...this.around.trees(ENVIRONMENT_PROFILES[this.quality].forestShare)], this.houses) : [], all = [...near, ...beyond];
     this.planted = file && { ...file, near, beyond, sun, dark, shade: shadeOfTrees(all, sun, mountains && ((x, z) => mountains.top(x, z))) };
     const map = near.length ? shadeOnGround(terrain, all, sun, this.houses) : { width: 1, height: 1, data: new Uint8Array(4).fill(255) };
@@ -1102,6 +1105,7 @@ export class World {
     this.finishCompound = new FinishArena(this.app, this.root, c, this.quality, this.people, this.safetyMats(), this.arenaAsset, this.looseSnow());
     this.materials.push(...this.finishCompound.materials);
     this.resources.push(...this.finishCompound.textures);
+    if (this.finishCompound.kit) this.filming = new TvStands(this.app, this.root, c, this.finishCompound.kit, this.people, this.quality !== "low");
     this.people?.build();
   }
 

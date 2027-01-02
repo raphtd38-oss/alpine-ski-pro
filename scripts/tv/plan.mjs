@@ -12,7 +12,7 @@ const PLACES = "src/game/tv-places.json", ids = process.argv.slice(2), root = pr
 const vite = await createServer({ root, configFile: false, appType: "custom", logLevel: "error", server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 const load = path => vite.ssrLoadModule(path);
 const { loadCourse, drawnRun } = await load("/tests/drawn-run.ts"), { Sight } = await load("/tests/tv-sight.ts");
-const { courseCenterX, courseEdgeDistance, courseNetX, courseSite } = await load("/src/game/course.ts"), { finishCompound } = await load("/src/game/finish-compound.ts");
+const { courseCenterX, courseEdgeDistance, courseNetX, courseSite } = await load("/src/game/course.ts"), { CROSSING } = await load("/src/game/tv-camera.ts");
 
 const DEG = 180 / Math.PI, DT = .1;
 /** Broken line through [x, y] points. */
@@ -26,10 +26,12 @@ const AWAY = [[8, .1], [15, .6], [25, 1], [110, 1], [160, .75], [220, .4], [260,
 const TURNS = [[35, 1], [60, .8], [90, .45], [140, .15]];
 /** What is left of it through the net. */
 const NET = .45;
-/** Metres behind the nets: past the lane that a fallen racer needs. */
-const BEHIND = [10, 13, 17, 22];
+/** Metres behind the nets: past the lane that a fallen racer needs. Above z = 60 nobody is fast yet: nearer there. */
+const BEHIND = [10, 13, 17, 22], NEARER = [5, 7];
 /** Height of the lens (m): the operator stands on a scaffold of one, two or three storeys. The tallest look over the nets. */
 const TALL = [3.25, 5.05, 6.85];
+/** Metres between a lens and the nearest pylon or house: the scaffold needs them. */
+const ROOM = 2.6;
 /** A shot lasts from 3.6 to 11 s, rather under 8. */
 const SHORTEST = 3.6, LONGEST = 11, LONG = 8;
 /** What a cut costs, and a second without a full sight of him (seconds of a perfect picture). Two pictures taken from almost the same side look like a
@@ -42,13 +44,15 @@ const found = JSON.parse(readFileSync(PLACES, "utf8"));
 for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
   const begun = performance.now(), course = await loadCourse(id), sight = new Sight(course), path = [];
   drawnRun(id, f => path.push({ t: f.t, x: f.x, z: f.z, y: sight.ground(f.x, f.z) + f.height, vx: f.vx, vz: f.vz, pace: Math.hypot(f.vx, f.vz) || 1 }), { stride: DT * 120 });
-  const N = path.length, tower = finishCompound(course);
+  // The operator of the finish takes him a little above the line.
+  while (path[path.length - 2].z > course.length - CROSSING[id]) path.pop();
+  const N = path.length;
   const spots = [];
-  for (let z = 30; z < course.length - 36; z += 12) for (const side of [-1, 1]) for (const behind of BEHIND) {
+  for (let z = 18; z < course.length - 36; z += 12) for (const side of [-1, 1]) for (const behind of z < 60 ? [...NEARER, ...BEHIND] : BEHIND) {
     let x = courseCenterX(z, course) + side * (courseNetX(z, side, course) + behind);
     for (let k = 0; k < 80 && courseEdgeDistance(x, z, course) < behind; k++) x += side * .2;
     const steep = Math.hypot(sight.ground(x + 1.5, z) - sight.ground(x - 1.5, z), sight.ground(x, z + 1.5) - sight.ground(x, z - 1.5)) / 3;
-    if (steep > .7 || courseEdgeDistance(x, z, course) < behind - .3) continue;
+    if (steep > .7 || courseEdgeDistance(x, z, course) < behind - .3 || sight.room(x, z) < ROOM) continue;
     for (const tall of TALL) {
       const eye = [x, sight.ground(x, z) + tall, z], nets = sight.nets(eye), own = { value: new Float32Array(N), seen: new Uint8Array(N), way: new Float32Array(N), net: new Uint8Array(N), from: new Float32Array(N), turns: new Float32Array(N), away: new Float32Array(N) };
       let good = 0;
@@ -74,14 +78,15 @@ for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
     }
   }
   // The best row of shots. A cut comes between two gates, never at one.
-  const first = path.findIndex(p => p.t > 5), cuts = new Set([first, N - 1]);
+  const first = 0, cuts = new Set([first, N - 1]);
   for (let i = first; i < N; i += 3) if (!course.gates.some(g => Math.abs(g.z - path[i].z) < path[i].pace * .16)) cuts.add(i);
   const rows = new Map([[first, [{ value: 0, shot: null, before: null, at: first }]]]), ends = [];
   for (const i of [...cuts].sort((a, b) => a - b)) {
     const row = rows.get(i)?.sort((a, b) => b.value - a.value).slice(0, KEPT);
     if (!row || i === N - 1) continue;
     for (const s of spots) {
-      if (s.seen[i] < 5) continue;
+      // In the gate of the start his skis may be behind the edge of the ramp.
+      if (s.seen[i] < (i ? 5 : 3)) continue;
       let best = null;
       for (const r of row) {
         let value = r.value;

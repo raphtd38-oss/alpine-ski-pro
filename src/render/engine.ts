@@ -276,7 +276,7 @@ export class Renderer {
     this.weather = weather;
     this.course = c;
     this.chase = new ChaseCamera(c);
-    this.tv = new TvCamera(filmingPlaces(c));
+    this.tv = new TvCamera(filmingPlaces(c), c.id);
     const place = { cortina: "Cortina", planai: "Schladming", adelboden: "Adelboden", wengen: "Wengen" }[courseSite(c) ?? "cortina"];
     this.startTVEvent.textContent = `Direct · ${place} ${{ SG: "Super-G", GS: "Géant", SL: "Slalom", DH: "Descente" }[c.id]}`;
     const baseRatio = {
@@ -508,12 +508,12 @@ export class Renderer {
       startBox.setCameraInside(!this.menu && !tvStart && Math.abs(cx)<d.halfWidth+.2 && cz>d.backZ-.2 && cz<d.frontZ+.4);
     }
     const remaining=this.course.length-f.z;
-    // Do not steal the player's steering view before timing. The side-on
-    // shot is restricted to TV mode, post-finish coverage to all third-person modes.
-    const tvFinish=!this.menu && !crashCam && this.cameraMode!==2 &&
-      (remaining<=0 || (this.cameraMode===3 && remaining<24)) && remaining>-125;
+    // Do not steal the player's steering view before the line. On television the
+    // operator at the end of the runout films him until he has nearly stopped.
+    const braking=speed>(this.finishShot===3?7:5);
+    const tvFinish=!this.menu && !crashCam && this.cameraMode!==2 && remaining<=0 && remaining>-125 && !(film && braking);
     if(tvFinish){
-      const shot=remaining>3?0:remaining> -7?1:speed>5?2:3;
+      const shot=braking?remaining> -7?1:2:3;
       broadcastCut ||= shot!==this.finishShot;
       this.finishShot=shot;
       // The lens stands across from the grandstand, inside the padded fence,
@@ -525,11 +525,11 @@ export class Renderer {
         eye=new pc.Vec3(f.x+Math.sin(facing)*4.9,y+1.9,f.z+Math.cos(facing)*4.9);
       } else {
         const reach=RUNOUT_HALF_M-3;
-        const lateral=line.x+Math.max(-reach,Math.min(reach,f.x-line.x-standSide*(shot===0?13:shot===1?10:6)));
-        eye=new pc.Vec3(lateral,y+(shot===0?4:2.4),f.z+(shot===0?14:shot===1?2.5:11));
+        const lateral=line.x+Math.max(-reach,Math.min(reach,f.x-line.x-standSide*(shot===1?10:6)));
+        eye=new pc.Vec3(lateral,y+2.4,f.z+(shot===1?2.5:11));
       }
       look=new pc.Vec3(f.x,y+(shot===3?1.12:.85),f.z);
-      broadcastFov=shot===0?53:shot===1?43:shot===2?40:39;
+      broadcastFov=shot===1?43:shot===2?40:39;
     } else this.finishShot=-1;
     eye.y = Math.max(eye.y, terrainHeight(eye.x, eye.z, this.course) + 0.7);
     // Smooth both camera position and focal target. A moving target without
@@ -598,6 +598,7 @@ export class Renderer {
     lens.nearClip = film ? 1 : NEAR_CLIP;
     lens.fov = film || (tvStart && broadcastCut) ? targetFov :
       lens.fov + (targetFov - lens.fov) * (1 - Math.exp(-dt * 5));
+    this.world.filming?.update(dt, target, film ? film.shot : -1, this.camera);
     this.athlete.hideHead(!!view && this.cameraMode === 2);
   }
   /** Behind the clouds, nothing as thin as a gate pole has a shadow. */

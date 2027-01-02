@@ -88,18 +88,18 @@ function cloth(device: pc.GraphicsDevice, parent: pc.Entity, material: pc.Materi
   // The columns run from the turning pole outwards. The racer reads the panel
   // from left to right, which is inwards on the pair to his left.
   const across = (u: number) => side > 0 ? 1 - u : u;
-  // The columns go to the left of the racer or to his right: what faces him changes with them.
+  // The rows run up from the lower edge, and the columns to the left of the racer or to his right: what faces him changes with them.
   for (const back of [0, 1]) for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
     const u = across(c / cols);
     uv.push(back ? 1 - u : u, 1 - r / rows);
-    if (r < rows && c < cols) { const a = back * flat + r * stride + c, b = a + stride; indices.push(...(back > 0) === (side > 0) ? [a, b, a + 1, a + 1, b, b + 1] : [a, a + 1, b, a + 1, b + 1, b]); }
+    if (r < rows && c < cols) { const a = back * flat + r * stride + c, b = a + stride; indices.push(...(back > 0) === (side > 0) ? [a, a + 1, b, a + 1, b + 1, b] : [a, b, a + 1, a + 1, b, b + 1]); }
   }
   const hems = poles.map((p, k) => new Tube(p, HEM, sides, 2 * flat + k * HEM.length * (sides + 1)));
   hems.forEach((h, k) => { h.weave(indices); HEM.forEach((_, r) => { for (let s = 0; s <= sides; s++) uv.push(across(k), 1 - r / (HEM.length - 1)); }); });
   const skin = new Skin(device, parent, "Gate textile flag", material, uv, indices, castShadows), behind = 3 * flat;
   return { skin, draw: () => {
     skin.positions.set(panel.place); skin.positions.set(panel.place, behind);
-    for (let i = 0; i < behind; i++) { const n = panel.normals[i] * Math.sign(side); skin.normals[i] = n; skin.normals[behind + i] = -n; }
+    for (let i = 0; i < behind; i++) { const n = -panel.normals[i] * Math.sign(side); skin.normals[i] = n; skin.normals[behind + i] = -n; }
     hems.forEach((h, k) => h.draw(skin.positions, skin.normals, k > 0 || !panel.open)); skin.show();
   } };
 }

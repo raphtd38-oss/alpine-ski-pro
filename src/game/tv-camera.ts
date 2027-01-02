@@ -1,6 +1,7 @@
 import { courseCenterX, courseNetX, courseSite, terrainHeight } from "./course";
+import { finishCompound } from "./finish-compound";
 import places from "./tv-places.json";
-import type { Course } from "./types";
+import type { Course, Discipline } from "./types";
 
 /* The cameras of the television (docs/TELEVISION.md). Operators stand beside the
  * piste, each films the racer over a stretch of it through a long lens, and the
@@ -16,6 +17,8 @@ export interface FilmingPlace {
   tall: number;
   /** Where the racer is (z) when the picture comes to him. */
   from: number;
+  /** z of the finish line, for the operator who shows its arch. */
+  line?: number;
 }
 /** The racer, as the operator sees him. */
 export interface Filmed {
@@ -32,8 +35,10 @@ export interface TvPicture { eye: V3; look: V3; /** Vertical, degrees. */ fov: n
 
 /** How fast an operator answers what the racer does (1/s). He knows the speed at which he turns: only a change of it takes him by surprise. */
 const ANSWER = 7;
-/** Height of the picture at the racer (m): when it comes to an operator, then once he has closed in. */
-const OPEN = 7.6, CLOSE = 4.7;
+/** Height of the picture at the racer (m): when it comes to an operator, then once he has closed in. The faster the discipline, the wider. */
+const ROOM: Record<Discipline, readonly [open: number, close: number]> = { SL: [5.4, 3.4], GS: [5.9, 3.7], SG: [6.4, 3.9], DH: [6.8, 4.1] };
+/** At the finish, until the line is behind him by `PAST` m, the picture shows the arch too; then he closes in, less than on the piste. */
+const ARCH_ROOM = 8.6, PAST = 5, BRAKING = 1.25;
 /** Seconds to close in. */
 const CLOSING = 1.1;
 /** A jump needs more room (m of picture for a metre of air, at the most). */
@@ -48,12 +53,20 @@ export const LENS = [1.2, 44] as const;
 const ELSEWHERE = 14;
 
 const known = new WeakMap<Course, { site: string | undefined; places: FilmingPlace[] }>();
+/** How far above the line he is when the picture comes to the last operator (m): near enough for the arch not to hide him any more (tests/tv-cameras.test.ts). */
+export const CROSSING: Record<Discipline, number> = { SL: 24, GS: 42, SG: 52, DH: 20 };
+/** The last operator stands at the end of the runout, between the public and the giant screen, and sees him come under the arch. */
+function finishPlace(course: Course): FilmingPlace {
+  const { line, standSide, end } = finishCompound(course), x = line.x - standSide * 21.5, z = line.z + end + 3.4, tall = 5.05;
+  return { from: line.z - CROSSING[course.id as Discipline], line: line.z, tall, eye: [x, terrainHeight(x, z, course) + tall, z] };
+}
 /** The operators of a course, in the order in which they film. */
 export function filmingPlaces(course: Course): readonly FilmingPlace[] {
   const site = courseSite(course), last = known.get(course);
   if (last && last.site === site) return last.places;
   const own = (places as Record<string, { site: string; at: number[][] }>)[course.id];
   const found = own && own.site === site ? own.at.map(([from, x, z, tall]) => ({ from, tall, eye: [x, terrainHeight(x, z, course) + tall, z] as V3 })) : alternate(course);
+  found.push(finishPlace(course));
   known.set(course, { site, places: found });
   return found;
 }
@@ -61,22 +74,21 @@ export function filmingPlaces(course: Course): readonly FilmingPlace[] {
 export const PLATFORM = { half: 1.1, lens: 1.45 } as const;
 /** His tripod stands this far from the middle of the planks, toward the piste: he goes round behind it. */
 const FORWARD = .2;
-/** The platform of an operator: its middle, the way its front looks (radians, 0 toward +z), and the height of its planks, in the world and over the snow. */
-export interface Platform { x: number; z: number; yaw: number; level: number; tall: number }
+/** The platform of an operator: its middle, the way its front looks (radians, 0 toward +z), how far he turns to each side of it to follow the racer over his
+ * stretch (radians), and the height of its planks, in the world and over the snow (m). */
+export interface Platform { x: number; z: number; yaw: number; reach: number; level: number; tall: number }
 const raised = new WeakMap<readonly FilmingPlace[], Platform[]>();
 /** The platforms of a course, in the order of its operators: each looks at the middle of what he films. */
 export function filmingPlatforms(course: Course): readonly Platform[] {
   const places = filmingPlaces(course);
   let all = raised.get(places);
   if (!all) raised.set(places, all = places.map(({ eye: [x, y, z], tall, from }, k) => {
-    const middle = (from + Math.min(course.length, places[k + 1]?.from ?? course.length)) / 2, yaw = Math.atan2(courseCenterX(middle, course) - x, middle - z);
-    return { x: x - Math.sin(yaw) * FORWARD, z: z - Math.cos(yaw) * FORWARD, yaw, level: y - PLATFORM.lens, tall: tall - PLATFORM.lens };
+    const toward = (at: number) => Math.atan2(courseCenterX(at, course) - x, at - z), first = toward(from);
+    const turn = toward(places[k + 1]?.from ?? course.length + 25) - first, reach = Math.atan2(Math.sin(turn), Math.cos(turn)) / 2, yaw = first + reach;
+    return { x: x - Math.sin(yaw) * FORWARD, z: z - Math.cos(yaw) * FORWARD, yaw, reach: Math.abs(reach), level: y - PLATFORM.lens, tall: tall - PLATFORM.lens };
   }));
   return all;
 }
-/** Points of the snow that they stand on: their middles and their corners. */
-export const trodden = (course: Course) => filmingPlatforms(course).flatMap(({ x, z, yaw }) => [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) =>
-  ({ x: x + PLATFORM.half * (a * Math.cos(yaw) + b * Math.sin(yaw)), z: z + PLATFORM.half * (b * Math.cos(yaw) - a * Math.sin(yaw)) })));
 /** Where nothing was looked for (a sketched course): one every 130 m, on one side then on the other. */
 function alternate(course: Course) {
   const found: FilmingPlace[] = [], tall = 5.2;
@@ -91,11 +103,13 @@ function alternate(course: Course) {
 export class TvCamera {
   private at: V3 = [0, 0, 0];
   private velocity: V3 = [0, 0, 0];
-  private room = OPEN;
+  private room = 0;
+  private readonly open: number;
+  private readonly close: number;
   private shot = -1;
   private ready = false;
 
-  constructor(private readonly places: readonly FilmingPlace[]) {}
+  constructor(private readonly places: readonly FilmingPlace[], discipline: Discipline) { [this.open, this.close] = ROOM[discipline]; }
   /** The next picture starts afresh. */
   cut() { this.ready = false; }
 
@@ -115,10 +129,11 @@ export class TvCamera {
     }
     let shot = 0;
     while (shot + 1 < this.places.length && this.places[shot + 1].from <= who.z) shot++;
-    const cut = afresh || shot !== this.shot, { eye } = this.places[shot];
+    const cut = afresh || shot !== this.shot, { eye, line: finish } = this.places[shot];
     this.shot = shot;
-    const close = Math.max(NARROW / aspect, (CLOSE + Math.min(AIR_MOST, Math.max(0, who.air) * AIR)) * loose);
-    if (cut) this.room = Math.max(close, OPEN * loose);
+    const own = finish === undefined ? this.close : who.z < finish + PAST ? ARCH_ROOM : this.close * BRAKING;
+    const close = Math.max(NARROW / aspect, (own + Math.min(AIR_MOST, Math.max(0, who.air) * AIR)) * loose);
+    if (cut) this.room = Math.max(close, this.open * loose);
     else this.room = close + (this.room - close) * Math.exp(-dt / CLOSING * 2);
     // Along the line of sight his speed moves nothing on the picture: what is left of it says how much room he needs in front.
     const line = [0, 1, 2].map(k => this.at[k] - eye[k]), away = Math.hypot(...line), v = this.velocity, pace = Math.hypot(...v) || 1;

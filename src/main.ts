@@ -24,6 +24,8 @@ import {
 import { holdStart } from "./game/athlete/dynamics";
 import { skiTelemetry, interpolateSkiTelemetry } from "./game/ski-telemetry";
 import { Race, replayAt, formatTime, SPLIT_GATES } from "./game/race";
+import { filmingPlaces } from "./game/tv-camera";
+import { momentAt, replayPace, slowMoments, type Moment } from "./game/slow-motion";
 import { racedCircuit, type Circuit } from "./game/circuits";
 import { excerpt, officialGap, PODIUM, startList, type Field, type Place } from "./game/rivals";
 import { passBy } from "./game/pass-by";
@@ -106,7 +108,8 @@ async function boot(discipline: Discipline = "SG") {
     playing = false,
     replaying = false,
     replayTime = 0,
-    replaySpeed = 1,
+    /** Seconds of the run in a second of the replay; 0: as on television, slower at the great moments. */
+    replaySpeed = 0,
     resultShown = false,
     celebrationTime = 0,
     celebrationPending = false,
@@ -123,6 +126,10 @@ async function boot(discipline: Discipline = "SG") {
   const playerSteer = new PlayerSteer();
   let runAssist = normalizeAssistLevel(settings.assist);
   let lastFrames: Frame[] = [];
+  /** What follows the line: he brakes, then looks at the board. The replay goes on with it; the records do not keep it. */
+  let runout: Frame[] = [], runoutFrom = 0;
+  /** What the replay shows slowly. */
+  let moments: Moment[] = [];
   let lastResult: ReturnType<typeof Object.assign> | null = null;
   const snapshot = (time: number): Frame => ({
     ...skiTelemetry(state),
@@ -293,10 +300,12 @@ async function boot(discipline: Discipline = "SG") {
   };
   ui.replay = () => {
     if (!lastFrames.length) return;
+    if (runout.length) { lastFrames = [...lastFrames, ...runout]; runout = []; }
+    moments = slowMoments(lastFrames, race.course.length, filmingPlaces(race.course).map(p => p.from));
     replaying = true;
     renderer.effects.reset();
     replayTime = 0;
-    replaySpeed = 1;
+    replaySpeed = 0;
     paused = false;
     playing = true;
     renderer.menu = false;
@@ -310,14 +319,15 @@ async function boot(discipline: Discipline = "SG") {
     ui.toast("Replay · C : caméra · Échap : pause · R : nouvelle course");
   };
   ui.onReplaySpeed = (speed) => {
-    if (replaying && [0.5, 1, 2].includes(speed)) replaySpeed = speed;
+    if (replaying && [0, 0.25, 0.5, 1, 2].includes(speed)) replaySpeed = speed;
   };
   ui.onReplaySeek = (fraction) => {
     if (!replaying || !lastFrames.length) return;
     replayTime = Math.max(0, Math.min(1, fraction)) *
       lastFrames[lastFrames.length - 1].t;
-    // The snow and the tracks of another moment of the run are not there yet.
+    // The snow and the tracks of another moment of the run are not there yet, and no camera goes there by itself.
     renderer.effects.reset();
+    renderer.cameraReady = false;
   };
   ui.settingsChanged = () => {
     input.mouseSteering = settings.steering === "mouse";
@@ -455,7 +465,7 @@ async function boot(discipline: Discipline = "SG") {
   renderer.app.on("frameend", () => {
     if (state.z > race.course.length - 260)
       renderer.world.updateTiming({
-        time: replaying ? replayTime : race.competitionTime,
+        time: replaying ? Math.min(replayTime, race.competitionTime) : race.competitionTime,
         missed: race.missed + (race.result && !race.result.valid && !race.missed ? 1 : 0),
         rank: replaying ? 0 : finishRank,
         speedKmh: massSpeed(state) * 3.6,
@@ -464,7 +474,7 @@ async function boot(discipline: Discipline = "SG") {
       }, renderer.app.graphicsDevice.canvas as HTMLCanvasElement);
   });
   const display = () => {
-    ui.text("time", formatTime(replaying ? replayTime : race.competitionTime));
+    ui.text("time", formatTime(replaying ? Math.min(replayTime, race.competitionTime) : race.competitionTime));
     ui.text("speed", String(Math.round(massSpeed(state) * 3.6)));
     const surface = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     ui.text("surface-label", snowLabel(surface));
@@ -555,14 +565,15 @@ async function boot(discipline: Discipline = "SG") {
     const dt = Math.min(raceDt, 0.1), pressed = input.sample(), analog = input.analogSteer;
     let alpha = 1;
     let frame = snapshot(race.time);
+    const replayRate = replaySpeed || replayPace(moments, replayTime);
     if (playing && !paused) {
       if (replaying) {
-        replayTime += dt * replaySpeed;
+        replayTime += dt * replayRate;
         const f = replayAt(lastFrames, replayTime);
         if (f) {
           frame = f;
           const prevZ = state.z, prevX = state.x;
-          const elapsed = Math.max(0.001, dt * replaySpeed);
+          const elapsed = Math.max(0.001, dt * replayRate);
           state = {
             ...state,
             ...Object.fromEntries(Object.entries(skiTelemetry(f)).filter(([, v]) => v !== undefined)),
@@ -592,7 +603,7 @@ async function boot(discipline: Discipline = "SG") {
             vz: f.vz ?? Math.max(0, Math.min(70, (f.z - prevZ) / elapsed)),
             vx: f.vx ?? Math.max(-40, Math.min(40, (f.x - prevX) / elapsed)),
           };
-          ui.updateReplayTime(replayTime, lastFrames[lastFrames.length - 1].t);
+          ui.updateReplayTime(replayTime, lastFrames[lastFrames.length - 1].t, replaySpeed ? undefined : momentAt(moments, replayTime)?.why);
         }
         if (replayTime >= lastFrames[lastFrames.length - 1].t) {
           replaying = false;
@@ -622,6 +633,7 @@ async function boot(discipline: Discipline = "SG") {
     if (race.result && !resultShown && !replaying) {
       resultShown = true;
       lastFrames = race.frames;
+      runout = [];
       lastResult = race.result;
       const { time, valid } = race.result!, counts = !race.training && !anatomy && runAssist === "simulation";
       const standing=finishStanding(race.result!,progress.data.records[settings.course]??[],!counts,field);
@@ -646,6 +658,9 @@ async function boot(discipline: Discipline = "SG") {
         // Hold the photofinish reach and low hand briefly after crossing.
         celebrationPending = true;
         celebrationTime = 0;
+        // The last picture of the run is up to a thirtieth of a second old.
+        const end = lastFrames[lastFrames.length - 1];
+        runoutFrom = end.t + Math.hypot(state.x - end.x, state.z - end.z) / Math.max(1, massSpeed(state));
       } else showResults();
     }
     if (celebrationPending && !paused && !replaying) {
@@ -654,6 +669,8 @@ async function boot(discipline: Discipline = "SG") {
       frame.finishMood=finishMood;
       frame.finishReaction=finishReactionAmount(finishStoppedFor);
       frame.finishLookYaw=finishBoardLook(state,race.course);
+      const t = runoutFrom + celebrationTime;
+      if (t > (runout[runout.length - 1]?.t ?? lastFrames[lastFrames.length - 1].t) + 1 / 31) runout.push({ ...frame, t });
       // A low-speed hold and reaction replace the former arbitrary six-second
       // cut, long enough to read the gesture. The 12s fail-safe keeps a pathological terrain from trapping UI.
       if ((celebrationTime>=3.5 && finishStoppedFor>=2.8) || celebrationTime>=12) {
@@ -668,7 +685,7 @@ async function boot(discipline: Discipline = "SG") {
             race.time,
           )
         : null;
-    const raced = paused ? 0 : !playing ? realDt : replaying ? dt * replaySpeed : raceDt;
+    const raced = paused ? 0 : !playing ? realDt : replaying ? dt * replayRate : raceDt;
     renderer.update(
       state,
       frame,

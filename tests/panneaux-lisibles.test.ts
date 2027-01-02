@@ -33,9 +33,10 @@ it("prints every gate panel the right way round for the racer, and for who looks
           const [a, b, c] = [0, 1, 2].map(k => corner(index[t + k], at, 3)), [ua, ub, uc] = [0, 1, 2].map(k => corner(index[t + k], uv, 2));
           const e = b.map((v, k) => v - a[k]), f = c.map((v, k) => v - a[k]), way = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
           if (Math.abs(way[2]) < .9 * Math.hypot(...way) || ua[0] === ub[0] && ub[0] === uc[0]) continue;
-          // Of a mirrored print, the area on the sheet is turned the other way round than the area in space.
-          const printed = (ub[0] - ua[0]) * (uc[1] - ua[1]) - (ub[1] - ua[1]) * (uc[0] - ua[0]);
-          if (printed <= 0) backwards.add(`${d} gate ${gate.id + 1}`);
+          // Who faces it has his right hand along `up` x its normal. Along a row of the cloth the print goes that way, and it has its top, v = 0, at the top.
+          const points = [[a, ua], [b, ub], [c, uc]], pair = (same: number) => [[0, 1], [0, 2], [1, 2]].map(q => q.map(k => points[k])).find(([p, q]) => Math.abs(p[1][same] - q[1][same]) < 1e-6)!;
+          const [p, q] = pair(1), [low, high] = pair(0), rightward = ((q[0][0] - p[0][0]) * way[2] - (q[0][2] - p[0][2]) * way[0]) * (q[1][0] - p[1][0]);
+          if (rightward <= 0 || (high[0][1] - low[0][1]) * (high[1][1] - low[1][1]) >= 0) backwards.add(`${d} gate ${gate.id + 1}`);
           if (corner(index[t], normals, 3)[2] * way[2] <= 0) dark.add(`${d} gate ${gate.id + 1}`);
           sides[way[2] < 0 ? "above" : "below"]++;
         }

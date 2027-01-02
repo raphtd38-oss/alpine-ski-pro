@@ -3,6 +3,7 @@ import { keyLabels, type KeyboardLayout, type MoveKeyLabels } from "../game/inpu
 import type { SkiSetup } from "../game/ski-setup";
 import { COURSES, EQUIPMENT, remainingOnSnow } from "../game/course";
 import { formatTime, SPLIT_GATES } from "../game/race";
+import type { Why } from "../game/slow-motion";
 import { CIRCUITS, racedCircuit, type Circuit } from "../game/circuits";
 import { excerpt, officialGap, ordinal, PODIUM, startList, type Chase, type Field } from "../game/rivals";
 import type { Progress } from "../game/storage";
@@ -68,6 +69,8 @@ export interface Settings {
   circuits?: Partial<Record<Discipline, Circuit>>;
 }
 const steerHint = (steering: Settings["steering"]) => steering === "mouse" ? `<kbd>souris ←→</kbd>` : move("left") + move("right");
+/** What the replay says of a slow motion. */
+const SLOWED: Record<Why, string> = { fall: "LA CHUTE", jump: "LE SAUT", turn: "VIRAGE APPUYÉ", line: "L'ARRIVÉE" };
 export class UI {
   start: (training: boolean) => void = () => {};
   pause: () => void = () => {};
@@ -169,7 +172,7 @@ export class UI {
       <button data-touch="brake">FREIN</button>
     </div>
   </section>
-  <div id="replay-controls" hidden aria-label="Commandes du replay"><span class="replay-title"><i></i>REPLAY · ANALYSE DE LA TRAJECTOIRE</span><div class="replay-toolbar"><span id="replay-timecode">00:00.00 / 00:00.00</span><input id="replay-seek" aria-label="Position de la vidéo" type="range" min="0" max="1000" value="0"><div class="replay-speeds" aria-label="Vitesse de lecture"><button type="button" data-replay-speed="0.5">0,5×</button><button type="button" data-replay-speed="1" class="active">1×</button><button type="button" data-replay-speed="2">2×</button></div><span class="replay-key">${key("C")} caméra</span></div></div>
+  <div id="replay-controls" hidden aria-label="Commandes du replay"><span class="replay-title"><i></i><span id="replay-label">REPLAY DE LA COURSE</span></span><div class="replay-toolbar"><span id="replay-timecode">00:00.00 / 00:00.00</span><input id="replay-seek" aria-label="Position de la vidéo" type="range" min="0" max="1000" value="0"><div class="replay-speeds" aria-label="Vitesse de lecture"><button type="button" data-replay-speed="0" class="active" title="Vitesse réelle, et ralenti aux moments forts">AUTO</button><button type="button" data-replay-speed="0.25">0,25×</button><button type="button" data-replay-speed="0.5">0,5×</button><button type="button" data-replay-speed="1">1×</button><button type="button" data-replay-speed="2">2×</button></div><span class="replay-key">${key("C")} caméra</span></div></div>
   <div id="modal" class="modal-backdrop" hidden></div><div id="toast" role="status"></div>`;
     this.menu = el.querySelector("#menu")!;
     this.hud = el.querySelector("#hud")!;
@@ -205,11 +208,13 @@ export class UI {
     if (on) {
       this.resetSplit();
       this.el.querySelectorAll("[data-replay-speed]").forEach((b) =>
-        b.classList.toggle("active", (b as HTMLElement).dataset.replaySpeed === "1"),
+        b.classList.toggle("active", (b as HTMLElement).dataset.replaySpeed === "0"),
       );
     }
   }
-  updateReplayTime(time: number, duration: number) {
+  /** `slow`: what the television is showing in slow motion. */
+  updateReplayTime(time: number, duration: number, slow?: Why) {
+    this.text("replay-label", slow ? `RALENTI · ${SLOWED[slow]}` : "REPLAY DE LA COURSE");
     this.text("replay-timecode", `${formatTime(time)} / ${formatTime(duration)}`);
     const seek = this.el.querySelector<HTMLInputElement>("#replay-seek");
     if (seek) seek.value = String(Math.round(1000 * Math.max(0, Math.min(1, time / Math.max(0.001, duration)))));
