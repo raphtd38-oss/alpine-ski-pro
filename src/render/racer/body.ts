@@ -1,7 +1,7 @@
 import { gradient, terrainHeight } from "../../game/course";
 import { safetyNet } from "../../game/finish-compound";
 import type { PhysicsDiscipline } from "../../game/discipline-physics";
-import { turningPole } from "../../game/gate-geometry";
+import { turningPole, turnSide } from "../../game/gate-geometry";
 import { FIXED_DT } from "../../game/physics";
 import { angleDiff, clamp, type Course, type Frame } from "../../game/types";
 import { RAD, STANCE_HALF, type AthleteSample, type LimbSample } from "../../game/athlete/anatomy";
@@ -65,6 +65,8 @@ export const bootsOf = (f: Frame, sample: AthleteSample) => sample.legs.map((leg
   roll: leg.roll ?? (i === 0 ? f.edgeLeft : f.edgeRight) ?? f.edge, yaw: angleDiff((i === 0 ? f.skiYawLeft : f.skiYawRight) ?? f.heading, f.heading), lead: leg.ahead })) as [Boot, Boot];
 export const mountOf = (b: Boot): Place => ({ at: add([b.side * STANCE_HALF, b.heave, 0], fromBoot(b, 0, 0, b.lead ?? 0)), turn: after(yaw(b.yaw), after(pitch(-b.pitch), roll(-b.roll))) });
 
+/** How long before and after a pole his hands are busy with it (s). */
+const BUSY = .7;
 /** Height (m) of the top sheet of a ski over the snow, at the least. */
 const SHOWS = .003;
 
@@ -149,7 +151,7 @@ export class Body {
 
     const down = -.5 * (boots[0].pitch + boots[1].pitch), slope = this.slope = first ? down : this.slope! + (down - this.slope!) * (1 - Math.exp(-dt * SLOPE_RATE));
     const flex = (pose?.flex ?? sample.trunk) + by * (gesture?.flex ?? 0), eye: V3 = add(settled.hips, [0, .62 * Math.cos(flex) + .1, .62 * Math.sin(flex)]);
-    const gate = this.nextGate(f, c, stage), sight = sample.gaze ? { look: sample.gaze[0], down: sample.gaze[1] } : this.sight(f, c, stage, eye);
+    const gates = this.gatesNow(f, c, stage), sight = sample.gaze ? { look: sample.gaze[0], down: sample.gaze[1] } : this.sight(f, c, stage, eye);
     this.look += (sight.look - this.look) * (first ? 1 : 1 - Math.exp(-dt * LOOK_RATE));
     const trunkAt = (flex: number) => buildTrunk({
       hips: settled.hips, roll: settled.roll, bend: lean + bend - settled.roll, axial, turn: settled.turn, flex, round: pose?.round, tilt: HIP_FLEX - Math.max(...settled.legs.map(l => thighFlex(l, settled.roll, settled.turn))),
@@ -175,22 +177,18 @@ export class Body {
     const trunk = trunkAt(flex - least);
     const body = [...trunkOf(trunk), headOf(trunk), ...legs];
     const swung = sample.legs.map(l => ({ shoulder: l.shoulder, elbow: l.elbow, out: .34, fore: .22, pole: l.pole })) as [ArmGesture, ArmGesture];
-    const arms = buildArms(this.arms, { trunk, body, mounts, ground: stage.ground, climb: first ? 0 : stage.y - this.level, tuck, incline, lean: lean + bend, axial, slope, gate,
+    const arms = buildArms(this.arms, { trunk, body, mounts, ground: stage.ground, climb: first ? 0 : stage.y - this.level, tuck, incline, lean: lean + bend, axial, slope, gates,
       poling: !!sample.poling, angles: swung, tips: sample.legs.map(l => l.tip && stage.toBody(l.tip)) as [V3?, V3?] as [V3 | undefined, V3 | undefined], gesture }, id, this.equipment, dt);
     this.level = stage.y;
     return { ...trunk, mounts, skis: worn(mounts), legs: settled.legs, arms };
   }
-  /** Turning pole of the closest gate, and the time to it. */
-  private nextGate(f: Frame, c: Track, stage: Stage) {
+  /** Poles that turn him within the time of a gesture, the nearest first. */
+  private gatesNow(f: Frame, c: Track, stage: Stage) {
     if (this.equipment.id !== "SL" && this.equipment.id !== "GS") return undefined;
-    const v = Math.max(3, f.speed ?? Math.hypot(f.vx ?? 0, f.vz ?? 0));
-    let best: { at: V3; time: number; speed: number } | undefined;
-    for (const g of c.gates) {
-      if (Math.abs(g.z - f.z) > 8) continue;
-      const p = turningPole(g), at = stage.toBody([p.x, stage.y, p.z]), time = at[2] / v;
-      if (!best || Math.abs(time) < Math.abs(best.time)) best = { at, time, speed: v };
-    }
-    return best;
+    const speed = Math.max(3, f.speed ?? Math.hypot(f.vx ?? 0, f.vz ?? 0)), reach = BUSY * speed;
+    return c.gates.filter(g => Math.abs(g.z - f.z) < reach + 2)
+      .map(g => { const p = turningPole(g); return { id: g.id, side: turnSide(g), at: stage.toBody([p.x, stage.y, p.z]), speed }; })
+      .filter(g => Math.abs(g.at[2]) < reach).sort((a, b) => a.at[2] - b.at[2]);
   }
   /** Where he looks: ahead on his way through the next gates, at the snow
    * there. Turn of the head toward +x and pitch (rad, down is positive). */
