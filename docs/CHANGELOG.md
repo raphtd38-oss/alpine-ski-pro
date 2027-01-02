@@ -1,3 +1,9 @@
+## La mise en ligne ne dépend plus d'un autre site — 2 janvier 2027
+
+- Neuf modèles 3D étaient téléchargés ailleurs à chaque construction. Leur site est tombé en panne et bloquait toute mise en ligne.
+- Le joueur ne les voyait plus : ils sont retirés. Les photos de neige et de roche sont maintenant dans le dépôt.
+- Rien ne change à l'écran. [Provenance](ASSETS.md)
+
 ## De vraies ombres : le coureur touche la neige — 28 décembre 2026
 
 - Le coureur a une ombre nette, à 2 ou 3 mm près, qui part de ses skis. Avant, elle commençait 22 à 30 cm plus loin, et il semblait

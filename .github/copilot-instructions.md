@@ -10,4 +10,4 @@ La pile est **PlayCanvas 2.24.1, TypeScript, Vite**. Ne pas remplacer le moteur 
 
 Avant d'importer un fichier visuel, vérifier sa licence précise et enregistrer sa provenance. Chercher des CC0 via la commande assets:search, auditer via assets:audit et inspecter les GLB. Séparer une source simplement trouvée sur Internet d'une ressource effectivement installée, validée et intégrée.
 
-Commandes : npm ci ; npm run assets:alpine ; npm run assets:audit ; npm test ; npm run build ; npm run test:e2e. Ne pas créer de comptes, achats ou secrets à la place du propriétaire. Pas de copie d'assets de CarveMania et aucune promesse de photoréalisme/FPS sans tests.
+Commandes : npm ci ; npm run assets:audit ; npm test ; npm run build ; npm run test:e2e. Ne pas créer de comptes, achats ou secrets à la place du propriétaire. Pas de copie d'assets de CarveMania et aucune promesse de photoréalisme/FPS sans tests.

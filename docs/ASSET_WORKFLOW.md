@@ -55,12 +55,11 @@ Les conversions de formats et les simplifications de mesh peuvent modifier des m
 Sur un poste avec Node :
 
 1. npm ci
-2. npm run assets:alpine (télécharge la sélection approuvée)
-3. npm run assets:audit
-4. npm test
-5. npm run build
-6. npm run test:e2e
+2. npm run assets:audit
+3. npm test
+4. npm run build
+5. npm run test:e2e
 
-La CI prépare et publie les binaires approuvés avec leur manifeste ; les scripts d'art (Blender, KTX-Software, Mixamo) ne sont pas nécessaires aux visiteurs pour jouer. Les recherches API sont faites uniquement à la demande du développeur, pas par le moteur PlayCanvas pendant une course.
+Les binaires approuvés sont dans le dépôt, avec leur manifeste et leur empreinte : la CI les vérifie et les publie, elle ne télécharge rien d'autre que les outils de construction ; les scripts d'art (Blender, KTX-Software, Mixamo) ne sont pas nécessaires aux visiteurs pour jouer. Les recherches API sont faites uniquement à la demande du développeur, pas par le moteur PlayCanvas pendant une course.
 
 **Confidentialité :** ne jamais enregistrer de clés ou mots de passe dans le dépôt. Les comptes qui demandent une identité, un mail, une validation d'âge, un paiement ou une vérification humaine doivent être ouverts par leur propriétaire, pas automatiquement par un agent.

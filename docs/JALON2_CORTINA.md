@@ -237,14 +237,14 @@ LiDAR (`map.svg`, `profile.svg`, `gates.csv`, `descents.json`).
 - La cabane de départ reste la boîte bleu marine du jalon 1. Une cabane
   réaliste ouverte vers la piste relève du jalon 7 (ambiance course).
 - Les conifères vus de très près restent un peu « peints ».
-- Les textures photo CC0 (`npm run assets:alpine`) ne se téléchargent pas
-  depuis l'environnement de travail (hôte bloqué). La CI les récupère.
+- Les textures photo CC0 ne se téléchargeaient pas depuis l'environnement de
+  travail (hôte bloqué). Depuis le 2 janvier 2027, elles sont dans le dépôt.
 - Images par seconde : non mesurées sur la machine de référence.
 
 ## Reprendre
 
 ```sh
-npm ci && npm run assets:alpine
+npm ci
 npx vitest run tests/cortina-measured-course.test.ts tests/veneto-terrain.test.ts
 npm run dev   # puis /?terrain=veneto
 VENETO_LIDAR=1 npx playwright test tests/browser/veneto-lidar.spec.ts

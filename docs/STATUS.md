@@ -1,3 +1,9 @@
+## Construction sans site extérieur · 2 janvier 2027
+
+La vérification et la mise en ligne téléchargeaient neuf modèles 3D sur un site extérieur. Le 2 janvier, ce site ne répondait plus :
+plus rien ne pouvait être publié. Ces modèles n'étaient plus montrés au joueur depuis le 23 décembre. Ils sont retirés, et les six
+photos de neige et de roche sont maintenant dans le dépôt, vérifiées octet par octet. [Provenance](ASSETS.md)
+
 ## Ombres · 28 décembre 2026
 
 Le coureur semblait flotter : son ombre commençait 22 à 30 cm trop loin et sa carte avait des points de 7,6 cm. Il a maintenant une carte

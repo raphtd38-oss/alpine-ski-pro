@@ -244,7 +244,6 @@ export class World {
     this.buildings();
     this.finishArena();
     // The Cortina Duca d\'Aosta lift is generated outside the piste by addCortinaScenery().
-    this.alpineAssets?.populate(this.root, this.course, this.quality);
     this.propBatches = new PropBatches(this.app, this.root);
   }
   /** Per-frame visibility of the merged props, from the camera. */
@@ -693,7 +692,7 @@ export class World {
       if (random() > density) continue;
       const x = courseCenterX(z, this.course) +
         (t % 2 ? 1 : -1) * (this.course.width / 2 +
-          (this.alpineAssets?.has("fir") ? 39 : 6) + random() * (measured?180:75));
+          6 + random() * (measured?180:75));
       if(measured && (!measured.contains(x,z) || Math.hypot(
         (measured.height(x+3,z)-measured.height(x-3,z))/6,
         (measured.height(x,z+3)-measured.height(x,z-3))/6)>1.05)) continue;
@@ -1024,41 +1023,6 @@ export class World {
     e.render!.castShadows = false;
   }
   buildings() {
-    const timber = this.mat("Larch timber", "#5a3a2b");
-    const glass = this.mat("Glacier glass", "#497887", 0.65, 0.8);
-    for (const z of [0, this.course.length + 25]) {
-      if (this.alpineAssets?.has("chalet")) break;
-      const x = -this.course.width / 2 - 15,
-        h = terrainHeight(x, z, this.course);
-      shape(
-        this.root,
-        "box",
-        "Alpine chalet",
-        [x, h + 2, z],
-        [9, 4, 6],
-        timber,
-      );
-      for (const side of [-1, 1]) {
-        const roof = shape(
-          this.root,
-          "box",
-          "Snow covered pitched roof",
-          [x + side * 2.7, h + 5, z],
-          [6.1, 0.3, 7.5],
-          this.snow,
-        );
-        roof.setEulerAngles(0, 0, side * -24);
-      }
-      for (let i = -1; i <= 1; i++)
-        shape(
-          this.root,
-          "box",
-          "Chalet window",
-          [x + i * 2.5, h + 2.5, z - 3.02],
-          [1.5, 1.35, 0.05],
-          glass,
-        );
-    }
     const board = this.sign(
       "ALPINE SKI PRO  /  FIND YOUR LINE",
       8,

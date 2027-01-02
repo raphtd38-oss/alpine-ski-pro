@@ -754,7 +754,6 @@ async function boot(discipline: Discipline = "SG") {
         document.getElementById("worldcup-tv-start-lowerthird")?.classList.remove("active");
         renderer.world.updateCortinaLights(z);
         renderer.world.updateGates(race.gateStatus, 0, z, 0);
-        renderer.alpineAssets.updateVisuals(.1, renderer.camera.getPosition(), renderer.quality);
       }
       renderer.camera.camera!.fov = sceneryInspection ? 58 : 35;
       renderer.athlete.root.enabled = true;
@@ -955,7 +954,6 @@ async function boot(discipline: Discipline = "SG") {
               ).length, 0,
             ), 0,
           ),
-          visibleAlpineDetails: renderer.alpineAssets.visibleDetails,
           athleteBones: Object.keys(renderer.athlete.bones).length,
           athleteVariant: renderer.racerVariant,
           athleteHasAttachedSkis: renderer.athlete.getSkiContacts() !== undefined,

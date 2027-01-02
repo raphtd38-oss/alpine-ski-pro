@@ -29,7 +29,6 @@ Choisir **Prendre le départ** ou **S’entraîner**. Les options graphiques, la
 
 ```bash
 npm ci
-npm run assets:alpine
 npm run assets:audit -- --require-pack
 npm test
 npm run build
