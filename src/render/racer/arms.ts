@@ -248,8 +248,8 @@ const CLEARING = {
   /** Where it will be then, from the way he sees it now, which hardly changes as
    * it comes: metres aside at the strike for a metre aside each metre ahead, more
    * of it for each second left and less for its square; and what is added to that,
-   * with the square of the time left. Found on the racer's own run, good to 5 cm a
-   * twentieth of a second before, 8 to 12 cm a tenth before. */
+   * with the square of the time left. Found on the racer's own runs, good to 5 and
+   * 9 cm a twentieth of a second before, to 8 and 12 cm a tenth before. */
   seen: { SL: [.53, 3.7, -3, -.04, -3.2], GS: [.42, 12.5, -19.4, .05, -2.9] }, far: .3,
   /** Where each hand goes from the middle of his shoulders (m): beyond the pole,
    * up, ahead. And where the inside one waits while the outside one strikes, past
@@ -280,11 +280,11 @@ function coming(st: ArmsState, gate: NonNullable<ArmsInput["gates"]>[number], hu
  * a pole that passes farther. */
 function clearing(want: Reach, pole: Coming, i: number, hub: V3, frame: Turn, open: number): Reach {
   const C = CLEARING, s = i === 0 ? -1 : 1, inside = pole.side === s, across = clip(pole.across[0], 0, 1);
-  const share = pole.near * open * (1 - smooth(C.reach[0], C.reach[1], Math.abs(pole.place))) * (inside ? 1 : across);
-  if (share < .002) return want;
+  const by = pole.near * open * (1 - smooth(C.reach[0], C.reach[1], Math.abs(pole.place))) * (inside ? 1 : across);
+  if (by < .002) return want;
   const at = (v: readonly [number, number, number]): V3 => add(hub, [pole.side * (pole.place + v[0]), v[1], v[2]]);
-  if (inside) return { ...want, grip: mix(want.grip, mix(at(C.inside), add(hub, turned(frame, [s * C.aside[0], C.aside[1], C.aside[2]])), across), share) };
-  return { ...want, grip: mix(want.grip, at(C.outside), share), elbow: unit(mix(want.elbow, turned(frame, [s * .75, -.45, -.2]), share)), shaft: unit(mix(want.shaft, turned(frame, [s * .78, -.55, -.30]), share)) };
+  if (inside) return { ...want, grip: mix(want.grip, mix(at(C.inside), add(hub, turned(frame, [s * C.aside[0], C.aside[1], C.aside[2]])), across), by) };
+  return { ...want, grip: mix(want.grip, at(C.outside), by), elbow: unit(mix(want.elbow, turned(frame, [s * .75, -.45, -.2]), by)), shaft: unit(mix(want.shaft, turned(frame, [s * .78, -.55, -.30]), by)) };
 }
 
 /* --------------------------------------------------- out of the way */

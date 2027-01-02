@@ -47,12 +47,12 @@ un test, sans navigateur.
 
 ![Les quatre disciplines](captures/skieur/disciplines.jpg)
 
-- **Bassin et jambes.** Ils viennent des forces et des angles de coureurs mesurés ([GESTES.md](GESTES.md)). Les os gardent
+- **Bassin et jambes.** Ils viennent des forces et des angles de coureurs mesurés ([GESTES.md](GESTES.md), [DOS.md](DOS.md)). Les os gardent
   leur longueur et le tibia reste dans le collier de la chaussure. Quand les forces demandent une position impossible, le
   bassin fait le plus petit écart qui la rend possible.
 - **Bras.** Chaque discipline a sa façon de porter les mains. Dans un virage, la main extérieure descend vers l'avant et
-  la main intérieure reste haute. En slalom, la main extérieure croise pour écarter le piquet. Un bras qui rencontre le
-  corps, un ski ou la neige fait le plus petit détour possible.
+  la main intérieure reste haute. En slalom et en géant, la main extérieure croise pour écarter le piquet qui passe devant la
+  poitrine, l'autre prend ceux qui passent plus loin ([PIQUETS.md](PIQUETS.md)). Un bras qui rencontre le corps, un ski ou la neige fait le plus petit détour possible.
 - **Recherche de vitesse.** Poings devant le menton, avant-bras devant les genoux, bâtons autour des hanches, dos à plat le long
   de la neige ([POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)).
 - **Skis.** Ils plient et se tordent sous les forces. À grande vitesse, leurs deux bouts battent sur les petites bosses.

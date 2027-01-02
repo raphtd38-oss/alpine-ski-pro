@@ -25,6 +25,8 @@ Médianes sur une course du pilote de référence, « avant → maintenant (mesu
 | Hanche extérieure, au plus ouvert | 93 → 120 (126) | 101 → 126 (128) | 130 → 120 (106) | 136 → 102 (89) |
 | Hanche intérieure, au plus plié | 58 → 78 (93) | 52 → 75 (90) | 52 → 67 (70) | 52 → 56 (66) |
 
+Depuis, le buste a été réglé à son tour sur des mesures : les hanches d'aujourd'hui sont dans [DOS.md](DOS.md).
+
 La course ne change pas : la posture est calculée à côté de la physique et n'agit pas sur elle. Les quatre descentes du
 pilote de référence passent exactement aux mêmes endroits aux mêmes instants.
 
@@ -109,7 +111,8 @@ Trois attentes de `tests/posture-forces.test.ts` ont changé avec la spécificat
 - Le genou intérieur plie moins que chez les coureurs mesurés : 76 à 83° contre 58 à 67°. Nos virages penchent moins :
   46° en géant et 48° en super-G. Les forces mesurées au milieu du virage, 2,0 et 1,7 fois le poids (Gilgien 2018),
   répondent à 62 et 56° environ. Cela dépend de la physique et des tracés, pas du dessin.
-- Au changement de carres, les hanches sont plus pliées que mesuré en slalom et en géant.
+- Au changement de carres, les hanches étaient plus pliées que mesuré en slalom et en géant. Corrigé en partie le 2 janvier 2027
+  ([DOS.md](DOS.md)).
 - En descente, le tracé est surtout droit. Treize virages seulement servent à la comparaison.
 - Les mesures viennent d'entraînements de l'équipe de France, femmes et hommes ensemble.
 

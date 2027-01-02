@@ -1,29 +1,32 @@
 # Piquets et panneaux : ils cèdent
 
-28 décembre 2026. Suite de la demande du propriétaire : améliorer « surtout le réalisme, la physique, le skieur, toutes les
-disciplines ».
+28 décembre 2026, mains refaites le 2 janvier 2027. Suite de la demande du propriétaire : améliorer « surtout le réalisme, la physique,
+le skieur, toutes les disciplines ».
 
-![Le même virage de slalom, avant et maintenant](captures/piquets/avant-apres.jpg)
+![Les mains dans le piquet, avant et depuis le 2 janvier](captures/dos/mains.jpg)
 
 ## En bref
 
-- En slalom, le coureur frappe les piquets de la main, avec la coquille de son bâton. Ils se couchent sous lui et se relèvent
-  derrière.
-- En géant, il s'appuie dans le panneau : les deux piquets plient, la toile suit.
+- En slalom, le coureur frappe les piquets de la main, avec la coquille de son bâton. Le plus souvent, c'est la main extérieure : elle
+  croise la poitrine. Ils se couchent sous lui et se relèvent derrière.
+- En géant, ses mains poussent le panneau : les deux piquets plient, la toile suit.
 - Qui passe au travers d'un panneau l'arrache et tombe. Le panneau ne l'arrête plus comme un mur.
 - Ce que l'on voit au ralenti et dans les reprises est la même chose qu'en course.
 
 | Coureur de référence, course entière | Slalom | Géant | Super-G | Descente |
 |---|---|---|---|---|
 | Piquets de virage qui bougent : avant | 5 sur 61 | 11 sur 49 | 5 sur 41 | 0 sur 22 |
-| Maintenant, frappés | **50** | **33** | **7** | **0** |
+| Le 28 décembre, frappés | 50 | 33 | 7 | 0 |
+| Maintenant, frappés | **56** | **41** | **8** | **0** |
 | Piquets couchés, à plus de 69° : avant | 0 | 0 | 0 | 0 |
-| Maintenant | **34** | **15** | **5** | **0** |
+| Le 28 décembre | 34 | 15 | 5 | 0 |
+| Maintenant | **50** | **38** | **5** | **0** |
 | Piquet le plus penché : avant | 8° | 17° | 25° | – |
 | Maintenant | 119° | 126° | 117° | – |
 | Panneaux arrachés par un coureur qui passe la porte | – | 0 | 0 | 0 |
 
-En super-G et en descente, le coureur passe plus loin des piquets : c'est normal, il va trop vite pour s'y frotter.
+En super-G et en descente, le coureur passe plus loin des piquets : c'est normal, il va trop vite pour s'y frotter. Ses bras y restent près
+du corps, et 2 des 8 panneaux qu'il touche en super-G le sont encore d'abord avec le casque.
 
 ## Pourquoi les piquets restaient debout
 
@@ -62,7 +65,31 @@ façons.
 
 ### Le bras
 
-La main extérieure se présente plus tôt et plus bas : elle est devant le piquet avant la tête, qui passe au-dessus de son pied.
+Le 28 décembre, la mauvaise main frappait : celle de l'intérieur du virage, 46 fois sur 50 en slalom. Les entraîneurs apprennent
+l'inverse. La main extérieure croise la poitrine et écarte le piquet, ferme, sans coup de poing. Elle ne le fait que si les skis passent
+près de lui.
+
+| Premier contact, coureur de référence | Slalom : avant → maintenant | Géant : avant → maintenant |
+|---|---|---|
+| Bras extérieur, qui croise | 2 → **37** | 0 → **16** |
+| Bras intérieur | 46 → **19** | 25 → **23** |
+| Tête, ou une jambe | 2 → **0** | 8 → **2** |
+
+Comment il fait (`src/render/racer/arms.ts`) :
+
+1. **Il voit le piquet venir.** Un piquet qu'il va toucher reste presque dans la même direction pendant qu'il approche, et cette
+   direction dit où il passera. Le jeu s'en sert de la même façon. Un dixième de seconde avant le choc, il se trompe de 8 cm en slalom et
+   de 12 cm en géant.
+2. **Il choisit sa main** quand le geste commence, 0,4 s avant. Le piquet passe devant la poitrine : la main extérieure croise. Il passe
+   plus loin, sur le côté : la main intérieure le prend. Il ne change d'avis que s'il s'est nettement trompé.
+3. **La main est devant le piquet un dixième de seconde avant le choc**, à 42 ou 48 cm devant l'épaule. Elle y reste un vingtième de
+   seconde, puis revient.
+4. Le bras qui croise passe en premier. L'autre lui laisse la place.
+
+Le geste reste humain : la main la plus vive va à 7,9 m/s dans le corps, et ses accélérations restent celles des autres gestes.
+
+La première version de ce geste prévoyait le piquet par sa vitesse. Elle se trompait de 15 à 45 cm un dixième de seconde avant le choc et
+corrigeait d'un coup : les tests des mouvements brusques l'ont refusée.
 
 ### Les portes du slalom
 
@@ -78,21 +105,24 @@ Chaque piquet prend au coureur l'élan qu'il reçoit, et pas plus (`src/game/pol
 
 | Contact | Comme s'il ramassait | À chaque fois |
 |---|---|---|
-| Bras | 0,49 kg | 0,6 % de sa vitesse |
-| Bras, avec un panneau | 0,79 kg | 0,9 % |
+| Main, en slalom | 1,06 kg | 1,2 % de sa vitesse |
+| Main, avec un panneau de géant | 1,36 kg | 1,5 % |
+| Bras qui frôle un panneau, en super-G et en descente | 0,79 kg | 0,9 % |
 | Tibia ensuite | 0,91 kg | 1 % |
 | Au travers d'un panneau | 70 N·s, la force d'arrachage de la FIS | 3 % à 100 km/h |
 
-Ce que l'on voit et ce que la course compte s'accordent : sur tout le parcours, le corps dessiné donne aux piquets l'élan de 44 kg en
-slalom, la course en compte 45. En géant 22 et 26, en super-G 10 et 13.
+Une main qui pousse le piquet vers le bas lui donne deux fois plus d'élan qu'un bras qui le frôle. Ce que l'on voit et ce que la course
+compte s'accordent : sur tout le parcours, le corps dessiné donne aux piquets l'élan de 57 kg en slalom, la course en compte 67. En géant
+51 et 57, en super-G 10 et 7.
 
-Résultat sur le coureur de référence : 61,4 s en slalom (61,1 avant), 76,3 en géant (75,9), 83,3 en super-G (83,1), 69,6 en descente
-(69,6). Les adversaires ont recouru. Les records et les fantômes du slalom et du géant repartent à zéro.
+Résultat sur le coureur de référence, avant les piquets qui cèdent, le 28 décembre et maintenant : 61,1, 61,4 et 61,5 s en slalom, 75,9,
+76,3 et 76,9 en géant, 83,1, 83,3 et 83,2 en super-G, 69,6 les trois fois en descente. Les adversaires ont recouru. Les records et les
+fantômes du slalom et du géant étaient repartis à zéro le 28 décembre.
 
 ## Est-ce jouable ?
 
-128 joueurs simulés en slalom et en géant, au clavier ou à la souris, vifs, lents ou prudents, par temps clair et sous la neige :
-127 passent toutes les portes.
+192 joueurs simulés dans les quatre disciplines, au clavier ou à la souris, vifs, lents ou prudents, par temps clair et sous la neige :
+191 passent toutes les portes.
 
 En slalom, le coureur cache par moments le piquet qu'il va frapper, sur les six derniers mètres. Son virage est alors lancé, et la
 porte d'après est toujours visible. Avant ces six mètres, rien ne cache le piquet.
@@ -112,8 +142,13 @@ porte d'après est toujours visible. Avant ces six mètres, rien ne cache le piq
   relever.
 - **La vitesse perdue à chaque piquet.** Les études disent qu'elle existe, et qu'elle pèse plus sur un coureur léger. Pas combien.
 - **La toile** : sa masse, sa prise au vent et son rebond sont des estimations.
-- **La hauteur du premier contact.** Mesurée vers 0,8 m sur de vrais coureurs. Ici la coquille touche vers 1,17 m : notre coureur se
-  tient plus droit, car nos portes de slalom sont encore moins décalées que les vraies (3 à 4,5 m dans les essais mesurés).
+- **La hauteur du premier contact.** Mesurée vers 0,8 m sur de vrais coureurs. Ici la main touche vers 1,20 m en slalom et 0,81 m en
+  géant : en slalom notre coureur se tient plus droit, car nos portes sont encore moins décalées que les vraies (3 à 4,5 m dans les
+  essais mesurés).
+- **Quelle main en géant.** Je n'ai rien trouvé là-dessus. Que la main extérieure n'y prenne que les panneaux qui passent devant la
+  poitrine est mon choix.
+- **Un joueur qui zigzague très près d'un piquet** lui donne parfois, à l'image, bien plus d'élan : le piquet dessiné est raide et pressé
+  au pied. La course garde sa perte constante.
 - Le piquet ne se casse pas, ne sort pas de son trou et ne vole pas.
 
 ## Sources
@@ -132,10 +167,22 @@ extraits donnés par le moteur de recherche.
 - [Goodwin, Kinematic Considerations of Elite Alpine Slalom Ski Racers](https://ojs.ub.uni-konstanz.de/cpa/article/view/1750/1649)
 - [Lešnik et Žvan, 2007](https://hrcak.srce.hr/15887) : la ligne passe contre le piquet et le centre de gravité au-dessus
 
+La main qui écarte le piquet, lue elle aussi par extraits :
+
+- [Fédération américaine de ski, exercice « Angled gate »](https://my.usskiandsnowboard.org/sites/default/files/documents/athletics/education/2012-13/documents/Angled.pdf) :
+  apprendre à écarter le piquet du bras extérieur
+- [Même série, exercice « Diamond »](https://my.usskiandsnowboard.org/sites/default/files/documents/athletics/education/2012-13/documents/Diamond.pdf) :
+  le bras est ferme et ne donne pas de coup de poing
+- [Racer Ex, « Clearing up the issue »](https://racerex.com/clearing-up-the-issue-an-anti-cross-blocking-manifesto) : la main extérieure
+  n'écarte le piquet que si les skis passent près de lui
+- [Alpine Race Method, slalom](https://medium.com/alpine-race-method-for-adults/slalom-969d345745) : corps bas, main extérieure ; corps
+  droit, bras intérieur
+
 ## Vérifier
 
 - `tests/piquets.test.ts` : charnière, toile, courses entières à 30, 60 et 120 images par seconde et au ralenti. Le jeu compte les
-  mêmes piquets que ceux que l'on voit frappés.
+  mêmes piquets que ceux que l'on voit frappés. En slalom et en géant, les mains touchent d'abord, l'extérieure au moins trois fois sur
+  dix, la tête presque jamais.
 - `tests/realistic-gates.test.ts`, `tests/poles.test.ts`, `tests/banner-collision.test.ts`, `tests/collision-v4.test.ts` : réécrits
   là où ils décrivaient les anciens ressorts et le mur.
 - `tests/trace-fis.test.ts`, `tests/sans-freiner.test.ts` : règles de la FIS, sans freiner.
