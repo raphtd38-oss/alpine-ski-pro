@@ -5,7 +5,7 @@ import { waitForGameFrame } from "./render-frame";
 test.skip(process.env.VENETO_LIDAR !== "1", "Requires native Veneto terrain");
 for (const quality of ["low","medium","high","ultra"] as const) {
   test("V4 actual engine evidence — "+quality, async ({page},info)=>{
-    test.setTimeout(quality==="medium"?480000:240000);
+    test.setTimeout(720000);
     const errors:string[]=[];
     page.on("pageerror",error=>errors.push(error.message));
     // Diagnostic only: in CI the game has booted (#loading removed) without

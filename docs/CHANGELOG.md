@@ -1,8 +1,20 @@
-## Les contrôles du navigateur ont cinq minutes chacun — 2 janvier 2027
+## Le dos travaille, la bonne main écarte le piquet — 2 janvier 2027
+
+- Le dos s'arrondit quand la neige pousse et se redresse entre deux virages. Il restait raide, quelle que soit la charge.
+  [Avant et maintenant](captures/dos/avant-apres.jpg)
+- Les hanches s'ouvrent plus et le bassin tourne avec le buste, comme chez les coureurs mesurés.
+- En slalom et en géant, les mains vont au piquet. La main extérieure croise la poitrine ; avant, celle de l'intérieur frappait presque
+  toujours. [Avant et maintenant](captures/dos/mains.jpg)
+- Slalom : 56 piquets frappés sur 61, 50 couchés (50 et 34 avant). Géant : 41 et 38 sur 49 (33 et 15 avant).
+- En slalom, la caméra est un peu plus près et plus haut.
+- Les adversaires ont refait leurs 208 courses. Comptez 0,5 s de plus en géant.
+- [Causes, mesures, sources et limites](DOS.md)
+
+## Les contrôles du navigateur ont huit minutes chacun — 2 janvier 2027
 
 - Deux mises en ligne de suite ont été bloquées par un contrôle trop court, jamais le même. Sans carte graphique, une image prend 0,2 à
   1,2 s, et les machines de GitHub vont du simple au double.
-- Chaque contrôle a maintenant cinq minutes au lieu de trois avant d'être arrêté. Ce qu'il vérifie ne change pas.
+- Chaque contrôle a maintenant huit minutes au lieu de trois avant d'être arrêté (douze pour les relevés des quatre qualités d'image) : deux fois le temps le plus long relevé sur GitHub. Ce qu'il vérifie ne change pas.
 - Le journal de GitHub donne la durée de chaque contrôle : on voit d'avance lequel approche de la limite.
 
 ## Les filets cèdent et freinent le coureur — 2 janvier 2027

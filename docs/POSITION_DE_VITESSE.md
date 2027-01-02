@@ -23,6 +23,9 @@ disciplines ». Cette page parle de la descente et du super-G, là où l'air fre
 
 Valeurs du coureur de référence sur une course entière. Les hauteurs sont des médianes, en position complète.
 
+Depuis le 2 janvier 2027, son dos s'arrondit davantage et son bassin bascule moins ([DOS.md](DOS.md)) : 16,2 et 41,0 % du temps en position
+basse, casque à 1,06 et 1,08 m, hanche intérieure à 61 et 55°. La hanche extérieure s'ouvre trop : 114 et 106°.
+
 « Position basse » a ici le sens de Gilgien et al. (2018) : le centre de masse suit un rayon de plus de 125 m et l'antenne du
 casque est à moins de 0,6 fois la taille du coureur plus 6 cm de la neige. Pour notre coureur de 1,82 m : 1,15 m. Je compte 3 cm
 entre l'antenne et le haut du casque, donc 1,12 m.
@@ -77,8 +80,8 @@ portes, comme avant.
 
 ## Tests
 
-- `tests/position-de-vitesse.test.ts` : part du temps en position basse, hauteur du casque, dos, calme, regard et hanches, contre les
-  mesures. Il échoue sur l'ancienne posture.
+- `tests/position-de-vitesse.test.ts` : part du temps en position basse, hauteur du casque, dos, calme, regard et hanche intérieure, contre
+  les mesures ; les deux hanches ensemble sont dans `tests/dos-rond.test.ts`. Il échoue sur l'ancienne posture.
 - `tests/skis-qui-battent.test.ts` : fréquence, hauteur, effet de la vitesse, de la charge et de la neige fraîche, jamais sous la neige,
   arrêt en l'air.
 - `tests/posture-forces.test.ts` : la limite du dos hors de la position de vitesse passe de 55 à 72° en super-G et de 63 à 82° en
@@ -98,7 +101,7 @@ portes, comme avant.
 
 ## Limites
 
-- La jambe intérieure est encore 12° trop pliée à la hanche, dans les deux disciplines.
+- La jambe intérieure est encore 9 à 11° trop pliée à la hanche, dans les deux disciplines.
 - Aucune étude lue ne donne l'angle des genoux en position de vitesse. 95 et 100° sont choisis pour que la hauteur du casque et le temps
   passé en bas soient ceux des mesures.
 - La résistance de l'air dépend de la commande du joueur, pas de la posture dessinée.

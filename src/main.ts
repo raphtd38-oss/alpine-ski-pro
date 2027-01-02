@@ -681,7 +681,7 @@ async function boot(discipline: Discipline = "SG") {
     // The poles fall under the racer who is drawn, in a race as in its replay.
     const { struck, back } = renderer.world.updateGates(race.gateStatus, realDt, state.z, raced, renderer.athlete.striking);
     renderer.world.updateNets(raced, playing ? frame : undefined, playing ? renderer.athlete.striking : undefined, renderer.camera);
-    for (const hit of struck) audio.impact(hit.speed, hit.part.endsWith("L") ? 1 : -1, true, /^(thigh|shank|cuff|foot)/.test(hit.part) ? "shin" : "arm");
+    for (const hit of struck) audio.impact(hit.speed, hit.part.endsWith("L") ? 1 : -1, true, /^(thigh|shank|cuff|foot)/.test(hit.part) ? "shin" : hit.part.startsWith("guard") ? "guard" : "arm");
     for (const pole of back) audio.rebound(pole.side, pole.strength);
     if (playing) anatomy?.update(renderer, frame,replaying?undefined:state);
     audio.update(

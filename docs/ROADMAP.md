@@ -7,8 +7,11 @@
 - [x] Position de vitesse plus basse et plus fréquente en descente et en super-G, skis qui battent. [POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)
 - [x] Filets continus dans les virages serrés : un coureur tombé n'est plus déplacé d'un coup. [FILETS.md](FILETS.md)
 - [x] Filets souples, qui se creusent et freinent sur plusieurs mètres. [FILETS_SOUPLES.md](FILETS_SOUPLES.md)
+- [x] Dos qui s'arrondit sous la charge, hanches plus ouvertes, bassin tourné avec le buste. [DOS.md](DOS.md)
+- [x] La main extérieure écarte le piquet, en slalom et en géant. [PIQUETS.md](PIQUETS.md#le-bras)
 - [ ] Grands filets de type A, sur leurs mâts, dans les virages les plus rapides.
-- [ ] Jambe intérieure moins pliée en descente et en super-G : 12° de trop à la hanche.
+- [ ] Descente et super-G : moins d'écart entre les deux hanches, 9 à 11° de trop pliées dedans, 8 à 17° de trop ouvertes dehors.
+- [ ] Géant : un dos qui se plie de côté et se tord autant que mesuré.
 - [ ] Slalom encore plus tournant, sans perdre les joueurs qui réagissent en 0,28 s.
 - [ ] Géant : plus de décalage dans le raide que sur le plat, comme sur les vraies courses.
 
