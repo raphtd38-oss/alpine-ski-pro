@@ -121,7 +121,7 @@ fantômes du slalom et du géant étaient repartis à zéro le 28 décembre.
 
 ## Est-ce jouable ?
 
-192 joueurs simulés dans les quatre disciplines, au clavier ou à la souris, vifs, lents ou prudents, par temps clair et sous la neige :
+192 joueurs simulés dans les quatre disciplines, au clavier ou à la souris, qui réagissent en 0,20 ou 0,28 s, par temps clair et sous la neige :
 191 passent toutes les portes.
 
 En slalom, le coureur cache par moments le piquet qu'il va frapper, sur les six derniers mètres. Son virage est alors lancé, et la

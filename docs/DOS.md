@@ -71,8 +71,8 @@ La position de vitesse garde sa hauteur et sa durée ([POSITION_DE_VITESSE.md](P
 - La physique se sert de cette posture. Temps du coureur de référence : 61,5 s en slalom (61,4 avant), 76,9 en géant (76,3), 83,2 en
   super-G (83,3), 69,6 en descente (69,6). En géant, l'écart vient des panneaux qu'il pousse maintenant de la main.
 - Les 26 adversaires ont refait leurs 208 courses, sur les quatre pistes ([ADVERSAIRES.md](ADVERSAIRES.md)).
-- 192 joueurs simulés, au clavier ou à la souris, vifs, lents ou prudents, par temps clair et sous la neige : 191 passent toutes les
-  portes.
+- 192 joueurs simulés, au clavier ou à la souris, qui réagissent en 0,20 ou 0,28 s, par temps clair et sous la neige : 191 passent
+  toutes les portes. Un joueur de slalom à la souris en manque une.
 - En slalom, le coureur plus droit cachait davantage la porte suivante. La caméra est 30 cm plus près et 30 cm plus haut : on voit la
   porte suivante autant qu'avant ([CAMERA.md](CAMERA.md)).
 
