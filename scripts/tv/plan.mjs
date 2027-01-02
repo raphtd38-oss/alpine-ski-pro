@@ -12,7 +12,8 @@ const PLACES = "src/game/tv-places.json", ids = process.argv.slice(2), root = pr
 const vite = await createServer({ root, configFile: false, appType: "custom", logLevel: "error", server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 const load = path => vite.ssrLoadModule(path);
 const { loadCourse, drawnRun } = await load("/tests/drawn-run.ts"), { Sight } = await load("/tests/tv-sight.ts");
-const { courseCenterX, courseEdgeDistance, courseNetX, courseSite } = await load("/src/game/course.ts"), { CROSSING } = await load("/src/game/tv-camera.ts");
+const { courseCenterX, courseEdgeDistance, courseNetX, courseSite } = await load("/src/game/course.ts"), { EQUIPMENT } = await load("/src/game/course.ts");
+const { finishCompound } = await load("/src/game/finish-compound.ts"), { stepFinishRunout } = await load("/src/game/finish-runout.ts");
 
 const DEG = 180 / Math.PI, DT = .1;
 /** Broken line through [x, y] points. */
@@ -39,13 +40,49 @@ const SHORTEST = 3.6, LONGEST = 11, LONG = 8;
 const CUT = .7, UNSEEN = 3, SAME_SIDE = 30, TOO_ALIKE = 1.6, TURNED_ROUND = 1.1;
 /** How many rows of shots are kept at each moment of a cut. */
 const KEPT = 60;
+/** The last operator takes him this long before the line at the most (s), from behind the mats of the runout. */
+const BEFORE = 2.4, OVER = [[8, .1], [20, .6], [35, 1], [100, 1], [140, .8]];
+
+/** The operator of the finish: who sees him, without the arch, a tent or the snow between them, from as far above the line as can be until he has stopped. */
+function atTheFinish(course, sight, path, state) {
+  const c = finishCompound(course), last = path[path.length - 1], run = path.filter(p => p.t > last.t - BEFORE), fence = c.barrier(2), step = 1 / 120;
+  for (let k = 1, t = 0; t < 11 && Math.hypot(state.vx, state.vz) > .5; k++) {
+    t += step;
+    stepFinishRunout(state, course, EQUIPMENT[course.id], step, t, 1, 0, 0);
+    if (k % 12 === 0) run.push({ t: last.t + t, x: state.x, z: state.z, y: sight.ground(state.x, state.z), vx: state.vx, vz: state.vz, pace: Math.hypot(state.vx, state.vz) || 1 });
+  }
+  let best = null;
+  for (let k = 1; k + 1 < fence.length; k++) for (const off of [3, 4.5, 6]) {
+    // Down one side and up the other: outside is to the right of who walks along it.
+    const [a, b] = fence[k - 1], [d, e] = fence[k + 1], l = Math.hypot(d - a, e - b), u = fence[k][0] - (e - b) / l * off, v = fence[k][1] + (d - a) / l * off;
+    const x = c.line.x + u, z = c.line.z + v;
+    if (v < 8 || !c.free(u, v, 1.8) || sight.room(x, z, ["finish", "person", "pylon", "house"]) < 1.9) continue;
+    for (const tall of TALL) {
+      const eye = [x, sight.ground(x, z) + tall, z];
+      let value = 0, from = null;
+      for (const p of run.toReversed()) {
+        const dx = p.x - x, dz = p.z - z, flat = Math.hypot(dx, dz), sees = (aside, h) => !sight.hides(eye, [p.x + aside, p.y + h, p.z]);
+        if (![.15, .75, 1.3].every(h => sees(0, h))) break;
+        from = p;
+        const front = p.pace < 6 ? 1 : line(FROM, Math.acos(Math.max(-1, Math.min(1, -(p.vx * dx + p.vz * dz) / p.pace / flat))) * DEG);
+        value += front * line(OVER, flat) * line(TURNS, Math.abs((p.vx * dz - p.vz * dx) / flat / flat * DEG)) * (2 + sees(-6, .75) + sees(6, .75)) / 4;
+      }
+      // Cut to him above the line.
+      if (from && from.z < course.length - 6 && (!best || value > best.value)) best = { value, from, x, z, u, v, tall, away: Math.hypot(from.x - x, from.z - z) };
+    }
+  }
+  const { from, u, v, tall, away } = best;
+  console.log(`  finish: from ${(last.t - from.t).toFixed(1)} s and ${(course.length - from.z).toFixed(0)} m above the line; ${u.toFixed(1)} m beside its middle, ${v.toFixed(1)} m below it, ${tall} m up, ${away.toFixed(0)} m away; he stops ${(run[run.length - 1].z - course.length).toFixed(0)} m below it, ${best.value.toFixed(0)} of ${run.length}`);
+  return best;
+}
 
 const found = JSON.parse(readFileSync(PLACES, "utf8"));
 for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
   const begun = performance.now(), course = await loadCourse(id), sight = new Sight(course), path = [];
-  drawnRun(id, f => path.push({ t: f.t, x: f.x, z: f.z, y: sight.ground(f.x, f.z) + f.height, vx: f.vx, vz: f.vz, pace: Math.hypot(f.vx, f.vz) || 1 }), { stride: DT * 120 });
-  // The operator of the finish takes him a little above the line.
-  while (path[path.length - 2].z > course.length - CROSSING[id]) path.pop();
+  let state;
+  drawnRun(id, (f, _course, _dt, own) => path.push({ t: f.t, x: f.x, z: f.z, y: sight.ground(f.x, f.z) + f.height, vx: f.vx, vz: f.vz, pace: Math.hypot((state = own, f.vx), f.vz) || 1 }), { stride: DT * 120 });
+  const finish = atTheFinish(course, sight, path, state);
+  while (path[path.length - 1].z > finish.from.z) path.pop();
   const N = path.length;
   const spots = [];
   for (let z = 18; z < course.length - 36; z += 12) for (const side of [-1, 1]) for (const behind of z < 60 ? [...NEARER, ...BEHIND] : BEHIND) {
@@ -118,7 +155,7 @@ for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
     const all = Array.from({ length: b - a + 1 }, (_, k) => a + k), away = all.map(i => s.away[i]);
     console.log(`  ${path[a].t.toFixed(1)} to ${path[b].t.toFixed(1)} s, z ${path[a].z.toFixed(0)} to ${path[b].z.toFixed(0)}: from z ${s.z}, side ${s.side}, ${s.behind} m behind the net, ${s.tall} m up; ${away[0].toFixed(0)}, ${Math.min(...away).toFixed(0)}, ${away.at(-1).toFixed(0)} m away; from ${s.from[a].toFixed(0)} to ${s.from[b].toFixed(0)} deg; turns ${Math.max(...all.map(i => Math.abs(s.turns[i]))).toFixed(0)} deg/s; seen ${(mean(all.map(i => s.seen[i])) / 5).toFixed(2)}, through the net ${(mean(all.map(i => s.net[i])) * 100).toFixed(0)} %`);
   }
-  found[id] = { site: courseSite(course), at: shots.map(({ s, a }) => [+path[a].z.toFixed(1), +s.x.toFixed(2), s.z, s.tall]) };
+  found[id] = { site: courseSite(course), at: [...shots.map(({ s, a }) => [path[a].z, s.x, s.z, s.tall]), [finish.from.z, finish.x, finish.z, finish.tall]].map(([from, x, z, tall]) => [+from.toFixed(1), +x.toFixed(2), +z.toFixed(2), tall]) };
 }
 if (!process.env.SHOW) writeFileSync(PLACES, `{\n${Object.entries(found).map(([id, v]) => `  ${JSON.stringify(id)}: {"site": ${JSON.stringify(v.site)}, "at": ${JSON.stringify(v.at).replaceAll(",", ", ")}}`).join(",\n")}\n}\n`);
 await vite.close();

@@ -1,5 +1,4 @@
 import { courseCenterX, courseNetX, courseSite, terrainHeight } from "./course";
-import { finishCompound } from "./finish-compound";
 import places from "./tv-places.json";
 import type { Course, Discipline } from "./types";
 
@@ -53,20 +52,14 @@ export const LENS = [1.2, 44] as const;
 const ELSEWHERE = 14;
 
 const known = new WeakMap<Course, { site: string | undefined; places: FilmingPlace[] }>();
-/** How far above the line he is when the picture comes to the last operator (m): near enough for the arch not to hide him any more (tests/tv-cameras.test.ts). */
-export const CROSSING: Record<Discipline, number> = { SL: 24, GS: 42, SG: 52, DH: 20 };
-/** The last operator stands at the end of the runout, between the public and the giant screen, and sees him come under the arch. */
-function finishPlace(course: Course): FilmingPlace {
-  const { line, standSide, end } = finishCompound(course), x = line.x - standSide * 21.5, z = line.z + end + 3.4, tall = 5.05;
-  return { from: line.z - CROSSING[course.id as Discipline], line: line.z, tall, eye: [x, terrainHeight(x, z, course) + tall, z] };
-}
 /** The operators of a course, in the order in which they film. */
 export function filmingPlaces(course: Course): readonly FilmingPlace[] {
   const site = courseSite(course), last = known.get(course);
   if (last && last.site === site) return last.places;
   const own = (places as Record<string, { site: string; at: number[][] }>)[course.id];
-  const found = own && own.site === site ? own.at.map(([from, x, z, tall]) => ({ from, tall, eye: [x, terrainHeight(x, z, course) + tall, z] as V3 })) : alternate(course);
-  found.push(finishPlace(course));
+  const found: FilmingPlace[] = own && own.site === site ? own.at.map(([from, x, z, tall]) => ({ from, tall, eye: [x, terrainHeight(x, z, course) + tall, z] })) : alternate(course);
+  // The last one films him over the line and until he has stopped.
+  found[found.length - 1].line = course.length;
   known.set(course, { site, places: found });
   return found;
 }

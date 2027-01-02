@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { terrainHeight } from "../src/game/course";
-import { finishCompound, type Plot } from "../src/game/finish-compound";
+import { ARCH, finishCompound, STAND, type Plot } from "../src/game/finish-compound";
 import { netRows } from "../src/game/soft-net";
 import { fromStartFrame } from "../src/game/start-gate";
 import { PLATFORM, type Platform } from "../src/game/tv-camera";
@@ -33,6 +33,7 @@ export class Sight {
   private readonly cells = new Map<number, number[]>();
   private seen: Int32Array;
   private turn = 0;
+  private readonly arch: { z: number; x: number; half: number; low: number };
   private readonly net = { x: [] as number[], z: [] as number[], joined: [] as boolean[] };
   private readonly x0: number; private readonly z0 = -80; private readonly nx: number; private readonly nz: number; private readonly high: Float32Array;
 
@@ -57,8 +58,13 @@ export class Sight {
       this.solids.push({ kind: "finish", x: finish.line.x + u, z: finish.line.z + v, y: foot, high: level + over - foot, r: Math.hypot(wide, deep), cone: false, box: { sin: Math.sin(yaw), cos: Math.cos(yaw), long: deep, wide } });
     };
     for (const p of finish.tents) plot(p, 3.4);
-    plot(finish.cabin, 2.9); plot(finish.tower, 1.2);
+    plot(finish.cabin, 2.9); plot(finish.tower, 1.2); plot(finish.corner, 2.7);
     for (const p of finish.archTowers) plot(p, 7);
+    const deep = STAND.rows * STAND.rowDepth / 2;
+    for (const b of [...finish.sideStand, ...finish.endStand]) plot({ u: b.u - Math.sin(b.facing) * deep, v: b.v - Math.cos(b.facing) * deep, yaw: b.facing, wide: STAND.width / 2, deep, level: b.level }, STAND.rows * STAND.rowRise + 1.4);
+    const { screen } = finish;
+    plot({ u: screen.u, v: screen.v, yaw: finish.screenFacing, wide: screen.width / 2, deep: .6, level: finish.ground(screen.u, screen.v) }, screen.height + 4);
+    this.arch = { z: finish.line.z, x: finish.line.x, half: finish.line.half + ARCH.beside, low: Math.max(...Array.from({ length: 41 }, (_, k) => finish.ground(finish.line.half * (k / 20 - 1), 0))) + ARCH.clear };
     if (trees) for (const t of clearOfHouses(plantForest(course, trees === "low" ? "low" : "ultra", trodden(course)), houses)) {
       const look = LOOKS[lookOf(t.kind, t.seed).look];
       this.solids.push({ kind: "tree", x: t.x, z: t.z, y: t.y, high: t.height, r: look.radius * t.height / look.height, cone: true });
@@ -90,16 +96,19 @@ export class Sight {
     return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + this.nx] * (1 - a) + h[k + this.nx + 1] * a) * b;
   }
 
-  /** Metres from a point of the snow to the nearest pylon or house. Trees and people keep away from the platforms by themselves. */
-  room(x: number, z: number) {
+  /** Metres from a point of the snow to the nearest pylon or house. Beside the piste, trees and people keep away from the platforms by themselves. */
+  room(x: number, z: number, from: readonly Hider[] = ["pylon", "house"]) {
     let least = Infinity;
-    for (const s of this.solids) if (s.kind === "pylon" || s.kind === "house") least = Math.min(least, Math.hypot(s.x - x, s.z - z) - s.r);
+    for (const s of this.solids) if (from.includes(s.kind)) least = Math.min(least, Math.hypot(s.x - x, s.z - z) - s.r);
     return least;
   }
 
   /** What hides the point `at` from `eye`, if anything does. */
   hides(eye: V3, at: V3): Hider | undefined {
     const dx = at[0] - eye[0], dy = at[1] - eye[1], dz = at[2] - eye[2], flat = Math.hypot(dx, dz), n = Math.ceil(flat / STEP);
+    // The printed header over the line.
+    const { arch } = this, over = (arch.z - eye[2]) / dz;
+    if (over > 0 && over < 1 && Math.abs(eye[0] + dx * over - arch.x) < arch.half) { const y = eye[1] + dy * over - arch.low; if (y > 0 && y < ARCH.height) return "finish"; }
     this.turn++;
     for (let k = 1; k <= n; k++) {
       const u = k / n, x = eye[0] + dx * u, y = eye[1] + dy * u, z = eye[2] + dz * u;
