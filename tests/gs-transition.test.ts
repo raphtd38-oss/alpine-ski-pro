@@ -84,8 +84,13 @@ describe("Giant slalom edge change (flat snow, held speed, full lock)", () => {
     }
   });
 
-  it("keeps the skis loaded through the crossover", () => {
-    for (const r of rows) expect(r.minPressure, `${r.v0} m/s`).toBeGreaterThan(.45);
+  // Racers unload their skis from one turn to the next: over the first tenth of
+  // a giant slalom turn the snow carries .79 body weight on average (Gilgien et
+  // al. 2018), less at the moment itself. .45 was asked here when the body still
+  // went exactly where the skis went (docs/VRAIS_VIRAGES.md). From full lock to
+  // full lock the skis must still never leave the snow.
+  it("keeps the skis on the snow through the crossover", () => {
+    for (const r of rows) expect(r.minPressure, `${r.v0} m/s`).toBeGreaterThan(.25);
   });
 
   it("keeps the steady carve of the giant slalom skis (about 1.8 g at full lock)", () => {

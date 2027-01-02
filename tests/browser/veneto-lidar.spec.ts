@@ -125,7 +125,7 @@ test("measured course: descent on the snow and timed runout", async ({page})=>{
   expect(visual.snow.diffuse).toBeTruthy();
   expect(visual.snow.normal).toBeTruthy();
   expect(visual.rock.some((m:any)=>m.diffuse&&m.normal)).toBe(true);
-  // The shader of the walls really reads it (CI: npm run assets:alpine).
+  // The shader of the walls really reads it.
   expect(visual.rock.map((m:any)=>m.diffuse)).toContain("Terrain rock (photograph)");
   const state=await page.evaluate(()=> (window as any).__ski.getState());
   expect(state.blueBorderDye).toBe(true);
@@ -233,7 +233,9 @@ test("measured course: descent on the snow and timed runout", async ({page})=>{
   expect(errors).toEqual([]);
 });
 
-test("the jump over the tunnel of Wengen: natural flight and landing", async ({page})=>{
+// He takes up the crests of the survey with his legs; the jump key makes him
+// spring off them (docs/RECEPTIONS.md).
+test("a jump at 140 km/h over a crest of Wengen: flight and landing", async ({page})=>{
   test.setTimeout(240000);
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
@@ -247,7 +249,7 @@ test("the jump over the tunnel of Wengen: natural flight and landing", async ({p
     for(let i=0;i<20000;i++){
       const before=api.getState();
       if(before.phase==="finished"||before.crashCause)return {phase:before.phase,crashCause:before.crashCause};
-      api.step(1,{...raceLineControls(before,c,before.gate),jump:false});
+      api.step(1,{...raceLineControls(before,c,before.gate),jump:before.z>740&&before.z<760});
       const s=api.getState();
       if(s.height>.05){aloft++;if(!top||s.height>top.height)top=s;}
       else if(s.height<=.005){

@@ -36,7 +36,8 @@ jour sur la piste et le mauvais temps. La physique de la descente ne change pas 
 - **Trois sortes de neige.** Des miettes qui volent comme des cailloux, des grains que l'air freine, une poudre qui flotte et
   suit un peu le skieur.
 - **Réceptions et chutes.** Un atterrissage chasse la neige des deux côtés. Dans une chute, chaque partie du corps qui
-  touche la neige lance la sienne.
+  touche la neige lance la sienne. Un ski qui s'est détaché lance la sienne là où il glisse et laisse sa propre trace, deux fois
+  plus fine que celle du corps.
 - **Ralenti.** Tout vient de la télémétrie enregistrée : le ralenti montre la même neige que la course. Une pause fige les
   flocons. Un saut dans le ralenti repart d'une piste propre.
 - **Cadence.** Le vol est calculé exactement, sans dépendre du nombre d'images par seconde.

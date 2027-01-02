@@ -87,10 +87,12 @@ describe("posture solved from the forces", () => {
   });
 
   it("keeps the back within the range of the discipline outside the tuck", () => {
-    // Crouched on braking snow, the balance alone would fold him in two.
+    // Crouched on braking snow, the balance alone would fold him in two. The fast
+    // disciplines let him fold more: the hips of measured racers open to 106 and
+    // 89 degrees at the most there, 126 and 128 in the others (MEASURED_HIPS).
     const deep = input({ knees: [2.0, 2.0], forward: 0, up: 1700, cuffs: [0, 0] });
     expect(run(deep, 240).pose.flex / RAD).toBeGreaterThan(50);
-    for (const [id, most] of [["SL", 45], ["GS", 49], ["SG", 55], ["DH", 63]] as const) expect(run({ ...deep, discipline: id }, 240).pose.flex / RAD, id).toBeLessThanOrEqual(most + .01);
+    for (const [id, most] of [["SL", 45], ["GS", 49], ["SG", 72], ["DH", 82]] as const) expect(run({ ...deep, discipline: id }, 240).pose.flex / RAD, id).toBeLessThanOrEqual(most + .01);
   });
 
   it("lets the skis go over a bump under a body that keeps its way", () => {
@@ -104,6 +106,13 @@ describe("posture solved from the forces", () => {
     const pull = (v: number[]) => Math.max(...v.slice(1, -1).map((h, i) => Math.abs(v[i] - 2 * h + v[i + 2]) / FIXED_DT ** 2));
     expect(pull(under)).toBeGreaterThan(38); expect(pull(hips)).toBeLessThan(.7 * pull(under));
     expect(Math.abs(hips.at(-1)! - still)).toBeLessThan(.002);
+  });
+
+  it("moves with his skis when he is first drawn under way", () => {
+    // Down a steep slope at 90 km/h the snow goes down at 7 m/s. Drawn from
+    // rest, his hips stayed 16 cm above their place, on legs almost straight.
+    const st = poseState(), still = run(input({ discipline: "SL", forward: 0, up: 864, cuffs: [0, 0], ground: 0 }), 240).pose.hip;
+    for (let k = 0; k < 60; k++) expect(Math.abs(updatePose(st, input({ discipline: "SL", forward: 0, up: 864, cuffs: [0, 0], ground: -7 * k * FIXED_DT })).hip - still), `tick ${k}`).toBeLessThan(.05);
   });
 
   describe("over the Cortina Super-G", () => {

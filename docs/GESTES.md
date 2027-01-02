@@ -1,5 +1,8 @@
 # Des gestes de coureur : jambes longues, buste calme
 
+> **Depuis le 27 décembre 2026**, le corps est dessiné là où la physique le met, à côté des skis dans le virage, et les jambes du slalom se plient pendant
+> le virage et non après. Les angles des genoux de cette page sont remplacés : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 25 décembre 2026. Deuxième partie de la demande du propriétaire, retravailler les mouvements et la vitesse « pour que ça
 paraisse encore plus réaliste et jouable en même temps ». La première est dans [VITESSE_REELLE.md](VITESSE_REELLE.md).
 
@@ -51,7 +54,7 @@ compensait à chaque instant, par à-coups : près de 8 g sur la tête en géant
 5. **Le ski intérieur avance.** Une jambe pliée a son pied devant la hanche. Le ski intérieur glisse donc devant l'autre,
    de 18 cm au plus, et le tibia reste contre la languette.
 6. **La recherche de vitesse s'ouvre avec les carres.** Tôt en slalom et en géant (6 à 22°), plus tard en super-G et en
-   descente (18 à 40°).
+   descente (28 à 45° depuis le 28 décembre 2026, 18 à 40° avant : [POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)).
 
 Chaque discipline a sa posture, dans la table `STANCES`.
 

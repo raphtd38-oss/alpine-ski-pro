@@ -53,10 +53,11 @@ describe("Game pace preference", () => {
   });
 });
 
-describe("times run at the former speed", () => {
+describe("times run at the former speed, or on the former gates", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
-  it.each([["SL", "sl-measured:v3:finish-v4"], ["GS", "gs-measured:v4:finish-v4"], ["SG", "cortina-2026:veneto-lidar-v7"], ["DH", "dh-measured:v4:finish-v4"]] as const)(
-    "keeps the career totals but not the times (%s)", async (d, key) => {
+  it.each([["SL", "sl-measured:v3:finish-v4"], ["GS", "gs-measured:v4:finish-v4"], ["SG", "cortina-2026:veneto-lidar-v7"], ["DH", "dh-measured:v4:finish-v4"],
+    ["SL", "sl-measured:v4:finish-v4"], ["GS", "gs-measured:v5:finish-v4"], ["SG", "cortina-2026:veneto-lidar-v8"], ["DH", "dh-measured:v5:finish-v4"]] as const)(
+    "keeps the career totals but not the times (%s, %s)", async (d, key) => {
       const run = { time: 104, valid: true, missed: 0, splits: [], course: d, equipment: d, date: "2026-12-24T10:00:00Z" };
       const map = new Map([[`alpine-ski-pro:${key}`, JSON.stringify({ version: 1, name: "Léa", xp: 340, completed: 7, records: { [d]: [run] }, ghosts: {} })]]);
       vi.stubGlobal("localStorage", { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => map.set(k, v) });

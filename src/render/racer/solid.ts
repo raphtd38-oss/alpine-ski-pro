@@ -32,6 +32,11 @@ export class Solid {
   push(r: V3, p: V3) { this.c = along(this.c, p, this.free); this.turnBy(this.spin(cross(r, p))); }
   /** Changes speed by the impulse p at r from the centre. */
   kick(r: V3, p: V3) { this.v = along(this.v, p, this.free); this.w = add(this.w, this.spin(cross(r, p))); }
+  /** Turns more slowly by the turning impulse j (N m s), down to rest. */
+  still(j: number) {
+    const rate = size(this.w), n = mul(this.w, 1 / Math.max(rate, 1e-9));
+    this.w = along(this.w, n, -Math.min(rate, j * dot(n, this.spin(n))));
+  }
   /** Velocity of its point at r from the centre. */
   speed(r: V3) { return add(this.v, cross(this.w, r)); }
   /** Falls freely for h seconds. */

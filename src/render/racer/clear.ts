@@ -1,7 +1,7 @@
 import { sectionHeight, skiThickness, skiWidth, type RaceEquipment } from "../../game/athlete/ski";
 import { clamp } from "../../game/types";
 import { JOINTS, shaftOf, TRUNK, type Arm, type Figure, type Leg, type Trunk } from "./figure";
-import { add, dot, gapBetween, mix, size, sub, turned, unit, unturned, type Place, type V3 } from "./space";
+import { add, cross, dot, gapBetween, mix, mul, size, sub, turned, unit, unturned, type Place, type V3 } from "./space";
 
 /* How far the racer is from himself, his skis and the snow. The segments are
  * capsules measured on the dressed model (docs/SKIEUR.md): the radius of the
@@ -28,6 +28,8 @@ export const trunkOf = (t: Trunk) => [-1, 1].map(s => capsule(s < 0 ? "trunkR" :
   inPart(t.pelvis, [s * LOW[0], LOW[1], LOW[2]], TRUNK.pelvis), inPart(t.chest, [s * HIGH[0], HIGH[1], HIGH[2]], TRUNK.chest), RADII.trunk));
 export const thighOf = (i: number, l: { hip: V3; knee: V3 }) => capsule("thigh" + side(i), l.hip, l.knee, RADII.thigh);
 export const shankOf = (i: number, l: { knee: V3; ankle: V3 }) => capsule("shank" + side(i), l.knee, mix(l.knee, l.ankle, BOOT_TOP), RADII.shank);
+/** The shell of a boot over its sole. */
+export const bootOf = (i: number, mount: Place) => { const end = (z: number) => add(mount.at, turned(mount.turn, [0, .098, z])); return capsule("boot" + side(i), end(-.12), end(.12), [.045, .045]); };
 export const legCapsules = (legs: readonly Leg[]) => legs.flatMap((l, i) => [thighOf(i, l), shankOf(i, l)]);
 export const foreArmOf = (i: number, a: Arm) => capsule("foreArm" + side(i), a.elbow, a.wrist, RADII.foreArm);
 export const handOf = (i: number, a: Arm) => capsule("hand" + side(i), a.wrist, a.grip, RADII.hand);
@@ -102,9 +104,15 @@ export function poleRoom(points: readonly V3[], around: readonly Capsule[], moun
  * outside that leg or in front of it: over a level thigh, ahead of the shin.
  * Across the leg or behind it the room is negative, however far, and it goes
  * from one to the other without a jump. A pole that trails behind him, nearest
- * to the leg by its grip, may be behind it as well: only inside is wrong. */
+ * to the leg by its grip, may be behind it as well: only inside is wrong.
+ *
+ * Outside is the leg's own: the way its knee turns about. Of a racer who leans
+ * by 65° the outside leg lies along the snow, and its outer side faces the sky. */
 export function poleAside(points: readonly V3[], i: number, [thigh, shank]: readonly [Capsule, Capsule]) {
-  const front = (c: Capsule): V3 => { const d = sub(c.b, c.a); return unit([0, d[2], -d[1]]); };
+  const way = (c: Capsule) => unit(sub(c.b, c.a)), hinge = cross(way(thigh), way(shank)), bent = clamp((size(hinge) - .1) / .25, 0, 1);
+  // A straight leg does not say it: there it is his side.
+  const outer = (c: Capsule): V3 => { const d = way(c), level = unit([1 - d[0] * d[0], -d[0] * d[1], -d[0] * d[2]]); return bent ? unit(mix(level, unit(hinge), bent)) : level; };
+  const front = (c: Capsule): V3 => cross(way(c), outer(c));
   const over = front(thigh), ahead = front(shank), knee = unit(add(over, ahead));
   let least = Infinity;
   for (const c of [thigh, shank]) {
@@ -115,7 +123,7 @@ export function poleAside(points: readonly V3[], i: number, [thigh, shank]: read
       past += long;
     }
     const bend = c === thigh ? clamp((at - .6) / .4, 0, 1) : clamp(1 - at / .4, 0, 1), n = mix(c === thigh ? over : ahead, knee, bend);
-    const toward = (front: number) => dot(off, unit([i === 0 ? -1 : 1, front * n[1], front * n[2]])) / near;
+    const toward = (front: number) => dot(off, unit(add(mul(outer(c), i === 0 ? -1 : 1), mul(n, front)))) / near;
     const side = near > 1e-6 ? Math.max(toward(.8), toward(-.8) - 2 * clamp(along / TRAILS, 0, 1)) : 0;
     least = Math.min(least, side < 0 ? gap - 2 * near * Math.min(1, -side / .35) : gap);
   }

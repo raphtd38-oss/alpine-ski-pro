@@ -13,7 +13,7 @@ import { equipmentWithSetup } from "./game/ski-setup";
 import { hasStartHouse, startPose, startGateImpulseFraction, startGateAngle } from "./game/start-gate";
 import { finishPoseReach } from "./game/finish-timing";
 import { stepFinishRunout, finishStanding, finishReactionAmount, finishBoardLook, type FinishMood } from "./game/finish-runout";
-import { sampleSnowSurface } from "./game/surface";
+import { sampleSnowSurface, snowHold } from "./game/surface";
 import { snowLabel } from "./game/snow-model";
 import {
   FIXED_DT,
@@ -47,7 +47,8 @@ import { LiveGap } from "./game/live-gap";
 import { UI, type Settings } from "./ui/ui";
 import type { Frame, Controls, CrashCause, Discipline } from "./game/types";
 import { beginMajorCrash } from "./game/crash";
-import { angleDiff } from "./game/types";
+import { nearestPoint, netRows } from "./game/soft-net";
+import { angleDiff, massSpeed } from "./game/types";
 
 async function boot(discipline: Discipline = "SG") {
   const terrainMode=new URLSearchParams(location.search).get("terrain");
@@ -396,6 +397,7 @@ async function boot(discipline: Discipline = "SG") {
     }
     if (race.phase !== "racing") return;
     const snow = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
+    state.snowHold = snowHold(settings.weather);
     if (anatomy?.automatic || autoDriver) control = raceLineControls(state, race.course, race.nextGate);
     else control = pilotAssist.apply(control,state,race.course,race.nextGate,dt,runAssist,snow.grip);
     previous = { ...state };
@@ -436,14 +438,6 @@ async function boot(discipline: Discipline = "SG") {
       ui.toast("CHUTE · Manche abandonnée"); audio.tone(150,.25);
     }
     if (state.landingShock > previous.landingShock + .08) audio.landing(state.landingShock);
-    if (poles.lastRebounds)
-      audio.rebound(poles.lastReboundSide, poles.lastReboundStrength);
-    if (poles.lastImpacts)
-      audio.impact(
-        Math.hypot(state.vx, state.vz), state.poleImpactSide,
-        true,
-        poles.lastImpactKind === "arm" ? "arm" : "shin",
-      );
     const oldGate = race.nextGate;
     race.update(previous, state, dt, control.tuck);
     if (race.nextGate !== oldGate) {
@@ -464,14 +458,14 @@ async function boot(discipline: Discipline = "SG") {
         time: replaying ? replayTime : race.competitionTime,
         missed: race.missed + (race.result && !race.result.valid && !race.missed ? 1 : 0),
         rank: replaying ? 0 : finishRank,
-        speedKmh: Math.hypot(state.vx, state.vz) * 3.6,
+        speedKmh: massSpeed(state) * 3.6,
         name: progress.data.name || "Athlète",
         places: replaying ? undefined : board,
       }, renderer.app.graphicsDevice.canvas as HTMLCanvasElement);
   });
   const display = () => {
     ui.text("time", formatTime(replaying ? replayTime : race.competitionTime));
-    ui.text("speed", String(Math.round(Math.hypot(state.vx, state.vz) * 3.6)));
+    ui.text("speed", String(Math.round(massSpeed(state) * 3.6)));
     const surface = sampleSnowSurface(state.x, state.z, race.course, settings.weather);
     ui.text("surface-label", snowLabel(surface));
     ui.text("fps-meter", `${Math.round(renderer.fps)} FPS · RENDU ${Math.round(renderer.renderScale * 100)}%`);
@@ -537,9 +531,9 @@ async function boot(discipline: Discipline = "SG") {
       const time = race.gateTimes[gate];
       ui.setChase(race.missed || time === undefined ? undefined : field.chase(gate, time));
     }
-    ui.setGauges(1 - left / remainingOnSnow(0, race.course), Math.hypot(state.vx, state.vz) * 3.6);
+    ui.setGauges(1 - left / remainingOnSnow(0, race.course), massSpeed(state) * 3.6);
     // The blurred border costs a compositor pass: off on the low preset.
-    speedBlur.update(Math.hypot(state.vx, state.vz),
+    speedBlur.update(massSpeed(state),
       settings.motionBlur !== false && !renderer.calmCamera && settings.quality !== "low" && playing && !paused && !replaying && race.phase === "racing" && !state.crashCause);
     ui.setLiveGap(
       !replaying && race.phase === "racing" && !state.crashCause ? liveGap.gap(state.z, race.time) : undefined,
@@ -674,19 +668,24 @@ async function boot(discipline: Discipline = "SG") {
             race.time,
           )
         : null;
+    const raced = paused ? 0 : !playing ? realDt : replaying ? dt * replaySpeed : raceDt;
     renderer.update(
       state,
       frame,
       realDt,
       playing && !paused && !replaying && (race.phase === "racing" || celebrationPending),
       ghost,
-      paused ? 0 : !playing ? realDt : replaying ? dt * replaySpeed : raceDt,
+      raced,
       playing && !paused && (replaying || race.phase === "racing" || celebrationPending),
     );
-    renderer.world.updateGates(race.gateStatus, poles.poles, realDt, state.z);
+    // The poles fall under the racer who is drawn, in a race as in its replay.
+    const { struck, back } = renderer.world.updateGates(race.gateStatus, realDt, state.z, raced, renderer.athlete.striking);
+    renderer.world.updateNets(raced, playing ? frame : undefined, playing ? renderer.athlete.striking : undefined, renderer.camera);
+    for (const hit of struck) audio.impact(hit.speed, hit.part.endsWith("L") ? 1 : -1, true, /^(thigh|shank|cuff|foot)/.test(hit.part) ? "shin" : "arm");
+    for (const pole of back) audio.rebound(pole.side, pole.strength);
     if (playing) anatomy?.update(renderer, frame,replaying?undefined:state);
     audio.update(
-      Math.hypot(state.vx, state.vz),
+      massSpeed(state),
       state.edge,
       state.slip,
       playing && !paused && (replaying || race.phase === "racing" || celebrationPending),
@@ -756,8 +755,8 @@ async function boot(discipline: Discipline = "SG") {
         renderer.camera.lookAt(x+fx*4,y+Math.max(0,inspection.height)+.65,z+fz*4);
         document.getElementById("worldcup-tv-start-lowerthird")?.classList.remove("active");
         renderer.world.updateCortinaLights(z);
-        renderer.world.updateGates(race.gateStatus, poles.poles, 0, z);
-        renderer.alpineAssets.updateVisuals(.1, renderer.camera.getPosition(), renderer.quality);
+        renderer.world.updateGates(race.gateStatus, 0, z, 0);
+        renderer.world.updateNets(0, undefined, undefined, renderer.camera);
       }
       renderer.camera.camera!.fov = sceneryInspection ? 58 : 35;
       renderer.athlete.root.enabled = true;
@@ -817,7 +816,7 @@ async function boot(discipline: Discipline = "SG") {
         },
         getSceneryMaterials: () => ({
           venetoSnow: !!renderer.world.root.findByName("Veneto native LiDAR terrain"),
-          venetoDistant: !!renderer.world.root.findByName("Veneto distant snow mountains"),
+          venetoDistant: !!renderer.world.root.findByName("Measured mountains"),
           venetoRock: !!renderer.world.root.findByName("Veneto measured limestone") || !!renderer.world.root.findByName("Veneto distant limestone"),
           forest: !!renderer.world.woods?.trees.length,
           sunset: !!renderer.world.root.findByName("Cortina sunset sky dome — original color gradient"),
@@ -927,13 +926,7 @@ async function boot(discipline: Discipline = "SG") {
           startGateDegrees: race.startGateDegrees,
           startLaunchTime: race.launchTime,
           timingWandAngle: renderer.world.startWands[0]?.getLocalEulerAngles().y ?? 0,
-          pairedGatePoles: renderer.world.gateEntities.reduce(
-            (count, gate) => count + gate.children.reduce(
-              (n, hinge) => n + hinge.children.filter(
-                (child) => child.name === "Second pole of flag pair",
-              ).length, 0,
-            ), 0,
-          ),
+          pairedGatePoles: renderer.world.realGateRigs.reduce((count, rig) => count + rig.outerPoles, 0),
           celebrationTime,
           finishBeamTime: race.finishBeamTime,
           finishBeamTriggeredBy: race.finishBeamTriggeredBy,
@@ -953,7 +946,7 @@ async function boot(discipline: Discipline = "SG") {
           flexiblePoleTips: renderer.world.gateEntities.reduce(
             (count, gate) => count + gate.children.filter(
               (pivot) => pivot.children.some(
-                (child) => child.name === "Pole elastic upper section",
+                (child) => child.name === "Flexible pole joint",
               ),
             ).length, 0,
           ),
@@ -964,7 +957,6 @@ async function boot(discipline: Discipline = "SG") {
               ).length, 0,
             ), 0,
           ),
-          visibleAlpineDetails: renderer.alpineAssets.visibleDetails,
           athleteBones: Object.keys(renderer.athlete.bones).length,
           athleteVariant: renderer.racerVariant,
           athleteHasAttachedSkis: renderer.athlete.getSkiContacts() !== undefined,
@@ -1083,8 +1075,20 @@ async function boot(discipline: Discipline = "SG") {
         drawOn: (n: number) => {
           for (let k = 0; k < n; k++) {
             for (let i = 0; i < 2; i++) fixed(FIXED_DT, { steer: 0, tuck: false, brake: false, jump: false });
-            renderer.athlete.update(snapshot(race.time), race.course, 2 * FIXED_DT);
+            const frame = snapshot(race.time); renderer.athlete.update(frame, race.course, 2 * FIXED_DT);
+            renderer.world.updateNets(2 * FIXED_DT, frame, renderer.athlete.striking, renderer.camera);
           }
+        },
+        /** DEV ONLY: the racer 4 m before the net of this side, on his way into it at `speed` m/s, `angle` degrees
+         * from the line of the net, on his skis or already down. */
+        runIntoNet: (z: number, side: -1 | 1, speed: number, angle: number, down = true) => {
+          const c = race.course, row = netRows(c)[side < 0 ? 0 : 1], i = Math.max(4, nearestPoint(row, courseCenterX(z, c) + side * courseNetX(z, side, c), z));
+          const dx = row.x[i + 4] - row.x[i - 4], dz = row.z[i + 4] - row.z[i - 4], l = Math.hypot(dx, dz), a = angle * Math.PI / 180, along = [dx / l, dz / l], out = [side * dz / l, -side * dx / l];
+          const way = [0, 1].map(k => along[k] * Math.cos(a) + out[k] * Math.sin(a)), back = 4 / Math.sin(a), x = row.x[i] - way[0] * back, at = row.z[i] - way[1] * back;
+          state = { ...initialState(), x, z: at, vx: way[0] * speed, vz: way[1] * speed, heading: Math.atan2(way[0], way[1]) };
+          previous = { ...state }; race.phase = "racing"; race.startGateOpened = true; race.launchTime = 2;
+          renderer.athlete.update(snapshot(race.time), c, 0);
+          if (down) beginMajorCrash(state, "edge", side, .8);
         },
         /** DEV ONLY: run a crash fixture with the real solver and audit the
          * drawn rig every `stride` ticks, through the fall and the slide.

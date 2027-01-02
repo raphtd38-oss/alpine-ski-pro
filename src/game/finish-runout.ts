@@ -5,7 +5,9 @@ import { finishRunoutControls } from "./finish-timing";
 import { finishCompound } from "./finish-compound";
 import { AIR_DENSITY, TOTAL_MASS } from "./athlete/dynamics";
 import { DISCIPLINE_PHYSICS } from "./discipline-physics";
-import { angleDiff, clamp, type Course, type Equipment, type Result, type SkierState } from "./types";
+import { steerForAcceleration } from "./steer-response";
+import { activeVenetoTerrain } from "./veneto-terrain";
+import { angleDiff, clamp, type Controls, type Course, type Equipment, type Result, type SkierState } from "./types";
 export type FinishMood = "leader" | "satisfied" | "disappointed" | "training";
 /** Rank of a run and how the skier takes it: among the racers to beat, where a
  * personal best also satisfies, or among the records kept here on a course
@@ -49,20 +51,63 @@ export function finishLowSpeedBrake(vx:number,vz:number,gx:number,gz:number,dt:n
  * brake him: his front area is then .75 m², measured on the 3D racer standing,
  * against .34 to .45 in his racing stance. Time (s) he takes to rise. */
 const STANDING_M2=.75, RISE_S=.5;
+/** How far he stands up while his skis brake him: his legs still give. */
+const BRAKING_UPRIGHT=.45;
+/** Time (s) his body takes to come round to his skis once he has stopped. */
+const COMES_ROUND_S=.45;
 /** Speed kept over one tick against the air he now also holds back. */
 function standingDrag(speed:number,c:Course,dt:number,elapsed:number){
   const more=(STANDING_M2-DISCIPLINE_PHYSICS[c.id].dragUprightM2)*clamp(elapsed/RISE_S,0,1);
   return 1/(1+.5*AIR_DENSITY*more*speed*dt/TOTAL_MASS);
 }
+/** Behind the line the racer brakes in long skidded turns from one side of the
+ * arena to the other, and ends the last one with his skis across the piste, as
+ * racers do. He turns on as long as he can still come back before the fence:
+ * what he asks of his edges (m/s²), the share of it he counts on, the time his
+ * change of edge takes (s), the room he keeps from the fence (m), the way he
+ * aims at most (rad from the axis), the speed under which he lets the turn end
+ * his run (m/s), and how far across his way he sets his skis (rad). */
+const STOP_TURN=10, COUNTED=.75, CHANGE_S=.45, FENCE_ROOM_M=9, MOST_ACROSS=1, LAST_TURN_MS=8, SKIS_ACROSS=1;
+export function arenaStopControls(s:SkierState,c:Course,elapsed:number):Controls {
+  const {line,lane}=finishCompound(c), u=s.x-line.x, v=s.z-line.z, speed=Math.hypot(s.vx,s.vz), way=speed>.5 ? Math.atan2(s.vx,s.vz) : s.heading, rate=Math.min(.6,COUNTED*STOP_TURN/Math.max(5,speed));
+  // Where a turn to this side would still take him before he has come back.
+  const reach=(side:number)=>{ const out=Math.max(0,side*way); return side*u+speed*(Math.sin(side*way)*CHANGE_S+out*out/(2*rate)); };
+  const room=(side:number)=>lane(v,side)-FENCE_ROOM_M-reach(side);
+  const turning=Math.abs(s.edge)>.08 ? Math.sign(s.edge) : 0;
+  let side=turning||(room(1)>=room(-1) ? 1 : -1);
+  if(speed>LAST_TURN_MS && (room(side)<0 || side*way>MOST_ACROSS)) side=-side;
+  const most=steerForAcceleration(c.id,Math.max(5,speed),STOP_TURN), steer=speed>LAST_TURN_MS ? side*most : side*clamp((MOST_ACROSS-side*way)*2,0,1);
+  return {steer,tuck:false,brake:elapsed>=.18,jump:false,across:SKIS_ACROSS,
+    stand:clamp(elapsed/RISE_S,0,1)*(BRAKING_UPRIGHT+(1-BRAKING_UPRIGHT)*clamp((6-speed)/4,0,1))};
+}
+/** Once he has stopped he stands up where he is, and his body comes round to
+ * where his skis point: they stay as he set them to brake. */
+function standUp(s:SkierState,c:Course,e:Equipment,dt:number,grip:number,ice:number,depth:number) {
+  const m=s.mechanics!, {x,z,distance}=s, across=m.attack??0, turn=across*(1-Math.exp(-dt/COMES_ROUND_S)), heading=s.heading+turn, yaws=m.skis.map(k=>k.yaw+turn);
+  stepPhysics(s,{steer:0,tuck:false,brake:true,jump:false,stand:1},e,c,dt,grip,ice,depth);
+  Object.assign(s,{x,z,distance,heading,skiYawLeft:yaws[0]+across-turn,skiYawRight:yaws[1]+across-turn});
+  m.attack=across-turn; m.skis.forEach((k,i)=>{ k.yaw=yaws[i]; k.yawRate=0; });
+}
+/** On a bank too steep to stand on with his skis down it, he steps them round
+ * across the slope, the short way (rad/s). */
+const STEPS_ROUND=1.5;
+function stepAcross(s:SkierState,gx:number,gz:number,dt:number) {
+  const m=s.mechanics!, skis=s.heading+(m.attack??0), level=Math.atan2(-gz,gx), off=angleDiff(level,skis);
+  const turn=clamp(Math.abs(off)>Math.PI/2 ? off-Math.sign(off)*Math.PI : off,-STEPS_ROUND*dt,STEPS_ROUND*dt);
+  s.heading+=turn; m.skis.forEach(k=>{ k.yaw+=turn; });
+}
 export function stepFinishRunout(s:SkierState,c:Course,e:Equipment,dt:number,elapsed:number,grip=1,ice=0,depth=0){
   if(elapsed>=.18 && s.height<=.005 && Math.hypot(s.vx,s.vz)<1.15 && s.fallen<=0){
     const [gx,gz]=gradient(s.x,s.z,c);
-    if(canHoldFinishSlope(gx,gz,grip,ice,s.heading)){
+    if(canHoldFinishSlope(gx,gz,grip,ice,s.heading+(s.mechanics?.attack??0))){
+      s.vx=0;s.vz=0;
+      if(activeVenetoTerrain()&&s.mechanics) standUp(s,c,e,dt,grip,ice,depth);
       s.vx=0;s.vz=0;s.slip=0;s.skid=0;s.chatter=0;s.yawRate=0;s.lateralAcceleration=0;
       return true;
     }
+    if(s.mechanics) stepAcross(s,gx,gz,dt);
   }
-  stepPhysics(s,finishRunoutControls(s,c,elapsed),e,c,dt,grip,ice,depth);
+  stepPhysics(s,activeVenetoTerrain() ? arenaStopControls(s,c,elapsed) : finishRunoutControls(s,c,elapsed),e,c,dt,grip,ice,depth);
   const kept=s.fallen>0 ? 1 : standingDrag(Math.hypot(s.vx,s.vz),c,dt,elapsed);
   s.vx*=kept;s.vz*=kept;
   if(elapsed>=.18 && s.height<=.005 && s.fallen<=0){

@@ -6,7 +6,7 @@ import * as pc from "playcanvas";
 import { formatTime } from "../game/race";
 import type { Place } from "../game/rivals";
 import { AlpineAssets } from "./alpine-assets";
-import { terrainHeight, courseCenterX, courseSite, courseEdgeDistance, courseHalfWidth, courseNetX } from "../game/course";
+import { terrainHeight, courseCenterX, courseSite, courseEdgeDistance, courseHalfWidth } from "../game/course";
 import { activeCortinaSurroundings } from "../game/cortina-surroundings";
 import { activeFarRelief } from "./far-relief";
 import { Forest, forestFile } from "./forest/forest";
@@ -14,6 +14,9 @@ import { plantBeyond, plantForest, type Tree } from "./forest/plan";
 import { shadeOfTrees, shadeOnGround, type SunWay } from "./forest/shade";
 import { fadeInShade, MountainShade, setMountainShade } from "./mountain-shade";
 import type { Mountains } from "./mountains/mountains";
+import type { House } from "./mountains/relief";
+import { SafetyNets } from "./nets/view";
+import { clearOfHouses, housesOf, type Village } from "./village";
 import { activeVenetoTerrain, type VenetoTerrain } from "../game/veneto-terrain";
 import { trainingLineX } from "../game/guide";
 import { sampleSnowSurface } from "../game/surface";
@@ -21,10 +24,8 @@ import { snowTexel } from "./snow-texture";
 import { ENVIRONMENT_PROFILES, TERRAIN_MAP_ANISOTROPY, reliefBareness, winterSurface, limestoneTint, rockExposure } from "./environment-profile";
 import { graniteTexel } from "./studio-rock-texel";
 import { gatePoleCanvas, gateBannerCanvas } from "./gate-textures";
-import { gateFlagFlutter } from "../game/gates-visual";
-import type { PoleState } from "../game/poles";
-import { FlexiblePoleMesh } from "./flexible-pole";
-import { RealisticSuperGGate } from "./realistic-gates";
+import { RealisticSuperGGate, type GateHit } from "./realistic-gates";
+import type { Striking } from "./racer/striking";
 import { SUPER_G_ROLLERS, superGSector } from "../game/superg";
 import { WorldCupStartCompound } from "./worldcup-start-compound";
 import { People, type PeopleFile } from "./people/people";
@@ -40,12 +41,11 @@ import type { Course, Quality, Weather } from "../game/types";
 import { measuredRacingLine } from "../game/race-spline";
 import { paintRaceTracks, raceTrackPoints, TRACK_REPEAT_M } from "./race-tracks";
 import { FinishArena } from "./finish-arena";
-import { FUNNEL_M } from "../game/finish-compound";
 import { PropBatches } from "./prop-batches";
 import { printed, write } from "./print";
 import { SafetyMats, type Snow } from "./safety-mats";
 import { applyTerrainShading, encodeCover, encodeEdge, terrainTextures, type Ground } from "./terrain-shading";
-import { material, meshEntity, shape, beam, rng, color } from "./geometry";
+import { lieOnSnow, material, meshEntity, shape, beam, rng, color } from "./geometry";
 import { cortinaLightingMode, cortinaHorizonHex, mistHex } from "./cortina-sky-profile";
 import { measuredSun, mountainSunVisibility, terrainLightTint } from "./measured-light";
 /** Snow stays on steeper ground at the 5 m grid than at the 50 m one (tangent):
@@ -55,11 +55,7 @@ export class World {
   root = new pc.Entity("Alpine world");
   gateEntities: pc.Entity[] = [];
   realGateRigs: RealisticSuperGGate[] = [];
-  private gatePoleSource?: PoleState[];
-  private gatePoleSides = new Map<number, { left?: PoleState; right?: PoleState }>();
-  /** Order follows PoleSimulation: 2 raced shafts and 2 partners per gate. */
-  flexPoleMeshes: FlexiblePoleMesh[] = [];
-  partnerPoleMeshes: FlexiblePoleMesh[] = [];
+  nets: SafetyNets | null = null;
   startArch: pc.Entity | null = null;
   startWands: pc.Entity[] = [];
   startBooth: pc.Entity | null = null;
@@ -83,7 +79,6 @@ export class World {
   bluePole: pc.StandardMaterial;
   redFlag: pc.StandardMaterial;
   blueFlag: pc.StandardMaterial;
-  gateVisualTime = 0;
   private propBatches: PropBatches | null = null;
   /** Shared by the LiDAR terrain and the regional relief. */
   /** The trees of a measured course, chosen before the ground they shade. */
@@ -98,6 +93,8 @@ export class World {
   readonly people: People | null;
   /** The trees of a measured course. */
   woods: Forest | null = null;
+  /** Houses near the course, that the painting leaves out. */
+  private houses: House[] = [];
   /** Trees on the painted ground, drawn with the mountains. */
   distantWoods: Forest | null = null;
   blueBorderDye = false;
@@ -120,6 +117,8 @@ export class World {
     private readonly arenaAsset: pc.Asset | null = null,
     /** The mountains around the measured course: none in a snowfall, which hides them. */
     private readonly around: Mountains | null = null,
+    /** What the houses beside the course look like. */
+    private readonly village: Village | null = null,
   ) {
     app.root.addChild(this.root);
     this.people = peopleFile && new People(app, quality, peopleFile);
@@ -151,12 +150,18 @@ export class World {
     // detail/IBL samples on snow, which covers most pixels during a race.
     this.snow.useSkybox = this.quality !== "low";
     this.snow.update();
+    if(this.around&&this.village) this.houses=housesOf(this.course,this.around.houses());
     this.terrain();
     if(activeVenetoTerrain()) {
       // The mountains beyond the ground of the race and the sky have a camera of their own.
       const far=activeFarRelief();
       if(far) {
         if(this.around) this.materials.push(this.around.build(this.root,far.layer,this.quality).material);
+        // Those that stand on the ground of the race are drawn with it, the others with the mountains.
+        const measured=activeVenetoTerrain()!, [a,b,c,d]=measured.meta.nativeWindow??[0,0,0,0], {east,north}=measured.meta;
+        const here=(h:House)=>{const [e,n]=measured.unproject(h.x,h.z);return e>east+5*a&&e<east+5*c&&n<north-5*b&&n>north-5*d;};
+        if(this.village&&this.houses.length) for(const [list,layer] of [[this.houses.filter(here),pc.LAYERID_WORLD],[this.houses.filter(h=>!here(h)),far.layer.id]] as const)
+          if(list.length) this.materials.push(this.village.build(this.root,list,this.course,this.quality,layer).material);
         this.farRelief=true;
       }
       // No synthetic cliffs, floating ridge groups, or schematic landmarks.
@@ -240,7 +245,6 @@ export class World {
     this.buildings();
     this.finishArena();
     // The Cortina Duca d\'Aosta lift is generated outside the piste by addCortinaScenery().
-    this.alpineAssets?.populate(this.root, this.course, this.quality);
     this.propBatches = new PropBatches(this.app, this.root);
   }
   /** Per-frame visibility of the merged props, from the camera. */
@@ -342,7 +346,7 @@ export class World {
       const maps=terrainTextures(this.app.graphicsDevice,this.quality==="low"?256:512,
         TERRAIN_MAP_ANISOTROPY[this.quality],this.alpineAssets?.rockPhoto(this.quality==="low"?512:1024),
         courseSite(this.course)==="cortina"?1:.2);
-      this.resources.push(maps.noise,maps.gradient,maps.rock);
+      this.resources.push(maps.relief,maps.rock);
       const light=cortinaLightingMode(window.location.search,true), sun=measuredSun(light);
       const env=activeCortinaSurroundings();
       const m=measured.meta;
@@ -575,6 +579,7 @@ export class World {
       positions, indices, mat,
     );
     this.trainingGuide.render!.castShadows = false;
+    lieOnSnow(this.trainingGuide);
     this.trainingGuide.enabled = false;
   }
   mountains() {
@@ -650,10 +655,10 @@ export class World {
   /** Chooses the trees of a measured course; returns the map of their shade on the ground. */
   private plantWoods(terrain: VenetoTerrain, sun: SunWay, dark: number, mountains?: MountainShade) {
     const file = forestFile(this.forestAsset), device = this.app.graphicsDevice;
-    const near = file ? plantForest(this.course, this.quality, pistePeople(this.course).map(p => p.place)) : [];
-    const beyond = file && this.around ? [...plantBeyond(this.course, this.quality), ...this.around.trees(ENVIRONMENT_PROFILES[this.quality].forestShare)] : [], all = [...near, ...beyond];
+    const near = file ? clearOfHouses(plantForest(this.course, this.quality, pistePeople(this.course).map(p => p.place)), this.houses) : [];
+    const beyond = file && this.around ? clearOfHouses([...plantBeyond(this.course, this.quality), ...this.around.trees(ENVIRONMENT_PROFILES[this.quality].forestShare)], this.houses) : [], all = [...near, ...beyond];
     this.planted = file && { ...file, near, beyond, sun, dark, shade: shadeOfTrees(all, sun, mountains && ((x, z) => mountains.top(x, z))) };
-    const map = near.length ? shadeOnGround(terrain, all, sun) : { width: 1, height: 1, data: new Uint8Array(4).fill(255) };
+    const map = near.length ? shadeOnGround(terrain, all, sun, this.houses) : { width: 1, height: 1, data: new Uint8Array(4).fill(255) };
     const shade = new pc.Texture(device, { name: "Shade of the trees on the snow", width: map.width, height: map.height, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4,
       minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [map.data] });
     this.resources.push(shade);
@@ -689,7 +694,7 @@ export class World {
       if (random() > density) continue;
       const x = courseCenterX(z, this.course) +
         (t % 2 ? 1 : -1) * (this.course.width / 2 +
-          (this.alpineAssets?.has("fir") ? 39 : 6) + random() * (measured?180:75));
+          6 + random() * (measured?180:75));
       if(measured && (!measured.contains(x,z) || Math.hypot(
         (measured.height(x+3,z)-measured.height(x-3,z))/6,
         (measured.height(x,z+3)-measured.height(x,z-3))/6)>1.05)) continue;
@@ -825,37 +830,7 @@ export class World {
     }
   }
 
-  /** Thin shaped fabric between the pair of speed-gate poles.
-   * Mild crown sag and the central crease reproduce the supplied reference.
-   * The gate hinge and deterministic impact handling stay unchanged. */
-  fabricFlag(parent: pc.Entity, side: number, textile: pc.StandardMaterial) {
-    const p: number[] = [], uv: number[] = [], idx: number[] = [];
-    const nx = 16, ny = 8, width = 1.03, height = 0.63;
-    for (let y = 0; y <= ny; y++)
-      for (let x = 0; x <= nx; x++) {
-        const u = x / nx, v = y / ny;
-        const sag = 0.037 * Math.sin(Math.PI * u) * (0.65 + 0.35 * v);
-        const centreCrease = 0.027 * Math.exp(-Math.pow((u - 0.5) * 9, 2)) *
-          Math.sin(v * Math.PI);
-        const billow = 0.039 * Math.sin(Math.PI * u) *
-          Math.sin(v * Math.PI) +
-          0.012 * Math.sin(u * Math.PI * 4 + v * Math.PI);
-        p.push(side * width * u,
-          1.13 + height * v - sag, -0.08 + billow + centreCrease);
-        uv.push(u, 1 - v);
-      }
-    for (let y = 0; y < ny; y++)
-      for (let x = 0; x < nx; x++) {
-        const a = y * (nx + 1) + x, b = a + nx + 1;
-        idx.push(a, b, a + 1, a + 1, b, b + 1);
-      }
-    const flag = meshEntity(this.app.graphicsDevice, parent,
-      "Gate textile flag", p, idx, textile, undefined, uv);
-    flag.render!.castShadows = false;
-    return flag;
-  }
-
-  /** The V2 physically deformable gate rig, while preserving legacyGates() for rollback. */
+  /** Poles on their joints and the cloth between them (realistic-gates.ts). */
   gates() {
     for (const gate of this.course.gates) {
       // FIS: downhill gates are all red; the other disciplines alternate.
@@ -870,65 +845,6 @@ export class World {
       this.gateEntities.push(rig.entity);
     }
     if (hasStartHouse(this.course.id)) this.superGStartBooth();
-  }
-
-  /** Kept unchanged for fallback/testing; not called in the new version. */
-  legacyGates() {
-    const clips = this.mat("Speed gate metal fasteners", "#9aaab5", 0.55, 0.48);
-    for (const g of this.course.gates) {
-      const parent = new pc.Entity(`Gate ${g.id + 1}`);
-      this.root.addChild(parent);
-      const m = g.id % 2 === 0 ? this.redPole : this.bluePole;
-      const textile = g.id % 2 === 0 ? this.redFlag : this.blueFlag;
-      for (const side of [-1, 1]) {
-        const x = g.x + (side * g.width) / 2,
-          h = terrainHeight(x, g.z, this.course);
-        const pivot = new pc.Entity("Pole hinge");
-        pivot.setLocalPosition(x, h, g.z);
-        parent.addChild(pivot);
-        // Supplied flexible-pole pack: real 12-20 ring bending mesh.
-        // Existing collision position, gate position and 120 Hz physics stay.
-        const shaft = new FlexiblePoleMesh(
-          this.app.graphicsDevice, pivot, m, this.quality !== "low",
-        );
-        this.flexPoleMeshes.push(shaft);
-        const boot = shape(pivot, "cylinder", "Rubber flex joint",
-          [0, 0.095, 0], [0.085, 0.19, 0.085], this.dark);
-        boot.render!.castShadows = false;
-        const tip = new pc.Entity("Pole elastic upper section");
-        tip.setLocalPosition(0, 1.98, 0);
-        pivot.addChild(tip);
-        const tipCap = shape(tip, "sphere", "Fibreglass protective end cap",
-          [0, 0, 0], [0.046, 0.048, 0.046], m);
-        tipCap.render!.castShadows = false;
-        // SL retains its real-world flexible bare poles. GS/SG/DH get short
-        // textured fabric panels tethered to their spring hinges; the cloth
-        // moves with a hit rather than remaining frozen in world space.
-        {
-          // A speed-race gate is two separate pole pairs (4 poles total).
-          // Each 0.75 x 0.50 m textile panel spans its own pair, outside
-          // the ski crossing corridor; FIS-style, not FIS-homologated.
-          const partner = new pc.Entity("Second pole of flag pair");
-          partner.setLocalPosition(side * 1.03, 0, -0.08);
-          pivot.addChild(partner);
-          const partnerShaft = new FlexiblePoleMesh(
-            this.app.graphicsDevice, partner, m, this.quality !== "low",
-          );
-          this.partnerPoleMeshes.push(partnerShaft);
-          // Two small straps per shaft; one flag still spans each pole pair.
-          for (const offset of [0, side * 1.03])
-            for (const y of [1.17, 1.69]) {
-              const strap = shape(pivot, "box", "Fabric pole strap",
-                [offset, y, -0.077], [0.082, 0.08, 0.076], clips);
-              strap.render!.castShadows = false;
-            }
-          this.fabricFlag(pivot, side, textile);
-        }
-      }
-      this.gateEntities.push(parent);
-    }
-    if (hasStartHouse(this.course.id)) this.superGStartBooth();
-
   }
 
   /**
@@ -1017,6 +933,7 @@ export class World {
     mat.opacity=.86;mat.update();
     const mesh=meshEntity(this.app.graphicsDevice,this.root,
       "FIS inspired sprayed blue piste edges gate approaches and jump lines",p,indices,mat,rgba,uv);
+    lieOnSnow(mesh);
     mesh.render!.castShadows=false;
     mesh.render!.receiveShadows=true;
   }
@@ -1044,6 +961,7 @@ export class World {
     mat.depthBias=-1;mat.slopeDepthBias=-1;
     fadeInShade(this.app.graphicsDevice,mat,.4);
     const mesh=meshEntity(this.app.graphicsDevice,this.root,"Race line ski traces",positions,indices,mat,colors,uvs);
+    lieOnSnow(mesh);
     mesh.render!.castShadows=false;
     mesh.render!.receiveShadows=true;
   }
@@ -1088,108 +1006,14 @@ export class World {
     m.update();
     return { m, width, height };
   }
+  /** The nets on both sides, which give way under the racer (nets/view.ts). */
   fences() {
-    const measured=activeVenetoTerrain();
-    const mat = this.mat("Safety mesh", measured ? "#ec5428" : "#f47242");
-    mat.opacity = measured ? 0.83 : 0.57;
-    mat.blendType = pc.BLEND_NORMAL;
-    mat.cull = pc.CULLFACE_NONE;
-    mat.update();
-    // Real mesh strands rather than an opaque wall: batched quads, no per-strand draw calls.
-    const p: number[] = [],
-      idx: number[] = [];
-    const quad = (a: number[], b: number[], thick: number) => {
-      const n = p.length / 3;
-      p.push(
-        a[0],
-        a[1],
-        a[2],
-        a[0],
-        a[1] + thick,
-        a[2],
-        b[0],
-        b[1] + thick,
-        b[2],
-        b[0],
-        b[1],
-        b[2],
-      );
-      idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-    };
-    const segment=measured?2:6;
-    // The nets stand where the physics and the course setter put them
-    // (courseNetX: the measured corridor, perpendicular to the axis).
-    const netX = (z: number, side: number) => courseCenterX(z, this.course) + side * courseNetX(z, side, this.course);
-    for (const side of [-1, 1]) {
-      for (let z = 0; z < this.course.length - FUNNEL_M; z += segment) {
-        const x = netX(z, side);
-        const nextX = netX(z + segment, side);
-        const a = terrainHeight(x, z, this.course);
-        const b = terrainHeight(nextX, z + segment, this.course);
-        for (let y = 0.25; y <= 1.25; y += measured ? .125 : .25)
-          quad([x, a + y, z], [nextX, b + y, z + segment], measured ? .045 : .025);
-        // Flexible safety net strands trace the serpentine piste, not x=const.
-        for (let dz = 0; dz < segment; dz += measured ? 0.5 : 0.75) {
-          const xx = netX(z + dz, side);
-          const y = terrainHeight(xx, z + dz, this.course);
-          const n = p.length / 3;
-          p.push(xx, y + 0.2, z + dz,
-            xx, y + 1.3, z + dz,
-            xx, y + 1.3, z + dz + (measured ? 0.045 : 0.02),
-            xx, y + 0.2, z + dz + (measured ? 0.045 : 0.02));
-          idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-        }
-        if (z % 24 === 0)
-          shape(this.root, "cylinder", "Net support",
-            [x, a + 0.7, z], [0.06, 1.6, 0.06], this.red);
-      }
-    }
-    const e = meshEntity(
-      this.app.graphicsDevice,
-      this.root,
-      "Safety net strands",
-      p,
-      idx,
-      mat,
-    );
-    e.render!.castShadows = false;
+    const sun=measuredSun(activeVenetoTerrain()?cortinaLightingMode(window.location.search,true):"daylight"),way=Math.hypot(sun.x,sun.rise,sun.z);
+    const pole=this.mat("Safety net pole","#ffffff",0,.55);pole.diffuseVertexColor=true;pole.update();
+    this.nets=new SafetyNets(this.app,this.root,this.course,this.quality,this.weather==="clear"?[sun.x/way,sun.rise/way,sun.z/way]:null,
+      {netting:this.mat("Safety netting","#ffffff"),shade:this.mat("Shade of the safety nets","#ffffff"),pole});
   }
   buildings() {
-    const timber = this.mat("Larch timber", "#5a3a2b");
-    const glass = this.mat("Glacier glass", "#497887", 0.65, 0.8);
-    for (const z of [0, this.course.length + 25]) {
-      if (this.alpineAssets?.has("chalet")) break;
-      const x = -this.course.width / 2 - 15,
-        h = terrainHeight(x, z, this.course);
-      shape(
-        this.root,
-        "box",
-        "Alpine chalet",
-        [x, h + 2, z],
-        [9, 4, 6],
-        timber,
-      );
-      for (const side of [-1, 1]) {
-        const roof = shape(
-          this.root,
-          "box",
-          "Snow covered pitched roof",
-          [x + side * 2.7, h + 5, z],
-          [6.1, 0.3, 7.5],
-          this.snow,
-        );
-        roof.setEulerAngles(0, 0, side * -24);
-      }
-      for (let i = -1; i <= 1; i++)
-        shape(
-          this.root,
-          "box",
-          "Chalet window",
-          [x + i * 2.5, h + 2.5, z - 3.02],
-          [1.5, 1.35, 0.05],
-          glass,
-        );
-    }
     const board = this.sign(
       "ALPINE SKI PRO  /  FIND YOUR LINE",
       8,
@@ -1326,69 +1150,25 @@ export class World {
     this.finishCompound?.showRace({ ...rest, speed: Math.round(speedKmh), clock: formatTime(time) }, picture);
   }
 
-  /** Animate only nearby V2 flags, while gate scoring remains in Race. */
-  updateGates(status: string[], poles: PoleState[], dt = 1 / 60, focusZ?: number) {
-    this.gateVisualTime += Math.min(0.05, Math.max(0, dt));
-    this.finishCompound?.update(Math.min(0.05, Math.max(0, dt)), focusZ);
-    // Poles by gate and side: a Single Pole Slalom gate (ICR 804) has only
-    // its turning pole, so the list is not two poles per gate.
-    if (this.gatePoleSource !== poles) {
-      this.gatePoleSource = poles;
-      this.gatePoleSides = new Map();
-      for (const p of poles) {
-        const e = this.gatePoleSides.get(p.gate) ?? {};
-        if (p.side < 0) e.left = p; else e.right = p;
-        this.gatePoleSides.set(p.gate, e);
-      }
-    }
+  /** The gates `raced` seconds of race later, `body` having gone through them:
+   * what he struck, and the poles that came back upright. Scoring is in Race. */
+  updateGates(status: string[], dt: number, focusZ: number | undefined, raced: number, body?: Striking) {
+    this.finishCompound?.update(Math.min(.05, Math.max(0, dt)), focusZ);
+    const struck: GateHit[] = [], back: { side: number; strength: number }[] = [];
     this.realGateRigs.forEach((rig, i) => {
-      const sides = this.gatePoleSides.get(this.course.gates[i]?.id ?? -1);
-      rig.update(sides?.left, sides?.right, dt, this.gateVisualTime, focusZ);
+      if (body?.elsewhere) rig.reset();
+      rig.update(raced, body, focusZ, struck, back);
       if (status[i] === "passed") this.gateEntities[i]?.tags.add("passed");
     });
+    return { struck, back };
   }
 
-  /** Original renderer retained as inactive fallback. */
-  legacyUpdateGates(status: string[], poles: PoleState[], dt = 1 / 60) {
-    this.gateVisualTime += Math.min(0.05, Math.max(0, dt));
-    this.gateEntities.forEach((g, i) => {
-      const hinges = g.children.filter((p) => p.name === "Pole hinge");
-      hinges.forEach((hinge, j) => {
-        const p = poles[i * 2 + j];
-        if (p) {
-          // Mesh deforms over its full length; the pole pair/flag assembly
-          // receives only a subtle hinge response to avoid rigid rotation.
-          hinge.setLocalEulerAngles(
-            (p.angleX * 180 / Math.PI) * 0.10,
-            0,
-            (p.angleZ * 180 / Math.PI) * 0.10,
-          );
-          const elasticShaft = this.flexPoleMeshes[i * 2 + j];
-          const capPoint = elasticShaft?.bend(
-            p.angleX * 0.84, p.angleZ * 0.84, p.tipAmp, p.tipPhase,
-          );
-          this.partnerPoleMeshes[i * 2 + j]?.bend(
-            p.angleX * 0.34, p.angleZ * 0.34,
-            p.tipAmp * 0.42, p.tipPhase + 0.35,
-          );
-          const cap = hinge.children.find(
-            (e) => e.name === "Pole elastic upper section",
-          );
-          if (cap && capPoint) cap.setLocalPosition(...capPoint);
-          // Tip is placed on the curved shaft end above.
-          const cloth = hinge.children.find((e) => e.name === "Gate textile flag");
-          if (cloth)
-            cloth.setLocalEulerAngles(
-              0,
-              gateFlagFlutter(this.gateVisualTime + i * 0.37,
-                p.angleX, p.omegaX),
-              0,
-            );
-        }
-      });
-      if (status[i] === "passed") g.tags.add("passed");
-    });
-  }
+  /** The nets, `dt` seconds of the race later: who runs into them is at `at`, with his limbs as they are drawn. */
+  updateNets(dt: number, at: { x: number; z: number; height?: number } | undefined, body: Striking | undefined, eye: pc.Entity) { this.nets?.update(dt, at, body, eye); }
+
+  /** The gate poles of this part of the course, in the world. */
+  shafts(from: number, to: number) { return this.realGateRigs.filter((_, i) => this.course.gates[i].z > from && this.course.gates[i].z < to).flatMap(rig => rig.shafts); }
+
   updateCortinaLights(skierZ: number) {
     this.cortinaLightUpdate?.(skierZ);
   }
@@ -1404,6 +1184,7 @@ export class World {
     this.distantWoods?.destroy();
     this.woods = this.distantWoods = null;
     this.people?.destroy();
+    this.nets?.destroy();
     this.realGateRigs.forEach((rig) => rig.destroy());
     this.root.destroy();
     this.resources.forEach((t) => t.destroy());

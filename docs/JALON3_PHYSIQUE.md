@@ -1,5 +1,8 @@
 # Jalon 3 : physique ski + neige
 
+> **Depuis le 27 décembre 2026**, le corps a son propre mouvement au-dessus des skis, les skis sont trois à cinq fois plus souples et la neige damée se
+> tasse : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 Branche `claude/jalon3-physique`, empilée sur `claude/cartes-mesurees` (PR 97).
 Ce document décrit ce qui a changé dans le modèle ski-neige, pourquoi, et comment le vérifier,
 pour qu'une autre session reprenne sans contexte.

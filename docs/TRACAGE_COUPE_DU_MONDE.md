@@ -1,5 +1,11 @@
 # Traçage Coupe du monde et marquage bleu (revue de la PR 97)
 
+> **Depuis le 27 décembre 2026**, les quatre parcours sont retracés avec des portes plus décalées, comme sur les courses mesurées. Le traceur écarte les
+> portes dans le raide du slalom, évite les cassures en descente, adoucit les virages plus serrés que ce que les skis tiennent (la
+> pente qui tire hors du virage est comptée) et tourne chaque porte face au coureur. Les portes sont des données
+> (`src/game/race-sets/`). Relancé sur le relief d'aujourd'hui, le traceur redonne à l'identique le slalom, le géant et le super-G ; pour
+> la descente, sa recherche prend un autre chemin et échoue : la table installée fait foi. Voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 Ce document décrit la reprise de la PR 97 (`claude/cartes-mesurees`) demandée en revue par
 Raphaël. Il doit suffire à une autre session pour reprendre sans contexte.
 
@@ -221,7 +227,14 @@ Deux défauts trouvés pendant l'audit :
   encoche invisible passait à 1 m de la ligne de course.
 
 Correction : la distance au filet est désormais la vraie distance au polyligne de l'axe,
-moins la demi-largeur lue à la station du point le plus proche. Elle est utilisée par :
+moins la demi-largeur lue à la station du point le plus proche.
+
+> Depuis le 28 décembre 2026, seul le traceur garde ce calcul : il sautait là où la piste tourne plus
+> serré qu'elle n'est large. Les autres usages lisent la distance au bord d'une union de disques,
+> `pisteNet`, sans marche. Les filets sont dessinés le long d'eux-mêmes par `src/render/nets/view.ts`.
+> [FILETS.md](FILETS.md)
+
+Elle était utilisée par :
 
 | Usage | Fichier |
 |---|---|

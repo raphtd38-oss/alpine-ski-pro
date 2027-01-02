@@ -3,7 +3,7 @@ import { PoleSimulation } from "../src/game/poles";
 import { COURSES } from "../src/game/course";
 import { initialState } from "../src/game/physics";
 import { Race } from "../src/game/race";
-it("swept impact deflects the hinge, exchanges momentum and does not invalidate a legal ski crossing", () => {
+it("a pole struck on the way exchanges momentum and does not invalidate a legal ski crossing", () => {
   const course = { ...COURSES.SG, gates: [{ id: 0, x: 0, z: 10, width: 7 }] };
   const poles = new PoleSimulation(course),
     race = new Race(course, "SG");
@@ -13,13 +13,12 @@ it("swept impact deflects the hinge, exchanges momentum and does not invalidate 
   poles.update(previous, s, 1 / 120);
   race.update(previous, s, 1 / 120, false);
   expect(poles.lastImpacts).toBe(1);
-  expect(poles.poles[1].omegaX).toBeGreaterThan(0);
   expect(s.vz).toBeLessThan(18);
   expect(s.vz).toBeGreaterThan(17.8);
   expect(race.gateStatus).toEqual(["passed"]);
+  // How it bends and stands up again: tests/piquets.test.ts.
   const away = { ...s, z: 30 };
   for (let i = 0; i < 120 * 5; i++) poles.update(away, away, 1 / 120);
-  expect(Math.abs(poles.poles[1].angleX)).toBeLessThan(0.001);
   expect(poles.poles[1].impacts).toBe(1);
 });
 it("a skier away from a pole receives no collision impulse", () => {

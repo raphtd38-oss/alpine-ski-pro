@@ -1,3 +1,98 @@
+## Les filets cèdent et freinent le coureur — 2 janvier 2027
+
+- Un coureur qui part dans le filet s'y enfonce de quelques mètres. Le filet se creuse, les piquets s'arrachent, il s'arrête. Avant, le
+  filet était un mur. [Avant et maintenant](captures/filets-souples/avant-apres.jpg)
+- Le filet a sa vraie taille : 2 m de haut, un piquet tous les 1,90 m, une à trois rangées selon le danger.
+- Arbres, juges, public et pylônes sont derrière un couloir vide de 8 m.
+- Qui frôle le filet y laisse de la vitesse et repart.
+- Un coureur tombé suit le vrai terrain : un talus le ralentit, une bosse le lance en l'air. Avant, il glissait comme sur un rail.
+- Le contrôle automatique d'une chute dans le filet a plus de temps : la glissade qui suit dure deux fois plus longtemps.
+- [Causes, mesures, sources et limites](FILETS_SOUPLES.md)
+
+## La mise en ligne ne dépend plus d'un autre site — 2 janvier 2027
+
+- Neuf modèles 3D étaient téléchargés ailleurs à chaque construction. Leur site est tombé en panne et bloquait toute mise en ligne.
+- Le joueur ne les voyait plus : ils sont retirés. Les photos de neige et de roche sont maintenant dans le dépôt.
+- Rien ne change à l'écran. [Provenance](ASSETS.md)
+
+## De vraies ombres : le coureur touche la neige — 28 décembre 2026
+
+- Le coureur a une ombre nette, à 2 ou 3 mm près, qui part de ses skis. Avant, elle commençait 22 à 30 cm plus loin, et il semblait
+  flotter. [Avant et maintenant](captures/ombres/avant-apres.jpg)
+- Par ciel couvert, la neige s'assombrit doucement sous lui, comme dans les images calculées par Blender.
+  [Image](captures/ombres/couvert.jpg)
+- Les seize piquets les plus utiles ont une ombre fine et droite, qui plie avec eux.
+- La qualité basse a maintenant ces ombres aussi. Dans la vue casque, le coureur voit la sienne, tête comprise.
+- [Causes, mesures, coût et limites](OMBRES.md)
+
+## Dans une chute, un ski peut se détacher — 28 décembre 2026
+
+- Dans une chute violente, une fixation peut s'ouvrir : environ une chute sur dix, un peu plus en descente et en super-G. Jamais dans
+  une petite chute. [Image](captures/fixations/chute.jpg)
+- Le ski part seul, son frein s'ouvre, il glisse, tourne et finit par s'arrêter. Il laisse sa trace et sa neige.
+- Nouvelle fixation de course, modelée dans Blender : plaque, butée, talonnière à levier, frein.
+  [Avant et maintenant](captures/fixations/avant-apres.jpg)
+- Au ralenti, le ski repasse aux mêmes endroits. [Détails, sources et limites](FIXATIONS.md)
+
+## Les piquets se couchent, les panneaux cèdent — 28 décembre 2026
+
+- En slalom, le coureur frappe les piquets de la main : 50 sur 61. 34 se couchent sous lui et se relèvent derrière. Avant, aucun ne
+  se couchait. [Avant et maintenant](captures/piquets/avant-apres.jpg)
+- En géant, il s'appuie dans le panneau : les deux piquets plient, la toile suit.
+- Qui passe au travers d'un panneau l'arrache et tombe. Le panneau ne l'arrête plus comme un mur.
+- C'est pareil au ralenti et dans les reprises.
+- 47 portes de slalom sont 29 cm plus près de la trajectoire. Les records du slalom et du géant repartent à zéro.
+  [Détails, sources et limites](PIQUETS.md)
+- À la réception d'un saut, le tibia ne part plus de côté dans sa chaussure. [Détails](RACCORD_CHAUSSURE_SL.md#réception--le-genou-suit-sa-chaussure)
+
+## Des filets sans marche — 28 décembre 2026
+
+- Là où la piste tourne serré, les filets avaient des marches : 9,2 m d'un coup en géant, 5,5 m en descente. Il n'y en a plus.
+  [Avant et maintenant](captures/filets/avant-apres.jpg)
+- Un coureur tombé qui glissait contre eux pouvait être déplacé de 5,8 m d'une image à l'autre. C'est fini.
+- Le filet dessiné est exactement celui qui retient le coureur. [Détails et limites](FILETS.md)
+
+## Une vraie position de vitesse — 28 décembre 2026
+
+- En descente et en super-G, le coureur se met en boule pour de bon : dos à plat, cuisses presque couchées. Son casque est à
+  1,07 m de la neige en super-G (1,33 avant) et 1,09 m en descente (1,27). [Avant et maintenant](captures/position-de-vitesse/avant-apres.jpg)
+- Il y reste autant que de vrais coureurs : 39 % de la descente (mesuré : 37 %) et 16 % du super-G (16 %). Avant : 5 et 2 %.
+- Il ne hoche plus la tête : ses jambes prennent les bosses, son dos reste calme.
+- À grande vitesse, l'avant et l'arrière des skis battent sur les petites bosses, 14 à 22 fois par seconde. On le voit au ralenti.
+- Les temps ne changent pas, à un dixième près. Les records restent. [Détails, sources et limites](POSITION_DE_VITESSE.md)
+
+## De vrais virages dans les quatre disciplines — 27 décembre 2026
+
+- Les portes étaient presque en ligne. Elles sont décalées de 5,2 m en géant (2,2 avant), 8,4 m en super-G (6,3), 11,3 m en descente
+  (7,3) et 1,4 m en slalom (0,9). [Les tracés vus du ciel](captures/vrais-virages/traces.jpg)
+- Les skis et le corps suivent deux chemins. En géant, la neige pousse maintenant le coureur avec 1,95 fois son poids au plus fort du
+  virage. Mesuré sur de vrais coureurs : 2. Avant : 1,4. [La courbe](captures/vrais-virages/force.jpg)
+- Les jambes du slalom se plient pendant le virage, à 5° près comme chez les coureurs mesurés.
+- La touche Espace fait enfin sauter : 1 s de vol et 39 m sur la bosse de Wengen.
+- À petite vitesse, les skis tournent. Avant, un coureur ralenti ne pouvait plus rejoindre la porte suivante.
+- Une flèche tenue dans un virage doux ne finit plus en virage à fond. Lâchée un peu trop tôt, elle laisse le skieur finir son virage.
+- Quand il neige, le skieur sait que la neige tient moins. Il ne tombe plus en super-G.
+- Derrière la ligne, il s'arrête skis en travers. Des filets invisibles l'y faisaient tomber.
+- Les adversaires ont recouru les quatre pistes. Records et fantômes repartent à zéro ; le nom, les points et les circuits ouverts
+  restent. [Détails, sources et limites](VRAIS_VIRAGES.md)
+
+## Contrôle de l'ordre de dessin : il attend les premières images — 27 décembre 2026
+
+- La publication des montagnes s'est arrêtée deux fois sur ce contrôle. Il donnait 15 secondes au jeu pour répondre. Sans carte
+  graphique, la première image complète en demande 9,5 (8,1 avant les montagnes), et plus de 15 sur les machines de vérification.
+- Il attend maintenant la réponse, sans limite à lui. Ce qu'il vérifie n'a pas changé : la même image dans les deux ordres.
+
+## Les vraies montagnes, peintes par Blender — 27 décembre 2026
+
+- Autour des quatre pistes, les pentes lisses et grises ont laissé place aux vraies montagnes : relief des relevés officiels, neige,
+  forêts et rochers lus sur les images satellite, lumière calculée par Blender. [Avant et après](captures/montagnes/avant-apres.jpg)
+- Les villages sont là. 3 308 maisons sont debout à leur vraie place, dont 1 549 autour du slalom. Huit modèles de chalets, de
+  fermes et d'hôtels ont été construits dans Blender. [Schladming](captures/montagnes/schladming.jpg)
+- L'ombre des rochers et des maisons tombe sur la piste, le coureur et le public. Avant, elle s'arrêtait à la neige.
+- De minuscules trous dans la neige laissaient voir le ciel. Ils sont bouchés.
+- En qualité basse, par temps couvert, la neige était gris foncé. Elle a la même clarté qu'en qualité élevée.
+  [Détails, sources et limites](MONTAGNES.md)
+
 ## Les montagnes à l'endroit — 26 décembre 2026
 
 - Les quatre pistes étaient affichées comme dans un miroir. Elles sont remises dans le bon sens : à Cortina, l'Antelao est à droite

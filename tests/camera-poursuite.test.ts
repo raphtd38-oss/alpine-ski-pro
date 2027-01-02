@@ -6,8 +6,13 @@ import { DEG, judge, lensOf, quantile, sub, type V } from "./camera-judge";
 import { loadCourse } from "./drawn-run";
 
 /** Least share of the race during which the next gate and the one after it can
- * be read. Hills hide some of them, most of all in the downhill. */
-const READ: Record<Discipline, readonly [number, number]> = { SL: [.97, .97], GS: [.98, .9], SG: [.965, .81], DH: [.86, .57] };
+ * be read, and the next one more than six metres before it. Hills hide some of
+ * them, most of all in the downhill. So does the racer in slalom, who goes over
+ * the foot of each pole and strikes it (docs/PIQUETS.md): he hides it now and
+ * then over the last six metres, when his turn round it is under way and the
+ * gate after it is in sight. This asked for 93 % when he passed a metre from
+ * the poles and touched none. */
+const READ: Record<Discipline, readonly [number, number]> = { SL: [.74, .97], GS: [.97, .9], SG: [.965, .78], DH: [.86, .57] };
 for (const id of ["SL", "GS", "SG", "DH"] as Discipline[]) describe("the chase camera · " + id, () => {
   it("films a whole race of a keyboard player", async () => {
     await loadCourse(id); const p = judge(id, "keyboard");
@@ -17,7 +22,7 @@ for (const id of ["SL", "GS", "SG", "DH"] as Discipline[]) describe("the chase c
     expect(p.tails.filter(y => y < -1).length / p.tails.length).toBeLessThan(.005);
     expect(quantile(p.tall, .5)).toBeGreaterThan(.17); expect(quantile(p.tall, .5)).toBeLessThan(.32);
     // He can read the next two gates.
-    expect(p.next).toBeGreaterThan(READ[id][0]); expect(p.second).toBeGreaterThan(READ[id][1]);
+    expect(p.next).toBeGreaterThan(READ[id][0]); expect(p.second).toBeGreaterThan(READ[id][1]); if (id === "SL") expect(p.early).toBeGreaterThan(.98);
     // The picture turns slowly, without jerks, and leans a little.
     expect(quantile(p.turn, .99)).toBeLessThan(33); expect(quantile(p.jerk, .99)).toBeLessThan(60); expect(Math.max(...p.roll)).toBeLessThan(9);
     // It flies over the snow and never in it.

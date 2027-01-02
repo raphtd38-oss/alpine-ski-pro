@@ -1,5 +1,5 @@
 // The mountains around the pistes, painted by Blender (docs/MONTAGNES.md): their files, and how the game reads them.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COURSES } from "../src/game/course";
 import { activeVenetoTerrain } from "../src/game/veneto-terrain";
@@ -36,7 +36,7 @@ function heightsOf(pieces: Piece[], places: readonly (readonly [x: number, z: nu
   return out;
 }
 
-describe.each((["SL", "GS", "SG", "DH"] as const).filter(id => existsSync(`${FOLDER}${SITE[id]}.bin`)))("the mountains round the course in %s", id => {
+describe.each(["SL", "GS", "SG", "DH"] as const)("the mountains round the course in %s", id => {
   it("are one skin without a slit, that faces the sky, in the number of triangles told", async () => {
     const { terrain, file, bytes } = await mountainsOf(id);
     expect(file.triangles[0]).toBeLessThanOrEqual(360_000); expect(file.triangles[1]).toBeLessThanOrEqual(110_000);
@@ -83,6 +83,15 @@ describe.each((["SL", "GS", "SG", "DH"] as const).filter(id => existsSync(`${FOL
       const [e, n] = from(start, [la, lo]), z = (e * fe + n * fn) / long, x = (n * fe - e * fn) / long;
       let top = 0;
       for (const { places: P } of pieces) for (let v = 0; v < P.length; v += 3) if (Math.hypot(P[v] - x, P[v + 2] - z) < 700) top = Math.max(top, P[v + 1] + file.base);
+      if (!top) {
+        // Left out, so nobody on the course may see it: from everywhere on the way, a nearer ground stands before it.
+        for (let s = 0; s <= terrain.finishZ; s += 100) {
+          const from = terrain.center(s), eye = terrain.height(from, s) + 3, far = Math.hypot(x - from, z - s), way = Array.from({ length: Math.floor(far / 30) - 5 }, (_, k) => 30 * (k + 1));
+          const seen = heightsOf(pieces, way.map(d => [from + (x - from) * d / far, s + (z - s) * d / far] as const)).reduce((most, h, k) => Math.max(most, Number.isNaN(h) ? -1 : (h - eye) / way[k]), -1);
+          expect(seen, `${name} from ${s} m`).toBeGreaterThan((height - file.base - eye) / far);
+        }
+        continue;
+      }
       expect(top, name).toBeGreaterThan(height - 20); expect(top, name).toBeLessThan(height + 5);
     }
   }, 60_000);

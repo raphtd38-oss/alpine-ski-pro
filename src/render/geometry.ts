@@ -10,6 +10,13 @@ export function material(name: string, hex: string, metal = 0, gloss = 0.25) {
   m.update();
   return m;
 }
+/** What is painted on the snow is drawn before the other things one can see through, and its shade right after: the
+ * paint behind a net does not cover it (MeshInstance.drawBucket). */
+export const PAINT_ON_SNOW = 201, SHADE_ON_SNOW = 200;
+export function lieOnSnow(entity: pc.Entity, bucket = PAINT_ON_SNOW) {
+  for (const instance of entity.render!.meshInstances) instance.drawBucket = bucket;
+}
+
 export function meshEntity(
   device: pc.GraphicsDevice,
   parent: pc.Entity,

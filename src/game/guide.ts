@@ -1,5 +1,5 @@
 import { raceSpline } from "./race-spline";
-import type { Course } from "./types";
+import { clamp, type Course, type Gate } from "./types";
 import { courseCenterX, courseNetX } from "./course";
 
 /** Piecewise cubic Hermite interpolation follows the center of each gate while
@@ -27,4 +27,20 @@ export function trainingLineX(course: Course, z: number): number {
   const centre = courseCenterX(target, course);
   return Math.max(centre - courseNetX(target, -1, course) + 1.5,
     Math.min(centre + courseNetX(target, 1, course) - 1.5, x));
+}
+
+const middles = new WeakMap<readonly Gate[], { x: number; z: number }[]>();
+/** Where the course goes, without its turns: the way through the points half-way
+ * between each gate and the next one. */
+export function courseMiddleX(course: Course, z: number): number {
+  let way = middles.get(course.gates);
+  if (!way) {
+    const at = (z: number) => ({ x: trainingLineX(course, z), z }), gates = course.gates.map(g => at(g.z));
+    way = [at(3), ...gates.slice(1).map((g, i) => ({ x: (g.x + gates[i].x) / 2, z: (g.z + gates[i].z) / 2 })), at(course.length)];
+    middles.set(course.gates, way);
+  }
+  let i = 1;
+  while (i + 1 < way.length && z > way[i].z) i++;
+  const a = way[i - 1], b = way[i], u = clamp((z - a.z) / Math.max(1e-3, b.z - a.z), 0, 1);
+  return a.x + u * (b.x - a.x);
 }

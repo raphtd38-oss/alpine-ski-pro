@@ -14,7 +14,6 @@ git switch --create cortina-veneto-local origin/test/cortina-veneto-lidar-v1
 python3 tools/terrain/prepare-cortina-veneto.py /tmp/cortina-veneto-5m.tif
 python3 tools/terrain/export-cortina-veneto.py /tmp/cortina-veneto-5m.tif
 npm ci
-npm run assets:alpine
 npm run dev
 ```
 

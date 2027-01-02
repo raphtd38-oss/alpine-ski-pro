@@ -27,8 +27,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Prepare licensed alpine textures and model pack
-        run: npm run assets:alpine
       - name: Verify provenance of required environment resources
         run: npm run assets:audit -- --require-pack
       - name: Compile playable, static test

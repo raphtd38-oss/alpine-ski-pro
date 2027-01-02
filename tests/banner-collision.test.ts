@@ -3,7 +3,8 @@ import {
   BANNER_CRASH_THRESHOLD, BANNER_PANEL_WIDTH_M,
   detectBannerContact,
 } from "../src/game/banner-contact";
-import { PoleSimulation } from "../src/game/poles";
+import { PANEL_RELEASE_NS, PoleSimulation } from "../src/game/poles";
+import { TOTAL_MASS } from "../src/game/athlete/dynamics";
 import { initialState, FIXED_DT, stepPhysics } from "../src/game/physics";
 import { COURSES, EQUIPMENT } from "../src/game/course";
 import { Race } from "../src/game/race";
@@ -46,37 +47,28 @@ describe("Banner contact / passability at 30% depth", () => {
     expect(detectBannerContact(before,after,gate)).toBeNull();
   });
 
-  it("a light hit sends both shafts down and then they return upright", () => {
+  it("a light hit bends the panel without a fall", () => {
+    // Both shafts go down and stand up again: tests/piquets.test.ts.
     const sim = new PoleSimulation(course);
     const {before,after}=crossing(poleX + 0.25);
     sim.update(before,after,FIXED_DT);
     expect(sim.lastBannerHit).toBe(true);
     expect(sim.lastBannerCrash).toBe(false);
     expect(after.gateCrashElapsed).toBe(-1);
-    const pole = sim.poles[1];
-    expect(pole.flattenHold).toBeGreaterThan(0.4);
-    const far={...after,z:35,vx:0,vz:0};
-    let innerMax=0,partnerMax=0;
-    for(let i=0;i<150;i++){
-      sim.update(far,far,FIXED_DT);
-      innerMax=Math.max(innerMax,pole.flatten);
-      partnerMax=Math.max(partnerMax,pole.partnerFlatten);
-    }
-    expect(innerMax).toBeGreaterThan(0.9);
-    expect(partnerMax).toBeGreaterThan(0.75);
-    for(let i=0;i<600;i++)sim.update(far,far,FIXED_DT);
-    expect(pole.flatten).toBeLessThan(0.01);
-    expect(pole.partnerFlatten).toBeLessThan(0.01);
+    expect(sim.poles[1].impacts).toBe(1);
   });
 
-  it("blocks a deep hit before the banner and marks a race miss", () => {
+  it("opens under a deep hit, which marks a race miss and throws him without stopping him", () => {
     const sim = new PoleSimulation(course);
     const race=new Race(course,"SG");
     race.phase="racing";
     const {before,after}=crossing(poleX+0.65);
     sim.update(before,after,FIXED_DT);
     expect(sim.lastBannerCrash).toBe(true);
-    expect(after.z).toBeLessThan(gate.z);
+    // A panel comes off at 70 N·s at most, less than a metre a second for him.
+    expect(after.z).toBe(11);
+    expect(after.vz).toBeLessThan(24);
+    expect(after.vz).toBeGreaterThan(24-PANEL_RELEASE_NS/TOTAL_MASS-1e-6);
     expect(after.fallen).toBeGreaterThan(2.8);
     expect(after.gateCrashElapsed).toBeGreaterThanOrEqual(0);
     expect(after.crashCause).toBe("banner");

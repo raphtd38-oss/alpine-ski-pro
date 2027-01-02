@@ -9,8 +9,8 @@ export interface MountainsFile {
   east: number; north: number; step: number; nodes: number;
   /** Altitude of the zero of the game, and step of the heights in the file (m). */
   base: number; unit: number;
-  /** Triangles met on the way down the tree of cuts; trees at the end of the file. */
-  marks: number; trees: number;
+  /** Triangles met on the way down the tree of cuts; houses and trees at the end of the file. */
+  marks: number; trees: number; houses: number;
   /** Trees of plan.ts whose shadows are in the picture, and the mark of their plan (scripts/mountains/mark.mjs). */
   woods: { trees: number; mark: number };
   /** Triangles drawn in the best qualities, then in the others. */
@@ -41,10 +41,24 @@ export function readTrees(file: MountainsFile, bytes: Uint8Array, share: number)
   });
 }
 
+/** A house beside the course: its place, the way of its ridge (rad, from +z towards +x), its length along it, its width, the height of its ridge (m). */
+export interface House { x: number; y: number; z: number; way: number; long: number; wide: number; tall: number }
+const HOUSE = 12;
+
+/** Houses that the game builds itself, because the race sees them from another side than the painter (scripts/mountains/standing.py). */
+export function readHouses(file: MountainsFile, bytes: Uint8Array): House[] {
+  const list = new DataView(bytes.buffer, bytes.byteOffset + bytes.length - TREE * file.trees - HOUSE * file.houses);
+  return Array.from({ length: file.houses }, (_, k) => {
+    const at = k * HOUSE;
+    return { x: list.getInt16(at, true) / 4, y: list.getInt16(at + 2, true) * file.unit, z: list.getInt16(at + 4, true) / 4, way: list.getUint8(at + 6) * Math.PI / 128,
+      long: list.getUint8(at + 7) / 3, wide: list.getUint8(at + 8) / 3, tall: list.getUint8(at + 9) / 15 };
+  });
+}
+
 /** Triangles of the relief, read down the tree of cuts: a right-angled triangle is cut in two from the middle of its long side, where a
  * measured node stands. `fine`: with the cuts that only the best qualities draw. Places are those of the game: metres from the start. */
 export function readRelief(file: MountainsFile, bytes: Uint8Array, terrain: Pick<VenetoTerrain, "project">, fine: boolean): Piece[] {
-  const n = file.nodes, side = n - 1, heights = bytes.subarray(Math.ceil(file.marks / 4), bytes.length - TREE * file.trees), known = new Map<number, number>();
+  const n = file.nodes, side = n - 1, heights = bytes.subarray(Math.ceil(file.marks / 4), bytes.length - TREE * file.trees - HOUSE * file.houses), known = new Map<number, number>();
   const column: number[] = [], row: number[] = [], level: number[] = [], drawn: number[] = [];
   let met = 0, used = 0;
   const node = (i: number, j: number, h: number) => { known.set(j * n + i, column.length); column.push(i); row.push(j); level.push(h); return column.length - 1; };

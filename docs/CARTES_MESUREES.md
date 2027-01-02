@@ -39,7 +39,8 @@ compétition en deux manches sont conservés (`src/game/slalom/gates.ts`,
 - Axes de piste : OSM, lus dans Overture Maps 2026-11-18.0 (S3, accès anonyme), parce
   qu'Overpass coupait la connexion. Les chemins retenus sont figés dans
   `data/terrain/<site>/osm-runs.geojson`.
-- Environs : relief régional de 36 × 36 km à 50 m (Terrain Tiles). Les nœuds de la
+- Environs : relief régional de 36 × 36 km à 50 m (Terrain Tiles). Depuis le 27 décembre 2026, il ne sert plus qu’aux forêts et aux
+  zones sans montagnes peintes ; ce qui se voit autour des pistes est décrit dans [MONTAGNES.md](MONTAGNES.md). Les nœuds de la
   zone 5 m reprennent les altitudes mesurées. Couverture du sol : ESA WorldCover 2021.
 - Reconstruction :
   `python3 tools/terrain/fetch-overture-runs.py <site>` puis

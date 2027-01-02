@@ -9,6 +9,8 @@ import type { RacerAudit } from "./audit";
 import { Body, archivedStance, hasFallen, stageOf, type Stage } from "./body";
 import { BONES, SHIN_LENGTH, THIGH_LENGTH, ankleOf, bonesOf, shaftOf, type Figure } from "./figure";
 import { distance, dot, quaternion, sub, unturned, type Place, type V3 } from "./space";
+import { BeatingSkis } from "./flutter";
+import { Striking } from "./striking";
 import { edgesOf, partsOf } from "./touch";
 import { bibTexture, setAccent, takeAccent } from "./wardrobe";
 
@@ -33,6 +35,7 @@ export interface Outfit {
  * whose bones follow the posture of body.ts. */
 export class Racer {
   readonly root = new pc.Entity("Skier");
+  readonly crown = new pc.Entity("Whole head");
   readonly rig: pc.Entity;
   readonly bones: Record<string, pc.Entity> = {};
   readonly joints: Record<string, pc.Entity> = {};
@@ -46,6 +49,9 @@ export class Racer {
   private readonly accents: pc.StandardMaterial[] = [];
   private cuffs = [0, 0];
   private readonly bent: [number, number][] = [[0, 0], [0, 0]];
+  private readonly beating = new BeatingSkis();
+  /** What of him strikes the gates, in the last two drawings. */
+  readonly striking = new Striking();
 
   constructor(readonly app: pc.AppBase, asset: pc.Asset, readonly equipment: RaceEquipment, { bib = 27, place = "", other = false, ghost = false }: Outfit = {}) {
     const container = asset.resource as pc.ContainerResource & { materials: pc.Asset[] };
@@ -60,6 +66,7 @@ export class Racer {
     const slalom = equipment.id === "SL";
     for (const [part, shown] of [["shaft-bent", !slalom], ["shaft-straight", slalom], ["slalom", slalom]] as const) find(part).enabled = shown;
     for (const name of BONES) this.bones[name] = find(name);
+    this.bones.head.addChild(this.crown);
     for (const [alias, bone] of Object.entries(JOINT_BONES)) this.joints[alias] = this.bones[bone];
     for (const side of ["L", "R"]) for (const [alias, bone] of Object.entries(SIDE_BONES)) this.joints[side + alias] = this.bones[bone + side];
 
@@ -87,7 +94,7 @@ export class Racer {
       for (const part of render.meshInstances) part.material = wear(part.material!.name);
     }
     for (const side of ["R", "L"]) {
-      const ski = new RaceSki(app, this.bones["mount" + side], wear("ski"), equipment);
+      const ski = new RaceSki(app, this.bones["ski" + side], wear("ski"), equipment);
       ski.entity.render!.castShadows = !ghost;
       this.skis.push(ski);
     }
@@ -96,16 +103,18 @@ export class Racer {
   /** Colour of the accents of the suit, the helmet and the skis. */
   paint(colour: string) { for (const m of this.accents) setAccent(m, colour); }
 
-  update(f: Frame, c: Track, dt: number) {
+  /** `soft`: from 0 on a race piste to 1 in fresh snow. */
+  update(f: Frame, c: Track, dt: number, soft = 0) {
     const stage = this.stage = stageOf(f, c), figure = this.figure = this.body.pose(f, c, dt, stage), sample = f.athlete ?? archivedStance(f, c);
-    this.frame = f; this.cuffs = sample.legs.map(l => l.cuff);
+    this.frame = f; this.cuffs = sample.legs.map(l => l.cuff); this.striking.record(figure, stage, this.equipment.id === "SL", dt);
     this.root.setPosition(stage.x, stage.y, stage.z); this.root.setEulerAngles(0, f.heading / RAD, 0);
     for (const [name, place] of Object.entries(bonesOf(figure))) this.put(this.bones[name], place);
     // Nothing bends the skis of a racer who is down.
     const ease = Math.exp(-dt / .08);
+    this.beating.move(this.equipment, edgesOf(figure, stage, this.equipment), [f.normalForceLeft, f.normalForceRight], dt, soft);
     sample.legs.forEach((leg, i) => {
       this.bent[i] = hasFallen(f) ? [this.bent[i][0] * ease, this.bent[i][1] * ease] : [leg.bend, leg.twist];
-      this.skis[i].deform(...this.bent[i]);
+      this.skis[i].deform(...this.bent[i], this.beating.flap(i));
     });
   }
   private put(node: pc.Entity, { at, turn }: Place) {
@@ -118,12 +127,42 @@ export class Racer {
   /** Skis, poles, boots and bindings worn. */
   get equipmentCounts() { return { skis: this.skis.length, poles: 2, boots: 2, bindings: 2 }; }
   skiClearances(c: Track) {
-    return this.skis.map((ski, i) => ({ position: this.bones["mount" + "RL"[i]].getPosition(), clearance: ski.minimumClearance((x, z) => terrainHeight(x, z, c)) }));
+    return this.skis.map((ski, i) => ({ position: this.bones["ski" + "RL"[i]].getPosition(), clearance: ski.minimumClearance((x, z) => terrainHeight(x, z, c)) }));
   }
+  /** Seen from his own helmet, he has no head. The bone `crown` keeps it, for his shadow. */
+  hideHead(hidden: boolean) {
+    const size = hidden ? 1e-4 : 1, { head } = this.bones;
+    if (head.getLocalScale().x === size) return;
+    head.setLocalScale(size, size, size); this.crown.setLocalScale(1 / size, 1 / size, 1 / size);
+  }
+  /** Meshes drawn of him and of what he wears; `ski`: that of a ski, 0 on the right, 1 on the left, -1: none. */
+  parts() {
+    return (this.rig.findComponents("render") as pc.RenderComponent[]).filter(r => r.entity.enabled)
+      .flatMap(r => r.meshInstances.map(part => ({ part, ski: this.skis.findIndex(s => s.entity === r.entity) })));
+  }
+  /** Do the maps of the sun hold his shadow? All of it or none, or that of each ski. */
+  throwShadow(all: boolean | readonly boolean[]) {
+    for (const r of this.rig.findComponents("render") as pc.RenderComponent[]) {
+      const i = this.skis.findIndex(s => s.entity === r.entity), throws = typeof all === "boolean" ? all : i >= 0 && all[i];
+      if (r.castShadows !== throws) r.castShadows = throws;
+    }
+  }
+  /** Has each ski come off and gone away from him? */
+  farSkis() { const from = this.bones.pelvis.getPosition(); return [0, 1].map(i => (this.figure?.skis[i].open ?? 0) > 0 && this.bones["ski" + "RL"[i]].getPosition().distance(from) > 1.6); }
+  /** The ends of him and of what he wears, in the world, without the skis that are `far`; his feet and the top of his head. */
+  ends(far: readonly boolean[]) {
+    const place = (bone: pc.Entity, x: number, y: number, z: number) => { const p = bone.getWorldTransform().transformPoint(new pc.Vec3(x, y, z)); return [p.x, p.y, p.z] as const; };
+    const at = (bone: string, x = 0, y = 0, z = 0) => place(this.bones[bone], x, y, z), head = place(this.crown, 0, .2, .02), mounts = [at("mountR"), at("mountL")] as const, half = this.equipment.length / 2;
+    const skis = [0, 1].flatMap(i => far[i] ? [] : [half, -half].map(z => at("ski" + "RL"[i], 0, 0, z))), shafts = this.poleShafts().flatMap(s => s.map(p => [p.x, p.y, p.z] as const));
+    return { head, feet: [0, 1, 2].map(k => (mounts[0][k] + mounts[1][k]) / 2) as unknown as V3,
+      points: [head, at("pelvis"), ...mounts, ...["handR", "handL", "foreR", "foreL", "shinR", "shinL"].map(b => at(b)), ...skis, ...shafts] };
+  }
+  /** Shape of each ski, right then left (race-ski.ts). */
+  skiShapes() { return this.skis.map(s => s.shape()); }
   /** Lower edge of each ski under the boot, in the world. */
   getSkiContacts() {
     const [left, right] = ["R", "L"].map(side => {
-      const matrix = this.bones["mount" + side].getWorldTransform(), edges = [-.032, .032].map(x => matrix.transformPoint(new pc.Vec3(x, 0, 0)));
+      const matrix = this.bones["ski" + side].getWorldTransform(), edges = [-.032, .032].map(x => matrix.transformPoint(new pc.Vec3(x, 0, 0)));
       return edges[0].y < edges[1].y ? edges[0] : edges[1];
     });
     return { left, right };

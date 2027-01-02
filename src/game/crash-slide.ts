@@ -36,6 +36,30 @@ export function slideVelocity(vx:number,vz:number,gx:number,gz:number,ice:number
   return {vx:candidateX*scale,vz:candidateZ*scale};
 }
 
+/** A body on the snow or over it: `height` and `verticalSpeed` count in the air. */
+export interface SlidingBody { x: number; z: number; vx: number; vz: number; height: number; verticalSpeed: number }
+/** Puts a body that has gone on by one step back on the snow, as a point of
+ * mass, or lets it fly. `ground` is the height of the snow where it was, `up`
+ * how fast it went up from there. The snow turns its speed along itself: a bank
+ * slows it, a wall stops it, and what it pushes with rubs. Behind a crest that
+ * falls away faster than a body does, it leaves the snow. Returns the speed it
+ * met the snow with, square to it (m/s). */
+export function followSnow(s:SlidingBody,ground:number,up:number,snow:{height(x:number,z:number):number;slope(x:number,z:number):readonly [number,number]},friction:number,dt:number):number{
+  const flew=s.height>0,h=snow.height(s.x,s.z),y=ground+Math.max(0,s.height)+up*dt-.5*GRAVITY*dt*dt;
+  const [gx,gz]=snow.slope(s.x,s.z),length=Math.sqrt(1+gx*gx+gz*gz);
+  // On the snow its weight is reckoned in `slideVelocity` already, and nothing
+  // but its weight can hold it down there.
+  const down=flew?up-GRAVITY*dt:up,met=(gx*s.vx+gz*s.vz-down)/length;
+  if(y>h||!flew&&met*length<-GRAVITY*dt){s.height=Math.max(1e-6,y-h);s.verticalSpeed=up-GRAVITY*dt;return 0;}
+  s.height=s.verticalSpeed=0;
+  s.vx-=met*gx/length;s.vz-=met*gz/length;
+  const along=Math.hypot(s.vx,s.vz,gx*s.vx+gz*s.vz);
+  const rub=friction*Math.max(met,flew?0:-GRAVITY*dt/length);
+  const left=along>1e-8?Math.max(0,1-rub/along):0;
+  s.vx*=left;s.vz*=left;
+  return met;
+}
+
 /** Decompose velocity into the normal and tangent of a moving piste edge.
  * Reflection is in the normal only, with bounded restitution. */
 export function netVelocity(vx:number,vz:number,side:number,slope:number){

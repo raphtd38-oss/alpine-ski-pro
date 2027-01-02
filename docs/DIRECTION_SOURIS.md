@@ -1,5 +1,8 @@
 # Direction à la souris — 21 décembre 2026
 
+> **Depuis le 27 décembre 2026**, avec « Directe », le skieur règle lui-même sa vitesse d'entrée et prépare son corps, comme avec la carre dosée. Cette
+> option reste plus difficile qu'avant pour un joueur qui réagit en 0,2 s : voir [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md).
+
 Le propriétaire n'arrive pas à finir le super-G de Cortina au clavier : il manque la porte 2 dès la
 8e seconde. Cette note mesure pourquoi, puis ajoute une direction proportionnelle à la souris.
 

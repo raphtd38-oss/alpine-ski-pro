@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { EQUIPMENT, gradient } from "../src/game/course";
 import { courseNet } from "../src/game/course";
 import { FIXED_DT, NET_FALL_MS, pushAlongSlope, stepPhysics } from "../src/game/physics";
-import type { Controls, SkierState } from "../src/game/types";
+import { NET_LANE, NET_TANGLE } from "../src/game/soft-net";
+import { massSpeed, type Controls, type SkierState } from "../src/game/types";
 import { loadCourse } from "./drawn-run";
 import { SimulatedRun } from "./simulated-player";
 
@@ -29,8 +30,10 @@ describe.each(DISCIPLINES)("a blow in full run (%s)", d => {
   it("never throws the skier up nor breaks the state", async () => {
     const { c, kept } = await states(d), roll = dice(5);
     let hardest = 0, gained = 0;
-    /** Energy of the skier (J/kg): speed, sinking and height. */
-    const energy = (s: SkierState) => (s.vx ** 2 + s.vz ** 2 + s.mechanics!.vy ** 2) / 2 + 9.81 * s.mechanics!.pelvisY;
+    /** Energy of the skier (J/kg): speed, sinking and height. Speed of the
+     * whole racer: his body swings over his skis, which run now faster and now
+     * slower than he does within each turn. */
+    const energy = (s: SkierState) => (massSpeed(s) ** 2 + s.mechanics!.vy ** 2) / 2 + 9.81 * s.mechanics!.pelvisY;
     for (const from of kept) for (let k = 0; k < 3; k++) {
       // Up to 12 m/s taken off or added along the slope, or 5 m/s level, any way.
       const s = structuredClone(from), way = 2 * Math.PI * roll(), size = roll();
@@ -75,7 +78,8 @@ describe("the safety net", () => {
       if (!touched) continue;
       reached++;
       expect(s.crashCause === "boundary", `${normal} m/s into the net`).toBe(falls);
-      expect(courseNet(s.x, s.z, c).edge).toBeLessThan(0);
+      // The net gives way, less than he needs to be caught in it when he stays on his skis.
+      expect(courseNet(s.x, s.z, c).edge).toBeLessThan(falls ? NET_LANE + .01 : NET_TANGLE);
       if (!falls) { expect(up).toBeLessThan(.3); expect(peak).toBeLessThan(12); }
     }
     expect(reached).toBeGreaterThanOrEqual(30);

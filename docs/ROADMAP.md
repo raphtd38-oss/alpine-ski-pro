@@ -1,3 +1,17 @@
+## Réalisme de la course — suites possibles (27 décembre 2026)
+
+- [x] Portes décalées, skis et corps sur deux chemins, force de la neige comme mesurée. [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md)
+- [x] Slalom : piquets frappés et couchés par le bras extérieur et les tibias. Panneaux qui cèdent. [PIQUETS.md](PIQUETS.md)
+- [x] Chutes : les skis se détachent, comme avec de vraies fixations. [FIXATIONS.md](FIXATIONS.md)
+- [x] Ombres fines sous les skis et au pied des piquets : le coureur ne flotte plus. [OMBRES.md](OMBRES.md)
+- [x] Position de vitesse plus basse et plus fréquente en descente et en super-G, skis qui battent. [POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)
+- [x] Filets continus dans les virages serrés : un coureur tombé n'est plus déplacé d'un coup. [FILETS.md](FILETS.md)
+- [x] Filets souples, qui se creusent et freinent sur plusieurs mètres. [FILETS_SOUPLES.md](FILETS_SOUPLES.md)
+- [ ] Grands filets de type A, sur leurs mâts, dans les virages les plus rapides.
+- [ ] Jambe intérieure moins pliée en descente et en super-G : 12° de trop à la hanche.
+- [ ] Slalom encore plus tournant, sans perdre les joueurs qui réagissent en 0,28 s.
+- [ ] Géant : plus de décalage dans le raide que sur le plat, comme sur les vraies courses.
+
 ## Ambiance de course — suites possibles (25 décembre 2026)
 
 - [x] Public, juges, équipe et jury : dix-huit vraies personnes. [PERSONNES.md](PERSONNES.md)
@@ -7,7 +21,8 @@
 - [x] Arrivée : tribunes, arche, tentes, coin du meilleur temps, cabine de chronométrage et tour des caméras.
   [ARRIVEE.md](ARRIVEE.md)
 - [x] Montagnes à l'endroit : les quatre sites étaient en miroir. [ENDROIT.md](ENDROIT.md)
-- [ ] Ciel et montagnes : le ciel est un bruit peint, les pentes lointaines manquent de relief.
+- [x] Montagnes et villages : relief officiel, peinture par Blender, maisons debout. [MONTAGNES.md](MONTAGNES.md)
+- [ ] Ciel : c'est encore un bruit peint.
 - [ ] Caméras de télévision et ralentis : le coureur est trop petit et des arbres passent devant.
 - [ ] Neige piétinée là où les gens se tiennent et traces de freinage après la ligne.
 - [ ] Matelas au pied des filets et des pylônes, le long de la piste.
@@ -19,18 +34,18 @@
 
 - [x] Vitesses des vraies courses, carre dosée par le skieur, jambes qui absorbent, piste lisse. [VITESSE_REELLE.md](VITESSE_REELLE.md)
 - [x] Gestes : jambes, buste et inclinaison comme les coureurs mesurés. [GESTES.md](GESTES.md)
-- [ ] Virages plus penchés (55 à 60° en géant et en super-G, comme les forces mesurées) : la jambe intérieure plierait autant.
+- [x] Virages plus penchés en géant et en super-G, comme les forces mesurées. [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md)
 - [x] Caméra qui suit la course, vue du casque, vent et portes qui s'entendent. [CAMERA.md](CAMERA.md)
 - [ ] Écoute du nouveau mixage par le propriétaire.
 - [ ] Essai par le propriétaire des nouveaux tracés, au clavier et à la souris.
-- [ ] Descente : de plus longues courbes, comme dans une vraie course (16 % du temps en virage contre 55 %).
+- [x] Descente : de plus longues courbes (42 % du temps en virage, contre 18 % avant et 55 % mesurés). [VRAIS_VIRAGES.md](VRAIS_VIRAGES.md)
 - [ ] Pilote de référence et adversaires qui se mettent en boule entre les portes.
 
 ## Skieur — suites possibles (24 décembre 2026)
 
 - [x] Corps, matériel, gestes et chutes refaits de zéro. [SKIEUR.md](SKIEUR.md)
 - [ ] Mesurer la fluidité en 1080p sur la machine du propriétaire.
-- [ ] Chute : un ski qui se détache quand la fixation dépasse son réglage.
+- [x] Chute : un ski qui se détache quand la fixation dépasse son réglage. [FIXATIONS.md](FIXATIONS.md)
 - [x] Départ : plus de gestes pour le coureur qui attend son tour. [ECHAUFFEMENT.md](ECHAUFFEMENT.md)
 - [ ] Doigts qui s'ouvrent à l'arrivée et dans les chutes.
 
@@ -63,7 +78,7 @@
 - [ ] Pied des rochers : la texture s'étire là où la roche touche la neige.
 - [ ] Mesurer les images/s en 1080p sur la machine du propriétaire, en WebGPU et en WebGL2.
 - [ ] Voir l'image WebGPU sur une vraie carte graphique (le shader compile, l'image n'a pas été vue).
-- Relief régional plus fin que 50 m pour les sommets.
+- Falaises plus fines autour de Cortina, si un relevé public plus précis que 10 m paraît.
 - Traces plus creusées en slalom et en géant à mesure que les coureurs passent.
 
 ## Direction à la souris — suites possibles (21 décembre 2026)

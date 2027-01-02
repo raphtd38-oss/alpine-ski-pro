@@ -34,7 +34,7 @@ def merged(ns,extra=()):
     for v,f in [(place[n],PARTS[n][0]['F']) for n in ns]+list(extra): vs.append(v); fs.append(f+o); o+=len(v)
     return scene(np.vstack(vs),np.vstack(fs))
 suit=(suitV,suitF); cut=(suitV,sf); hood=(lens['V'].astype(float),lens['F']); ski=None
-NEAR=dict(helmet=merged(['helmet','face'],[hood,suit]),face=merged(['helmet','face'],[hood,suit]),glove=merged(['glove','grip'],[suit]),bootlow=merged(['bootlow','bootcuff','binding'],[cut]),bootcuff=merged(['bootlow','bootcuff','binding'],[cut]),binding=merged(['bootlow','binding'],[]),grip=merged(['grip','glove'],[]),guard=merged(['guard','glove','grip'],[]),shin=merged(['shin'],[suit]),chin=merged(['chin','helmet','face'],[hood]),shaft=merged(['shaft']),shaftbent=merged(['shaftbent']))
+NEAR=dict(helmet=merged(['helmet','face'],[hood,suit]),face=merged(['helmet','face'],[hood,suit]),glove=merged(['glove','grip'],[suit]),bootlow=merged(['bootlow','bootcuff','binding'],[cut]),bootcuff=merged(['bootlow','bootcuff','binding'],[cut]),binding=merged(['binding'],[]),grip=merged(['grip','glove'],[]),guard=merged(['guard','glove','grip'],[]),shin=merged(['shin'],[suit]),chin=merged(['chin','helmet','face'],[hood]),shaft=merged(['shaft']),shaftbent=merged(['shaftbent']))
 rng=np.random.default_rng(3); DIR=rng.normal(size=(96,3)); DIR/=np.linalg.norm(DIR,axis=1,keepdims=True)
 def seen(part,V,F,far=60):
     """faces of the light mesh from which the outside can be seen"""
@@ -47,9 +47,10 @@ LOW={}
 for n,(d,target,_) in PARTS.items():
     if n=='face': v,f=face['V'].astype(float),face['F']
     elif target==0: v,f=d['V'],d['F']
+    elif n=='binding': k=np.load('binding_low.npz'); v,f=k['V'].astype(float),k['F']
     else:
         v,f=reduce(d['V'],d['F'],target*(1.6 if n in('helmet','bootcuff') else 1.15)); 
-    s=seen(n,v,f) if n not in('shaft','shaftbent') else np.full(len(f),9); keep=s>=(3 if n!='bootcuff' else 2)
+    s=seen(n,v,f) if n not in('shaft','shaftbent','binding') else np.full(len(f),9); keep=s>=(3 if n!='bootcuff' else 2)
     if n=='bootcuff':       # its outside goes up under the hem of the suit, without a hole
         c_=v[f].mean(1); la=np.radians(15); up_=(c_[:,1]-11.9)*np.cos(la)+(c_[:,2]+4.8)*np.sin(la); fw_=(c_[:,2]+4.8)*np.cos(la)-(c_[:,1]-11.9)*np.sin(la); g_=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); keep=(keep|((up_>3.5)&(g_[:,0]*c_[:,0]+(g_[:,2]*np.cos(la)-g_[:,1]*np.sin(la))*fw_>0)))&(up_<np.where(d['lab'][cKDTree(d['V']).query(c_)[1]]==1,10.5,8.2))
     if n=='bootlow': c_=v[f].mean(1); r_=c_[:,1]-4.4-np.interp(c_[:,2],[-13,-9,-5,-1,3,6],[8.2,8.0,7.6,9.0,12.0,13.6]); keep|=(c_[:,1]>10.)&(r_>-4)&(r_<3.4)       # bared when the cuff bends

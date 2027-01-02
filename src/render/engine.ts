@@ -8,12 +8,16 @@ import { MOTIONS_URL, PEOPLE_URL, peopleFile, type PeopleFile } from "./people/p
 import { ARENA_URL } from "./finish-kit";
 import { installMountainShade, setMountainShade } from "./mountain-shade";
 import { Mountains } from "./mountains/mountains";
+import { Village, VILLAGE_URL } from "./village";
 import { MATS_URL } from "./safety-mats";
 import { HUT_URL } from "./start-objects";
 import { readMotions } from "./people/motion";
 import { PLAYER_BIB } from "../game/bib";
 import { World, configureWeather } from "./world";
 import { installFarRelief, type FarRelief } from "./far-relief";
+import { PoleShade } from "./pole-shade";
+import { RacerShade } from "./racer-shade";
+import { installCastShadows, SHADOW_MAPS } from "./cast-shadows";
 import { AlpineAssets } from "./alpine-assets";
 import { SnowEffects } from "./effects";
 import { terrainHeight, courseCenterX, courseNetX, courseSite } from "../game/course";
@@ -27,12 +31,14 @@ import type {
   SkierState,
   Weather,
 } from "../game/types";
+import { massVelocity } from "../game/types";
 import { color } from "./geometry";
 import { createCortinaEnvironment } from "./cortina-environment-light";
 import { cortinaLightingMode, cortinaHorizonHex } from "./cortina-sky-profile";
 import { facingSun, measuredSun, snowExposure } from "./measured-light";
 import { AdaptiveQuality } from "../game/performance";
 import { cameraShake, speedFov } from "../game/camera-rig";
+import { sampleSnowSurface } from "../game/surface";
 import { CHASE, ChaseCamera, helmetView, NEAR_CHASE, SKETCH_CHASE, type ChaseView } from "../game/chase-camera";
 import { filmingPlaces, TvCamera, type TvPicture } from "../game/tv-camera";
 import { planStartBroadcast } from "./worldcup-start-broadcast";
@@ -50,6 +56,9 @@ export class Renderer {
   camera: pc.Entity;
   sun: pc.Entity;
   farRelief!: FarRelief;
+  /** The shadow of the racer, in a map of its own. */
+  racerShade!: RacerShade;
+  private readonly poleShade: PoleShade;
   world!: World;
   alpineAssets!: AlpineAssets;
   athlete!: Racer;
@@ -67,6 +76,7 @@ export class Renderer {
   forestAsset: pc.Asset | null = null;
   /** The mountains around the measured course. */
   mountains: Mountains | null = null;
+  private village: Village | null = null;
   readonly racerVariant = "MHR";
   course!: Course;
   cameraMode = 0;
@@ -111,6 +121,8 @@ export class Renderer {
     this.app = new pc.Application(canvas, { graphicsDevice: device });
     this.app.maxDeltaTime = 0.25;
     installMountainShade(device);
+    this.poleShade = new PoleShade(device);
+    installCastShadows(device);
     setMountainShade(device, null);
     this.camera = new pc.Entity("Camera");
     this.sun = new pc.Entity("Sun");
@@ -158,8 +170,8 @@ export class Renderer {
       shadowDistance: 155,
       shadowResolution: 2048,
       shadowBias: 0.08,
-      normalOffsetBias: 0.045,
-      numCascades: 3,
+      normalOffsetBias: 0,
+      ...SHADOW_MAPS,
     });
     // Directional light altitude ~16 degrees at dusk. Warm direct light,
     // cooler ambient fill and the depth fog are kept separate.
@@ -171,6 +183,9 @@ export class Renderer {
     // shaded in full and painted over (docs/COUT_IMAGE.md).
     this.app.scene.layers.getLayerById(pc.LAYERID_WORLD)!.opaqueSortMode = pc.SORTMODE_FRONT2BACK;
     this.farRelief = installFarRelief(this.app, this.camera, this.sun);
+    this.racerShade = new RacerShade(this.app, this.camera, this.sun);
+    // Everything stands where it will be drawn.
+    this.app.scene.on("prerender", (seen: pc.CameraComponent) => { if (seen === this.camera.camera && this.course) this.shadePoles(); });
     window.addEventListener("resize", () => this.app.resizeCanvas());
     this.app.resizeCanvas();
   }
@@ -185,7 +200,7 @@ export class Renderer {
       this.app.assets.load(this.asset);
     });
     this.alpineAssets = new AlpineAssets(this.app);
-    await this.alpineAssets.load(!activeVenetoTerrain());
+    await this.alpineAssets.load();
     // Stage performers are deliberately optional: a corrupt GLB or network
     // error must not prevent the racing simulator from loading.
     const loadStartActor = async (name: string, url: string): Promise<pc.Asset | null> => {
@@ -208,7 +223,7 @@ export class Renderer {
     const inspectAssetSmith = import.meta.env.DEV && new URLSearchParams(
       window.location.search).has("debug-assetsmith");
     const measured = activeVenetoTerrain();
-    const [people,motions,statue,forest,startObjects,mats,arena,mountains] = await Promise.all([
+    const [people,motions,statue,forest,startObjects,mats,arena,mountains,village] = await Promise.all([
       loadStartActor("People around the piste",PEOPLE_URL),
       fetch(import.meta.env.BASE_URL + MOTIONS_URL).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null),
       inspectAssetSmith
@@ -219,8 +234,10 @@ export class Renderer {
       loadStartActor("Safety mats", MATS_URL),
       loadStartActor("Finish area", ARENA_URL),
       measured && Mountains.load(this.app, measured, weather, quality),
+      measured && Village.load(this.app, import.meta.env.BASE_URL + VILLAGE_URL),
     ]);
     this.mountains = mountains ?? null;
+    this.village = village ?? null;
     this.assetSmithWaitingSkierAsset = statue;
     this.forestAsset = forest;
     this.startObjectsAsset = startObjects;
@@ -228,6 +245,8 @@ export class Renderer {
     this.arenaAsset = arena;
     this.folk = peopleFile(people, motions && readMotions(motions));
   }
+  /** How soft the snow is under a racer: 0 on a race piste, 1 in deep snow. */
+  private softness(f: Frame) { return sampleSnowSurface(f.x, f.z, this.course, this.weather).depth; }
   /** The public waits for the racer to leave, and quietens down once they have finished. */
   private passing(f: Frame, dt: number) {
     const to = this.menu || (f.startPhase ?? 1) < 0 ? 0 : f.finishMood ? .45 : 1;
@@ -244,6 +263,7 @@ export class Renderer {
     this.physics?.destroy();
     this.physics = null;
     this.world?.destroy();
+    this.racerShade.clear(); this.poleShade.clear();
     this.athlete?.destroy();
     this.ghost?.destroy();
     this.effects?.destroy();
@@ -289,6 +309,8 @@ export class Renderer {
       // Behind the clouds the sun is hardly a direction: all the sky gives light.
       const covered=weather!=="clear";
       this.app.scene.ambientLight=color(covered?"#a9b2ba":day ? "#8298ae" : "#65798f");
+      // Low quality has no picture of the sky, which gives most of the light behind clouds.
+      if(covered&&quality==="low") this.app.scene.ambientLight.mulScalar(1.54);
       this.app.scene.skyboxIntensity=covered?1.6:day?.74:.85;
       // Sunlit snow must stay below white, or the relief of the piste disappears.
       this.app.scene.exposure=covered?.9:day?snowExposure(this.facing(c)):.92;
@@ -298,13 +320,14 @@ export class Renderer {
     this.world = new World(this.app, c, quality, this.alpineAssets,
       this.asset,
       this.folk,this.assetSmithWaitingSkierAsset,weather,this.forestAsset,this.startObjectsAsset,this.matsAsset,this.arenaAsset,
-      weather === "snow" ? null : this.mountains);
+      weather === "snow" ? null : this.mountains, this.village);
     void this.mountains?.paint(weather, quality);
     for (const woods of [this.world.woods, this.world.distantWoods]) woods?.follow(this.camera, this.sun);
     this.world.people?.follow(this.camera);
     this.farRelief.setEnabled(this.world.farRelief);
     if (this.ammoEnabled) this.physics = new AmmoGateSensors(this.app, c);
     this.athlete = new Racer(this.app, this.asset, e, { bib: PLAYER_BIB, place: bibPlace(c) });
+    this.racerShade.wear(this.athlete, quality, weather !== "clear");
     this.ghost = new Racer(this.app, this.asset, e, { ghost: true });
     this.ghost.root.enabled = false;
     const sun = measuredSun(cortinaLightingMode(window.location.search, !!activeVenetoTerrain()));
@@ -348,7 +371,8 @@ export class Renderer {
     dt = Math.min(0.1, dt);
     // His gestures take the time of the race: slower in slow motion, and none
     // while the game is paused.
-    this.athlete.update(f, this.course, Math.min(.1, raced));
+    this.athlete.update(f, this.course, Math.min(.1, raced), this.softness(f));
+    this.racerShade.follow(this.athlete);
     this.world.updateCortinaLights(f.z);
     this.world.updateProps(this.camera.getPosition());
     this.world.people?.update(raced, f.x, f.z, this.passing(f, raced));
@@ -362,10 +386,10 @@ export class Renderer {
     if (this.world.startArch)
       this.world.startArch.enabled = this.menu || f.z < 7;
     this.ghost.root.enabled = ghostFrame !== null;
-    if (ghostFrame) this.ghost.update(ghostFrame, this.course, dt);
+    if (ghostFrame) this.ghost.update(ghostFrame, this.course, dt, this.softness(ghostFrame));
     this.effects.update(s, raced, underway, this.athlete);
     const y = terrainHeight(f.x, f.z, this.course) + f.height;
-    const speed = Math.hypot(s.vx, s.vz);
+    const [vx, vz] = massVelocity(s), speed = Math.hypot(vx, vz);
     const target = new pc.Vec3(f.x, y + 1, f.z);
     let eye: pc.Vec3, look: pc.Vec3, view: ChaseView | null = null, film: TvPicture | null = null;
     const followed = this.followed;
@@ -451,7 +475,7 @@ export class Renderer {
       this.chase.style = this.cameraMode === 1 ? NEAR_CHASE[this.course.id] : activeVenetoTerrain() ? CHASE[this.course.id] : SKETCH_CHASE;
       this.chase.calm = this.calmCamera;
       if (!this.cameraReady || !followed) this.chase.cut();
-      view = this.chase.update({ t: f.t, x: f.x, z: f.z, vx: s.vx, vz: s.vz, heading: f.heading, height: f.height, shift: pose?.shift ?? 0, lean,
+      view = this.chase.update({ t: f.t, x: f.x, z: f.z, vx, vz, heading: f.heading, height: f.height, shift: pose?.shift ?? 0, lean,
         tuck: pose?.compact ?? 0, rattle: s.chatter, shock: f.landingShock ?? 0 }, dt);
       if (this.cameraMode === 2) view = helmetView(this.athlete.bones.head.getPosition().toArray(), view, lean, speed);
       eye = new pc.Vec3(...view.eye); look = new pc.Vec3(...view.look);
@@ -574,12 +598,13 @@ export class Renderer {
     lens.nearClip = film ? 1 : NEAR_CLIP;
     lens.fov = film || (tvStart && broadcastCut) ? targetFov :
       lens.fov + (targetFov - lens.fov) * (1 - Math.exp(-dt * 5));
-    // Seen from his own helmet, the racer has no head.
-    const head = this.athlete.bones.head, seen = view && this.cameraMode === 2 ? 1e-4 : 1;
-    if (head.getLocalScale().x !== seen) head.setLocalScale(seen, seen, seen);
-    // Optional CC0 scenery has camera-range LOD with hysteresis; the
-    // original cheap batched alpine background remains continuously visible.
-    this.alpineAssets.updateVisuals(dt, this.camera.getPosition(), this.quality);
+    this.athlete.hideHead(!!view && this.cameraMode === 2);
+  }
+  /** Behind the clouds, nothing as thin as a gate pole has a shadow. */
+  private shadePoles() {
+    if (this.weather !== "clear") return;
+    const racer = this.athlete.bones.pelvis.getPosition(), { forward } = this.camera, { up } = this.sun, on = Math.hypot(forward.x, forward.z) || 1;
+    this.poleShade.follow(this.world.shafts(racer.z - 150, racer.z + 150), [racer.x, racer.y, racer.z], [forward.x / on, forward.z / on], [-up.x, -up.y, -up.z], (x, z) => terrainHeight(x, z, this.course));
   }
   changeCamera() {
     this.cameraMode = (this.cameraMode + 1) % CAMERAS.length;

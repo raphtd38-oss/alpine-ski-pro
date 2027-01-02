@@ -1,3 +1,5 @@
+import type { House } from "../mountains/relief";
+import { roofOf } from "../village";
 import type { VenetoTerrain } from "../../game/veneto-terrain";
 import { LOOKS, lookOf, type ConiferKind } from "./looks";
 import type { Tree } from "./plan";
@@ -45,9 +47,9 @@ export function shadeOfTrees(trees: readonly Tree[], [sx, rise, sz]: SunWay, mou
   return out;
 }
 
-/** The shadows of the trees on the ground that the camera of the race draws, seen from above: a map of its window
+/** The shadows of the trees and of the houses on the ground that the camera of the race draws, seen from above: a map of its window
  * (north at the top), 255 where the sun comes. The second number of each point is the light of the sky under the crowns. */
-export function shadeOnGround(terrain: VenetoTerrain, trees: readonly Tree[], [sx, rise, sz]: SunWay) {
+export function shadeOnGround(terrain: VenetoTerrain, trees: readonly Tree[], [sx, rise, sz]: SunWay, houses: readonly House[] = []) {
   const m = terrain.meta, w = m.nativeWindow ?? [0, 0, m.columns - 1, m.rows - 1];
   const west = m.east + m.spacing * w[0], north = m.north - m.spacing * w[1];
   const width = Math.round((w[2] - w[0]) * m.spacing / SHADE_STEP), height = Math.round((w[3] - w[1]) * m.spacing / SHADE_STEP);
@@ -73,6 +75,21 @@ export function shadeOnGround(terrain: VenetoTerrain, trees: readonly Tree[], [s
     }
     const under = 2.7 * radius;
     for (let a = -under; a <= under; a += STRIDE) for (let b = -under; b <= under; b += STRIDE) put(sky, u + a / SHADE_STEP, v + b / SHADE_STEP, 1 - .6 * Math.hypot(a, b) / under);
+  }
+  for (const h of houses) {
+    const { eaves, rise: ridge } = roofOf(h), L = h.long / 2 + .8, W = h.wide / 2 + .8, sin = Math.sin(h.way), cos = Math.cos(h.way), reach = Math.hypot(L, W) + (eaves + ridge) / rise;
+    const u = (e0 + h.x * ex + h.z * ez - west) / SHADE_STEP, v = (north - n0 - h.x * nx - h.z * nz) / SHADE_STEP, far = Math.ceil(reach / SHADE_STEP);
+    for (let j = Math.max(0, Math.floor(v) - far); j < Math.min(height, v + far); j++) for (let i = Math.max(0, Math.floor(u) - far); i < Math.min(width, u + far); i++) {
+      const [x, z] = terrain.project(west + SHADE_STEP * (i + .5), north - SHADE_STEP * (j + .5)), k = j * width + i;
+      const along = (dx: number, dz: number) => dx * sin + dz * cos, across = (dx: number, dz: number) => dx * cos - dz * sin;
+      const gap = Math.hypot(Math.max(0, Math.abs(along(x - h.x, z - h.z)) - L), Math.max(0, Math.abs(across(x - h.x, z - h.z)) - W));
+      sky[k] = Math.max(sky[k], .6 * Math.exp(-gap / 2.5));
+      // On the way to the sun, the first metres are those that the house can hide.
+      for (let d = 0; d < reach; d++) {
+        const dx = x + d * sx - h.x, dz = z + d * sz - h.z, b = Math.abs(across(dx, dz));
+        if (Math.abs(along(dx, dz)) < L && b < W && ground[k] - h.y + d * rise < eaves + ridge * (1 - b / W) + .6) { sun[k] = 1; break; }
+      }
+    }
   }
   const data = new Uint8Array(width * height * 4);
   // The edge of a shadow is not that of a point of the map: each takes a little from those around.

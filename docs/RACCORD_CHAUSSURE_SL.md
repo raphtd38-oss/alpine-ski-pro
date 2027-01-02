@@ -59,3 +59,14 @@ Gros plans avant / après sous le même angle : `references/postures/raccord-sl-
 - la longueur des segments.
 
 Il vérifie aussi que le décalage médian au collier reste sous 2 cm quand les skis sont sur la carre, et sous 1,5 cm à la réception. Sans la correction, il échoue (médiane de 4,4 cm mesurée avant #111).
+
+## Réception : le genou suit sa chaussure
+
+Mesuré le 28 décembre 2026 sur le coureur dessiné (`src/render/racer/legs.ts`).
+
+- **Défaut.** À la réception, la jambe se plie d'un coup et le plan de la chaussure tourne. Le genou le rejoignait avec un retard, à
+  vitesse limitée : pendant quelques images, le tibia penchait de côté dans la chaussure, jusqu'à 1,5 cm au collier. L'essai
+  passait à un dixième de millimètre près. Une porte déplacée de 8 cm a suffi à le faire échouer.
+- **Correction.** Le retard du genou ne dépasse plus 5° (`STRAY`), ou celui qu'il avait déjà.
+- **Mesure.** 30 réceptions à dix endroits de la piste. Celle de l'essai : 1,53 cm avant, 1,39 maintenant. Toutes les autres : pareil ou
+  mieux. En l'air, il reste jusqu'à 2,1 cm quand le coureur rassemble ses skis.

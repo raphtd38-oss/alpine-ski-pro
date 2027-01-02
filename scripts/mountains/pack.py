@@ -1,13 +1,14 @@
 """pack.py <site ...>: from the paintings of Blender (paint.py) to the files of the game, in public/mountains:
 <site>.json   where the painter stood, the size of the picture, the light it was composed with
-<site>.bin    the relief: the cuts of its triangles, then the heights of the new corners; at the end, the trees that stand on it (read by src/render/mountains/relief.ts)
+<site>.bin    the relief: the cuts of its triangles, then the heights of the new corners; at the end, the houses and the trees that stand on it (read by src/render/mountains/relief.ts)
 <site>-sun.webp, <site>-clouds.webp   the picture by clear weather and under the clouds"""
 import json, sys, time
 
 import numpy as np
 from numba import njit
-from PIL import Image
-from scipy.ndimage import distance_transform_edt, maximum_filter
+from PIL import Image, ImageDraw, ImageFilter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, maximum_filter
+from scipy.spatial import ConvexHull
 
 from mesh import misfit
 from place import NODES, ROOT, SITES, STEP, WORK, Site
@@ -167,7 +168,12 @@ def relief(site, base):
 
     best, light = fit(MANY), fit(FEW)
     corners, cut, after, kept, count = cuts(best)
-    fine = (error[(corners[:, 1].astype(int) + corners[:, 3]) >> 1, (corners[:, 0].astype(int) + corners[:, 2]) >> 1] <= light).astype(np.uint8)
+    middles = error[(corners[:, 1].astype(int) + corners[:, 3]) >> 1, (corners[:, 0].astype(int) + corners[:, 2]) >> 1]
+    fine = (middles <= light).astype(np.uint8)
+    # Left out one by one, the cuts leave a few more triangles than a relief cut at `light` from the start.
+    while few(cut, after, kept, fine) > FEW:
+        light *= 1.002
+        fine = (middles <= light).astype(np.uint8)
     marks, met, heights = write(corners, cut, after, kept, fine, z, base)
     return marks, met, heights, {"triangles": [count, few(cut, after, kept, fine)], "milliradians": [round(best, 2), round(light, 2)]}
 
@@ -181,6 +187,45 @@ def woods(site, base):
     # Between two nodes of the relief the ground may be lower, by its tolerance.
     out["y"], out["tall"], out["look"] = np.round((t[:, 2] - base - .8) / UNIT), np.round(t[:, 3] / .2), t[:, 5] * 4 + t[:, 4]
     return out
+
+
+def village(site, base):
+    """The houses of standing.py, twelve bytes each: place from the start in quarters of a metre with the height of the foot in between, way of the ridge (from the way of the
+    course, towards its left) in 256ths of a turn, length and width in thirds of a metre, height of the ridge in fifteenths."""
+    h = np.load(WORK / site.name / "standing.npy")
+    e, n = h[:, 0] - site.start[0], h[:, 1] - site.start[1]
+    out = np.zeros(len(h), np.dtype([("x", "<i2"), ("y", "<i2"), ("z", "<i2"), ("way", "u1"), ("long", "u1"), ("wide", "u1"), ("tall", "u1"), ("spare", "<u2")]))
+    out["x"], out["z"] = np.round((n * site.way[0] - e * site.way[1]) * 4), np.round((e * site.way[0] + n * site.way[1]) * 4)
+    out["y"] = np.round((h[:, 2] - base) / UNIT)
+    out["way"] = np.round((h[:, 5] - np.arctan2(site.way[1], site.way[0])) / (2 * np.pi) * 256).astype(int) % 256
+    out["long"], out["wide"], out["tall"] = (np.clip(np.round(h[:, k] * f), 1, 255) for k, f in ((3, 3), (4, 3), (6, 15)))
+    return out
+
+
+def without_houses(site, picture, eye):
+    """Takes the houses that the game builds out of the picture: the snow around them goes on where they were."""
+    h = np.load(WORK / site.name / "standing.npy")
+    rows, tall = picture.shape[0], picture.shape[1]
+    mask = Image.new("L", (WIDTH, rows))
+    draw = ImageDraw.Draw(mask)
+    x, y, z = h[:, 0] - site.east - eye[0] * STEP, h[:, 1] - site.north + eye[1] * STEP, h[:, 2] - eye[2]
+    c, s, L, W = np.cos(h[:, 5]), np.sin(h[:, 5]), h[:, 3] / 2 + 1.2, h[:, 4] / 2 + 1.2
+    corners = np.stack([np.stack([x + c * a * L - s * b * W, y + s * a * L + c * b * W, z + t], -1) for a, b, t in
+                        [(a, b, t) for a in (-1, 1) for b in (-1, 1) for t in (-1.5, h[:, 6] * .72 + .6)] + [(a, 0, h[:, 6] + .8) for a in (-1, 1)]], 1)
+    u = np.degrees(np.arctan2(corners[..., 0], corners[..., 1])) % 360 * WIDTH / 360
+    v = (site.high - fold(np.degrees(np.arctan2(corners[..., 2], np.hypot(corners[..., 0], corners[..., 1]))))) * WIDTH / 360
+    for a, b in zip(u, v):
+        if np.ptp(a) > WIDTH / 2:
+            a = np.where(a < WIDTH / 2, a + WIDTH, a)
+        hull = ConvexHull(np.stack([a, b], 1) + 1e-3 * np.arange(len(a))[:, None] ** 2 % .01).vertices
+        for turn in (0, -WIDTH):
+            draw.polygon([(a[k] + turn, b[k]) for k in hull], fill=255)
+    gone = np.asarray(mask.filter(ImageFilter.MaxFilter(5))) > 0
+    _, (j, i) = distance_transform_edt(gone, return_indices=True)
+    bare, soft = picture[j, i], np.empty_like(picture)
+    for k in range(picture.shape[2]):                                    # from the nearest snow, then softened where a house stood
+        soft[..., k] = gaussian_filter(bare[..., k], 5, mode=("nearest", "wrap"))
+    return np.where(gone[..., None], soft, picture)
 
 
 # ---------------------------------------------------------------- the picture
@@ -240,17 +285,18 @@ if __name__ == "__main__":
         t0, site = time.time(), Site(name)
         base = float(site.near["startElevation"])
         marks, met, heights, about = relief(site, base)
-        trees = woods(site, base)
+        trees, houses = woods(site, base), village(site, base)
         with open(OUT / f"{name}.bin", "wb") as f:
-            f.write(marks.tobytes()), f.write(heights.tobytes()), f.write(trees.tobytes())
+            f.write(marks.tobytes()), f.write(heights.tobytes()), f.write(houses.tobytes()), f.write(trees.tobytes())
         print(name, about, "marks", len(marks), "heights", len(heights), "trees", trees.nbytes, "bytes;", round(time.time() - t0), "s", flush=True)
         scene = np.load(WORK / name / "scene.npz")
         low, high = scene["limits"]
         eye = scene["eye"]
         meta = {"version": 1, "site": name, "crs": site.crs, "east": site.east, "north": site.north, "step": STEP, "nodes": NODES, "base": base, "unit": UNIT,
-                "marks": int(met), "trees": len(trees), "woods": json.loads((WORK / name / "trees.json").read_text()), **about, "painter": [site.east + eye[0] * STEP, site.north - eye[1] * STEP, float(eye[2])], "low": float(low), "high": float(high), "fold": FOLD}
+                "marks": int(met), "trees": len(trees), "houses": len(houses), "woods": json.loads((WORK / name / "trees.json").read_text()), **about, "painter": [site.east + eye[0] * STEP, site.north - eye[1] * STEP, float(eye[2])], "low": float(low), "high": float(high), "fold": FOLD}
         if "--relief" not in sys.argv:
-            sun, sky = picture(site, low, high)
+            site.high = high
+            sun, sky = (without_houses(site, light, eye) for light in picture(site, low, high))
             size = {}
             for kind, light in (("sun", sun[..., :3] * SUN + sky[..., :3] * SKY), ("clouds", sky[..., :3] * CLOUDS)):
                 top = 1.3 if kind == "sun" else 1.1

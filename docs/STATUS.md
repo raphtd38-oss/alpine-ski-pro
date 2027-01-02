@@ -1,3 +1,66 @@
+## Filets souples · 2 janvier 2027
+
+Le filet était une ligne qui ôtait au coureur toute sa vitesse vers elle en un cent-vingtième de seconde. C'est maintenant une corde de
+petites masses tenue par des piquets qui plient, se couchent et s'arrachent. Le coureur s'y enfonce de quelques mètres et s'arrête en une
+seconde environ. Le filet dessiné suit ce calcul et s'enroule autour du corps. Il a deux ou trois rangées là où l'on arrive vite, et un
+couloir vide de 8 m derrière lui. Ensuite : la jambe intérieure, encore trop pliée en super-G et en descente.
+[Causes, mesures, sources et limites](FILETS_SOUPLES.md)
+
+## Construction sans site extérieur · 2 janvier 2027
+
+La vérification et la mise en ligne téléchargeaient neuf modèles 3D sur un site extérieur. Le 2 janvier, ce site ne répondait plus :
+plus rien ne pouvait être publié. Ces modèles n'étaient plus montrés au joueur depuis le 23 décembre. Ils sont retirés, et les six
+photos de neige et de roche sont maintenant dans le dépôt, vérifiées octet par octet. [Provenance](ASSETS.md)
+
+## Ombres · 28 décembre 2026
+
+Le coureur semblait flotter : son ombre commençait 22 à 30 cm trop loin et sa carte avait des points de 7,6 cm. Il a maintenant une carte
+à lui, avec des points de 2 à 3 mm, qui le suit. Par ciel couvert, la neige perd sous lui la lumière du ciel qu'il cache, réglée sur
+Blender. Les piquets proches ont une ombre calculée au trait près. Ensuite : des filets souples, qui se creusent et freinent.
+[Causes, mesures, coût et limites](OMBRES.md)
+
+## Skis qui se détachent · 28 décembre 2026
+
+Les skis restaient collés aux pieds dans toutes les chutes, et la fixation était un bloc sans détail. La chaussure est maintenant tenue
+par une fixation réglée comme en course. Elle s'ouvre quand la neige tord le ski assez fort et assez longtemps, dans environ une chute
+sur dix. Le ski part seul, freine et s'arrête. La fixation et son frein sont modelés dans Blender. [Causes, mesures, sources et limites](FIXATIONS.md)
+
+## Piquets et panneaux qui cèdent · 28 décembre 2026
+
+Le piquet dessiné ne voyait pas le coureur, ne bougeait pas dans les reprises, et le coureur de slalom passait trop loin pour le
+toucher. Un panneau arrêtait net un coureur qui tombait dedans. Les piquets sont maintenant calculés contre le corps que l'on voit, les
+portes de slalom sont plus près de la trajectoire, et un panneau s'ouvre. Chaque piquet prend un peu de vitesse : au plus une
+demi-seconde sur une course. Ensuite : les chutes, skis qui se détachent et filets souples.
+[Causes, mesures, sources et limites](PIQUETS.md)
+
+## Filets sans marche · 28 décembre 2026
+
+La distance au filet sautait de plusieurs mètres dans les virages serrés de la piste. Le filet avait des marches, et un coureur tombé
+était déplacé d'un coup. La piste est maintenant l'union de disques posés le long de son milieu : son bord est continu, et le filet
+est dessiné le long de ce bord. Ensuite : les piquets couchés au slalom et les panneaux de porte qui se détachent.
+[Cause, mesures et limites](FILETS.md)
+
+## Position de vitesse · 28 décembre 2026
+
+En descente et en super-G, le coureur se mettait en boule beaucoup trop haut : son dos était compté depuis la verticale, pas depuis la
+pente. Il est maintenant aussi bas, aussi souvent et aussi calme que des coureurs mesurés, et les bouts de ses skis battent sur les
+petites bosses. Ensuite : les piquets couchés au slalom et les panneaux de porte qui se détachent. [Mesures, causes et limites](POSITION_DE_VITESSE.md)
+
+## De vrais virages · 27 décembre 2026
+
+Les portes des quatre parcours sont décalées comme sur de vraies courses, ou presque. Les skis font le grand tour, le corps passe à
+l'intérieur. La force de la neige pendant un virage de géant et de super-G suit celle de coureurs de Coupe du monde, à un septième du
+poids près. Tout se passe sans freiner, flèche tenue. Le slalom tourne encore moins qu'un vrai et reste 7 % plus lent. Les records
+repartent à zéro. Ensuite : les piquets couchés au slalom.
+[Mesures, causes et limites](VRAIS_VIRAGES.md)
+
+## Les vraies montagnes · 27 décembre 2026
+
+Tout ce qui entoure les quatre pistes vient maintenant de relevés officiels, et Blender l'a peint : relief, neige, forêts, rochers et
+villages. Les arbres et les maisons assez proches pour qu'on voie leur côté sont de vrais objets du jeu. Des tests vérifient l'altitude
+des sommets, l'absence de fente avec la piste et la place des maisons. Le ciel reste un bruit peint : c'est la prochaine étape du décor.
+[Mesures et limites](MONTAGNES.md)
+
 ## Les montagnes à l'endroit · 26 décembre 2026
 
 Les quatre pistes mesurées étaient en miroir depuis le début : l'axe X de la carte partait du mauvais côté. Le relief, l'axe des
@@ -420,9 +483,7 @@ Les notes suivantes sont historiques, notamment les anciens tracés à 34 portes
 
 > **18 novembre 2026 — Super-G ressenti physique/biomécanique (branche feat/sg-physics-biomechanics-20261118)** : corrections du sens gauche/droite clavier/tactile/manette (droite = +X) ; budget d'adhérence réaliste pour des virages propres à haute vitesse (sans déclencher automatiquement du dérapage à chaque prise de carre), accélération latérale mesurée par le solveur 120 Hz et transmise au directeur du skieur 25 os. Plus de flexion du bassin, angle des skis et angulation du torse, transferts de charge plus visibles ; impulsions, sauts, collisions de fanions, 34 portes et chrono conservés. Replays enrichis en vitesse/accélération ; lecture des anciens replays compatible. **Vérification :** tests Vitest/Playwright et build à confirmer sur GitHub Actions ; la comparaison vidéos reste qualitative, sans garantie de similitude exacte ni mesure GPU réelle.
 
-
 > **18 novembre 2026 — ciel olympique de jour (PR visuelle indépendante)** : éclairage hivernal bleu/parois de dolomie mieux comparables aux photographies du propriétaire ; ancien coucher de soleil disponible en `?lighting=sunset`, sans perte des projecteurs et des conditions météo. Nouveau module `src/render/cortina-sky-profile.ts` et tests Vitest. Aucun changement des 34 portes, de la physique ou des replays. À valider en CI et mesurer sur vrai GPU, aucune fidélité photo garantie.
-
 
 > **18 novembre 2026 — branche `feat/cortina-reference-landmarks-v116` :** ajout visuel dans `World` de parois Schuss/Duca/Delta/Gran Curvone/Scarpadon/Rumerlo plus sculptées, corniches de neige, épicéas/mélèzes hivernaux de premier plan, éboulis. Maillages regroupés et budgets par qualité ; aucune modification des hauteurs physiques, des collisions, des 34 portes, du skieur, des records ni du moteur à 120 Hz. Références : six photos utilisateur, non diffusées dans le bundle. Modules : `src/render/cortina-reference-landmarks.ts`, tests : `tests/cortina-reference-landmarks.test.ts`. Ce n'est **pas** une reconstruction géoréférencée. Résultats CI à contrôler après PR ; pas de benchmark réel iPhone/PC.
 
@@ -437,7 +498,6 @@ Les notes suivantes sont historiques, notamment les anciens tracés à 34 portes
 > **V1.14 — Cortina Olympia delle Tofane (17 novembre 2026).** Le pack original `Alpine_Ski_Pro_Cortina_SuperG_2026_3D_PACK (1).zip` remplace Glacier Express : course schématique inspirée du Super-G olympique 2026, **2 105 m / 635 m** (départ 2 195 m, arrivée 1 560 m). Axe à 24 points, profil altimétrique interpolé, Schuss/Duca/Delta/Gran Curvone/Scarpadon/Rumerlo, cinq crêtes et piste 3D recentrée sur les virages. Le décor original Cortina ajoute falaises de dolomie, éboulis, sapins, refuges et télésiège. **34 portes existantes** conservées, non les 43 portes officielles ; fanions, lignes bleues et chronométrage inchangés. Le skieur monobloc 25 os de V1.13 est maintenu. Records Cortina isolés, XP et profil migrés ; anciens records/fantômes conservés dans l'ancienne clé sans être importés. Le terrain technique GLB LOD du ZIP reste réservé au travail hors ligne (non chargé dans le navigateur pour éviter une seconde surface). La piste n'est **pas géoréférencée ni scannée** ; voir `docs/CORTINA_2026.md`. Tests de compilation/Chromium à consulter dans GitHub Actions de la PR de V1.14.
 
 > **V1.13 — Nouveau coureur Super-G monobloc (17 novembre 2026).** Les fichiers du ZIP utilisateur ont été importés en tant que GLB binaires sur GitHub : `public/assets/racer/seamless-full.glb` (17,26 Mo) et `seamless-mobile.glb` (5,54 Mo), avec empreintes SHA-256 vérifiées. Corps continu d'un seul maillage fermé (25 os, 9 clips inclus). `Athlete.ts` retargete les mouvements procéduraux de slalom initial vers la nomenclature du nouveau rig, adapté aux appuis du Super-G ; skis 212 cm et chaussures GLB sont attachés aux vrais pieds, sans doublons visibles. Rotation globale de 180° pour accorder l'axe avant -Z du GLB au +Z du jeu. Départ/chrono/physique 120 Hz/arrivée/replays inchangés ; ancien rig 18 os conservé en fallback et ghost. Chargement selon qualité (mobile ou full), tests de provenance/skin et tests Chromium. Le résultat reste stylisé, non mocap, performances mobiles réelles non mesurées.
-
 
 > **État actif V1.12 (17 novembre 2026) :** seul le Super-G de 1 980 m / 34 portes demeure dans `COURSES` et `EQUIPMENT`. Modes SL, GS, DH, boutons de sélection et ancien test de drapeaux supprimés ; préférences migrées vers SG et seuls les records/fantômes SG sont chargés. Les captures obsolètes (environ 2,44 Mo) et `scripts/build_skier.py` ont été retirés du HEAD ; conservés dans l'historique Git. La physique, les replays et les assets utilisés sont préservés. Les mentions historiques d'autres courses ci-dessous décrivent les anciennes versions, pas l'état actuel.
 
@@ -671,7 +731,6 @@ Ce lot outille les prochaines améliorations mais n'importe pas un nouveau skieu
 - Aucun modèle du kit plus stylisé n'a remplacé un GLB ou la neige photo-PBR existante ; aucun code ni asset d'autre jeu.
 - Tests et publication : consulter le workflow CI et la PR ; ne pas présumer de FPS ou de compatibilité Safari non mesurés.
 
-
 ## 17 novembre 2026 — branche feat/v1.11-fis-superg-start
 
 Refonte codée dans la PR #19 : cabane originale fermée avec textures et toiture profilée, une seule tige de 70 cm à 43 cm du sol, contact 20°; timing SG déclenché par un calcul de franchissement interpolé à 120 Hz, trois pousses bipolaires reliées à la force et aux gestes articulaires, contacts terrain des bâtons, sons courts et tubes courbés. Tests Vitest et test de Super-G Playwright renforcés. Référence FIS officielle à jour : Timing Booklet v2.67 (16/06/2026), pp. 41-44. Le portillon reste ouvert après déclenchement, avec réarmement de la prochaine course.
@@ -725,11 +784,9 @@ Les coefficients sont des choix d'animation guidés par des séquences filmées,
 - Aucun asset, modèle ou animation propriétaire importé depuis le jeu de la vidéo de comparaison. La physique 120 Hz, les chronos, les portes et les parcours restent inchangés.
 - À valider : rendu réellement observé en captures WebGL2, Safari mobile, finesse des ombres et contraste suivant l'éclairage. **Cela n'est pas encore une égalité de rendu avec la vidéo de référence.**
 
-
 ## 21 novembre 2026 — PR #56 : reconstruction du mouvement humain du skieur
 
 Ajout d'un nouveau contrôleur de mouvement biomécanique multi-phases pour le skieur monobloc à 25 os, et réalignement de la chaîne ski-sol -> bassin -> jambes IK -> bras IK -> bâtons. L'ancien contrôleur est conservé via ?pose=human-v3 et l'historique via ?pose=legacy. Aucune acquisition de motion capture externe n'est revendiquée. Les nouveaux tests d'articulation et les captures A/B doivent être validés par CI et revue visuelle avant publication. Détails dans BIOMECHANICS_RECONSTRUCTION_2026-11-21.md.
-
 
 ## 22 novembre 2026 — départ TV avec seconds coureurs et coaches articulés (PR #60, en revue)
 

@@ -1,7 +1,9 @@
 // The smooth piste (docs/VITESSE_REELLE.md): groomed snow without creases, on
 // the measured ground, the same on the screen and under the skis.
 import { describe, expect, it } from "vitest";
-import { courseEdgeDistance, measuredTerrain } from "../src/game/course";
+import { courseEdgeDistance, measuredTerrain, terrainHeight } from "../src/game/course";
+import { safetyNet } from "../src/game/finish-compound";
+import { finishGeometry } from "../src/game/finish-timing";
 import { measuredRacingLine } from "../src/game/race-spline";
 import type { VenetoTerrain } from "../src/game/veneto-terrain";
 import { dice, loadCourse } from "./drawn-run";
@@ -15,11 +17,13 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("smooth piste of the %s", id =>
     const course = await loadCourse(id), smooth = measuredTerrain(course)!;
     const line = measuredRacingLine(course.gates, course.length).samples.filter(p => p.z > 12);
     const creases = (ground: VenetoTerrain) => {
-      const slopes = line.map(p => {
-        const [gx, gz] = ground.slope(p.x, p.z);
-        return gx * Math.sin(p.heading) + gz * Math.cos(p.heading);
-      });
-      return slopes.slice(1).map((s, i) => Math.abs(s - slopes[i])).sort((a, b) => a - b);
+      const slopes = line.map(p => ground.slope(p.x, p.z));
+      // Along his way at that place: in a tight turn the slope under him changes
+      // with his way too, on the evenest snow.
+      return slopes.slice(1).map(([gx, gz], i) => {
+        const [x, z] = slopes[i], way = line[i].heading;
+        return Math.abs((gx - x) * Math.sin(way) + (gz - z) * Math.cos(way));
+      }).sort((a, b) => a - b);
     };
     const now = creases(smooth), before = creases(creased(smooth)), rare = Math.floor(now.length * .99);
     expect(now[rare]).toBeLessThan(.5 * before[rare]);
@@ -102,14 +106,26 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("smooth piste of the %s", id =>
 
   it("follows the measured ground, and leaves the rock as it was measured", async () => {
     const course = await loadCourse(id), ground = measuredTerrain(course)!, raster = creased(ground), next = dice(7);
-    let apart = 0, wall = 0;
+    let apart = 0, arena = 0, wall = 0;
     for (let z = 1; z < course.length + 140; z += .4) {
       const x = ground.center(z) + 100 * (next() - .5), change = Math.abs(ground.height(x, z) - raster.height(x, z));
-      if (courseEdgeDistance(x, z, course) < 0) apart = Math.max(apart, change);
+      if (z < course.length + 5 && courseEdgeDistance(x, z, course) < 0) apart = Math.max(apart, change);
       if (Math.hypot(...raster.slope(x, z)) > 1.7) wall = Math.max(wall, change);
     }
     // A crest or a bank is rounded over 5 m, never moved.
     expect(apart).toBeLessThan(.9);
+    // The snowcats prepare the arena behind the line, all of it up to its fence:
+    // 2.2 m of snow moved in downhill, 1.6 in super-G, 1 or less elsewhere.
+    const { x: middle } = finishGeometry(course);
+    for (let z = course.length + 5; z < course.length + 100; z += .5) for (let x = middle - 50; x <= middle + 50; x += .5)
+      if (safetyNet(x, z, course).edge < 0) arena = Math.max(arena, Math.abs(ground.height(x, z) - raster.height(x, z)));
+    expect(arena).toBeLessThan(2.3);
     expect(wall).toBeLessThan(1e-9);
+  }, 60000);
+  it("the arena behind the line has no bend that a racer who arrives fast would hit", async () => {
+    const course = await loadCourse(id), line = finishGeometry(course), h = (u: number, v: number) => terrainHeight(line.x + u, line.z + v, course);
+    let bend = 0;
+    for (let v = 5; v < 90; v += .5) for (let u = -10; u <= 10; u += 5) bend = Math.max(bend, Math.abs(h(u, v + 3) - 2 * h(u, v) + h(u, v - 3)) / 9);
+    expect(1 / bend).toBeGreaterThan(35);
   }, 60000);
 });

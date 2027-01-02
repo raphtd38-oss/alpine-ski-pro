@@ -24,8 +24,10 @@ describe("pole in the hand (docs/BATONS.md)", () => {
   });
 
   it("lies along the forearm in a tuck, its hollow toward the body, and trails under the arm", async () => {
-    const course = await loadCourse("SG"), body = new Body(EQUIPMENT.SG), tucks: Figure[] = [];
-    drawnRun("SG", (f, c, dt) => { const g = body.pose(f, course, dt, stageOf(f, c)); if (body.tuck > .97 && !f.athlete!.poling) tucks.push(g); }, { stride: 2, until: 40 });
+    // In downhill, where a racer holds his tuck: in a super-G set as wide as a real
+    // one he comes back up for each turn.
+    const course = await loadCourse("DH"), body = new Body(EQUIPMENT.DH), tucks: Figure[] = [];
+    drawnRun("DH", (f, c, dt) => { const g = body.pose(f, course, dt, stageOf(f, c)); if (body.tuck > .97 && !f.athlete!.poling) tucks.push(g); }, { stride: 2, until: 40 });
     expect(tucks.length).toBeGreaterThan(60);
     for (const g of tucks.slice(30)) for (const i of [0, 1]) {
       const arm = g.arms[i], out = i === 0 ? -1 : 1, shaft = shaftOf(false, i, arm), middle = shaft[5], line = unit(sub(shaft.at(-1)!, arm.grip));
@@ -64,6 +66,19 @@ describe("pole in the hand (docs/BATONS.md)", () => {
     // From the outside to the inside it changes without a jump.
     let last = hung(.6, .1);
     for (let x = .595; x > -.3; x -= .005) { const now = hung(x, .1); expect(Math.abs(now - last)).toBeLessThan(.08); last = now; }
+  });
+
+  it("knows the outside of a leg that lies along the snow in a hard turn", () => {
+    // Leg and pole turned together: a lean of the whole racer changes nothing.
+    const knee: V3 = [.15, .55, .25], leg = [limb("thighL", [.12, .85, -.12], knee), limb("shankL", knee, [.15, .15, .05], .05)] as const;
+    const leaned = (p: V3, a: number): V3 => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a), p[2]];
+    for (const [x, z] of [[.42, .1], [.15, .55], [-.12, .05], [.15, .12]]) {
+      const shaft = shaftOf(true, 1, { grip: [x, 1.2, z], pole: STILL }), upright = poleAside(shaft, 1, leg);
+      for (const lean of [-75, -50, -25, 25, 50, 75]) {
+        const over = leg.map(c => ({ ...c, a: leaned(c.a, lean * RAD), b: leaned(c.b, lean * RAD) })) as unknown as readonly [Capsule, Capsule];
+        expect(Math.abs(poleAside(shaft.map(q => leaned(q, lean * RAD)), 1, over) - upright), `${x} ${z} at ${lean} degrees`).toBeLessThan(.01);
+      }
+    }
   });
 
   it("tells how far the shaft is over the snow", () => {

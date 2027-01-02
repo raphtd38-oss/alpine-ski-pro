@@ -9,7 +9,7 @@ SITE, FROM, TO, LOW, HIGH, TURN, SAMPLES, OUT = sys.argv[1], *map(float, sys.arg
 LIGHTS = sys.argv[9:] or ["sun", "sky"]
 PAINTED = "PAINTED" in os.environ                                      # trial: no tree stands, the forests are only a colour
 LEAF = float(os.environ.get("LEAF", .085))                              # light that a forest gives back
-ALPHA = float(os.environ.get("ALPHA", .2))
+ALPHA = float(os.environ.get("ALPHA", .2))                              # part of a point of the picture that a twig must cover to stop the light
 import bpy
 from mathutils import Vector
 

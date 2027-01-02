@@ -1,6 +1,6 @@
 import { SLALOM_FOV, speedFov } from "./camera-rig";
 import { terrainHeight } from "./course";
-import { trainingLineX } from "./guide";
+import { courseMiddleX } from "./guide";
 import { clamp, type Course, type Discipline } from "./types";
 
 /* The camera that chases the racer (docs/CAMERA.md), flown like a drone:
@@ -44,12 +44,12 @@ export interface ChaseStyle {
 export const CHASE: Record<Discipline, ChaseStyle> = {
   SL: { back: 3.8, stretch: .01, over: 2.55, close: .3, duck: .3, low: -.44, lens: SLALOM_FOV, foresight: 1.9, turn: .2, around: 3.5, aside: 8, bank: .05 },
   GS: { back: 4.0, stretch: .01, over: 2.3, close: .5, duck: .4, low: -.42, lens: { baseDeg: 52, gainDeg: 13, scaleMs: 18 }, foresight: 2, turn: .3, around: 4, aside: 8, bank: .1 },
-  SG: { back: 4.0, stretch: .01, over: 2.3, close: .7, duck: .5, low: -.39, lens: { baseDeg: 52, gainDeg: 15, scaleMs: 24 }, foresight: 2, turn: .35, around: 4, aside: 8, bank: .1 },
-  DH: { back: 4.0, stretch: .01, over: 2.4, close: .7, duck: .45, low: -.36, lens: { baseDeg: 52, gainDeg: 16, scaleMs: 26 }, foresight: 2, turn: .35, around: 4, aside: 8, bank: .1 },
+  SG: { back: 4.0, stretch: .01, over: 2.3, close: 1, duck: .6, low: -.39, lens: { baseDeg: 52, gainDeg: 15, scaleMs: 24 }, foresight: 2, turn: .35, around: 4, aside: 8, bank: .1 },
+  DH: { back: 4.0, stretch: .01, over: 2.4, close: .7, duck: .45, low: -.34, lens: { baseDeg: 52, gainDeg: 16, scaleMs: 26 }, foresight: 2, turn: .35, around: 4, aside: 8, bank: .1 },
 };
 /** The sketched super-G, that the game shows when it cannot load the measured
  * one: its racer is nearer and seen through a longer lens. */
-export const SKETCH_CHASE: ChaseStyle = { ...CHASE.SG, back: 3, stretch: .012, over: 1.9, low: -.36, lens: { baseDeg: 38, gainDeg: 11, scaleMs: 25 } };
+export const SKETCH_CHASE: ChaseStyle = { ...CHASE.SG, back: 3, stretch: .012, over: 1.9, close: 1.2, low: -.36, lens: { baseDeg: 38, gainDeg: 11, scaleMs: 25 } };
 /** The nearer of the two chase views: over his shoulder. */
 const nearer = (s: ChaseStyle): ChaseStyle => ({ ...s, back: s.back * .74, over: s.over * .84, low: s.low - .1 });
 export const NEAR_CHASE: Record<Discipline, ChaseStyle> = { SL: nearer(CHASE.SL), GS: nearer(CHASE.GS), SG: nearer(CHASE.SG), DH: nearer(CHASE.DH) };
@@ -59,10 +59,10 @@ export const CHASE_TUNING = {
   strayFrom: 35 * RAD, strayTo: 70 * RAD,
   /** Farthest his hips go to the side of the picture (m). */
   mostAside: 1.5,
-  /** Stretch of snow behind and ahead that gives the slope (m), its natural
+  /** Stretch of snow behind, ahead and to each side that gives the slope (m), its natural
    * frequency and the one of the height over the bumps (rad/s), and how much of
    * the slope the camera tilts with. */
-  slopeBack: 6, slopeAhead: 14, slopeRate: 5, heightRate: 6, tilt: .85,
+  slopeBack: 6, slopeAhead: 14, slopeAside: 6, slopeRate: 5, heightRate: 6, tilt: .85,
   /** Share of a jump that it follows, and least height over any snow (m). */
   jump: .45, clear: .9,
   bankRate: 4, duckRate: 3,
@@ -97,7 +97,7 @@ export class Glide {
 }
 
 export class ChaseCamera {
-  private way: { x: number; z: number; across: number; along: number; around: Glide; aside: Glide; slope: Glide; ground: Glide; bank: Glide; duck: Glide; shock: number; nod: number; nodding: number } | null = null;
+  private way: { x: number; z: number; across: number; along: number; around: Glide; aside: Glide; slope: Glide; side: Glide; ground: Glide; bank: Glide; duck: Glide; shock: number; nod: number; nodding: number } | null = null;
   constructor(readonly course: Course, public style: ChaseStyle = CHASE[course.id], public calm = false) {}
   /** The next picture is a new shot. */
   cut() { this.way = null; }
@@ -105,27 +105,28 @@ export class ChaseCamera {
   /** Direction of the course over the next metres (rad from +z). */
   private wayDown(z: number, metres: number, around: number) {
     const far = Math.max(8, metres * Math.max(.4, Math.cos(around)));
-    return Math.atan2(trainingLineX(this.course, z + far) - trainingLineX(this.course, z), far);
+    return Math.atan2(courseMiddleX(this.course, z + far) - courseMiddleX(this.course, z), far);
   }
   update(f: Chased, dt: number): ChaseView {
     const S = this.style, T = CHASE_TUNING, speed = Math.hypot(f.vx, f.vz), going = speed > 2 ? Math.atan2(f.vx, f.vz) : f.heading;
     const metres = clamp(speed * S.foresight, 14, 70), body = { x: f.x + f.shift * Math.cos(f.heading), z: f.z - f.shift * Math.sin(f.heading) };
     const slopeOf = (a: number) => (this.snow(f.x + T.slopeAhead * Math.sin(a), f.z + T.slopeAhead * Math.cos(a)) - this.snow(f.x - T.slopeBack * Math.sin(a), f.z - T.slopeBack * Math.cos(a))) / (T.slopeAhead + T.slopeBack);
+    const sideOf = (a: number) => (this.snow(f.x + T.slopeAside * Math.cos(a), f.z - T.slopeAside * Math.sin(a)) - this.snow(f.x - T.slopeAside * Math.cos(a), f.z + T.slopeAside * Math.sin(a))) / (2 * T.slopeAside);
     const course = this.wayDown(f.z, metres, this.way?.around.at ?? f.heading), off = turnTo(course, going);
     const wanted = course + off * (S.turn + (1 - S.turn) * smooth(T.strayFrom, T.strayTo, Math.abs(off)));
     const fov = speedFov(S.lens.baseDeg, speed, S.lens.gainDeg * (this.calm ? .5 : 1), S.lens.scaleMs), ground = this.snow(f.x, f.z) + T.jump * f.height;
     if (this.way && Math.hypot(body.x - this.way.x, body.z - this.way.z) > T.jumpCut) this.cut();
-    const w = this.way ??= { ...body, across: 0, along: 0, around: new Glide(wanted), aside: new Glide(0), slope: new Glide(slopeOf(wanted)), ground: new Glide(ground), bank: new Glide(0), duck: new Glide(f.tuck), shock: f.shock, nod: 0, nodding: 0 };
+    const w = this.way ??= { ...body, across: 0, along: 0, around: new Glide(wanted), aside: new Glide(0), slope: new Glide(slopeOf(wanted)), side: new Glide(sideOf(wanted)), ground: new Glide(ground), bank: new Glide(0), duck: new Glide(f.tuck), shock: f.shock, nod: 0, nodding: 0 };
     const a = w.around.toward(wanted, S.around, dt), sin = Math.sin(a), cos = Math.cos(a);
     // He goes aside of the axis of the camera, which comes back to him.
     const dx = body.x - w.x, dz = body.z - w.z; w.x = body.x; w.z = body.z;
     w.across += dx * cos - dz * sin;
     const aside = T.mostAside * Math.tanh((w.across - w.aside.to(w.across, S.aside, dt)) / T.mostAside);
     // The slope he is on, and his height over it without the bumps.
-    const slope = w.slope.to(slopeOf(a), T.slopeRate, dt); w.along += slope * (dx * sin + dz * cos);
+    const slope = w.slope.to(slopeOf(a), T.slopeRate, dt), side = w.side.to(sideOf(a), T.slopeRate, dt); w.along += slope * (dx * sin + dz * cos) + side * (dx * cos - dz * sin);
     const base = w.along + w.ground.to(ground - w.along, T.heightRate, dt), duck = w.duck.to(f.tuck, T.duckRate, dt);
     const back = S.back + S.stretch * speed - S.close * duck, over = S.over - S.duck * duck;
-    const eye: Vec3 = [body.x - aside * cos - back * sin, base - slope * back + over, body.z + aside * sin - back * cos];
+    const eye: Vec3 = [body.x - aside * cos - back * sin, base - slope * back - side * aside + over, body.z + aside * sin - back * cos];
     eye[1] = Math.max(eye[1], this.snow(eye[0], eye[2]) + T.clear);
     // A landing makes it nod once; edges that rattle on hard snow shake it.
     if (f.shock > w.shock) w.nodding -= T.nod * (f.shock - w.shock) * T.nodRate * Math.E;

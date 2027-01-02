@@ -1,8 +1,15 @@
 import type { Gate } from "./types";
 import { turnSide, turningPole } from "./gate-geometry";
-import { biarcLine, cachedLine, indexAtZ, type RacingLine } from "./racing-line";
+import { biarcLine, carvedLine, cachedLine, indexAtZ, type RacingLine, type TurnShape } from "./racing-line";
 type Point={x:number;z:number;heading?:number};
 const racingTargets=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
+/** Where the racer of a set of gates waits, and the way he faces: his line
+ * starts there. Without one it starts at the origin of the course. */
+const racerStarts=new WeakMap<readonly Gate[], Point>();
+export function startLine<G extends readonly Gate[]>(gates:G,at:Point|undefined):G {
+  if(at)racerStarts.set(gates,{x:at.x,z:at.z,heading:at.heading});
+  return gates;
+}
 /**
  * A racer is not required to cross the centre of every 18–20 m opening.
  * Find a smoother sequence of crossing points INSIDE the actual oriented
@@ -10,17 +17,25 @@ const racingTargets=new WeakMap<readonly Gate[], {end:number;points:Point[]}>();
  * and scoring remain completely independent of this visual/driving line.
  * The initial gate-heading construction (unoriented gates) is unchanged.
  */
-/** Distance kept between a slalom racer's line and the turning pole. */
-export const SLALOM_POLE_CLEARANCE_M = .9;
-/** Distance kept between a speed racer's line (boots) and the turning pole
- * of a panel gate. */
-export const SPEED_POLE_CLEARANCE_M = 2;
+/** Farthest from the middle of a gate that the line passes (share of its width). */
+const OFF_CENTRE = .45;
+/** Distance (m) between the line of the skis and the turning pole: in slalom the
+ * body leans over the pole; at a panel it has to pass outside, in super-G
+ * leaning by 50 degrees; in downhill, at 100 km/h and more, a tenth of a second
+ * is worth three metres. */
+export const SLALOM_POLE_CLEARANCE_M = .7, SPEED_POLE_CLEARANCE_M = .8, SUPERG_POLE_CLEARANCE_M = 1.2, DOWNHILL_POLE_CLEARANCE_M = 1.8;
+/** Narrowest opening (m) of a downhill gate (ICR 701.3.3): the widest in super-G. */
+const DOWNHILL_OPENING_M = 8;
+/** Mean distance (m) from gate to gate that tells a super-G from a giant slalom (set about 26 and 50 m apart). */
+const SUPERG_SPACING_M = 36;
+const superG = (gates:readonly Gate[]) => gates.length>1 && gates.slice(1).reduce((sum,g,i)=>sum+Math.hypot(g.x-gates[i].x,g.z-gates[i].z),0)/(gates.length-1) > SUPERG_SPACING_M;
+const poleClearance = (g:Gate, fast:boolean) => g.room ?? (g.gateKind==="slalom" ? SLALOM_POLE_CLEARANCE_M : g.width>=DOWNHILL_OPENING_M ? DOWNHILL_POLE_CLEARANCE_M : fast ? SUPERG_POLE_CLEARANCE_M : SPEED_POLE_CLEARANCE_M);
 export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] {
   const cached=racingTargets.get(gates);
   if(cached?.end===end)return cached.points;
-  const points:Point[]=[{x:0,z:0},...gates.map(g=>({x:g.x,z:g.z})),{x:0,z:end}];
+  const points:Point[]=[racerStarts.get(gates)??{x:0,z:0},...gates.map(g=>({x:g.x,z:g.z})),{x:0,z:end}];
   if(!gates.length||!gates.every(g=>g.estimated&&Number.isFinite(g.heading)))return points;
-  const offsets=gates.map(()=>0);
+  const offsets=gates.map(()=>0), fast=superG(gates);
   const localCost=(i:number)=>{
     let cost=0;
     for(let j=Math.max(1,i-1);j<=Math.min(points.length-2,i+1);j++){
@@ -45,14 +60,13 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
       // built by measuredRacingPath.
       if(g.vertical)continue;
       // Slalom gates have no panel: the racer passes just inside the
-      // turning pole, keeping SLALOM_POLE_CLEARANCE_M for the body. Speed
-      // gates keep SPEED_POLE_CLEARANCE_M from the turning pole and 1 m
+      // turning pole. Speed gates keep poleClearance from it and 1 m
       // from the outside pole of the opening.
       const slalom=g.gateKind==="slalom";
       // Towards the outside pole the racer keeps to the middle two thirds of
       // the opening: it never needs the outside pole's margin.
-      const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:1),.34*g.width));
-      const inward=Math.max(0,g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:SPEED_POLE_CLEARANCE_M));
+      const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?poleClearance(g,fast):1),OFF_CENTRE*g.width));
+      const inward=Math.max(0,g.width/2-poleClearance(g,fast));
       const towardPole=turnSide(g);
       const old=offsets[k];
       let best=old,bestCost=Infinity;
@@ -76,8 +90,8 @@ export function measuredRacingTargets(gates:readonly Gate[],end:number):Point[] 
   for(const [k,g] of gates.entries()){
     if(g.combination?.kind!=="delay"||g.vertical)continue;
     const i=k+1,slalom=g.gateKind==="slalom";
-    const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:1),.34*g.width));
-    const inward=Math.max(0,g.width/2-(slalom?SLALOM_POLE_CLEARANCE_M:SPEED_POLE_CLEARANCE_M));
+    const maxOffset=Math.max(0,Math.min(g.width/2-(slalom?poleClearance(g,fast):1),OFF_CENTRE*g.width));
+    const inward=Math.max(0,g.width/2-poleClearance(g,fast));
     const window=points.slice(Math.max(0,i-2),Math.min(points.length,i+3));
     const at=i-Math.max(0,i-2);
     let best=offsets[k],bestK=Infinity;
@@ -140,9 +154,11 @@ export function measuredRacingPath(gates:readonly Gate[],end:number):Point[] {
   return out;
 }
 const racingLines=new WeakMap<readonly Gate[], {end:number;line:RacingLine}>();
-/** The racing line through the racing points, carved as biarcs. */
+const TURN_SHAPE:TurnShape={fade:4,grow:8,most:[.12,.34],early:.03};
+const SLALOM_SHAPE:TurnShape={...TURN_SHAPE,most:[.12,.3]};
+/** The racing line through the racing points, as the racer carves it. */
 export function measuredRacingLine(gates:readonly Gate[],end:number):RacingLine {
-  return cachedLine(racingLines,gates,end,()=>biarcLine(measuredRacingPath(gates,end)));
+  return cachedLine(racingLines,gates,end,()=>carvedLine(measuredRacingPath(gates,end),gates[0]?.gateKind==='slalom'?SLALOM_SHAPE:TURN_SHAPE));
 }
 /** The racing line as x(z), for callers that follow the piste downhill:
  * the first point where the line reaches z, its slope dx/dz and d2x/dz2. */

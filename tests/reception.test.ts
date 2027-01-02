@@ -58,6 +58,8 @@ describe("landings on the measured courses", () => {
       const run = new SimulatedRun(d, { device: "keys", reaction: .2, error: .05, seed: 1 + i, noBrake: true });
       let air = 0;
       while (run.running) {
+        // In the downhill he springs off a crest taken at 140 km/h.
+        run.jump = d === "DH" && run.state.z > 740 && run.state.z < 760;
         run.step();
         const s = run.state;
         if (s.height > .01) { air++; continue; }

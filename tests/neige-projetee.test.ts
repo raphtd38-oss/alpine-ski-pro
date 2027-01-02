@@ -93,8 +93,11 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("the snow of a run in %s", id =
       thrown.push(both[0].mass + both[1].mass);
       both.forEach((t, ski) => { const yaw = (ski ? s.skiYawRight : s.skiYawLeft)!; slides.push([Math.abs(s.vx * Math.cos(yaw) - s.vz * Math.sin(yaw)), t.mass]); });
     }, { stride: 6 });
-    // A few kilograms a second, ten and more only in the hardest skids.
-    expect(share(thrown, .1)).toBeLessThan(1); expect(share(thrown, .5)).toBeLessThan(4); expect(share(thrown, .9)).toBeGreaterThan(2); expect(share(thrown, .99)).toBeGreaterThan(4); expect(share(thrown, .99)).toBeLessThan(20);
+    // A few kilograms a second, ten and more only in the hardest skids. Where he
+    // checks his speed with his skis a little across his way, .3 rad at 23 m/s
+    // under two body weights, the racer loses some 12 kW to the snow: enough to
+    // throw 40 to 50 kg of it a second at 15 m/s with both skis.
+    expect(share(thrown, .1)).toBeLessThan(1); expect(share(thrown, .5)).toBeLessThan(5); expect(share(thrown, .9)).toBeGreaterThan(2); expect(share(thrown, .99)).toBeGreaterThan(4); expect(share(thrown, .99)).toBeLessThan(50);
     // The ski that slides most throws most.
     const most = slides.sort((a, b) => b[0] - a[0]), tenth = Math.floor(slides.length / 10);
     expect(mean(most.slice(0, tenth).map(v => v[1]))).toBeGreaterThan(3 * mean(most.slice(-tenth).map(v => v[1])));
@@ -131,4 +134,31 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("the snow of a run in %s", id =
     });
     effects.destroy();
   }, 60_000);
+});
+
+describe("a ski that came off", () => {
+  it("draws its own line and throws its own snow; the trail of its racer stays his", async () => {
+    const course = await loadCourse("GS"), dt = 1 / 60, away = 14, on = (x: number, z: number) => ({ x, y: terrainHeight(x, z, course), z });
+    const slides = (free: boolean) => {
+      const effects = effectsOf(course), state: SkierState = { ...initialState(), z: 300, vx: 0, vz: 12, crashCause: "edge" };
+      for (let k = 0; k < 90; k++) {
+        state.z += 12 * dt;
+        const { x, z } = state, body = [-.25, .3].map(aside => ({ ...on(x + aside, z), width: .3, digs: .0015, touches: true }));
+        // Two skis of three parts each; the right one goes slower, far aside.
+        const skis = [0, 1].flatMap(i => [-.8, 0, .7].map(share => (i === 0 && free ? { ...on(x + away, 300 + .6 * (z - 300) + share), width: .1, digs: .006, touches: true, free: true } : { ...on(x, z + share), width: .1, digs: .006, touches: true })));
+        effects.update(state, dt, true, { skiEdges: () => [], onSnow: () => [...body, ...skis] });
+      }
+      const laid = effects.tracks.lanes.map(l => l.pieces.flatMap(p => Array.from({ length: p.rows * 12 }, (_, i) => [...p.data.subarray(i * 12, i * 12 + 12)]))), { cloud } = effects.spray;
+      const flakes = all(cloud, i => ({ x: cloud.at[3 * i], over: cloud.at[3 * i + 1] - terrainHeight(cloud.at[3 * i], cloud.at[3 * i + 2], course) })).filter(f => Math.abs(f.x - state.x - away) < 3);
+      effects.destroy(); return { laid, flakes, x: state.x };
+    };
+    const worn = slides(false), off = slides(true);
+    expect(worn.laid[0]).toHaveLength(0); expect(worn.flakes).toHaveLength(0);
+    // His own trail: the same, under a metre and a half with its banks.
+    expect(off.laid[2]).toEqual(worn.laid[2]); expect(off.laid[2].length).toBeGreaterThan(300);
+    // The ski's: where it went, on the snow, and thin.
+    const line = off.laid[0].filter(v => v[11] > .5); expect(line.length).toBeGreaterThan(200);
+    for (const [x, y, z] of line) { expect(Math.abs(x - off.x - away)).toBeLessThan(.35); expect(y - terrainHeight(x, z, course)).toBeLessThan(.06); expect(y - terrainHeight(x, z, course)).toBeGreaterThan(.01); }
+    expect(off.flakes.length).toBeGreaterThan(5); for (const { over } of off.flakes) { expect(over).toBeGreaterThan(-.3); expect(over).toBeLessThan(3); }
+  });
 });

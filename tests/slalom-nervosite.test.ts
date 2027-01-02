@@ -95,20 +95,28 @@ describe("Slalom edge change (flat snow, held speed, full lock)", () => {
     }
   });
 
-  it("keeps the skis loaded through the crossover", () => {
-    for (const r of rows) expect(r.minPressure, `${r.v0} m/s`).toBeGreaterThan(.45);
+  // As in giant slalom (tests/gs-transition.test.ts): the skis are unloaded from
+  // one turn to the next, as racers' are, and stay on the snow.
+  it("keeps the skis on the snow through the crossover", () => {
+    for (const r of rows) expect(r.minPressure, `${r.v0} m/s`).toBeGreaterThan(.25);
   });
 });
 
 describe("Technical-event profile stays confined to slalom and giant slalom", () => {
   // Giant slalom got its own transition profile in the next milestone
   // (tests/gs-transition.test.ts, docs/GS_TRANSITIONS.md).
-  it("leaves the super-G and downhill joint drives neutral", () => {
+  it("leaves the super-G and downhill bodies neutral", () => {
     for (const d of ["SG", "DH"] as const) {
       const p = DISCIPLINE_PHYSICS[d];
-      expect([p.edgeRate, p.edgeBrake, p.bankRate, p.bankLead, p.kneeFloor, p.retraction, p.startPush])
-        .toEqual([1, 0, 1, 0, 0, 0, 1]);
+      expect([p.bankRate, p.bankLead, p.kneeFloor, p.retraction, p.startPush]).toEqual([1, 0, 0, 0, 1]);
     }
+  });
+  // Super-G and downhill now drive their edges as well: at the neutral rate the
+  // edge change took .37 to .48 s, and overshot (docs/VRAIS_VIRAGES.md).
+  it("sets the edges the quicker, the shorter the turns", () => {
+    const [sl, gs, sg, dh] = (["SL", "GS", "SG", "DH"] as const).map(d => DISCIPLINE_PHYSICS[d]);
+    expect(sl.edgeRate).toBeGreaterThan(gs.edgeRate); expect(gs.edgeRate).toBeGreaterThan(sg.edgeRate); expect(sg.edgeRate).toBeGreaterThanOrEqual(dh.edgeRate);
+    expect(sl.edgeBrake).toBeGreaterThan(gs.edgeBrake); expect(gs.edgeBrake).toBeGreaterThan(sg.edgeBrake); expect(sg.edgeBrake).toBeGreaterThan(dh.edgeBrake);
   });
 });
 
