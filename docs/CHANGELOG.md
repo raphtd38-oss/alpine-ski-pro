@@ -1,3 +1,13 @@
+## Les filets cèdent et freinent le coureur — 2 janvier 2027
+
+- Un coureur qui part dans le filet s'y enfonce de quelques mètres. Le filet se creuse, les piquets s'arrachent, il s'arrête. Avant, le
+  filet était un mur. [Avant et maintenant](captures/filets-souples/avant-apres.jpg)
+- Le filet a sa vraie taille : 2 m de haut, un piquet tous les 1,90 m, une à trois rangées selon le danger.
+- Arbres, juges, public et pylônes sont derrière un couloir vide de 8 m.
+- Qui frôle le filet y laisse de la vitesse et repart.
+- Un coureur tombé suit le vrai terrain : un talus le ralentit, une bosse le lance en l'air. Avant, il glissait comme sur un rail.
+- [Causes, mesures, sources et limites](FILETS_SOUPLES.md)
+
 ## La mise en ligne ne dépend plus d'un autre site — 2 janvier 2027
 
 - Neuf modèles 3D étaient téléchargés ailleurs à chaque construction. Leur site est tombé en panne et bloquait toute mise en ligne.

@@ -3,8 +3,8 @@ import * as pc from "playcanvas";
 /**
  * One draw call per material and stretch of piste for the fixed props.
  *
- * Every net post and floodlight part used to be its own object: hundreds of
- * draw calls per frame, even 1.6 km away. The engine's batch manager merges them; the entities stay in
+ * Every part of a floodlight used to be its own object: hundreds of draw calls
+ * per frame, even 1.6 km away. The engine's batch manager merges them; the entities stay in
  * the scene graph, so names and positions can still be looked up.
  */
 interface PropGroup {
@@ -18,7 +18,6 @@ interface PropGroup {
 }
 
 export const PROP_GROUPS: readonly PropGroup[] = [
-  { label: "Piste posts", sizeM: 260, rangeM: 420, names: ["Net support"] },
   { label: "Floodlight towers", sizeM: 420, rangeM: 1600, names: [
     "Cortina floodlight pylon", "Floodlight lattice diagonal", "Floodlight lattice upper brace",
     "Floodlight LED lamp housing", "Floodlight orange safety protection"] },

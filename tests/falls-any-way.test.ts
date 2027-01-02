@@ -32,7 +32,8 @@ describe.each(["SL", "GS", "SG", "DH"] as const)("falls thrown any way in %s", i
       for (let k = 0; k < 4; k++) stepPhysics(state, none, ski, course, FIXED_DT);
       let last: Figure = body.pose(structuredClone(frameOf(state, 0)), course, step), hips = 0;
       beginMajorCrash(state, cause, side, severity);
-      for (let n = 1; n <= 5 / step; n++) {
+      // Five seconds, or more where he is still under way: a net takes a second to stop him (docs/FILETS_SOUPLES.md).
+      for (let n = 1; n <= 5 / step || n <= 10 / step && Math.hypot(state.vx, state.vz) > 1; n++) {
         for (let k = 0; k < 2; k++) stepPhysics(state, none, ski, course, FIXED_DT);
         const f = structuredClone(frameOf(state, n * step)), stage = stageOf(f, course);
         last = body.pose(f, course, step, stage); audit.sample(last, ski, stage.ground, n * step, [false, false]);

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { EQUIPMENT, gradient } from "../src/game/course";
 import { courseNet } from "../src/game/course";
 import { FIXED_DT, NET_FALL_MS, pushAlongSlope, stepPhysics } from "../src/game/physics";
+import { NET_LANE, NET_TANGLE } from "../src/game/soft-net";
 import { massSpeed, type Controls, type SkierState } from "../src/game/types";
 import { loadCourse } from "./drawn-run";
 import { SimulatedRun } from "./simulated-player";
@@ -77,7 +78,8 @@ describe("the safety net", () => {
       if (!touched) continue;
       reached++;
       expect(s.crashCause === "boundary", `${normal} m/s into the net`).toBe(falls);
-      expect(courseNet(s.x, s.z, c).edge).toBeLessThan(0);
+      // The net gives way, less than he needs to be caught in it when he stays on his skis.
+      expect(courseNet(s.x, s.z, c).edge).toBeLessThan(falls ? NET_LANE + .01 : NET_TANGLE);
       if (!falls) { expect(up).toBeLessThan(.3); expect(peak).toBeLessThan(12); }
     }
     expect(reached).toBeGreaterThanOrEqual(30);

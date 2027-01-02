@@ -1,5 +1,6 @@
 import type { AthleteSample } from "./athlete/anatomy";
 import type { Mechanics } from "./athlete/dynamics";
+import type { PushedNet } from "./soft-net";
 import type { MeasuredSite } from "./veneto-terrain";
 export type Discipline = "SG" | "SL" | "GS" | "DH";
 export type Quality = "low" | "medium" | "high" | "ultra";
@@ -145,6 +146,8 @@ export interface SkierState extends SkiContactTelemetry {
   crashSecondaryShock?: number;
   /** Internal contact debounce in seconds (not persisted). */
   crashSecondaryCooldown?: number;
+  /** The nets that he pushes, as they hang now. */
+  nets?: PushedNet[];
   gateCrashElapsed: number;
   gateCrashSide: number;
   gateCrashSeverity: number;

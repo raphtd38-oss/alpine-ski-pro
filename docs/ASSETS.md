@@ -45,6 +45,13 @@ simplifiés (`src/render/waving-flags.ts`). Le public, le personnel et les objet
   modelées et éclairées dans Blender par `scripts/village/build.py`. Aucun fichier extérieur.
 - [Fabrication, mesures et limites](MONTAGNES.md)
 
+## Filets de sécurité (28 décembre 2026)
+
+- `src/render/nets/pole.json` (17 Ko) : piquet de filet, tube, bouchon et attaches. Œuvre originale du projet, modelée dans Blender par
+  `scripts/nets/pole.py`. Aucun fichier extérieur, aucune marque.
+- Les mailles sont calculées par le jeu. Leur part cachée et leur lumière sont vérifiées avec Cycles par `scripts/nets/twine.py`.
+- [Physique, dessin, sources et limites](FILETS_SOUPLES.md)
+
 ## Aire d'arrivée (25 décembre 2026)
 
 - `public/assets/finish/arena.glb` (1,2 Mo) : tribunes, échafaudages, arche, écran géant, tentes et mobilier, cabine de

@@ -8,12 +8,13 @@ import {
 } from "./types";
 import { gradient, terrainHeight } from "./course";
 import { safetyNet } from "./finish-compound";
-import { stepAthlete, stepFallenAthlete } from "./athlete/dynamics";
+import { stepAthlete, stepFallenAthlete, TOTAL_MASS } from "./athlete/dynamics";
+import { CATCHES, holdInNets, netGive, NET_BODY, NET_HIGH, NET_NEAR, NET_TANGLE, stopInLane } from "./soft-net";
 import { ATHLETE_MASS } from "./athlete/anatomy";
 import { SKI_SYSTEM_MASS } from "./athlete/ski";
 import { type PhysicsDiscipline } from "./discipline-physics";
 import { beginMajorCrash, secondaryImpact, CRASH_SETTLE_SECONDS } from "./crash";
-import { slideVelocity,netVelocityAlong } from "./crash-slide";
+import { followSnow,netVelocityAlong,slideVelocity,suitFriction } from "./crash-slide";
 export const FIXED_DT = 1 / 120;
 /** Athlete + boots/skis/poles. SI constants; tuning, not measured athlete data. */
 export const SKIER_MASS_KG = ATHLETE_MASS + 2 * SKI_SYSTEM_MASS;
@@ -66,6 +67,14 @@ export function pushAlongSlope(s: SkierState, dvx: number, dvz: number, c: Cours
   if (m) { m.vy += up; for (const ski of m.skis) ski.vy += up; }
 }
 
+/** The nets that he pushes, and what they do to him. True while they press on him. */
+function inNets(s: SkierState, c: Course<"SG" | "SL" | "GS" | "DH">, dt: number) {
+  if (safetyNet(s.x, s.z, c).edge < -NET_NEAR) { if (s.nets && !s.crashCause) s.nets = undefined; return false; }
+  const p = { x: s.x, z: s.z, vx: s.vx, vz: s.vz, r: NET_BODY }, push = holdInNets(s.nets ??= [], p, TOTAL_MASS, c, dt, s.height >= NET_HIGH);
+  s.x = p.x; s.z = p.z; if (push) pushAlongSlope(s, p.vx - s.vx, p.vz - s.vz, c);
+  return push > 0;
+}
+
 /** Fixed-step rider, equipment contact and race collision dispatch. */
 export function stepPhysics(
   s: SkierState,
@@ -97,8 +106,10 @@ export function stepPhysics(
     s.chatter=smooth(s.chatter,0,8,dt);
     const h = terrainHeight(s.x,s.z,c);
     const [gx,gz] = gradient(s.x,s.z,c);
+    // Behind the nets nobody has groomed the snow.
+    const deep=s.nets?Math.max(depth,Math.min(1,safetyNet(s.x,s.z,c).edge/2)):depth;
     if (s.height <= 0) {
-      const v=slideVelocity(s.vx,s.vz,gx,gz,ice,depth,s.gateCrashElapsed,dt);
+      const v=slideVelocity(s.vx,s.vz,gx,gz,ice,deep,s.gateCrashElapsed,dt);
       s.vx=v.vx;s.vz=v.vz;
     }
     // A fallen athlete may briefly rebound uphill: race scoring is already
@@ -107,20 +118,25 @@ export function stepPhysics(
     s.x += s.vx*dt; s.z += s.vz*dt;
     // The racing branch used to bypass ALL safety nets after the first fall.
     // Keep the sliding body within the same curved piste envelope.
-    const net=safetyNet(s.x,s.z,c);
-    if(net.edge>-.7){
-      const v=netVelocityAlong(s.vx,s.vz,net.nx,net.nz),back=net.edge+.7+.025;
+    const {vx,vz,verticalSpeed}=s;
+    if((s.height<NET_HIGH||s.nets?.length)&&inNets(s,c,dt))secondaryImpact(s,safetyNet(s.x,s.z,c).side,Math.hypot(s.vx-vx,s.vz-vz)*.4);
+    const net=safetyNet(s.x,s.z,c),give=net.edge>-NET_NEAR?netGive(s.z,c,net.side):0;
+    if(give>0){
+      secondaryImpact(s,net.side,stopInLane(s,net.nx,net.nz,give-net.edge)*.4);
+      const back=Math.min(net.edge-give,Math.hypot(s.x-oldX,s.z-oldZ));
+      if(back>0){s.x-=net.nx*back;s.z-=net.nz*back;}
+    } else if(net.edge>give){
+      const v=netVelocityAlong(s.vx,s.vz,net.nx,net.nz),back=net.edge-give+.025;
       s.x-=net.nx*back;s.z-=net.nz*back;
       s.vx=v.vx;s.vz=v.vz;
       secondaryImpact(s,net.side,v.normal/18);
     }
+    // Over the snow the nets do not throw him up the slope: they hold him, and he comes down along them.
+    if(s.height>0)s.verticalSpeed=Math.sign(verticalSpeed)*Math.max(0,Math.abs(verticalSpeed)-(s.height<NET_HIGH?CATCHES*Math.hypot(s.vx-vx,s.vz-vz):0));
     s.distance += Math.hypot(s.x-oldX,s.z-oldZ);
-    if (s.height > 0) {
-      s.height = Math.max(0,h+s.height+s.verticalSpeed*dt-4.905*dt*dt-terrainHeight(s.x,s.z,c));
-      const impact=s.verticalSpeed-9.81*dt;
-      if(s.height<=0)secondaryImpact(s,s.gateCrashSide,Math.max(0,-impact)/20);
-      s.verticalSpeed = s.height > 0 ? impact : 0;
-    }
+    const met=followSnow(s,h,s.height>0?s.verticalSpeed:gx*s.vx+gz*s.vz,
+      {height:(x,z)=>terrainHeight(x,z,c),slope:(x,z)=>gradient(x,z,c)},suitFriction(ice,deep),dt);
+    secondaryImpact(s,s.gateCrashSide,met/20);
     s.heading += s.yawRate*dt;
     s.yawRate *= Math.exp(-2.2*dt);
     stepFallenAthlete(s,c,dt);
@@ -145,12 +161,20 @@ export function stepPhysics(
   // Same net geometry as the rendered nets and the course setter: the true
   // distance to the piste axis, pushed back along its outward normal.
   const net = safetyNet(s.x, s.z, c), side = net.side;
-  const penetration = net.edge + .7;
+  const give = net.edge > -NET_NEAR ? netGive(s.z, c, net.side) : 0, penetration = net.edge - give;
+  if (s.height < NET_HIGH) {
+    if (net.edge > -NET_BODY && give > 0) {
+      const into = s.vx * net.nx + s.vz * net.nz;
+      if (into > 0) s.fallen = Math.max(s.fallen, .3);
+      if (into > NET_FALL_MS || net.edge > NET_TANGLE) beginMajorCrash(s, "boundary", side, Math.min(1, speed / 36));
+    }
+    inNets(s, c, dt);
+  }
   if (penetration > 0) {
     const nx = net.nx, nz = net.nz;
     const into = s.vx * nx + s.vz * nz;
     const impulse = Math.max(0, 1.30 * into) + Math.min(20, penetration * 46) * dt;
-    const startGap = safetyNet(entryX, entryZ, c).edge + .7;
+    const startGap = safetyNet(entryX, entryZ, c).edge - give;
     const remaining = dt * clamp(penetration / Math.max(1e-8, penetration - startGap), 0, 1);
     // Finish the fraction AFTER impact at the outgoing velocity.
     s.x -= impulse * nx * remaining;

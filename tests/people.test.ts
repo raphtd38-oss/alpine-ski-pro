@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import * as pc from "playcanvas";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readGlb } from "../scripts/read_glb.mjs";
-import { courseCenterX, courseEdgeDistance, courseNetX, terrainHeight } from "../src/game/course";
+import { courseEdgeDistance, terrainHeight } from "../src/game/course";
 import { finishCompound, STAND } from "../src/game/finish-compound";
+import { netGive } from "../src/game/soft-net";
 import type { Course, Discipline } from "../src/game/types";
 import { LOOKS, lookOf } from "../src/render/forest/looks";
 import { plantForest } from "../src/render/forest/plan";
@@ -263,10 +264,11 @@ describe("how they are drawn", () => {
     for (const id of ids) {
       const course = await loadCourse(id), compound = finishCompound(course), finish = finishPublic(course, compound, "high"), piste = pistePeople(course);
       const trees = plantForest(course, "high", piste.map(p => p.place)), height = (p: Place, dx: number, dz: number) => terrainHeight(p.x + dx, p.z + dz, course);
-      const net = piste.map(({ place: p }) => { const off = p.x - courseCenterX(p.z, course); return Math.abs(off) - courseNetX(p.z, Math.sign(off), course); });
+      // Metres behind the lane that the nets need to stop a racer (docs/FILETS_SOUPLES.md).
+      const lane = piste.map(({ place: p }) => courseEdgeDistance(p.x, p.z, course) - Math.max(0, netGive(p.z, course)));
       const low = finish.filter(({ place: p }) => p.y < height(p, 0, 0) + .3), snow = [...low, ...piste];
       ground.set(id, {
-        onPiste: piste.filter(({ place: p }) => courseEdgeDistance(p.x, p.z, course) < .5).length, nearestNet: Math.min(...net), farthestNet: Math.max(...net),
+        onPiste: piste.filter(({ place: p }) => courseEdgeDistance(p.x, p.z, course) < .5).length, nearestLane: Math.min(...lane), farthestLane: Math.max(...lane),
         onFinish: low.filter(({ place: p }) => { const u = p.x - compound.line.x; return Math.abs(u) < compound.lane(p.z - compound.line.z, Math.sign(u)) + .6; }).length,
         steepest: Math.max(...piste.map(({ place: p }) => Math.hypot(height(p, .4, 0) - height(p, -.4, 0), height(p, 0, .4) - height(p, 0, -.4)) / .8)),
         // Boots 14 cm around the middle of the feet: the lowest point of the snow under them.
@@ -283,18 +285,17 @@ describe("how they are drawn", () => {
     }
   }, 120000);
 
-  it("puts nobody on the piste, in a net, in a tree nor on a cliff", () => {
+  it("puts nobody on the piste, where a net may be pushed, in a tree nor on a cliff", () => {
     for (const id of ids) {
       const at = ground.get(id)!;
       expect(at.onPiste, id).toBe(0);
       expect(at.onFinish, id).toBe(0);
-      expect(at.nearestNet, id).toBeGreaterThan(.8);
-      expect(at.farthestNet, id).toBeLessThan(3);
+      expect(at.nearestLane, id).toBeGreaterThan(.5);
+      expect(at.farthestLane, id).toBeLessThan(3);
       expect(at.steepest, id).toBeLessThan(.76);
       expect(at.branches, id).toBeGreaterThan(.49);
       // A few trees at most make room for them.
       expect(at.cleared, id).toBeLessThan(60);
-      for (const { place: p } of around.get(id)!.piste) expect(Math.abs(p.z - Math.round(p.z / 24) * 24), `${id}: behind a post of the nets`).toBeGreaterThan(.69);
     }
   });
   it("digs their boots into the slope, no heel in the air", () => {

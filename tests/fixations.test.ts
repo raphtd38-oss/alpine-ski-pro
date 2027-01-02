@@ -97,7 +97,7 @@ describe("un ski seul sur une pente unie", () => {
   async function thrown(degrees: number, put: (ski: Solid) => void, long: number) {
     const { course, frames } = await raceOf("SL"), body = new Body(EQUIPMENT.SL), f = frames[400], stage = stageOf(f, course), last = { figure: body.pose(f, course, STEP, stage), stage };
     const down = Math.tan(degrees / 57.29578), y0 = terrainHeight(f.x, f.z, course), snow = { height: (_x: number, z: number) => y0 - down * (z - f.z), slope: () => [0, -down] as const };
-    const still = { x: f.x, z: f.z, vx: 0, vz: 0, side: 1, severity: .7 }, fall = new Fall(last, { ...still, time: 0 }, EQUIPMENT.SL, snow), ski = fall.solids[fall.solids.length - 1];
+    const still = { x: f.x, z: f.z, height: 0, vx: 0, vz: 0, side: 1, severity: .7 }, fall = new Fall(last, { ...still, time: 0 }, EQUIPMENT.SL, snow), ski = fall.solids[fall.solids.length - 1];
     const inside = fall as unknown as { went: number[]; count(): void }; fall.loose[1] = 1; inside.went[1] = 12; inside.count();
     ski.c = [f.x + 8, y0 + .12, f.z]; put(ski); const from = ski.c;
     for (let t = STEP; t < long; t += STEP) fall.advance({ ...still, time: t });

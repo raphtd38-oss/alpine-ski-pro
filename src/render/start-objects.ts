@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import type { RaceEquipment } from "../game/athlete/ski";
+import { SHADE_ON_SNOW } from "./geometry";
 import type { V3 } from "./mesh-batch";
 import { SKI_CORNERS, SKI_FACES, SKI_UVS, skiSurface } from "./race-ski";
 import { accentOf, takeAccent } from "./racer/wardrobe";
@@ -82,7 +83,7 @@ export class StartObjects {
   furnish(parent: pc.Entity, floor: number, e: RaceEquipment, castShadows: boolean): pc.Entity {
     const all = this.put(parent, "set", "Start house furniture", [0, floor, 0], castShadows);
     const shade = this.put(all, "shade", "Start house shade on the snow", [0, .006, 0], false).findComponent("render") as pc.RenderComponent;
-    shade.meshInstances[0].material = this.shade(); shade.receiveShadows = false;
+    shade.meshInstances[0].material = this.shade(); shade.meshInstances[0].drawBucket = SHADE_ON_SNOW; shade.receiveShadows = false;
     this.put(all, e.id === "SL" ? "slalom poles" : "poles", "Start house poles in the snow", [0, 0, 0], castShadows);
     if (this.racer) this.equip(all, e, castShadows);
     return all;

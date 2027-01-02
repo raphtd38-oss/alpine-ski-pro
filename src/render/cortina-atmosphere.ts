@@ -1,7 +1,8 @@
 import * as pc from "playcanvas";
 import { ENVIRONMENT_PROFILES } from "./environment-profile";
 import type { Course, Quality, Weather } from "../game/types";
-import { courseCenterX, terrainHeight } from "../game/course";
+import { courseCenterX, courseEdgeDistance, terrainHeight } from "../game/course";
+import { NET_LANE } from "../game/soft-net";
 import { activeVenetoTerrain } from "../game/veneto-terrain";
 import { activeFarRelief } from "./far-relief";
 import { beam, color, material, meshEntity, shape } from "./geometry";
@@ -17,6 +18,22 @@ export const CORTINA_LIGHT_STATIONS = [
   78, 205, 338, 482, 622, 775, 927, 1065,
   1210, 1350, 1480, 1625, 1760, 1895, 2040,
 ] as const;
+
+/** Half a pylon with its mats, and room for a racer's body (m). */
+const PYLON_ROOM = 1.5;
+
+/** How much longer than the 2 105 m of the stations the course is. */
+const stationScale = (course: Course) => activeVenetoTerrain() ? course.length / 2105 : 1;
+
+/** Where the light pylons stand: on either side in turn, out of the lane that the nets need to stop a racer. */
+export function floodlightPlaces(course: Course) {
+  const scale = stationScale(course);
+  return CORTINA_LIGHT_STATIONS.map((station, i) => {
+    const z = station * scale, side = i % 2 === 0 ? -1 : 1; let x = courseCenterX(z, course) + side * (course.width / 2 + 16 + (i % 3) * 1.6);
+    for (let k = 0; k < 200 && courseEdgeDistance(x, z, course) < NET_LANE + PYLON_ROOM; k++) x += side * .2;
+    return { x, z, side };
+  });
+}
 
 /** Seamless direction-space noise: natural cloud shapes instead of sine stripes. */
 function cloudNoise(x:number,z:number,seed:number):number {
@@ -191,12 +208,7 @@ export function createCortinaAtmosphere(
     panelI.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
   };
 
-  const stationScale=activeVenetoTerrain()?course.length/2105:1;
-  for (const [i, station] of CORTINA_LIGHT_STATIONS.entries()) {
-    const z=station*stationScale;
-    const side = i % 2 === 0 ? -1 : 1;
-    const x = courseCenterX(z, course) +
-      side * (course.width / 2 + 16 + (i % 3) * 1.6);
+  for (const { x, z, side } of floodlightPlaces(course)) {
     const y = terrainHeight(x, z, course);
     const top = y + 18.5;
     const column = shape(root, "cylinder", "Cortina floodlight pylon",
@@ -252,7 +264,7 @@ export function createCortinaAtmosphere(
     "Cortina illuminated LED panels — single batched mesh",
     panelP, panelI, white).render!.castShadows = false;
 
-  let lastSector = -1;
+  let lastSector = -1; const scale = stationScale(course);
   const budget = quality === "ultra" ? 4 :
     quality === "high" ? 3 : quality === "medium" ? 2 : 1;
   const update = (skierZ: number) => {
@@ -260,7 +272,7 @@ export function createCortinaAtmosphere(
     const sector = Math.round(skierZ / 8);
     if (sector === lastSector) return;
     lastSector = sector;
-    const nearestIds = litStations(lightingMode,skierZ/stationScale,budget,165/stationScale);
+    const nearestIds = litStations(lightingMode,skierZ/scale,budget,165/scale);
     const nearest = new Set(nearestIds);
     // Gradual switch-on: intensities rise as the run descends into dusk.
     // Sunset remains artistic (not a simulated astronomical clock).

@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
 import { ACROSS, RELIEF, slopesOf, sunlitOf, type HeightAt, type Row } from "../game/ski-track";
 import type { Quality } from "../game/types";
-import { rng } from "./geometry";
+import { PAINT_ON_SNOW, rng } from "./geometry";
 import { fadeInShade } from "./mountain-shade";
 
 /* Lays on the piste what the skis leave on it (docs/NEIGE_PROJETEE.md): ribbons
@@ -71,7 +71,7 @@ class Lane {
       const vertices = new pc.VertexBuffer(device, format, ROWS * ACROSS, { usage: pc.BUFFER_DYNAMIC }), mesh = new pc.Mesh(device);
       mesh.vertexBuffer = vertices; mesh.indexBuffer = [indices]; mesh.aabb = new pc.BoundingBox();
       mesh.primitive = [{ type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 0, indexed: true }];
-      const instance = new pc.MeshInstance(mesh, material); instance.visible = false;
+      const instance = new pc.MeshInstance(mesh, material); instance.visible = false; instance.drawBucket = PAINT_ON_SNOW;
       return { vertices, data: new Float32Array(vertices.lock() as ArrayBuffer), instance, rows: 0 };
     });
   }

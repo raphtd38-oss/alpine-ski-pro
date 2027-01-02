@@ -1,5 +1,6 @@
 import { courseCenterX, courseEdgeDistance, courseNetX, terrainHeight } from "../../game/course";
 import { FUNNEL_M, onPlot, STAND, type FinishCompound, type Plot } from "../../game/finish-compound";
+import { netGive } from "../../game/soft-net";
 import { fromStartFrame, startHeading } from "../../game/start-gate";
 import type { Course, Quality } from "../../game/types";
 import { rng } from "../geometry";
@@ -13,18 +14,17 @@ export interface Standing { who: Who; place: Place; manner: Manner; /** Sets the
 
 /** The public gets up for the last hundred metres and the runout; along the piste, as the racer passes. */
 const CHEER_M = 170, PASSING_M = 75, START_M = 60;
-/** The nets have a post every 24 m (World.fences): nobody stands right behind one. */
-const NET_POST_M = 24, POST_CLEAR_M = .7;
 /** Nobody stands on a steeper bank than this (metres per metre), nor closer to somebody else (m). */
 const STEEP = .75, ROOM_M = .5;
-/** Least room between a person and the piste (m). */
-const BESIDE_M = .5;
 
 /** The snow under somebody: how steep it is, and the height of their boots,
  * dug in like a step so that no heel stays in the air. */
 function footing(height: (dx: number, dz: number) => number) {
   const steep = Math.hypot(height(.4, 0) - height(-.4, 0), height(0, .4) - height(0, -.4)) / .8;
-  return { steep, y: height(0, 0) - steep * .13 };
+  let y = height(0, 0) - steep * .13;
+  // Off the groomed piste the snow is not flat, even under two boots.
+  for (let k = 0; k < 8; k++) y = Math.min(y, height(.13 * Math.cos(k * Math.PI / 4), .13 * Math.sin(k * Math.PI / 4)));
+  return { steep, y };
 }
 
 /** Public in the stands and along the fence of the finish. */
@@ -86,18 +86,20 @@ export function finishStaff(c: FinishCompound): Standing[] {
   return out;
 }
 
-/** Gate judges in pairs behind the nets, photographers, and public on the last slope. */
+/** Gate judges in pairs behind the nets, photographers, and public on the last slope: behind the lane where the
+ * nets bring a racer who runs into them to a stop. */
 export function pistePeople(course: Course): Standing[] {
   const r = rng(6121), length = course.length, out: Standing[] = [];
-  /** False where there is no room for them. */
+  /** `off`: metres behind that lane. False where there is no room for them. */
   const stand = (z: number, side: number, off: number, who: Who, manner: Manner) => {
     // The padded lane of the finish leaves the line of the nets: behind them, one would be on the snow of the racers.
     if (z > length - FUNNEL_M - 2) return false;
-    const post = Math.round(z / NET_POST_M) * NET_POST_M;
-    if (Math.abs(z - post) < POST_CLEAR_M) z = post + (z < post ? -POST_CLEAR_M : POST_CLEAR_M);
-    const x = courseCenterX(z, course) + side * (courseNetX(z, side, course) + off), { steep, y } = footing((a, b) => terrainHeight(x + a, z + b, course));
-    // In a sharp bend of the nets the snow of the racers comes close behind them.
-    if (steep > STEEP || courseEdgeDistance(x, z, course) < BESIDE_M || out.some(({ place }) => Math.hypot(place.x - x, place.z - z) < ROOM_M)) return false;
+    off += Math.max(0, netGive(z, course));
+    let x = courseCenterX(z, course) + side * (courseNetX(z, side, course) + off);
+    // Where the nets run aslant they are nearer than straight across.
+    for (let k = 0; k < 60 && courseEdgeDistance(x, z, course) < off; k++) x += side * .2;
+    const { steep, y } = footing((a, b) => terrainHeight(x + a, z + b, course));
+    if (steep > STEEP || courseEdgeDistance(x, z, course) < off - .3 || out.some(({ place }) => Math.hypot(place.x - x, place.z - z) < ROOM_M)) return false;
     // Facing up the hill and into the piste, as the racer arrives.
     out.push({ who, place: { x, y, z, yaw: Math.atan2(-side * .8, -1) + (r() - .5) * .4 }, manner: { size: .97 + r() * .06, ...manner }, seed: r() });
     return true;
