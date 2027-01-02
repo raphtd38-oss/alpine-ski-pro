@@ -53,11 +53,11 @@ describe.each(["GS", "SG", "DH"] as const)("a %s beside the measured ones", id =
 
 describe("a slalom", () => {
   // Spörri et al. measured 1.9 to 2.1 body weights on average over the turns of
-  // gates 3 and 4.5 m out of line; these stand 1.4 m out of it.
+  // gates 3 and 4.5 m out of line; these stand 2.35 m out of it on average.
   it("lifts its skis from turn to turn and loads them past twice the weight", async () => {
     await loadCourse("SL");
     const turns = turnsOf("SL"); console.log(`SL turns ${JSON.stringify(turns, (_, v) => typeof v === "number" ? +v.toFixed(2) : v)}`);
-    expect(mean(gatesOf("SL").offsets)).toBeGreaterThan(1.3);
+    expect(mean(gatesOf("SL").offsets)).toBeGreaterThan(2.2);
     expect(turns.count).toBeGreaterThanOrEqual(56); expect(turns.tenths[1]).toBeLessThan(.8); expect(Math.max(...turns.tenths)).toBeGreaterThan(2);
   }, 60_000);
 });

@@ -220,6 +220,10 @@ export interface PoseState {
   /** How far he has stood up, his race over. */
   risen?: number;
 }
+/** `x`, held within ±`most` without a jolt as it gets there: a back that bends
+ * aside meets its end softly, and the head over it is not thrown. */
+const upTo = (x: number, most: number) => x / (1 + (x / most) ** 4) ** .25;
+
 export const poseState = (): PoseState => ({ incline: 0, rate: 0, lateral: 0, support: 0, share: .5, legRate: 0, play: 0, playRate: 0, chestRate: 0, kneeRate: 0, leanRate: 0, shin: 0, shinRate: 0, flexRate: 0, roundRate: 0, lead: 0, leadRate: 0 });
 export interface PoseInput {
   dt: number;
@@ -383,7 +387,7 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
   [st.play, st.playRate] = follow(st.play, st.playRate, given, T.chestRate, dt);
   const leg = st.leg + st.play, bent = Math.min(SPINE_BEND / S.pelvis, HIP_ASIDE / (1 - S.pelvis));
   [st.chest, st.chestRate] = st.chest === undefined ? [upright, 0] : follow(st.chest, st.chestRate, upright, T.chestRate, dt);
-  const chest = clamp(st.chest, leg - bent, leg + bent);
+  const chest = leg + upTo(st.chest! - leg, bent);
 
   // Along the skis: the back leans as in the stance, more or less for the
   // centre of mass to be over the boots; then the shins ease off the tongue or

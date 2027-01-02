@@ -93,7 +93,7 @@ export const armsState = (): ArmsState => ({ arms: [armState(), armState()], pol
 const HAND_RATE = 18;
 /** The same (rad/s) for a change of the way it is carried: it takes 0.1 s, as
  * a quick gesture does, and never jumps. */
-const GESTURE_RATE = 30;
+const GESTURE_RATE = 26;
 /** Rate (1/s) at which the push fills the arms, and height (m) over the snow
  * from which a pole on its way down aims at its hole. */
 const POLING_RATE = 9, STRIKE = .35;

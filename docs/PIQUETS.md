@@ -97,6 +97,8 @@ corrigeait d'un coup : les tests des mouvements brusques l'ont refusée.
 passent maintenant à 0,73 m du piquet, au milieu du classement, et jamais à moins de 0,57 m. Une étude de coureurs conseille
 0,40 m ou plus (Goodwin). Du coup les portes sont aussi plus décalées : 1,83 m en moyenne au lieu de 1,41.
 
+Depuis le 2 janvier 2027, les skis passent à 0,59 m et les portes sont décalées de 2,35 m : [SLALOM_REEL.md](SLALOM_REEL.md).
+
 Les règles de la FIS tiennent toujours : distances entre piquets, ordre des portes, largeurs, marge aux filets.
 
 ### Ce que cela lui coûte
@@ -108,12 +110,16 @@ Chaque piquet prend au coureur l'élan qu'il reçoit, et pas plus (`src/game/pol
 | Main, en slalom | 1,06 kg | 1,2 % de sa vitesse |
 | Main, avec un panneau de géant | 1,36 kg | 1,5 % |
 | Bras qui frôle un panneau, en super-G et en descente | 0,79 kg | 0,9 % |
-| Tibia ensuite | 0,91 kg | 1 % |
+| Tibia ensuite (1,66 kg depuis le 2 janvier 2027, voir plus bas) | 0,91 kg | 1 % |
 | Au travers d'un panneau | 70 N·s, la force d'arrachage de la FIS | 3 % à 100 km/h |
 
 Une main qui pousse le piquet vers le bas lui donne deux fois plus d'élan qu'un bras qui le frôle. Ce que l'on voit et ce que la course
 compte s'accordent : sur tout le parcours, le corps dessiné donne aux piquets l'élan de 57 kg en slalom, la course en compte 67. En géant
 51 et 57, en super-G 10 et 7.
+
+Depuis que le coureur de slalom passe plus vite et plus près, son tibia frappe presque tous les piquets, 0,06 s après sa main. À la
+hauteur d'un tibia, le piquet a alors à peine bougé : à eux deux, ils lui donnent autant qu'un tibia seul à un piquet debout, 2,7 kg. La course
+le compte maintenant ainsi (132 kg sur tout le parcours ; le corps dessiné en donne 119).
 
 Résultat sur le coureur de référence, avant les piquets qui cèdent, le 28 décembre et maintenant : 61,1, 61,4 et 61,5 s en slalom, 75,9,
 76,3 et 76,9 en géant, 83,1, 83,3 et 83,2 en super-G, 69,6 les trois fois en descente. Les adversaires ont recouru. Les records et les

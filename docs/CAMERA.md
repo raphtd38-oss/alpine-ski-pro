@@ -35,6 +35,9 @@ Depuis les vrais virages et les piquets frappés, le coureur de slalom passe dev
 76 % du temps, celle d'après toujours. Le 2 janvier 2027, son buste s'est redressé ([DOS.md](DOS.md)) et en cachait un peu plus : 67 %. La
 caméra de slalom est donc 30 cm plus près et 30 cm plus haut, et l'on revient à 76 %, sans à-coup de plus.
 
+Avec le vrai rythme du slalom ([SLALOM_REEL.md](SLALOM_REEL.md)), les portes sont plus décalées et il penche plus. La caméra monte de 65 cm et recule
+de 20 cm de plus : la prochaine porte reste lisible 76 % du temps, celle d'après toujours.
+
 ## Comment elle suit
 
 `src/game/chase-camera.ts` calcule la place de la caméra. Ce fichier ne connaît pas le moteur 3D : un test peut donc mesurer

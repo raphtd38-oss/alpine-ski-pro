@@ -42,7 +42,7 @@ La moitié des coureurs d'un circuit se retrouve dans le suivant : le milieu de 
 
 | Temps en s | Régional : 1er / 3e / dernier | National | International |
 |---|---|---|---|
-| Slalom | 64,0 / 65,7 / 72,1 | 61,9 / 62,6 / 68,3 | 60,9 / 61,3 / 64,8 |
+| Slalom | 57,5 / 60,1 / 72,0 | 55,6 / 55,9 / 67,4 | 55,2 / 55,4 / 59,0 |
 | Géant | 80,0 / 80,6 / 93,1 | 78,9 / 79,2 / 83,6 | 78,5 / 78,6 / 80,5 |
 | Super-G | 91,7 / 92,2 / 103,2 | 87,9 / 88,4 / 95,6 | 86,3 / 86,4 / 91,3 |
 | Descente | 73,4 / 73,8 / 83,3 | 72,9 / 73,0 / 75,6 | 72,6 / 72,6 / 73,8 |
@@ -51,7 +51,8 @@ Temps recalculés le 27 décembre 2026 avec les vrais virages et les portes déc
 les tracés tournent plus, les courses durent donc plus longtemps. Le super-G et la descente ont été refaits le 28 décembre avec la
 position de vitesse basse ([POSITION_DE_VITESSE.md](POSITION_DE_VITESSE.md)) : quelques centièmes changent. Le même jour, chaque piquet
 frappé s'est mis à coûter ce qu'il pèse ([PIQUETS.md](PIQUETS.md)) : 0,3 s de plus en slalom et en géant. Tout a été refait le 2 janvier 2027
-avec le dos et les mains des vrais coureurs ([DOS.md](DOS.md)) : 0,4 à 0,8 s de plus en géant, presque rien ailleurs.
+avec le dos et les mains des vrais coureurs ([DOS.md](DOS.md)) : 0,4 à 0,8 s de plus en géant, presque rien ailleurs. Le même jour, le slalom
+a pris son vrai rythme ([SLALOM_REEL.md](SLALOM_REEL.md)) : 6 s de moins pour les meilleurs.
 
 Les temps à chaque porte sont gardés dans `src/game/rival-times/`, deux caractères par porte. Quand il neige, la glisse
 est plus lente pour tout le monde : leurs temps sont allongés de 3,9 à 7,2 % selon la discipline, mesurés de la même façon.
@@ -64,13 +65,13 @@ les virages, dès qu'il va un dixième trop vite pour son allure.
 
 | | Ne freine jamais | Allure 100 % | Prudent, 80 % | Très prudent, 60 % |
 |---|---|---|---|---|
-| Slalom | 1er | 1er | 14e | 18e |
+| Slalom | 2e | 2e | 12e | 14e |
 | Géant | 1er | 1er | 8e | 25e |
 | Super-G | 1er | 1er | 13e | 27e |
 | Descente | 1er | 1er | 7e | 24e |
 
-À l'International, celui qui ne freine jamais gagne le géant. Il finit 6e en super-G, 9e en slalom et 13e en descente, à moins
-de sept dixièmes du premier : le dernier circuit reste gagnable.
+À l'International, celui qui ne freine jamais gagne le géant. Il finit 6e en super-G et 13e en descente, à moins de sept dixièmes
+du premier. En slalom, il finit 24e, à 2,6 s du premier, depuis que les meilleurs y ont leur vrai rythme (2 janvier 2027) : à revoir.
 
 ## Fichiers
 

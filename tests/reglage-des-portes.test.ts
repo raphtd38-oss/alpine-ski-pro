@@ -50,6 +50,8 @@ const PANEL: [Omit<Player, "seed">, number, number][] = [
   [{ device: "mouse", reaction: 0, error: 0, noBrake: true }, 1, 3],
   [{ device: "mouse", reaction: .2, error: .05, noBrake: true }, 4, 1],
   [{ device: "keys", reaction: .28, error: .05, timing: .08 }, 2, .6],
+  // A careful player, who keeps to three fifths of the racer's pace.
+  [{ device: "keys", reaction: .28, error: .05, timing: .08, pace: .6 }, 3, .8],
   // The player's own edge: arrows tapped, or the mouse as it is.
   [{ device: "keys", reaction: .2, error: .05, edge: "player", noBrake: true }, 2, .3],
   [{ device: "mouse", reaction: .2, error: .05, edge: "player", noBrake: true }, 2, .3],
@@ -86,13 +88,15 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
   stand(set);
   /** The FIS rules (the pole gap on the map too, not only along the snow), the
    * racer's line on the side of the pole he turns round, nearly square to the
-   * gate, and 2.5 m inside the nets. */
-  const allowed = (gates: Gate[]) => {
-    try { checkGates(gates, terrain, c.corridor, { ...spec, gates: gates.length }); } catch { return false; }
-    if (gateSpacing(gates).slice(1).some(g => g.turningPoleDistanceM! < spec.poleGapM[0])) return false;
-    const at = crossings(gates, c.length);
-    if (gates.some((g, i) => Math.abs(at[i].askew) > ASKEW || g.turning && at[i].own < OWN_SIDE[race])) return false;
-    return measuredRacingLine(gates, c.length).samples.every((p, i) => i % 4 || p.z < gates[0].z || courseEdgeDistance(p.x, p.z, c) < -2.5);
+   * gate, and 2.5 m inside the nets. What is broken, or nothing. */
+  const broken = (gates: Gate[]) => {
+    try { checkGates(gates, terrain, c.corridor, { ...spec, gates: gates.length }); } catch (e) { return String(e); }
+    const near = gateSpacing(gates).findIndex((g, i) => i && g.turningPoleDistanceM! < spec.poleGapM[0]), at = crossings(gates, c.length);
+    if (near > 0) return `gate ${near} too close on the map`;
+    const crooked = gates.findIndex((g, i) => Math.abs(at[i].askew) > ASKEW || g.turning && at[i].own < OWN_SIDE[race]);
+    if (crooked >= 0) return `gate ${crooked} crossed at ${(at[crooked].askew * 57.3).toFixed(1)}°, ${at[crooked].own.toFixed(2)} m on its side`;
+    const edge = measuredRacingLine(gates, c.length).samples.find((p, i) => !(i % 4) && p.z >= gates[0].z && courseEdgeDistance(p.x, p.z, c) >= -2.5);
+    return edge ? `line near the net at z ${edge.z.toFixed(0)}` : "";
   };
   /** Mean turn of the racer's targets from gate to gate (rad). */
   const turning = (gates: Gate[]) => {
@@ -135,7 +139,7 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
 
   let seed = 100, players = invite(seed), best = total(players), kept = 0;
   const least = turning(c.gates) * +(process.env.VIRAGES ?? .95), end = Date.now() + +(process.env.MINUTES ?? 45) * 60000;
-  report(`start${allowed(c.gates) ? "" : ", against the rules"}`, players);
+  report(`start${broken(c.gates) && `, against the rules (${broken(c.gates)})`}`, players);
   while (Date.now() < end) {
     // A gate at or just before one that costs, the costly ones more often.
     const cost = set.map((_, i) => i < first || i > until ? 0 : players.reduce((sum, e) => sum + lost(e, e.end, i, i), 0));
@@ -161,7 +165,7 @@ it.skipIf(!d)("sets the gates of a course for players who never brake", async ()
       const pole = turningPole(g), heading = (g.heading ?? 0) + at[i].askew, half = turnSide(g) * g.width / 2;
       return { ...g, heading, x: pole.x - half * Math.cos(heading), z: pole.z + half * Math.sin(heading) };
     }));
-    if (!allowed(c.gates) || turning(c.gates) < least) { c.gates = was; continue; }
+    if (broken(c.gates) || turning(c.gates) < least) { c.gates = was; continue; }
     // The stretch around it first, the players in trouble there first.
     const a = whole ? first : Math.max(0, j - 4), b = whole ? until : Math.min(until, j + 7), before = players.reduce((sum, e) => sum + lost(e, e.end, a, b), 0);
     let after = 0;

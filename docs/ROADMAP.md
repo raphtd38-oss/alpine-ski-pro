@@ -12,7 +12,9 @@
 - [ ] Grands filets de type A, sur leurs mâts, dans les virages les plus rapides.
 - [ ] Descente et super-G : moins d'écart entre les deux hanches, 9 à 11° de trop pliées dedans, 8 à 17° de trop ouvertes dehors.
 - [ ] Géant : un dos qui se plie de côté et se tord autant que mesuré.
-- [ ] Slalom encore plus tournant, sans perdre les joueurs qui réagissent en 0,28 s.
+- [x] Slalom plus tournant et plus rapide, au rythme des vrais coureurs, avec moins de portes manquées. [SLALOM_REEL.md](SLALOM_REEL.md)
+- [ ] Slalom : rendre le circuit International gagnable au clavier.
+- [ ] Slalom : des murs à 29° avec 3 m de décalage ou plus. Le coureur y perd encore le rythme.
 - [ ] Géant : plus de décalage dans le raide que sur le plat, comme sur les vraies courses.
 
 ## Ambiance de course — suites possibles (25 décembre 2026)

@@ -59,13 +59,13 @@ export const PLANAI_SL_SPEC: SetterSpec = Object.freeze({
   openWidthM: [4.4, 5.6] as [number, number], verticalWidthM: [5.3, 5.9] as [number, number],
   poleGapM: [6, 13] as [number, number], delayGapM: [13, 18] as [number, number], comboGapM: [.75, 1] as [number, number],
   rhythm: { kind: "distance" as const, short: 8.3, medium: 9, long: 9.9 },
-  swing: { short: 1.9, medium: 2.4, long: 2.9 }, minSwingM: .7,
+  swing: { short: 2.4, medium: 2.8, long: 3.2 }, minSwingM: 1.3,
   sectionGates: [4, 8] as [number, number],
-  turnSpeedMS: 10.5, turns: { radius: [5, .1] as const, distance: [3, .3] as const, least: .8, tightest: 5.3 },
+  turnSpeedMS: 10.5, turns: { radius: [6.2, 0] as const, distance: [3, .3] as const, least: .8, tightest: 4 },
   combos: [{ kind: "delay" as const, size: 1, at: [.4, .6] as [number, number] }],
   netClearanceM: 3, traverseShare: .45, traverseWavelengthM: 220, deversShiftM: 1.5,
   approachWeight: 0,
-  glide: { mu: .22, cda: .55, vMax: 13 }, lineSigmaM: 20, lineInsetM: 8, seed: 147,
+  glide: { mu: .22, cda: .55, vMax: 13 }, lineSigmaM: 20, lineInsetM: 8, seed: 11,
   // World Cup slaloms are set as Single Pole Slalom (ICR 804).
   singlePole: true,
 });
