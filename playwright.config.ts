@@ -3,7 +3,7 @@ export default defineConfig({
   testDir: "./tests/browser",
   // A guard against a check that hangs, not a measure of the game: without a graphics card a
   // picture takes 0.2 to 1.2 s, and GitHub's machines are up to twice as slow as one another.
-  timeout: 300000,
+  timeout: 480000,
   workers: 1,
   // In its log, GitHub shows how long each check took: that is how one sees which come near the limit.
   reporter: process.env.CI ? "list" : "line",

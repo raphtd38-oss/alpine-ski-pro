@@ -10,11 +10,11 @@
 - Les adversaires ont refait leurs 208 courses. Comptez 0,5 s de plus en géant.
 - [Causes, mesures, sources et limites](DOS.md)
 
-## Les contrôles du navigateur ont cinq minutes chacun — 2 janvier 2027
+## Les contrôles du navigateur ont huit minutes chacun — 2 janvier 2027
 
 - Deux mises en ligne de suite ont été bloquées par un contrôle trop court, jamais le même. Sans carte graphique, une image prend 0,2 à
   1,2 s, et les machines de GitHub vont du simple au double.
-- Chaque contrôle a maintenant cinq minutes au lieu de trois avant d'être arrêté. Ce qu'il vérifie ne change pas.
+- Chaque contrôle a maintenant huit minutes au lieu de trois avant d'être arrêté (douze pour les relevés des quatre qualités d'image) : deux fois le temps le plus long relevé sur GitHub. Ce qu'il vérifie ne change pas.
 - Le journal de GitHub donne la durée de chaque contrôle : on voit d'avance lequel approche de la limite.
 
 ## Les filets cèdent et freinent le coureur — 2 janvier 2027

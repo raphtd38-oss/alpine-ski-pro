@@ -35,7 +35,7 @@ for(const cause of ["pole","edge","landing","boundary"] as const){
   test(`real WebGL ${cause} fall, slide and retirement`,async({page},info)=>{
     // Caught by a net, he may slide on for half a minute of race before he lies
     // still, and the machine that draws it has no graphics card.
-    test.setTimeout(300000);
+    test.setTimeout(480000);
     const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
     await page.goto("/?quality=low&renderer=webgl2");
     await expect(page.locator("#loading")).toHaveCount(0,{timeout:60000});
@@ -66,7 +66,7 @@ for(const cause of ["pole","edge","landing","boundary"] as const){
 // joint within its anatomical range and no limb goes through the body, the
 // skis or the snow, from the impact until the body stops.
 test("fallen athlete stays within anatomical ranges and on the snow for every fall cause",async({page})=>{
-  test.setTimeout(300000);
+  test.setTimeout(480000);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto("/?quality=low&renderer=webgl2");
   await expect(page.locator("#loading")).toHaveCount(0,{timeout:120000});
@@ -99,7 +99,7 @@ test("fallen athlete stays within anatomical ranges and on the snow for every fa
 // pelvis, no joint jumps from one drawing to the next.
 for(const discipline of ["SG","SL","GS","DH"] as const)
   test(`fallen athlete stays whole in ${discipline}`,async({page})=>{
-    test.setTimeout(300000);
+    test.setTimeout(480000);
     const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
     await page.goto(`/?quality=low&renderer=webgl2&discipline=${discipline}`);
     await expect(page.locator("#loading")).toHaveCount(0,{timeout:120000});
