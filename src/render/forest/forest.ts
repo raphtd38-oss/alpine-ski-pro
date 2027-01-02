@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import type { Quality } from "../../game/types";
+import { magnified } from "../lens";
 import { ATLAS_SIZE, CROWN_LIGHT, LOOKS, lookOf } from "./looks";
 import type { Tree } from "./plan";
 import type { SunWay } from "./shade";
@@ -11,7 +12,9 @@ export const NEAR_RANGE: Record<Quality, number> = { low: 0, medium: 32, high: 4
 /** Metres of course, along Z, that one batch of distant trees covers; side of the squares of those on the painted ground. */
 const BATCH = 180, SQUARE = 600;
 /** The near trees are chosen again when the camera has moved this far (m), or turned this much (cosine). */
-const MOVED = 2.5, TURNED = Math.cos(.06);
+const MOVED = 2.5, TURNED = Math.cos(.06), ZOOMED = 1.15;
+/** Trees that a long lens gets branch by branch, at the most. */
+const MOST = 150;
 const FLOATS = 16;
 /** The light of the game is set for a snow that gives back .62 of it, real snow gives .88 (docs/MONTAGNES.md): this much of it reaches
  * the trees, whose colours are real, so that they stand out against the snow as they do on the painted mountains. */
@@ -38,6 +41,7 @@ export class Forest {
   private readonly turns: Float32Array;
   private readonly eye = new Float32Array([1e9, 1e9, 0, 0]);
   private readonly look = new Float32Array(4);
+  private zoom = 1;
   private stop: (() => void) | null = null;
 
   /** `meshes`: the trees of the file by name; `skin`: its material, with the atlas;
@@ -154,17 +158,36 @@ export class Forest {
     return l < this.eye[2] && dx * this.look[0] + dz * this.look[1] > this.eye[3] * l - 9;
   }
 
-  /** The trees around the camera get their branches. `spread`: half of what it sees, across (radians). */
-  update(camera: pc.Vec3, ahead: pc.Vec3, spread = .8) {
-    if (!this.range) return;
-    const l = Math.hypot(ahead.x, ahead.z) || 1, x = ahead.x / l, z = ahead.z / l;
-    if (Math.hypot(camera.x - this.eye[0], camera.z - this.eye[1]) < MOVED && x * this.look[0] + z * this.look[1] > TURNED) return;
-    this.eye.set([camera.x, camera.z, this.range, Math.cos(Math.min(1.45, spread + .12))]);
-    this.look[0] = x; this.look[1] = z;
-    this.tell();
+  private choose() {
     for (const kind of this.near) if (kind) kind.trees.length = 0;
     this.trees.forEach((_, i) => { if (this.close(i)) this.near[this.looks[i]]?.trees.push(i); });
-    const box = new pc.BoundingBox(new pc.Vec3(camera.x, camera.y, camera.z), new pc.Vec3(this.range + 8, 60, this.range + 8));
+  }
+  /** A long lens sees far, and there are more trees there than there is room for: up to the first of them that finds none. */
+  private fit(camera: pc.Vec3) {
+    const away = (i: number) => Math.hypot(this.trees[i].x - camera.x, this.trees[i].z - camera.z), all: number[] = [];
+    let reach = this.eye[2];
+    for (const kind of this.near) if (kind) {
+      const room = kind.data.length / FLOATS, far = kind.trees.map(away).sort((a, b) => a - b);
+      if (far.length > room) reach = Math.min(reach, far[room]);
+      all.push(...far);
+    }
+    if (all.length > MOST) reach = Math.min(reach, all.sort((a, b) => a - b)[MOST]);
+    if (reach < this.eye[2]) { this.eye[2] = reach - .01; this.choose(); }
+  }
+
+  /** The trees around the camera get their branches. `spread`: half of what it sees, across (radians). `zoom`: how
+   * many times nearer its lens brings them. */
+  update(camera: pc.Vec3, ahead: pc.Vec3, spread = .8, zoom = 1) {
+    if (!this.range) return;
+    const l = Math.hypot(ahead.x, ahead.z) || 1, x = ahead.x / l, z = ahead.z / l;
+    if (Math.hypot(camera.x - this.eye[0], camera.z - this.eye[1]) < MOVED && x * this.look[0] + z * this.look[1] > TURNED && zoom < this.zoom * ZOOMED && zoom > this.zoom / ZOOMED) return;
+    this.zoom = zoom;
+    this.eye.set([camera.x, camera.z, this.range * zoom, Math.cos(Math.min(1.45, spread + .12))]);
+    this.look[0] = x; this.look[1] = z;
+    this.choose();
+    if (zoom > 1) this.fit(camera);
+    this.tell();
+    const box = new pc.BoundingBox(new pc.Vec3(camera.x, camera.y, camera.z), new pc.Vec3(this.eye[2] + 8, 60, this.eye[2] + 8));
     for (const kind of this.near) {
       if (!kind) continue;
       const far = (i: number) => (this.trees[i].x - camera.x) ** 2 + (this.trees[i].z - camera.z) ** 2, room = kind.data.length / FLOATS;
@@ -191,7 +214,7 @@ export class Forest {
         this.glow[0] = c.r * much; this.glow[1] = c.g * much; this.glow[2] = c.b * much;
         for (const m of this.materials) m.setParameter("forest_glow", this.glow);
       }
-      this.update(camera.getPosition(), camera.forward, Math.atan(Math.tan(lens.fov * Math.PI / 360) * lens.aspectRatio));
+      this.update(camera.getPosition(), camera.forward, Math.atan(Math.tan(lens.fov * Math.PI / 360) * lens.aspectRatio), magnified(lens));
     };
     this.app.on("prerender", each);
     this.stop = () => { this.app.off("prerender", each); };

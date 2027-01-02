@@ -17,6 +17,10 @@ def loops(d,b,Q,P,base,soles):
             gap,i,j=moves.find(b,Ps,a,e,lo,hi); q,x,go=moves.loop(b,Qs,Ps,i,j)
             if len(m)>5: q,x=moves.turned(b,q,x,m[5])
             q,x,_,_=moves.face(b,q,x); q,x=moves.held(b,q,x)
+            if len(m)>6:
+                hips=x[:,b.ix['Bip01 Pelvis']].mean(0); low=np.array([hips[0],min(x[:,b.ix[f'Bip01 {s} Toe0'],1].min() for s in 'LR'),hips[2]])
+                for t in range(len(q)):
+                    for s,(at,fw,n) in m[6].items(): q[t],x[t]=moves.reach(b,q[t],x[t],s,low+at,np.array(fw,float),np.array(n,float))
         q,x,sec=moves.sampled(q,x); q,x=q[:,ids],x[:,ids]; D=q@np.transpose(Q0,(0,2,1)); low=[]
         for s,(V,k) in soles.items(): f=BONES.index(s+' Foot'); v=V[k]-base-P0[f]; low.append((np.einsum('fij,vj->fvi',D[:,f],v)+x[:,f][:,None])[...,1].min(1))
         x[...,1]-=np.percentile(np.minimum(*low),12 if name!='walk' else 30); out[name]=dict(q=Ro.from_matrix(D.reshape(-1,3,3)).as_quat().reshape(len(D),-1,4).astype(np.float32),x=x.astype(np.float32),sec=sec,go=go); print('  ',name,clip,'rows',len(D),'seconds',round(sec,2),'gap cm',round(gap**.5*100,1),'go',round(go,2),flush=True)

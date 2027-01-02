@@ -25,11 +25,11 @@ const AWAY = [[8, .1], [15, .6], [25, 1], [110, 1], [160, .75], [220, .4], [260,
 /** and without a lens that has to whip round (degrees a second). */
 const TURNS = [[35, 1], [60, .8], [90, .45], [140, .15]];
 /** What is left of it through the net. */
-const NET = .72;
+const NET = .45;
 /** Metres behind the nets: past the lane that a fallen racer needs. */
 const BEHIND = [10, 13, 17, 22];
-/** Height of the lens (m): on the snow, on a low platform, on a tower. */
-const TALL = [1.7, 3.4, 5.2];
+/** Height of the lens (m): the operator stands on a scaffold of one, two or three storeys. The tallest look over the nets. */
+const TALL = [3.25, 5.05, 6.85];
 /** A shot lasts from 3.6 to 11 s, rather under 8. */
 const SHORTEST = 3.6, LONGEST = 11, LONG = 8;
 /** What a cut costs, and a second without a full sight of him (seconds of a perfect picture). Two pictures taken from almost the same side look like a
@@ -50,7 +50,7 @@ for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
     const steep = Math.hypot(sight.ground(x + 1.5, z) - sight.ground(x - 1.5, z), sight.ground(x, z + 1.5) - sight.ground(x, z - 1.5)) / 3;
     if (steep > .7 || courseEdgeDistance(x, z, course) < behind - .3) continue;
     for (const tall of TALL) {
-      const eye = [x, sight.ground(x, z) + tall, z], nets = sight.nets(eye), own = { value: new Float32Array(N), seen: new Uint8Array(N), way: new Float32Array(N), from: new Float32Array(N), turns: new Float32Array(N), away: new Float32Array(N) };
+      const eye = [x, sight.ground(x, z) + tall, z], nets = sight.nets(eye), own = { value: new Float32Array(N), seen: new Uint8Array(N), way: new Float32Array(N), net: new Uint8Array(N), from: new Float32Array(N), turns: new Float32Array(N), away: new Float32Array(N) };
       let good = 0;
       path.forEach((p, i) => {
         const dx = p.x - x, dz = p.z - z, flat = Math.hypot(dx, dz);
@@ -66,6 +66,7 @@ for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
         own.seen[i] = clear;
         if (!clear) return;
         const through = sight.throughNet(eye, [p.x, p.y + .5, p.z], nets);
+        own.net[i] = through ? 1 : 0;
         own.value[i] = (clear / 5) ** 2 * plain * (through ? NET : 1) * (.85 + .15 * Math.min(1, sight.behind(eye, [p.x, p.y + 1, p.z]) / 300));
         good += own.value[i];
       });
@@ -110,7 +111,7 @@ for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
   console.log(`${id}: ${shots.length} operators, ${spots.length} places looked from, picture ${(ends[0]?.value / (N - first) / DT).toFixed(2)} of 1, ${((performance.now() - begun) / 1000).toFixed(0)} s`);
   for (const { s, a, b } of shots) {
     const all = Array.from({ length: b - a + 1 }, (_, k) => a + k), away = all.map(i => s.away[i]);
-    console.log(`  ${path[a].t.toFixed(1)} to ${path[b].t.toFixed(1)} s, z ${path[a].z.toFixed(0)} to ${path[b].z.toFixed(0)}: from z ${s.z}, side ${s.side}, ${s.behind} m behind the net, ${s.tall} m up; ${away[0].toFixed(0)}, ${Math.min(...away).toFixed(0)}, ${away.at(-1).toFixed(0)} m away; from ${s.from[a].toFixed(0)} to ${s.from[b].toFixed(0)} deg; turns ${Math.max(...all.map(i => Math.abs(s.turns[i]))).toFixed(0)} deg/s; seen ${(mean(all.map(i => s.seen[i])) / 5).toFixed(2)}`);
+    console.log(`  ${path[a].t.toFixed(1)} to ${path[b].t.toFixed(1)} s, z ${path[a].z.toFixed(0)} to ${path[b].z.toFixed(0)}: from z ${s.z}, side ${s.side}, ${s.behind} m behind the net, ${s.tall} m up; ${away[0].toFixed(0)}, ${Math.min(...away).toFixed(0)}, ${away.at(-1).toFixed(0)} m away; from ${s.from[a].toFixed(0)} to ${s.from[b].toFixed(0)} deg; turns ${Math.max(...all.map(i => Math.abs(s.turns[i]))).toFixed(0)} deg/s; seen ${(mean(all.map(i => s.seen[i])) / 5).toFixed(2)}, through the net ${(mean(all.map(i => s.net[i])) * 100).toFixed(0)} %`);
   }
   found[id] = { site: courseSite(course), at: shots.map(({ s, a }) => [+path[a].z.toFixed(1), +s.x.toFixed(2), s.z, s.tall]) };
 }

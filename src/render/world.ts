@@ -266,7 +266,8 @@ export class World {
     const m = this.mat(`Competition ${tone} ${flag ? "cloth flag" : "pole"}`,
       "#ffffff", flag ? 0.0 : 0.08, flag ? 0.18 : 0.48);
     m.diffuseMap = tex;
-    m.cull = pc.CULLFACE_NONE;
+    // The cloth has a mesh for each of its printed sides.
+    m.cull = flag ? pc.CULLFACE_BACK : pc.CULLFACE_NONE;
     m.update();
     return m;
   }

@@ -5,11 +5,11 @@ import numpy as np; from PIL import Image; from shapes import *; import stands,t
 OUT=sys.argv[1] if len(sys.argv)>1 and __name__=='__main__' else 'out'; SIZE=2048
 def groups():
     """name → its parts, how high the ground is under it (None: nothing there), and how finely it is painted"""
-    s,l,a,w=stands.scaffold(),stands.lattice(),stands.arch(),stands.wall_of_light(); one=lambda d,*k: {n:d[n] for n in k}
+    s,l,a,w=stands.scaffold(),stands.lattice(),stands.arch(),stands.wall_of_light(); one=lambda d,*k: {n:d[n] for n in k}; t=cabins.tower()
     return dict(terrace=(stands.terrace(),None,.95),**{n:(one(s,n),0. if n in ('jack','board') else None,1.) for n in s},**{n:(one(l,n),None,1.) for n in l},
         **{'arch web':(one(a,'arch web'),None,.90),'tower pad':(one(a,'tower pad'),0.,1.),'clock':(one(a,'clock case'),None,1.),'wall of light':(one(w,'bezel','cabinets','picture'),None,.8),'speaker':(one(w,'speaker'),None,1.),'ballast':(one(w,'ballast'),0.,.9),'screen web':(one(w,'screen web'),None,1.)},
         tent=(tents.tent(),-.09,.90),heater=(tents.heater(),0.,1.),tv=(tents.tv(),0.,1.),case=(tents.case(),0.,1.),rack=(tents.rack(),0.,1.),bench=(tents.bench(),0.,1.),table=(tents.table(),0.,1.),**{'high table':(tents.high_table(),0.,1.)},
-        cabin=(cabins.cabin(),-.42,1.),tower=(cabins.tower(),None,1.),stage=(cabins.stage(),-.30,.95),armchair=(cabins.armchair(),0.,1.),**{'leader skis':(cabins.ski_stand(),0.,1.)},post=(cabins.post(),0.,1.),cells=(cabins.cells(),-.30,1.))
+        cabin=(cabins.cabin(),-.42,1.),tower=(one(t,'plank 0','plank 1','tower web'),None,1.),**{'ladder':(one(t,'ladder'),None,1.),'roof camera':(cabins.roof_camera(),None,1.),'film legs':(cabins.film_legs(),-cabins.HIGH,1.),'film head':(cabins.film_head(),None,1.),'film camera':(cabins.film_camera(),None,1.)},stage=(cabins.stage(),-.30,.95),armchair=(cabins.armchair(),0.,1.),**{'leader skis':(cabins.ski_stand(),0.,1.)},post=(cabins.post(),0.,1.),cells=(cabins.cells(),-.30,1.))
 def moved(m,by):
     m=dict(m,**{k:m[k]+by for k in ('P','S','X0') if k in m}); return dict(m,low=dict(m['low'],P=m['low']['P']+by)) if 'low' in m else m
 def way(c):

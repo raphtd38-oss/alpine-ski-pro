@@ -136,6 +136,28 @@ export function padMesh(p: Plot, c: FinishCompound, seed: number): MeshData {
 /** Lengths of the workshop (m): how thick the girder is, how wide a panel of the arch as it was laced, and the half of a clock's picture. */
 const GIRDER = .47, PANEL = 5.5;
 export const CLOCK = { wide: 1.6, high: .3 } as const;
+/** Tubes, joints and jacks under a floor that starts `front` metres before the origin of `s`. `under`: the height of the
+ * snow under a point of the world; `fine`: with the joints and the feet. */
+function prop(kit: Kit, under: (p: V3) => number, fine: boolean, s: Stand, front: number, yaw: number, frame: Omit<Frame, "ground">) {
+  const place = (a: number, y: number, d: number): V3 => { const [x, , z] = within(s, a, 0, front - d).at; return [x, y, z]; }, small = { detail: true } as const;
+  const { tubes, joints, feet } = scaffolding({ ...frame, ground: (a, d) => under(place(a, 0, d)) });
+  for (const { a, b, thick } of tubes) kit.tube(place(...a), place(...b), thick ? .042 : undefined);
+  if (!fine) return;
+  for (const j of joints) kit.put("rosette", upright(place(...j), yaw), small);
+  for (const f of feet) for (const thing of ["jack", "board"]) kit.put(thing, upright(place(...f), yaw), small);
+}
+/** The ladder of the file goes down from a floor of TOWER.deck metres. A taller one takes a second length, seven rungs lower: how far down and out. */
+const LONGER = [-1.931, -.337] as const;
+/** A floor for cameras on its scaffold: planks, rails with printed nets, a ladder behind. `deck`: the middle of the planks; `tall`: their height over the snow (m). */
+export function raiseTower(kit: Kit, deck: Stand, yaw: number, tall: number, under: (p: V3) => number, fine: boolean) {
+  const h = TOWER.half - .02, level = deck.at[1];
+  kit.put("tower", deck);
+  for (let k = 0; k === 0 || TOWER.deck - LONGER[0] * (k - 1) < tall; k++) kit.put("ladder", { ...deck, at: within(deck, 0, LONGER[0] * k, LONGER[1] * k).at });
+  prop(kit, under, fine, deck, h, yaw, { across: [-h, h], back: [0, 2 * h], top: [level, level], beam: [level - .09, level - .09] });
+  for (const x of [-h, h]) for (const z of [-h, h]) kit.tube(within(deck, x, -.1, z).at, within(deck, x, 1.12, z).at);
+  for (const y of [.55, 1.1]) for (const [x, z] of [[1, 0], [-1, 0], [0, 1]]) kit.tube(within(deck, x ? x * h : -h, y, z ? z * h : -h).at, within(deck, x ? x * h : h, y, z ? z * h : h).at);
+}
+
 /** Sets every object of the finish. `fine`: with the joints and feet of the scaffolding.
  * The clocks and the flags are drawn by who shows them: here is where they are. */
 export function raiseFinish(kit: Kit, course: Course, c: FinishCompound, fine: boolean): { clocks: Stand[]; flags: Flag[] } {
@@ -145,15 +167,7 @@ export function raiseFinish(kit: Kit, course: Course, c: FinishCompound, fine: b
   /** What stands on a plot: its axes, its origin on its floor. */
   const on = (p: Plot) => upright(at(p.u, p.v, p.level), p.yaw), small = { detail: true } as const;
 
-  /** Tubes, joints and jacks under a floor that starts `front` metres before the origin of `s`. */
-  const scaffold = (s: Stand, front: number, yaw: number, frame: Omit<Frame, "ground">) => {
-    const place = (a: number, y: number, d: number): V3 => { const [x, , z] = within(s, a, 0, front - d).at; return [x, y, z]; };
-    const { tubes, joints, feet } = scaffolding({ ...frame, ground: (a, d) => under(place(a, 0, d)) });
-    for (const { a, b, thick } of tubes) kit.tube(place(...a), place(...b), thick ? .042 : undefined);
-    if (!fine) return;
-    for (const j of joints) kit.put("rosette", upright(place(...j), yaw), small);
-    for (const f of feet) for (const thing of ["jack", "board"]) kit.put(thing, upright(place(...f), yaw), small);
-  };
+  const scaffold = (s: Stand, front: number, yaw: number, frame: Omit<Frame, "ground">) => prop(kit, under, fine, s, front, yaw, frame);
 
   // --- the arch: two towers of lattice girder, and between them a printed header over the line
   const half = line.half + ARCH.beside, highest = Math.max(...Array.from({ length: 13 }, (_, k) => ground((k / 6 - 1) * half, 0)));
@@ -247,10 +261,8 @@ export function raiseFinish(kit: Kit, course: Course, c: FinishCompound, fine: b
   c.pads.forEach((p, k) => kit.pile("snow").pour(padMesh(p, c, 311 + 17 * k)));
 
   // --- the tower of the finish camera, turned up the hill
-  const deck = on(c.tower), h = TOWER.half - .02;
-  kit.put("tower", deck);
-  scaffold(deck, h, c.tower.yaw, { across: [-h, h], back: [0, 2 * h], top: [c.tower.level, c.tower.level], beam: [c.tower.level - .09, c.tower.level - .09] });
-  for (const x of [-h, h]) for (const z of [-h, h]) kit.tube(within(deck, x, -.1, z).at, within(deck, x, 1.12, z).at);
-  for (const y of [.55, 1.1]) for (const [x, z] of [[1, 0], [-1, 0], [0, 1]]) kit.tube(within(deck, x ? x * h : -h, y, z ? z * h : -h).at, within(deck, x ? x * h : h, y, z ? z * h : h).at);
+  const deck = on(c.tower);
+  raiseTower(kit, deck, c.tower.yaw, TOWER.deck, under, fine);
+  kit.put("roof camera", deck);
   return { clocks, flags };
 }

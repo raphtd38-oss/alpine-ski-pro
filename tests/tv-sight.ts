@@ -20,18 +20,22 @@ const CELL = 6, STEP = 1.5;
 /** A tree is this much narrower near its top than a straight cone. */
 const TAPER = .8;
 const NET_HIGH = 2;
+/** Nets farther than this from the lens are not looked at (m). */
+const FAR = 270;
 
 export class Sight {
   private readonly solids: Solid[] = [];
   private readonly cells = new Map<number, number[]>();
   private readonly seen: Int32Array;
   private turn = 0;
+  private readonly net = { x: [] as number[], z: [] as number[], joined: [] as boolean[] };
   private readonly x0: number; private readonly z0 = -80; private readonly nx: number; private readonly nz: number; private readonly high: Float32Array;
 
   constructor(readonly course: Course, trees: boolean | "low" = true) {
     const axis = course.gates.map(g => g.x), low = Math.min(...axis) - 260, wide = Math.max(...axis) + 260 - low;
     this.x0 = low; this.nx = Math.ceil(wide); this.nz = Math.ceil(course.length + 260); this.high = new Float32Array(this.nx * this.nz);
     for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) this.high[j * this.nx + i] = terrainHeight(low + i, this.z0 + j, course);
+    for (const row of netRows(course)) for (let i = 0; i < row.x.length; i++) { this.net.x.push(row.x[i]); this.net.z.push(row.z[i]); this.net.joined.push(i + 1 < row.x.length); }
     const site = JSON.parse(readFileSync(`public/mountains/${{ SL: "planai", GS: "adelboden", SG: "cortina", DH: "wengen" }[course.id]}.json`, "utf8")) as MountainsFile;
     const bytes = readFileSync(`public/mountains/${{ SL: "planai", GS: "adelboden", SG: "cortina", DH: "wengen" }[course.id]}.bin`), houses = housesOf(course, readHouses(site, new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)));
     for (const h of houses) this.solids.push({ kind: "house", x: h.x, z: h.z, y: h.y, high: h.tall, r: Math.hypot(h.long, h.wide) / 2, cone: false, box: { sin: Math.sin(h.way), cos: Math.cos(h.way), long: h.long / 2, wide: h.wide / 2 } });
@@ -97,24 +101,30 @@ export class Sight {
     for (let d = 8; d < most; d += 8) if (at[1] + dy / flat * d < this.ground(at[0] + dx / flat * d, at[2] + dz / flat * d)) return d;
     return most;
   }
-  /** For each degree round a lens, how far the nearest net is that way (m). */
-  nets(eye: V3) {
-    const near = new Float32Array(360).fill(1e9);
-    for (const row of netRows(this.course)) for (let i = 0; i + 1 < row.x.length; i++) {
-      const ax = row.x[i] - eye[0], az = row.z[i] - eye[2], bx = row.x[i + 1] - eye[0], bz = row.z[i + 1] - eye[2], away = Math.hypot(ax, az);
-      if (away > 90) continue;
+  /** Pieces of net round `eye`, by degree. */
+  nets(eye: V3): number[][] {
+    const round: number[][] = Array.from({ length: 360 }, () => []), { x, z, joined } = this.net;
+    for (let i = 0; i + 1 < x.length; i++) {
+      if (!joined[i]) continue;
+      const ax = x[i] - eye[0], az = z[i] - eye[2], bx = x[i + 1] - eye[0], bz = z[i + 1] - eye[2];
+      if (Math.hypot(ax, az) > FAR) continue;
       let a = Math.atan2(ax, az) * 180 / Math.PI, turn = Math.atan2(bx, bz) * 180 / Math.PI - a;
       if (turn > 180) turn -= 360; else if (turn < -180) turn += 360;
       if (turn < 0) { a += turn; turn = -turn; }
-      for (let d = Math.floor(a); d <= Math.ceil(a + turn); d++) { const k = (d % 360 + 360) % 360; near[k] = Math.min(near[k], away); }
+      for (let d = Math.floor(a); d <= Math.floor(a + turn); d++) round[(d % 360 + 360) % 360].push(i);
     }
-    return near;
+    return round;
   }
-  /** Whether the line from `eye` to `at` goes through the net rather than over it. */
-  throughNet(eye: V3, at: V3, nets: Float32Array) {
-    const dx = at[0] - eye[0], dz = at[2] - eye[2], flat = Math.hypot(dx, dz), away = nets[(Math.round(Math.atan2(dx, dz) * 180 / Math.PI) % 360 + 360) % 360];
-    if (away >= flat - .5) return false;
-    const u = away / flat;
-    return eye[1] + (at[1] - eye[1]) * u < this.ground(eye[0] + dx * u, eye[2] + dz * u) + NET_HIGH;
+  /** Whether the line from `eye` to `at` goes through a net rather than over it. */
+  throughNet(eye: V3, at: V3, nets: number[][]) {
+    const dx = at[0] - eye[0], dz = at[2] - eye[2], { x, z } = this.net;
+    for (const i of nets[(Math.floor(Math.atan2(dx, dz) * 180 / Math.PI) % 360 + 360) % 360]) {
+      // Where the two lines meet: `u` along the line of sight, `w` along the piece of net.
+      const ex = x[i + 1] - x[i], ez = z[i + 1] - z[i], fx = x[i] - eye[0], fz = z[i] - eye[2], cross = dx * ez - dz * ex;
+      if (Math.abs(cross) < 1e-9) continue;
+      const u = (fx * ez - fz * ex) / cross, w = (fx * dz - fz * dx) / cross;
+      if (u > 0 && u < 1 && w >= 0 && w <= 1 && eye[1] + (at[1] - eye[1]) * u < this.ground(eye[0] + dx * u, eye[2] + dz * u) + NET_HIGH) return true;
+    }
+    return false;
   }
 }

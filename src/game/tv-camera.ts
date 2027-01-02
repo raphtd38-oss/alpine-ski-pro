@@ -12,7 +12,7 @@ export type V3 = [number, number, number];
 export interface FilmingPlace {
   /** Lens (m). */
   eye: V3;
-  /** Height of the lens over the snow (m): his own eyes, or a platform. */
+  /** Height of the lens over the snow (m). */
   tall: number;
   /** Where the racer is (z) when the picture comes to him. */
   from: number;
@@ -57,6 +57,26 @@ export function filmingPlaces(course: Course): readonly FilmingPlace[] {
   known.set(course, { site, places: found });
   return found;
 }
+/** Half the side of an operator's platform, and how high his lens is over its planks (m). */
+export const PLATFORM = { half: 1.1, lens: 1.45 } as const;
+/** His tripod stands this far from the middle of the planks, toward the piste: he goes round behind it. */
+const FORWARD = .2;
+/** The platform of an operator: its middle, the way its front looks (radians, 0 toward +z), and the height of its planks, in the world and over the snow. */
+export interface Platform { x: number; z: number; yaw: number; level: number; tall: number }
+const raised = new WeakMap<readonly FilmingPlace[], Platform[]>();
+/** The platforms of a course, in the order of its operators: each looks at the middle of what he films. */
+export function filmingPlatforms(course: Course): readonly Platform[] {
+  const places = filmingPlaces(course);
+  let all = raised.get(places);
+  if (!all) raised.set(places, all = places.map(({ eye: [x, y, z], tall, from }, k) => {
+    const middle = (from + Math.min(course.length, places[k + 1]?.from ?? course.length)) / 2, yaw = Math.atan2(courseCenterX(middle, course) - x, middle - z);
+    return { x: x - Math.sin(yaw) * FORWARD, z: z - Math.cos(yaw) * FORWARD, yaw, level: y - PLATFORM.lens, tall: tall - PLATFORM.lens };
+  }));
+  return all;
+}
+/** Points of the snow that they stand on: their middles and their corners. */
+export const trodden = (course: Course) => filmingPlatforms(course).flatMap(({ x, z, yaw }) => [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) =>
+  ({ x: x + PLATFORM.half * (a * Math.cos(yaw) + b * Math.sin(yaw)), z: z + PLATFORM.half * (b * Math.cos(yaw) - a * Math.sin(yaw)) })));
 /** Where nothing was looked for (a sketched course): one every 130 m, on one side then on the other. */
 function alternate(course: Course) {
   const found: FilmingPlace[] = [], tall = 5.2;
