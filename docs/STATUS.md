@@ -1,3 +1,11 @@
+## Télévision et ralentis · 2 janvier 2027
+
+La caméra de télévision volait à côté du coureur, qui n'occupait que 4 % de la hauteur de l'image, souvent derrière des arbres. Un
+programme a cherché la meilleure place de 53 cadreurs au bord des quatre pistes. Ils se tiennent sur de vraies plateformes et le coureur
+remplit un tiers de l'image. Le ralenti va du portillon à l'arrêt, avec des ralentis automatiques. Après la ligne, le coureur se relève.
+Ensuite : le ciel, encore peint d'un bleu uni.
+[Causes, mesures, sources et limites](TELEVISION.md)
+
 ## Dos, hanches et mains · 2 janvier 2027
 
 Le buste du coureur était réglé sur son inclinaison, jamais sur la charge, et il frappait les piquets de la mauvaise main. Le dos s'arrondit

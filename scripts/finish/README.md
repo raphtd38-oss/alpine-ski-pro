@@ -1,7 +1,7 @@
 # Atelier de l'arrivée
 
 Ces scripts fabriquent tout ce qui entoure la ligne d'arrivée : tribunes, échafaudages, arche, écran géant, tentes et leur
-mobilier, cabine de chronométrage, tour des caméras, coin du meilleur temps. Ils ne tournent pas dans la CI : le fichier final est
+mobilier, cabine de chronométrage, tour des caméras, caméra et trépied des cadreurs, coin du meilleur temps. Ils ne tournent pas dans la CI : le fichier final est
 `public/assets/finish/arena.glb`.
 
 ```bash
@@ -18,7 +18,7 @@ dont Blender (`bpy`). Aucun fichier extérieur n'est utilisé.
 | Matières, usure, neige apportée par les semelles | `stands.py` (`trodden`), avec `scripts/start/coat.py` |
 | Tribunes, échafaudage, arche, écran géant | `stands.py` |
 | Tentes et mobilier | `tents.py` |
-| Cabine, tour des caméras, coin du meilleur temps, montants de la ligne | `cabins.py` |
+| Cabine, tour des caméras, caméra et trépied des cadreurs, coin du meilleur temps, montants de la ligne | `cabins.py` |
 | Arêtes arrondies et lumière rebondie : Cycles, le moteur de rendu de Blender | `scripts/blender/lamp.py` |
 | Alléger, déplier et peindre tout sur une seule feuille | `scripts/start/sheet.py` |
 | Écrire le fichier du jeu, chaque pièce une fois avec la place de ses copies | `build.py`, avec `scripts/start/glb.py` |
@@ -27,4 +27,4 @@ Un tissu déjà simulé est gardé dans le dossier de travail : il est refait se
 change. `SPP=48` demande moins de rayons à Cycles, pour un essai deux fois plus court. `python3 build.py out --write` réécrit le
 fichier du jeu sans refaire la lumière.
 
-Explications, mesures et limites : [docs/ARRIVEE.md](../../docs/ARRIVEE.md).
+Explications, mesures et limites : [docs/ARRIVEE.md](../../docs/ARRIVEE.md) et [docs/TELEVISION.md](../../docs/TELEVISION.md).

@@ -4,6 +4,7 @@ import { safetyNet } from "../../game/finish-compound";
 import { BAY, FLOWN, NET_HIGH, NET_NEAR, NET_STEP, netRows } from "../../game/soft-net";
 import type { Course, Quality } from "../../game/types";
 import { SHADE_ON_SNOW } from "../geometry";
+import { magnified } from "../lens";
 import type { Striking } from "../racer/striking";
 import { hangRow, LEVELS, NET_TALL, NetCloth, type Body, type HungRow } from "./cloth";
 import poleModel from "./pole.json";
@@ -17,6 +18,8 @@ import { weave, wideFor } from "./shader";
 const STRETCH = 114, PIECE = 60;
 /** A pole is modelled up to this far from the eye; from there on it is a stripe of the netting (m). */
 const MODELLED = 45, STRIPES = [36, 44] as const;
+/** The same through a long lens (lens.ts), up to this many times farther. */
+const LONGEST_LENS = 7;
 /** The shade of the nets is drawn up to this far (m): further on the snow is seen too flat to show it. */
 const SHADED = 230;
 /** Points of a row on either side of the racer where the sheet is drawn rounded, and how much finer. */
@@ -82,7 +85,7 @@ export class SafetyNets {
   private readonly cloths = new Map<number, NetCloth>(); private readonly cut = new Map<number, [number, number]>();
   private readonly moved: Moving; private readonly shadeMoved?: Moving; private readonly bent?: Moving;
   private readonly poles?: { instance: pc.MeshInstance; buffer: pc.VertexBuffer; data: Float32Array };
-  private readonly ground: Ground; private was?: [number, number]; private fresh = false; private eye?: pc.Entity;
+  private readonly ground: Ground; private was?: [number, number]; private fresh = false; private eye?: pc.Entity; private zoom = 1;
 
   /** `sun`: way to the sun, if it throws a shade. */
   constructor(private readonly app: pc.AppBase, parent: pc.Entity, private readonly course: Course, quality: Quality, private readonly sun: readonly [number, number, number] | null, private readonly materials: { netting: pc.StandardMaterial; shade: pc.StandardMaterial; pole: pc.StandardMaterial }) {
@@ -184,8 +187,10 @@ export class SafetyNets {
   /** Just before a picture, when the camera has its last word. */
   private look() {
     if (!this.eye) return; const from = this.eye.getPosition();
-    for (const s of this.still.shade) s.instance.visible = this.beside(s, from) < SHADED;
-    this.stand(from, this.eye.forward);
+    const lens = this.eye.camera, zoom = lens ? Math.min(LONGEST_LENS, magnified(lens)) : 1, spread = lens ? Math.atan(Math.tan(lens.fov * Math.PI / 360) * lens.aspectRatio) : 1.4;
+    for (const s of this.still.shade) s.instance.visible = this.beside(s, from) < SHADED * zoom;
+    if (this.poles && zoom !== this.zoom) { this.zoom = zoom; this.materials.netting.setParameter("netStripes", STRIPES.map(v => v * zoom)); }
+    this.stand(from, this.eye.forward, MODELLED * zoom, zoom > 1 ? Math.cos(Math.min(1.4, spread + .05)) : 0);
   }
   private beside(s: Still, eye: Eye) { const { center, halfExtents } = s.instance.mesh!.aabb; return Math.hypot(Math.max(0, Math.abs(eye.x - center.x) - halfExtents.x), Math.max(0, Math.abs(eye.z - center.z) - halfExtents.z)); }
 
@@ -267,14 +272,15 @@ export class SafetyNets {
     }
   }
 
-  /** The poles near the eye: those that stand as they were set are copies of one mesh, the others are bent one by one. */
-  private stand(eye: Eye, ahead: Eye) {
+  /** The poles up to `near` metres from the eye, and in front of it, within an angle of which `cos` is given: those that
+   * stand as they were set are copies of one mesh, the others are bent one by one. */
+  private stand(eye: Eye, ahead: Eye, near: number, cos: number) {
     const { poles, bent } = this; if (!poles || !bent) return;
-    let count = 0; const { data } = poles, room = data.length / 16, seen = (x: number, z: number) => { const dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz); return d < MODELLED && dx * ahead.x + dz * ahead.z > -3; };
+    let count = 0; const { data } = poles, room = data.length / 16, flat = Math.hypot(ahead.x, ahead.z), seen = (x: number, z: number) => { const dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz); return d < near && dx * ahead.x + dz * ahead.z > cos * d * flat - 3; };
     this.hung.forEach((h, r) => {
       const { row: { x, z }, out } = h, cut = this.cut.get(r), reach = PIECE * NET_STEP;
       for (let start = 0; start < x.length; start += PIECE) {
-        if (Math.hypot(x[start] - eye.x, z[start] - eye.z) > MODELLED + reach) continue;
+        if (Math.hypot(x[start] - eye.x, z[start] - eye.z) > near + reach) continue;
         for (let c = start; c < Math.min(x.length, start + PIECE) && count < room; c += BAY) {
           if (cut && c >= cut[0] && c <= cut[1] || !seen(x[c], z[c])) continue;
           const a = this.place(h, c, 0), b = this.place(h, c, LEVELS - 1), ox = out[c * 2], oz = out[c * 2 + 1], ux = (b[0] - a[0]) / NET_TALL, uy = (b[1] - a[1]) / NET_TALL, uz = (b[2] - a[2]) / NET_TALL, o = count++ * 16;

@@ -81,20 +81,27 @@ function tubes(device: pc.GraphicsDevice, parent: pc.Entity, name: string, mater
   const skin = new Skin(device, parent, name, material, uv, indices, castShadows);
   return { skin, draw: () => { for (const t of each) t.draw(skin.positions, skin.normals); skin.show(); } };
 }
-/** The cloth of a panel and its hems round the poles, as one mesh. */
+/** The cloth of a panel and its hems round the poles, as one mesh. It is printed on both sides: the racer reads it from
+ * above and the cameras from below. */
 function cloth(device: pc.GraphicsDevice, parent: pc.Entity, material: pc.Material, panel: Panel, poles: readonly HingedPole[], side: number, castShadows: boolean) {
-  const { cols, rows, stride } = panel, uv: number[] = [], indices: number[] = [], sides = 6;
+  const { cols, rows, stride } = panel, uv: number[] = [], indices: number[] = [], sides = 6, flat = stride * (rows + 1);
   // The columns run from the turning pole outwards. The racer reads the panel
   // from left to right, which is inwards on the pair to his left.
   const across = (u: number) => side > 0 ? 1 - u : u;
-  for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
-    uv.push(across(c / cols), 1 - r / rows);
-    if (r < rows && c < cols) { const a = r * stride + c, b = a + stride; indices.push(a, b, a + 1, a + 1, b, b + 1); }
+  // The rows run up from the lower edge, and the columns to the left of the racer or to his right: what faces him changes with them.
+  for (const back of [0, 1]) for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+    const u = across(c / cols);
+    uv.push(back ? 1 - u : u, 1 - r / rows);
+    if (r < rows && c < cols) { const a = back * flat + r * stride + c, b = a + stride; indices.push(...(back > 0) === (side > 0) ? [a, a + 1, b, a + 1, b + 1, b] : [a, b, a + 1, a + 1, b, b + 1]); }
   }
-  const flat = stride * (rows + 1), hems = poles.map((p, k) => new Tube(p, HEM, sides, flat + k * HEM.length * (sides + 1)));
+  const hems = poles.map((p, k) => new Tube(p, HEM, sides, 2 * flat + k * HEM.length * (sides + 1)));
   hems.forEach((h, k) => { h.weave(indices); HEM.forEach((_, r) => { for (let s = 0; s <= sides; s++) uv.push(across(k), 1 - r / (HEM.length - 1)); }); });
-  const skin = new Skin(device, parent, "Gate textile flag", material, uv, indices, castShadows);
-  return { skin, draw: () => { skin.positions.set(panel.place); skin.normals.set(panel.normals); hems.forEach((h, k) => h.draw(skin.positions, skin.normals, k > 0 || !panel.open)); skin.show(); } };
+  const skin = new Skin(device, parent, "Gate textile flag", material, uv, indices, castShadows), behind = 3 * flat;
+  return { skin, draw: () => {
+    skin.positions.set(panel.place); skin.positions.set(panel.place, behind);
+    for (let i = 0; i < behind; i++) { const n = -panel.normals[i] * Math.sign(side); skin.normals[i] = n; skin.normals[behind + i] = -n; }
+    hems.forEach((h, k) => h.draw(skin.positions, skin.normals, k > 0 || !panel.open)); skin.show();
+  } };
 }
 
 /** What stands on one side of the gate. */

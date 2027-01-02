@@ -57,7 +57,61 @@ def tower():
     for k in (0,1): L[f'plank {k}']=also(hard(slab(b-.012,.045,SIDE+.10,(-SIDE/2+b*(k+.55),-.0225,0),),lambda a,k=k:(lambda q:q)(planked(a,k)),.8),*[by(2*b*j,0,0) for j in (1,2,3)])
     rungs=[bar((-.20,y,0),(.20,y,0),.012,5) for y in np.arange(.25,DECK+.9,.28)]; lean=np.array([[1,0,0],[0,.985,-.172],[0,.172,.985]]); L['ladder']=hard(put(join(slab(.028,DECK+1.1,.062,(-.21,(DECK+1.1)/2,0)),slab(.028,DECK+1.1,.062,(.21,(DECK+1.1)/2,0)),*rungs),(.55,-DECK-.02,-SIDE/2-.72),M=lean),lambda a:Coat(a,ALU,.38,1.).grain(.2,.05,.06,31).icing(.4,32).done(),.5)
     web=cloth_('tower',webs.laced,(6,3),(0,.56,SIDE/2+.035),dens=.80,w=2.16,h=1.0,step=.36,seed=21,wind=.35); L['tower web']=also(web,(TURN(np.pi/2),np.zeros(3)),(TURN(-np.pi/2),np.zeros(3)))
-    for n,m in hut.roofcam().items(): L[n]=dict(m,P=m['P']+[0,0,.28],dens=m['dens']*.72)
+    return L
+def roof_camera():
+    """the one on the rail of the tower, which films by itself"""
+    return {n:dict(m,P=m['P']+[0,0,.28],dens=m['dens']*.72) for n,m in hut.roofcam().items()}
+# --- the camera of an operator -----------------------------------------------------------------------------------------
+# What turns about the vertical through the origin, and what also nods about its x axis, 1.2 m over the planks. The lens is a
+# field lens of 86 times: 251 x 256 x 637 mm (Canon UHD Digisuper 86); the rest is drawn to go with it.
+HIGH=1.20
+def film_legs():
+    """a heavy tripod, its feet on the planks"""
+    L={}; black=lambda k: lambda a: powder(a,(.030,.032,.036),.44,140+k); hub=-.200
+    L['film bowl']=hard(join(lathe([(.060,hub-.075),(.088,hub-.060),(.094,hub-.020),(.094,hub+.012),(.080,hub+.020)],20),*[put(box(.050,.075,.055,.006,(0,hub-.035,.095)),yaw=np.degrees(t)) for t in np.radians((30,150,270))]),black(0),.9)
+    for k,t in enumerate(np.radians((30,150,270))):
+        u=np.array([np.sin(t),0,np.cos(t)]); v=np.array([np.cos(t),0,-np.sin(t)]); top,foot=u*.108+[0,hub-.045,0],u*.60+[0,-HIGH+.025,0]; d=foot-top; knee,mid=top+d*.52,top+d*.46
+        L[f'film leg {k}']=hard(join(*[tube([top+v*s*.026,knee+v*s*.026],.0135,10) for s in (-1,1)],tube([top+d*.10,foot],.0150,10),*[put(box(.094,.036,.046,.005),top+d*q,M=np.stack([v,-unit(d),np.cross(v,-unit(d))],1)) for q in (.50,.08)],lathe([(.030,-.022),(.038,-.016),(.036,.004),(.020,.016)],14,foot)),lambda a,k=k:Coat((a[0],a[1],a[2]+[0,HIGH,0]),(.040,.042,.047),.38).grain(.02,.06,.05,143+k).rim(.05,.8,30+k).done(),.8)
+        L[f'film spreader {k}']=hard(tube([mid-[0,.02,0],u*.045+[0,mid[1]-.10,0]],.0095,8),lambda a:steel(a,.42,GALV,147),.6)
+    L['film spreader hub']=hard(lathe([(.030,mid[1]-.118),(.050,mid[1]-.112),(.050,mid[1]-.090),(.030,mid[1]-.084)],14),black(6),.7)
+    return L
+def film_head():
+    """what turns with the operator: the head, its two bars with their handles, the cable"""
+    L={}; dark=lambda k,r=.42: lambda a: Coat(a,(.034,.036,.041),r).grain(.01,.05,.05,150+k).dust(.5,40+k).done()
+    L['film head']=hard(join(lathe([(.078,-.180),(.100,-.172),(.100,-.120),(.088,-.108)],22),box(.150,.150,.170,.016,(0,-.040,0)),*[put(lathe([(.060,0),(.066,.006),(.066,.026),(.050,.036),(.020,.040)],18),(s*.073,0,0),M=np.array([[0,s,0],[1,0,0],[0,0,-s]],float) if s>0 else np.array([[0,-1,0],[1,0,0],[0,0,1]],float)) for s in (-1,1)]),lambda a:(lambda c,R:(c.lay(line(R[:,1]+.146,.0035)*step(np.hypot(R[:,0],R[:,2])-.096),(.45,.45,.46)),c.dust(.4,41))[-1].done())(Coat(a,(.034,.036,.041),.42).grain(.01,.05,.05,151),a[0]),1.)
+    for s in (-1,1):
+        bar_=[(s*.118,0,-.005),(s*.150,-.010,-.090),(s*.215,-.050,-.300),(s*.250,-.085,-.520)]; end=np.array(bar_[-1]); way_=unit(end-np.array(bar_[-2]))
+        L[f'film bar {s}']=hard(tube(bar_,.0095,9,.05),lambda a:steel(a,.34,(.42,.43,.44),153),.6)
+        L[f'film grip {s}']=hard(join(tube([end-way_*.120,end+way_*.020],[.0155,.0165],12,0,'round'),box(.052,.074,.062,.012,end-way_*.155+[0,.012,0]),put(lathe([(.018,0),(.023,.004),(.023,.016),(.014,.022)],12),end-way_*.155+[-s*.020,.046,0])),lambda a:rubber(a,(.020,.020,.022),154),1.)
+    L['film cable']=hard(tube([(-.040,.190,-.350),(-.075,.060,-.430),(-.095,-.240,-.330),(-.060,-.520,-.150),(-.070,-.900,-.060),(-.150,-1.150,-.120),(-.330,-1.190,-.260)],.0065,7,.10),lambda a:rubber(a,(.016,.016,.018),155),.5)
+    return L
+def film_camera():
+    """what the operator points: lens, camera, viewfinder. +z looks at the racer"""
+    L={}; y=.250; body=(.046,.048,.053); skin_=lambda a,k,c=body: Coat(a,c,.50).grain(.003,0,.05,160+k,.00004).grain(.25,.05,.04,170+k)
+    L['film plate']=hard(join(box(.110,.030,.300,.005,(0,.088,-.030)),box(.200,.026,.560,.006,(0,.112,.190)),*[box(.016,.060,.060,.004,(s*.094,.140,z)) for s in (-1,1) for z in (.03,.40)]),lambda a:skin_(a,0,(.034,.035,.039)).done(),.7)
+    def lens(a):
+        R,N,X=a; c=skin_(a,1,(.060,.062,.066)); side=np.abs(N[:,0])>.7; c.lay(line(R[:,2]-.395,.0016)+line(R[:,2]-.118,.0016),(.010,.010,.011),-.0012); c.lay(side*line(np.mod(R[:,1]-y,.014)-.007,.0024)*step(.040-np.abs(R[:,2]-.075))*step(.070-np.abs(R[:,1]-y)),(.006,.006,.006),-.0018)
+        for s in (-1,1): c.words('ALPINE SKI PRO TV',-s*R[:,2],R[:,1],-s*.255,y+.052,.026,N[:,0]*s>.7,(.70,.71,.73)); c.words('86x',-s*R[:,2],R[:,1],-s*.300,y-.045,.040,N[:,0]*s>.7,(.55,.56,.58))
+        for z in (.045,.150,.370,.420):
+            for dy in (-.112,.112): c.screw(R[:,2],R[:,1],z,y+dy,.0035,side)
+        return c.dust(.5,42).done()
+    L['film lens']=hard(box(.251,.256,.560,.012,(0,y,.300)),lens,1.)
+    def front(a):
+        R,N=a[0],a[1]; c=skin_(a,2,(.040,.041,.045)); f=N[:,2]>.6; q=np.maximum(np.abs(R[:,0]),np.abs(R[:,1]-y)); r=np.hypot(R[:,0],R[:,1]-y); c.lay(f*step(.120-q),(.005,.005,.006),-.006,.8); c.lay(f*step(.104-r),(.24,.25,.26),.002,.35,1.); c.lay(f*step(.097-r),(.006,.008,.020),-.001,.045,0.)
+        return c.lay(f*step(.066-np.hypot(R[:,0]-.014,R[:,1]-y-.016))*.55,(.030,.016,.060),0,.045).lay(f*step(.030-np.hypot(R[:,0]+.020,R[:,1]-y+.024))*.5,(.010,.040,.050),0,.045).dust(.6,43).done()
+    L['film hood']=hard(box(.268,.272,.110,.008,(0,y,.630)),front,1.2)
+    def back(a):
+        R,N=a[0],a[1]; c=skin_(a,3); b=N[:,2]<-.6; c.lay(line(np.abs(R[:,2]+.150)-.095,.0012),(.008,.008,.009),-.0010)
+        for u,v,r in ((-.040,y-.060,.014),(.040,y-.060,.014),(-.040,y-.100,.011),(.040,y-.100,.011),(0,y+.060,.009)): c.disc(R[:,0],R[:,1],u,v,r,b,color=(.30,.30,.31),h=.001,rough=.35,metal=1.); c.disc(R[:,0],R[:,1],u,v,r*.6,b,color=(.01,.01,.01),h=-.002)
+        for s in (-1,1): c.words('ALPINE SKI PRO',-s*R[:,2],R[:,1],s*.150,y+.085,.024,N[:,0]*s>.7,(.78,.79,.80)); c.words('27',-s*R[:,2],R[:,1],s*.150,y-.020,.085,N[:,0]*s>.7,(.72,.10,.08))
+        return c.dust(.5,44).done()
+    L['film body']=hard(join(box(.150,.262,.330,.012,(0,y,-.150)),box(.060,.040,.240,.008,(0,y+.148,-.130)),box(.118,.150,.060,.010,(0,y-.020,-.340))),back,1.)
+    eye=y+.262
+    def screen(a):
+        R,N=a[0],a[1]; c=skin_(a,4,(.030,.031,.034)); b=N[:,2]<-.6; e=np.maximum(np.abs(R[:,0])-.088,np.abs(R[:,1]-eye)-.052); c.lay(b*step(-e),(.020,.030,.046),-.004,.12); c.lay(b*step(-e)*step(R[:,1]-eye+.018+.02*np.sin(R[:,0]*31)),(.100,.140,.200),0,.12); return c.dust(.5,45).done()
+    L['film finder']=hard(join(box(.226,.158,.085,.010,(0,eye,-.190)),box(.050,.030,.030,.005,(0,eye+.092,-.165)),*[box(.014,.110,.050,.004,(s*.084,eye-.088,-.175)) for s in (-1,1)]),screen,1.1)
+    L['film shade']=hard(join(*[slab(w,h,.110,c) for w,h,c in ((.246,.006,(0,eye+.085,-.287)),(.246,.006,(0,eye-.085,-.287)),(.006,.164,(.120,eye,-.287)),(.006,.164,(-.120,eye,-.287)))]),lambda a:rubber(a,(.017,.017,.018),165),.7)
+    L['film lamp']=hard(box(.044,.018,.012,.004,(0,eye+.093,-.146)),lambda a:Coat(a,(.55,.020,.012),.25).done(),.8)
     return L
 def planked(a,k):
     c,z,r,m=wood(a,(.42,.29,.17),33+k,1.3,2,0.); q=Coat(a,(0,0,0)); q.c,q.z,q.r,q.m=c,z,r,m; return trodden(q,.42*np.ones(len(c)),35+k).done()

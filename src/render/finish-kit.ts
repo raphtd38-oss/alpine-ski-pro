@@ -168,14 +168,14 @@ export class FinishKit extends Kit {
       snow: snow.material,
     };
   }
-  /** Draws what was set, one mesh to a material. `led`: the material of the pictures. */
-  build(parent: pc.Entity, led: pc.Material, castShadows: boolean) {
+  /** Draws what was set, one mesh to a material. `led`: the material of the pictures; `near`: gets what is only seen from near. */
+  build(parent: pc.Entity, led: pc.Material | null, castShadows: boolean, near = this.near) {
     for (const [key, { positions, normals, uvs, second, indices }] of this.piles) {
       const cover = key.split(" ")[0] as Cover, lit = cover === "led", colours: number[] = [];
       if (cover === "snow") for (let k = 0; k < positions.length; k += 3) { const x = positions[k], z = positions[k + 2]; uvs[k / 3 * 2] = x / 2; uvs[k / 3 * 2 + 1] = z / 3; colours.push(...this.snow.tint(x, z)); }
       const entity = drawMesh(this.app, parent, "Finish " + key, { positions, normals, indices, uvs: lit ? second : uvs, second: lit ? [] : second, colours },
-        lit ? led : this.covers[cover]!, castShadows && cover !== "clear" && !lit);
-      if (key.endsWith("detail")) this.near.push(entity);
+        lit ? led! : this.covers[cover]!, castShadows && cover !== "clear" && !lit);
+      if (key.endsWith("detail")) near.push(entity);
     }
     this.piles.clear();
   }

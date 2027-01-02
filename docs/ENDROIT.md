@@ -91,5 +91,5 @@ En super-G et en descente, l'arrière des skis sortait un instant du bas de l'im
 
 - Le soleil reste placé par rapport à la piste. Il est bien orienté à Cortina, pas encore sur les trois autres sites. Ce sera
   corrigé avec le nouveau ciel.
-- Des caméras de télévision filment à travers les arbres et de trop loin. C'était déjà le cas avant ; ce sera corrigé à part.
+- Des caméras de télévision filmaient à travers les arbres et de trop loin. Corrigé depuis : [TELEVISION.md](TELEVISION.md).
 - Les captures plus anciennes de ce dossier montrent encore les pistes à l'envers.

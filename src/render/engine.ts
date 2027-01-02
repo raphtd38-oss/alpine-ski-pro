@@ -40,11 +40,13 @@ import { AdaptiveQuality } from "../game/performance";
 import { cameraShake, speedFov } from "../game/camera-rig";
 import { sampleSnowSurface } from "../game/surface";
 import { CHASE, ChaseCamera, helmetView, NEAR_CHASE, SKETCH_CHASE, type ChaseView } from "../game/chase-camera";
-import { planSuperGBroadcastShot, broadcastFlightFraming } from "./superg-broadcast-shot";
+import { filmingPlaces, TvCamera, type TvPicture } from "../game/tv-camera";
 import { planStartBroadcast } from "./worldcup-start-broadcast";
 import { fromStartFrame, hasStartHouse, toStartFrame } from "../game/start-gate";
 import { HUMAN_START_ASSETS } from "./start-human-actors";
 export const CAMERAS = ["Poursuite", "Rapprochée", "Subjective", "Télévision"];
+/** Nothing closer to the camera is drawn (m). */
+const NEAR_CLIP = .08;
 /** From the launch shot the chase camera takes this frequency (rad/s) to its place. */
 const HANDOVER = 3;
 export class Renderer {
@@ -83,7 +85,8 @@ export class Renderer {
   calmCamera = false;
   cameraReady = false;
   skipStartFilm = false;
-  private lastBroadcastShotId = -1;
+  /** The operators beside the piste. */
+  private tv!: TvCamera;
   private lastTVStartShotId = -1;
   private finishShot = -1;
   private startTVEvent!: HTMLElement;
@@ -145,7 +148,7 @@ export class Renderer {
       // course. From the start its far side lies ~2.8 km away; clipping at
       // 2.4 km exposed the clear colour as a huge hard-edged disc.
       farClip: activeVenetoTerrain() ? 13000 : 3200,
-      nearClip: 0.08,
+      nearClip: NEAR_CLIP,
       fov: 58,
     });
     this.camera.camera!.toneMapping = pc.TONEMAP_ACES;
@@ -273,6 +276,7 @@ export class Renderer {
     this.weather = weather;
     this.course = c;
     this.chase = new ChaseCamera(c);
+    this.tv = new TvCamera(filmingPlaces(c), c.id);
     const place = { cortina: "Cortina", planai: "Schladming", adelboden: "Adelboden", wengen: "Wengen" }[courseSite(c) ?? "cortina"];
     this.startTVEvent.textContent = `Direct · ${place} ${{ SG: "Super-G", GS: "Géant", SL: "Slalom", DH: "Descente" }[c.id]}`;
     const baseRatio = {
@@ -332,7 +336,6 @@ export class Renderer {
       eye => this.world.worldCupStart?.roof(eye));
     configureWeather(this.app, this.camera, weather);
     this.cameraReady = false;
-    this.lastBroadcastShotId = -1;
     this.lastTVStartShotId = -1;
     this.startTVOverlay.classList.remove("active");
     this.smoothedLook = null;
@@ -388,7 +391,7 @@ export class Renderer {
     const y = terrainHeight(f.x, f.z, this.course) + f.height;
     const [vx, vz] = massVelocity(s), speed = Math.hypot(vx, vz);
     const target = new pc.Vec3(f.x, y + 1, f.z);
-    let eye: pc.Vec3, look: pc.Vec3, view: ChaseView | null = null;
+    let eye: pc.Vec3, look: pc.Vec3, view: ChaseView | null = null, film: TvPicture | null = null;
     const followed = this.followed;
     let broadcastFov = 42;
     let broadcastCut = false;
@@ -460,33 +463,12 @@ export class Renderer {
         }
       }
     } else if (this.cameraMode === 3) {
-      // Recover Astra's original nine-shot TV camera. All positions are
-      // artistic, not surveyed Cortina broadcast camera locations.
-      const shot = broadcastFlightFraming(
-        planSuperGBroadcastShot(f.z, speed),
-        f.height, f.landingShock ?? 0,
-      );
-      broadcastCut = shot.id !== this.lastBroadcastShotId;
-      this.lastBroadcastShotId = shot.id;
-      broadcastFov = shot.fovDeg;
-      const forwardX = Math.sin(f.heading);
-      const forwardZ = Math.cos(f.heading);
-      const rightX = Math.cos(f.heading);
-      const rightZ = -Math.sin(f.heading);
-      const cx = f.x + rightX * shot.side * shot.lateralM -
-        forwardX * shot.trailingM;
-      const cz = f.z + rightZ * shot.side * shot.lateralM -
-        forwardZ * shot.trailingM;
-      eye = new pc.Vec3(
-        cx,
-        terrainHeight(cx, cz, this.course) + shot.heightAboveGroundM,
-        cz,
-      );
-      look = new pc.Vec3(
-        f.x + forwardX * shot.focusAheadM,
-        y + 0.9 + Math.max(0, f.height) * 0.15,
-        f.z + forwardZ * shot.focusAheadM,
-      );
+      // An operator beside the piste films him through a long lens (docs/TELEVISION.md).
+      const body = this.athlete.joints.Pelvis.getPosition(), { width, height } = this.app.graphicsDevice;
+      if (!this.cameraReady) this.tv.cut();
+      film = this.tv.update({ at: [body.x, body.y, body.z], velocity: [s.vx, 0, s.vz], z: f.z, air: f.height }, raced, width / height);
+      broadcastCut = film.cut;
+      eye = new pc.Vec3(...film.eye); look = new pc.Vec3(...film.look);
     } else {
       // The camera that chases the racer, or his own eyes (docs/CAMERA.md).
       const pose = f.athlete?.pose, lean = pose?.incline ?? 0;
@@ -501,7 +483,7 @@ export class Renderer {
     // Dedicated side-on crash cinematography, automatically restored after
     // the racer gets back to their skis. Works even if first-person was active.
     const crashElapsed = f.gateCrashElapsed ?? -1;
-    const crashCam = crashElapsed >= 0 && (Boolean(f.crashCause) || crashElapsed < 2.75) && !this.menu;
+    const crashCam = crashElapsed >= 0 && (Boolean(f.crashCause) || crashElapsed < 2.75) && !this.menu && !film;
     if (crashCam) {
       const side = (f.gateCrashSide ?? 1) < 0 ? -1 : 1;
       const approach = Math.min(1, crashElapsed / 0.55);
@@ -526,12 +508,12 @@ export class Renderer {
       startBox.setCameraInside(!this.menu && !tvStart && Math.abs(cx)<d.halfWidth+.2 && cz>d.backZ-.2 && cz<d.frontZ+.4);
     }
     const remaining=this.course.length-f.z;
-    // Do not steal the player's steering view before timing. The side-on
-    // shot is restricted to TV mode, post-finish coverage to all third-person modes.
-    const tvFinish=!this.menu && !crashCam && this.cameraMode!==2 &&
-      (remaining<=0 || (this.cameraMode===3 && remaining<24)) && remaining>-125;
+    // Do not steal the player's steering view before the line. On television the
+    // operator at the end of the runout films him until he has nearly stopped.
+    const braking=speed>(this.finishShot===3?7:5);
+    const tvFinish=!this.menu && !crashCam && this.cameraMode!==2 && remaining<=0 && remaining>-125 && !(film && braking);
     if(tvFinish){
-      const shot=remaining>3?0:remaining> -7?1:speed>5?2:3;
+      const shot=braking?remaining> -7?1:2:3;
       broadcastCut ||= shot!==this.finishShot;
       this.finishShot=shot;
       // The lens stands across from the grandstand, inside the padded fence,
@@ -543,18 +525,18 @@ export class Renderer {
         eye=new pc.Vec3(f.x+Math.sin(facing)*4.9,y+1.9,f.z+Math.cos(facing)*4.9);
       } else {
         const reach=RUNOUT_HALF_M-3;
-        const lateral=line.x+Math.max(-reach,Math.min(reach,f.x-line.x-standSide*(shot===0?13:shot===1?10:6)));
-        eye=new pc.Vec3(lateral,y+(shot===0?4:2.4),f.z+(shot===0?14:shot===1?2.5:11));
+        const lateral=line.x+Math.max(-reach,Math.min(reach,f.x-line.x-standSide*(shot===1?10:6)));
+        eye=new pc.Vec3(lateral,y+2.4,f.z+(shot===1?2.5:11));
       }
       look=new pc.Vec3(f.x,y+(shot===3?1.12:.85),f.z);
-      broadcastFov=shot===0?53:shot===1?43:shot===2?40:39;
+      broadcastFov=shot===1?43:shot===2?40:39;
     } else this.finishShot=-1;
     eye.y = Math.max(eye.y, terrainHeight(eye.x, eye.z, this.course) + 0.7);
     // Smooth both camera position and focal target. A moving target without
     // focus damping looks jittery even when the skier's position is interpolated.
     // The chase camera does that by itself, in the frame that moves with the
     // racer: only its way from the launch shot is left to do here.
-    if (tvFinish || crashCam) view = null;
+    if (tvFinish || crashCam) view = film = null;
     this.followed = view !== null;
     const current = this.cleanCameraPos ?? this.camera.getPosition();
     const snap = !this.cameraReady ||
@@ -563,7 +545,12 @@ export class Renderer {
       (crashCam && crashElapsed < 0.05) ||
       (this.cameraMode === 2 && !crashCam) ||
       (!this.menu && current.distance(eye) > 38);
-    if (view && !snap) {
+    if (film) {
+      this.handover.eye.set(0, 0, 0); this.handover.look.set(0, 0, 0);
+      this.camera.setPosition(eye);
+      this.smoothedLook = look.clone();
+      this.cameraReady = true;
+    } else if (view && !snap) {
       if (!followed) this.handover = { eye: current.clone().sub(eye), look: this.smoothedLook!.clone().sub(look) };
       const left = Math.exp(-dt * HANDOVER);
       this.handover.eye.mulScalar(left); this.handover.look.mulScalar(left);
@@ -585,7 +572,7 @@ export class Renderer {
     // smoothing can carry the camera THROUGH a fast rising relief, exposing
     // the blue clear background below the piste (visible in V1.8 screenshots).
     // Reapply contact clearance after smoothing, before camera shake.
-    if (hasStartHouse(this.course.id) && (this.cameraMode !== 2 || crashCam) && !this.menu) {
+    if (hasStartHouse(this.course.id) && (this.cameraMode !== 2 || crashCam) && !this.menu && !film) {
       const pos = this.camera.getPosition().clone();
       const floor = terrainHeight(pos.x, pos.z, this.course) + (tvStart ? .75 : view ? .85 : 1.9);
       if (pos.y < floor) {
@@ -598,17 +585,20 @@ export class Renderer {
     this.camera.lookAt(this.smoothedLook!);
     // The chase camera leans and shakes by itself (screen right is -x).
     if (view) this.camera.rotateLocal(0, 0, view.roll * pc.math.RAD_TO_DEG);
-    else if (!this.menu && active && !tvStart && !tvFinish) {
+    else if (!this.menu && active && !tvStart && !tvFinish && !film) {
       // Live TV tripod and dolly shots stay stable: snow chatter belongs
       // to the skier chase cameras, not to fixed broadcast lenses.
       const jitter = cameraShake(s.chatter, s.pressure, speed, f.t, s.suspensionVelocity);
       const shake = this.calmCamera ? .5 : 1;
       this.camera.translateLocal(jitter.x * shake, jitter.y * shake, jitter.z * shake);
     }
-    const targetFov = this.menu ? 62 : crashCam ? 54 : view ? view.fov : broadcastFov;
+    const targetFov = this.menu ? 62 : crashCam ? 54 : film ? film.fov : view ? view.fov : broadcastFov;
     const lens = this.camera.camera!;
-    lens.fov = tvStart && broadcastCut ? targetFov :
+    // Through a long lens the depth of the picture is far away: nothing stands within a metre of it.
+    lens.nearClip = film ? 1 : NEAR_CLIP;
+    lens.fov = film || (tvStart && broadcastCut) ? targetFov :
       lens.fov + (targetFov - lens.fov) * (1 - Math.exp(-dt * 5));
+    this.world.filming?.update(dt, target, film ? film.shot : -1, this.camera);
     this.athlete.hideHead(!!view && this.cameraMode === 2);
   }
   /** Behind the clouds, nothing as thin as a gate pole has a shadow. */
@@ -620,7 +610,6 @@ export class Renderer {
   changeCamera() {
     this.cameraMode = (this.cameraMode + 1) % CAMERAS.length;
     this.cameraReady = false;
-    this.lastBroadcastShotId = -1;
     return CAMERAS[this.cameraMode];
   }
 }

@@ -30,7 +30,8 @@ export class FinishArena {
   readonly textures: pc.Texture[] = [];
   readonly compound: FinishCompound;
   readonly stats = { spectators: 0, workers: 0, drawCalls: 0 };
-  private kit: FinishKit | null = null;
+  /** The objects of the workshop, for the platforms of the cameras along the piste. */
+  kit: FinishKit | null = null;
   private flags: WavingFlags | null = null;
   private screen: { canvas: HTMLCanvasElement; texture: pc.Texture } | null = null;
   private clock: { canvas: HTMLCanvasElement; texture: pc.Texture; shown: string } | null = null;

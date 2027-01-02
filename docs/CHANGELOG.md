@@ -1,3 +1,15 @@
+## La course à la télévision — 2 janvier 2027
+
+- Le ralenti est filmé par 53 cadreurs, chacun sur sa plateforme, au bord des quatre pistes. Le coureur est huit fois plus grand à
+  l'image et aucun arbre ne passe devant lui. Avant, une caméra volait à côté de lui.
+  [Avant et maintenant](captures/television/avant-apres.jpg)
+- Plateformes, caméras et cadreurs se voient pendant la course. La caméra est modelée dans Blender à la taille d'un vrai objectif.
+- Le ralenti se règle tout seul (bouton AUTO) : vraie vitesse, puis 0,3× sur la chute, le saut, les virages les plus appuyés et la ligne.
+- Il continue après la ligne, jusqu'à l'arrêt du coureur.
+- Après l'arrivée, le coureur se relève vraiment. En descente, il restait plié en deux sur un talus.
+- Les panneaux des portes se lisent des deux côtés.
+- [Causes, mesures, sources et limites](TELEVISION.md)
+
 ## Le dos travaille, la bonne main écarte le piquet — 2 janvier 2027
 
 - Le dos s'arrondit quand la neige pousse et se redresse entre deux virages. Il restait raide, quelle que soit la charge.

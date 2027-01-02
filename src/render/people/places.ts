@@ -2,6 +2,7 @@ import { courseCenterX, courseEdgeDistance, courseNetX, terrainHeight } from "..
 import { FUNNEL_M, onPlot, STAND, type FinishCompound, type Plot } from "../../game/finish-compound";
 import { netGive } from "../../game/soft-net";
 import { fromStartFrame, startHeading } from "../../game/start-gate";
+import { filmingPlaces, filmingPlatforms, PLATFORM } from "../../game/tv-camera";
 import type { Course, Quality } from "../../game/types";
 import { rng } from "../geometry";
 import { FILMING, TENTS, TIMING, type Worker } from "../finish-plan";
@@ -16,6 +17,8 @@ export interface Standing { who: Who; place: Place; manner: Manner; /** Sets the
 const CHEER_M = 170, PASSING_M = 75, START_M = 60;
 /** Nobody stands on a steeper bank than this (metres per metre), nor closer to somebody else (m). */
 const STEEP = .75, ROOM_M = .5;
+/** Nor under the scaffold of a television operator, nor right against it (m from its middle). */
+const SCAFFOLD_M = 2.2;
 
 /** The snow under somebody: how steep it is, and the height of their boots,
  * dug in like a step so that no heel stays in the air. */
@@ -89,7 +92,7 @@ export function finishStaff(c: FinishCompound): Standing[] {
 /** Gate judges in pairs behind the nets, photographers, and public on the last slope: behind the lane where the
  * nets bring a racer who runs into them to a stop. */
 export function pistePeople(course: Course): Standing[] {
-  const r = rng(6121), length = course.length, out: Standing[] = [];
+  const r = rng(6121), length = course.length, out: Standing[] = [], scaffolds = filmingPlatforms(course);
   /** `off`: metres behind that lane. False where there is no room for them. */
   const stand = (z: number, side: number, off: number, who: Who, manner: Manner) => {
     // The padded lane of the finish leaves the line of the nets: behind them, one would be on the snow of the racers.
@@ -99,7 +102,8 @@ export function pistePeople(course: Course): Standing[] {
     // Where the nets run aslant they are nearer than straight across.
     for (let k = 0; k < 60 && courseEdgeDistance(x, z, course) < off; k++) x += side * .2;
     const { steep, y } = footing((a, b) => terrainHeight(x + a, z + b, course));
-    if (steep > STEEP || courseEdgeDistance(x, z, course) < off - .3 || out.some(({ place }) => Math.hypot(place.x - x, place.z - z) < ROOM_M)) return false;
+    if (steep > STEEP || courseEdgeDistance(x, z, course) < off - .3 || out.some(({ place }) => Math.hypot(place.x - x, place.z - z) < ROOM_M)
+      || scaffolds.some(p => Math.hypot(p.x - x, p.z - z) < SCAFFOLD_M)) return false;
     // Facing up the hill and into the piste, as the racer arrives.
     out.push({ who, place: { x, y, z, yaw: Math.atan2(-side * .8, -1) + (r() - .5) * .4 }, manner: { size: .97 + r() * .06, ...manner }, seed: r() });
     return true;
@@ -139,3 +143,19 @@ export function startPublic(course: Course, ground: (x: number, z: number) => nu
   }
   return out;
 }
+
+/** From the axis of an operator's tripod back to the middle of his hips (m): the gesture holds the two bars of the camera. */
+export const AT_THE_BARS = .965;
+/** The television operators, each on his platform, behind his camera. */
+export function filmingCrew(course: Course): Standing[] {
+  const r = rng(4177), dark = ["#1f2226", "#22303c", "#2b2d31", "#1d2b3f"], hats = ["#5a636d", "#17191d", "#8f2b2b", "#33424f"];
+  return filmingPlatforms(course).map(({ yaw, level }, k) => {
+    const [x, , z] = filmingPlaces(course)[k].eye;
+    return { who: "coach", gesture: "film", place: { x: x - Math.sin(yaw) * AT_THE_BARS, y: level, z: z - Math.cos(yaw) * AT_THE_BARS, yaw },
+      manner: { size: .98 + r() * .04, watch: 0, clothes: { jacket: dark[Math.floor(r() * 4)], trousers: "#17191d", hat: hats[Math.floor(r() * 4)] } }, seed: r() };
+  });
+}
+/** Points of the snow where somebody or a scaffold stands: no tree grows its branches there. */
+export const trodden = (course: Course): { x: number; z: number }[] => [...pistePeople(course).map(p => p.place),
+  ...filmingPlatforms(course).flatMap(({ x, z, yaw }) => [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => ({
+    x: x + PLATFORM.half * (a * Math.cos(yaw) + b * Math.sin(yaw)), z: z + PLATFORM.half * (b * Math.cos(yaw) - a * Math.sin(yaw)) })))];

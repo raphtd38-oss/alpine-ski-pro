@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import type { Quality } from "../../game/types";
+import { magnified } from "../lens";
 import { CAST, STAFF, UNIFORM, packed, type Clothes, type Who } from "./cast";
 import type { Motions, Move } from "./motion";
 import { shadePeople } from "./shader";
@@ -12,7 +13,7 @@ export const PEOPLE_RANGE: Record<Quality, readonly [full: number, light: number
 /** The staff at the start is filmed from closer than any spectator. */
 const FILMED = 9;
 /** Everyone is chosen again when the camera has moved this far (m), or turned this much (cosine). */
-const MOVED = 1.5, TURNED = Math.cos(.04);
+const MOVED = 1.5, TURNED = Math.cos(.04), ZOOMED = 1.1;
 /** Numbers for one person on the graphics card, versions of each performer, and the place of the head among the bones. */
 export const LEVELS = 4;
 const FLOATS = 16, HEAD = 5;
@@ -104,6 +105,7 @@ export class People {
   private readonly racer = new Float32Array(3);
   private time = 0;
   private changed = true;
+  private zoom = 1;
   private stop: (() => void) | null = null;
 
   constructor(private readonly app: pc.AppBase, private readonly quality: Quality, private readonly file: PeopleFile) {}
@@ -189,20 +191,21 @@ export class People {
   /** Tells that somebody was moved or plays something else. */
   touch() { this.changed = true; }
 
-  /** Sorts everybody by distance. `spread`: half of what the camera sees, across (radians). */
-  select(camera: pc.Vec3, ahead: pc.Vec3, spread = .8) {
+  /** Sorts everybody by distance. `spread`: half of what the camera sees, across (radians). `zoom`: how many times
+   * nearer its lens brings them. */
+  select(camera: pc.Vec3, ahead: pc.Vec3, spread = .8, zoom = 1) {
     const l = Math.hypot(ahead.x, ahead.z) || 1, x = ahead.x / l, z = ahead.z / l;
-    if (!this.changed && camera.distance(this.eye) < MOVED && x * this.look[0] + z * this.look[1] > TURNED) return;
-    this.changed = false;
+    if (!this.changed && camera.distance(this.eye) < MOVED && x * this.look[0] + z * this.look[1] > TURNED && zoom < this.zoom * ZOOMED && zoom > this.zoom / ZOOMED) return;
+    this.changed = false; this.zoom = zoom;
     this.eye.copy(camera);
     const cos = Math.cos(Math.min(1.45, spread + .1)), [full, light, small, all] = PEOPLE_RANGE[this.quality];
     this.look[0] = x; this.look[1] = z; this.look[2] = cos;
     for (const lot of this.lots) if (lot) lot.people.length = 0;
     for (const p of this.folk) {
       if (!p.shown) continue;
-      const dx = p.x - camera.x, dz = p.z - camera.z, away = Math.hypot(dx, dz, p.y + 1 - camera.y);
+      const dx = p.x - camera.x, dz = p.z - camera.z, far = Math.hypot(dx, dz, p.y + 1 - camera.y), away = far / zoom;
       // Behind the camera only those stay whose shadow may fall in the picture.
-      if (away > all || dx * x + dz * z < cos * away - 7) continue;
+      if (away > all || dx * x + dz * z < cos * far - 7) continue;
       const lot = p.kind * LEVELS;
       this.lots[lot + (away < Math.max(full, STAFFED.has(p.who) ? FILMED : 0) ? 0 : away < light ? 1 : away < small ? 2 : 3)]?.people.push(p);
     }
@@ -229,7 +232,7 @@ export class People {
     this.stop?.();
     const each = () => {
       const lens = camera.camera!;
-      this.select(camera.getPosition(), camera.forward, Math.atan(Math.tan(lens.fov * Math.PI / 360) * lens.aspectRatio));
+      this.select(camera.getPosition(), camera.forward, Math.atan(Math.tan(lens.fov * Math.PI / 360) * lens.aspectRatio), magnified(lens));
     };
     this.app.on("prerender", each);
     this.stop = () => { this.app.off("prerender", each); };

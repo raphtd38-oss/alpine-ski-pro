@@ -280,6 +280,11 @@ export function replayAt(frames: Frame[], time: number): Frame | null {
     finishReach: a.finishReach === undefined && b.finishReach === undefined ? undefined :
       (a.finishReach ?? a.finishGesture ?? 0) +
       ((b.finishReach ?? b.finishGesture ?? 0) - (a.finishReach ?? a.finishGesture ?? 0)) * u,
+    finishMood: b.finishMood ?? a.finishMood,
+    finishReaction: a.finishReaction === undefined && b.finishReaction === undefined ? undefined :
+      (a.finishReaction ?? 0) + ((b.finishReaction ?? 0) - (a.finishReaction ?? 0)) * u,
+    finishLookYaw: a.finishLookYaw === undefined && b.finishLookYaw === undefined ? undefined :
+      (a.finishLookYaw ?? 0) + ((b.finishLookYaw ?? 0) - (a.finishLookYaw ?? 0)) * u,
     skid: (a.skid ?? 0) + ((b.skid ?? 0) - (a.skid ?? 0)) * u,
     pressure: (a.pressure ?? 1) + ((b.pressure ?? 1) - (a.pressure ?? 1)) * u,
     height: a.height + (b.height - a.height) * u,
