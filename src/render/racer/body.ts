@@ -152,7 +152,7 @@ export class Body {
     const gate = this.nextGate(f, c, stage), sight = sample.gaze ? { look: sample.gaze[0], down: sample.gaze[1] } : this.sight(f, c, stage, eye);
     this.look += (sight.look - this.look) * (first ? 1 : 1 - Math.exp(-dt * LOOK_RATE));
     const trunkAt = (flex: number) => buildTrunk({
-      hips: settled.hips, roll: settled.roll, bend: lean + bend - settled.roll, axial, turn, flex, round: pose?.round, tilt: HIP_FLEX - Math.max(...settled.legs.map(l => thighFlex(l, settled.roll))),
+      hips: settled.hips, roll: settled.roll, bend: lean + bend - settled.roll, axial, turn: settled.turn, flex, round: pose?.round, tilt: HIP_FLEX - Math.max(...settled.legs.map(l => thighFlex(l, settled.roll, settled.turn))),
       gaze: sight.down * (1 - by) + by * (gesture?.nod ?? 0), look: this.look * (1 - by) + by * (gesture?.look ?? 0),
       // The eyes stay closer to level than the shoulders.
       level: .35 * (lean + bend),

@@ -183,8 +183,9 @@ export function buildLeg(i: number, hip: V3, k: { knee: V3; ankle: V3; out: V3; 
   const axis = cross(k.out, unit(sub(k.ankle, hip)));
   return { hip, knee: k.knee, ankle: k.ankle, flex: k.flex, thigh: onto(REST.thigh[i], KNEE[i], sub(k.knee, hip), axis), shin: onto(REST.shin[i], KNEE[i], sub(k.ankle, k.knee), axis) };
 }
-/** Forward tilt of a thigh from the vertical (rad). */
-export const thighFlex = (leg: { hip: V3; knee: V3 }, lean: number) => { const [, y, z] = unturned(roll(-lean), sub(leg.knee, leg.hip)); return Math.atan2(z, -y); };
+/** Forward tilt of a thigh from the axis of an upright pelvis that leans and
+ * turns so (rad). */
+export const thighFlex = (leg: { hip: V3; knee: V3 }, lean: number, turn = 0) => { const [, y, z] = unturned(after(roll(-lean), yaw(turn)), sub(leg.knee, leg.hip)); return Math.atan2(z, -y); };
 
 /* ----------------------------------------------------------------- arms */
 
