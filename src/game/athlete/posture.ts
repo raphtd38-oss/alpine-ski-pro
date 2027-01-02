@@ -127,7 +127,7 @@ export const plainRound = (flex: number) => 8 * RAD + .30 * Math.max(0, flex);
 /** What balances the body across his skis: the share of it that the legs do by
  * leaning in their boots, the chest doing the rest, and the most of each
  * (rad). The step (rad) with which their effect is told. */
-const BALANCE = { legs: .6, mostLegs: 4 * RAD, mostChest: 18 * RAD } as const, PROBE = .02;
+const BALANCE = { legs: .6, mostLegs: 4 * RAD, mostChest: 22 * RAD } as const, PROBE = .02;
 /** Share of what his back may lean to balance him that he does without in a
  * tuck: the legs take the bumps, his back and his head keep still in the air. */
 const TUCK_STILL = .8;
