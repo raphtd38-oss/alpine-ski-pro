@@ -6,7 +6,7 @@ Mesuré et refait le 2 janvier 2027. Suite de [VRAIS_VIRAGES.md](VRAIS_VIRAGES.m
 
 - Sur le tracé d'essai d'une étude, de vrais coureurs mettent 0,90 s par virage. Le coureur du jeu en mettait 1,27. Il en met
   maintenant 0,92.
-- À la Planai, les portes sont décalées de 2,35 m en moyenne, au lieu de 1,83. Le coureur descend en 55,4 s au lieu de 61,5,
+- À la Planai, les portes sont décalées de 2,35 m en moyenne, au lieu de 1,83. Le coureur descend en 55,3 s au lieu de 61,5,
   soit 0,91 s par porte. Le vainqueur de 2026 : 0,89 s.
 - La physique n'a pas changé. C'est le coureur de référence qui skiait mal, et sa ligne qui était trop ronde.
 - Ce coureur dose aussi la carre du joueur au clavier : lui aussi va plus vite, et manque moins de portes.
@@ -62,7 +62,7 @@ Le géant, le super-G et la descente gardent leurs réglages.
 |---|---|---|---|
 | Décalage moyen | 1,83 m | 2,35 m | 3 à 4,5 m dans les essais des études |
 | D'un piquet de virage au suivant, sur la neige | 9,4 m | 9,4 m | 6 à 13 m (règle FIS) |
-| Temps du coureur de référence | 61,5 s | 55,4 s | 56,9 s (Schladming 2026, moitié des deux manches) |
+| Temps du coureur de référence | 61,5 s | 55,3 s | 56,9 s (Schladming 2026, moitié des deux manches) |
 | Temps par porte | 1,01 s | 0,91 s | 0,89 s |
 | Vitesse sur la neige | 35 km/h | 40 km/h | 40 à 60 km/h |
 
@@ -88,7 +88,7 @@ La flèche donne toujours le côté et le moment. Trois choses changent, en slal
 | Souris (3) | 1 | 0 |
 | Carre « Directe », clavier et souris (4) | 61 | 13 |
 
-Un joueur au clavier qui réagit en 0,2 s et ne freine jamais descend en 57,8 s.
+Un joueur au clavier qui réagit en 0,2 s et ne freine jamais descend en 57,7 s.
 
 ## Le corps et la caméra
 
@@ -97,6 +97,10 @@ Un joueur au clavier qui réagit en 0,2 s et ne freine jamais descend en 57,8 s.
 - La caméra de slalom monte de 65 cm et recule de 20 cm. La prochaine porte est lisible 76 % du temps.
 - Son tibia frappe presque chaque piquet, 0,06 s après sa main. La course le compte maintenant : 2,7 kg, soit 3 % de sa vitesse
   ([PIQUETS.md](PIQUETS.md#ce-que-cela-lui-coûte)).
+- Il tourne avant la fin d'une poussée. L'arrière de son ski arrivait sur le bâton encore planté : il le lève maintenant avant
+  (`src/game/athlete/start-push.ts`).
+- Très penché, sa jambe intérieure devait se plier plus qu'un genou ne peut. Ses hanches restent maintenant là où ses deux jambes les
+  portent (`src/game/athlete/posture.ts`).
 
 ## Limites
 
@@ -105,7 +109,7 @@ Un joueur au clavier qui réagit en 0,2 s et ne freine jamais descend en 57,8 s.
 - Les vrais tracés sont plus décalés que celui du jeu dans les essais des études, pas forcément en course : aucune mesure de course n'a été
   trouvée.
 - L'étude de Constance et la distance au piquet de Goodwin n'ont été lues que dans des extraits de recherche.
-- Au clavier, le circuit International n'est plus gagnable en slalom pour un joueur simulé : il finit 24e, à 2,6 s du premier. À revoir.
+- Au clavier, le circuit International n'est plus gagnable en slalom pour un joueur simulé : il finit 24e, à 2,5 s du premier. À revoir.
 - La place des portes, les aides au joueur et la hauteur de la caméra sont des choix.
 
 ## Vérifier

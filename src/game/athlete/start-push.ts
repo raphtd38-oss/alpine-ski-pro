@@ -2,7 +2,7 @@ import { terrainHeight } from "../course";
 import { START_TIP_AHEAD } from "../start-gate";
 import { clamp, type Course, type SkierState } from "../types";
 import type { PhysicsDiscipline } from "../discipline-physics";
-import { FOREARM, JOINT, RAD, TRUNK_REACH, UPPER_ARM, drive } from "./anatomy";
+import { FOREARM, JOINT, RAD, STANCE_HALF, TRUNK_REACH, UPPER_ARM, drive } from "./anatomy";
 import type { Mechanics, Runner } from "./dynamics";
 
 /* The start on the poles (docs/DEPART.md): how the racer waits in the gate,
@@ -30,6 +30,8 @@ const TIP_DEPTH = .04;
 /** Arm angle to the vertical (rad) at which the hand lets go of the push,
  * behind the hip, and time (s) both swing on before coming forward. */
 const ARM_BACK = -.80, SWING_ON = .11;
+/** Least room (m) between a planted tip and the middle of the ski beside it. */
+const OFF_SKI = .07;
 /** Bent over his poles, the racer has the arm along the trunk at 62° behind
  * the vertical: further back than when he skis upright. */
 const SHOULDER = { ...JOINT.shoulder, min: -62 * RAD };
@@ -83,11 +85,14 @@ export function pushArms(m: Mechanics, s: SkierState, c: Track, strength: number
   const out = { forward: 0, up: 0, moment: 0 };
   arms.since += h;
   const turn = (phase: PoleArms["phase"]) => { arms.phase = phase; arms.since = 0; };
-  const held = m.skis.map(ski => {
+  const held = m.skis.map((ski, i) => {
     if (!ski.anchor) return;
     const ahead = (ski.anchor.x - s.x) * hx + (ski.anchor.z - s.z) * hz, arm = armOnPole(m, ski.elbow.angle, ahead, ski.anchor.y);
-    if (arm && arm.shoulder >= ARM_BACK) return { ahead, arm };
-    ski.anchor = undefined; // his arm is back: this hand lets go
+    // A ski that turns brings its tail to the pole: he lifts it out of the way.
+    const side = i === 0 ? -1 : 1, yaw = i === 0 ? s.skiYawLeft : s.skiYawRight;
+    const beside = side * ((ski.anchor.x - s.x) * Math.cos(yaw) - (ski.anchor.z - s.z) * Math.sin(yaw)) - STANCE_HALF * Math.cos(yaw - s.heading);
+    if (arm && arm.shoulder >= ARM_BACK && beside > OFF_SKI) return { ahead, arm };
+    ski.anchor = undefined; // his arm is back, or his ski comes: this hand lets go
   });
   if (arms.phase === "push" && !held.some(Boolean)) turn("back");
   // Behind him the shafts follow the slope he comes down.

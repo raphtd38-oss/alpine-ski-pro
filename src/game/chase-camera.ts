@@ -52,7 +52,8 @@ export const CHASE: Record<Discipline, ChaseStyle> = {
 export const SKETCH_CHASE: ChaseStyle = { ...CHASE.SG, back: 3, stretch: .012, over: 1.9, close: 1.2, low: -.36, lens: { baseDeg: 38, gainDeg: 11, scaleMs: 25 } };
 /** The nearer of the two chase views: over his shoulder. */
 const nearer = (s: ChaseStyle): ChaseStyle => ({ ...s, back: s.back * .74, over: s.over * .84, low: s.low - .1 });
-export const NEAR_CHASE: Record<Discipline, ChaseStyle> = { SL: nearer(CHASE.SL), GS: nearer(CHASE.GS), SG: nearer(CHASE.SG), DH: nearer(CHASE.DH) };
+/** In slalom it stays lower and nearer than three quarters of the far one. */
+export const NEAR_CHASE: Record<Discipline, ChaseStyle> = { SL: nearer({ ...CHASE.SL, back: 3.5, over: 2.85 }), GS: nearer(CHASE.GS), SG: nearer(CHASE.SG), DH: nearer(CHASE.DH) };
 export const CHASE_TUNING = {
   /** The camera turns with a racer who leaves the direction of the course by
    * more than this, and with him alone beyond that (rad). */

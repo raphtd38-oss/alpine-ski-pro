@@ -355,14 +355,27 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
     return over([hips[0], level, hips[2]], pelvis);
   };
   /** The legs from the middle of his hips to his boots. He stands neither lower
-   * than they fold nor higher than they reach. */
+   * than they fold nor higher than they reach. The hips that are drawn turn a
+   * little toward the outside ski, which takes 2 cm of the room of that fold. */
   const over = (hips: Vec3, pelvis: number): Stand => {
-    const across: Vec3 = [HIP_HALF * Math.cos(pelvis), -HIP_HALF * Math.sin(pelvis), 0]; let low = -Infinity, high = Infinity;
-    for (const [i, b] of boots.entries()) {
-      const leg = add(add(hips, across, b.side), feet[i], -1), aside = leg[0] ** 2 + leg[2] ** 2, level = hips[1] - leg[1];
-      low = Math.max(low, level + Math.sqrt(Math.max(0, (SHORTEST * 1.02) ** 2 - aside))); high = Math.min(high, level + Math.sqrt(Math.max(0, (LONGEST * .998) ** 2 - aside)));
+    const across: Vec3 = [HIP_HALF * Math.cos(pelvis), -HIP_HALF * Math.sin(pelvis), 0];
+    const span = (x: number) => {
+      let low = -Infinity, high = Infinity;
+      for (const [i, b] of boots.entries()) {
+        const leg = add(add([x, hips[1], hips[2]], across, b.side), feet[i], -1), aside = leg[0] ** 2 + leg[2] ** 2, level = hips[1] - leg[1];
+        low = Math.max(low, level + Math.sqrt(Math.max(0, (SHORTEST * 1.04) ** 2 - aside))); high = Math.min(high, level + Math.sqrt(Math.max(0, (LONGEST * .998) ** 2 - aside)));
+      }
+      return [low, high];
+    };
+    let x = hips[0], [low, high] = span(x);
+    if (low > high) {
+      // So far inside that the outside leg, at its longest, leaves the inside
+      // one less room than a knee can fold to: his hips stay nearer the
+      // outside boot, as near as both legs need.
+      const outside = Math.abs(feet[0][0] - x) > Math.abs(feet[1][0] - x) ? feet[0][0] : feet[1][0];
+      for (let k = 0, a = 0, b = 1; k < 12; k++) { const t = .5 * (a + b), y = mix(hips[0], outside, t), [l, h] = span(y); if (l > h) a = t; else { b = t; x = y; low = l; high = h; } }
     }
-    const at: Vec3 = [hips[0], Math.min(high, Math.max(low, hips[1])), hips[2]];
+    const at: Vec3 = [x, Math.min(high, Math.max(low, hips[1])), hips[2]];
     return { hips: at, roll: pelvis, legs: boots.map((b, i) => { const hip = add(at, across, b.side); return { hip, knee: kneeOf(hip, feet[i], b), ankle: feet[i] }; }) };
   };
   // Over a bump the body keeps a smoother way than the skis: the legs give in,

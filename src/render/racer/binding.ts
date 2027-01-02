@@ -10,7 +10,7 @@ import { about, add, after, sub, turned, X, type Place, type Turn, type V3 } fro
 
 /** Setting of a racer's bindings, on the scale of ISO 11088. Theirs are made for
  * 14 to 24 and 20 to 30; what each one chooses is not published. */
-const SETTING: Record<RaceEquipment["id"], number> = { SL: 16, GS: 18, SG: 20, DH: 22 };
+const SETTING: Record<RaceEquipment["id"], number> = { SL: 18, GS: 18, SG: 20, DH: 22 };
 /** Torque (N m) that opens each piece, for one on that scale. */
 const TOE = 10, HEEL = 38;
 /** How far the boot turns in its binding before it is let go (rad): 22 mm aside

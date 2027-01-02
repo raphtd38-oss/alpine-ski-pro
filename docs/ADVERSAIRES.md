@@ -42,7 +42,7 @@ La moitié des coureurs d'un circuit se retrouve dans le suivant : le milieu de 
 
 | Temps en s | Régional : 1er / 3e / dernier | National | International |
 |---|---|---|---|
-| Slalom | 57,5 / 60,1 / 72,0 | 55,6 / 55,9 / 67,4 | 55,2 / 55,4 / 59,0 |
+| Slalom | 57,4 / 60,0 / 71,8 | 55,6 / 56,0 / 67,5 | 55,2 / 55,4 / 58,8 |
 | Géant | 80,0 / 80,6 / 93,1 | 78,9 / 79,2 / 83,6 | 78,5 / 78,6 / 80,5 |
 | Super-G | 91,7 / 92,2 / 103,2 | 87,9 / 88,4 / 95,6 | 86,3 / 86,4 / 91,3 |
 | Descente | 73,4 / 73,8 / 83,3 | 72,9 / 73,0 / 75,6 | 72,6 / 72,6 / 73,8 |
@@ -71,7 +71,7 @@ les virages, dès qu'il va un dixième trop vite pour son allure.
 | Descente | 1er | 1er | 7e | 24e |
 
 À l'International, celui qui ne freine jamais gagne le géant. Il finit 6e en super-G et 13e en descente, à moins de sept dixièmes
-du premier. En slalom, il finit 24e, à 2,6 s du premier, depuis que les meilleurs y ont leur vrai rythme (2 janvier 2027) : à revoir.
+du premier. En slalom, il finit 24e, à 2,5 s du premier, depuis que les meilleurs y ont leur vrai rythme (2 janvier 2027) : à revoir.
 
 ## Fichiers
 

@@ -41,7 +41,7 @@ La chaussure est tenue par des ressorts. Elle tourne un peu dans sa fixation, qu
 
 | | Valeur | D'où elle vient |
 |---|---|---|
-| Réglage : slalom, géant, super-G, descente | 16, 18, 20, 22 | Fixations de course faites pour 14 à 24 ou 20 à 30. Le réglage de chacun n'est pas publié : **mon choix** |
+| Réglage : slalom, géant, super-G, descente | 18, 18, 20, 22 | Fixations de course faites pour 14 à 24 ou 20 à 30. Le réglage de chacun n'est pas publié : **mon choix**. Le slalom était à 16 : 3 petites chutes sur 166 y déchaussaient. À 18, aucune sur 90 (2 janvier 2027). Les parts de chutes qui déchaussent, plus haut, datent du réglage à 16 |
 | Couple qui ouvre la butée | 10 N·m par unité | De mémoire, **non vérifié** |
 | Couple qui ouvre la talonnière | 38 N·m par unité | 194 à 271 N·m pour un réglage de 6 |
 | Course de la butée, de la talonnière | 22 mm, 28 mm | Fiches d'une fixation du commerce |
