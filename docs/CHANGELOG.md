@@ -2,7 +2,7 @@
 
 - Un virage de slalom dure 0,92 s au lieu de 1,27 sur le tracé d'essai d'une étude. De vrais coureurs : 0,90 s.
 - À la Planai, les portes sont décalées de 2,35 m en moyenne au lieu de 1,83. Le coureur descend en 55,4 s au lieu de 61,5.
-- Au clavier et à la souris, les joueurs simulés manquent 18 portes au lieu de 83, sur 28 descentes.
+- Au clavier et à la souris, les joueurs simulés manquent 18 portes au lieu de 83, sur 27 descentes.
 - Le tibia frappe le piquet juste après la main, et la course le compte.
 - La caméra de slalom est plus haute. Le dos ne s'arrête plus net en bout de course.
 - Les records et les fantômes du slalom repartent à zéro. Les adversaires ont recouru.

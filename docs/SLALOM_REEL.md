@@ -79,7 +79,7 @@ La flèche donne toujours le côté et le moment. Trois choses changent, en slal
 - Une flèche lâchée là où le tracé tourne déjà de l'autre côté : le skieur commence à rouler ses skis, un peu et 0,15 s au plus.
 - L'allure du joueur est réglée à 80 % de celle du coureur de référence.
 
-| Portes manquées, sur 28 descentes de 61 portes (1 708) | 1ᵉʳ janvier | Maintenant |
+| Portes manquées, sur 27 descentes de 61 portes (1 647) | 1ᵉʳ janvier | Maintenant |
 |---|---|---|
 | Clavier, réaction de 0,20 ou 0,28 s (8 descentes) | 1 | 0 |
 | Clavier, 0,35 s, geste imprécis (4) | 6 | 4 |
