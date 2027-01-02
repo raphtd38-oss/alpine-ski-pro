@@ -59,15 +59,9 @@ manifest.set("artwork/references/waiting-skier-assetsmith.glb", {
   max: 3_919_020,
   sha256: "4bede6e0266f5343fd375868c1c8a0e5a4840ddff19290e136a620951300dd66",
 });
-for (const model of pack.models) manifest.set(
-  "public/assets/alpine/" + model.key + ".glb",
-  { source: pack.source + " (model " + model.id + ")", license: pack.license,
-    exact: model.bytes, max: 1_000_000 },
-);
 for (const texture of pack.textures) manifest.set(
   "public/assets/alpine/" + texture.key + ".jpg",
-  { source: texture.source ?? pack.textureSource, license: texture.license ?? pack.textureLicense,
-    exact: texture.bytes, md5: texture.md5, max: 3_000_000 },
+  { source: texture.source, license: texture.license, exact: texture.bytes, sha256: texture.sha256, max: 3_000_000 },
 );
 const extensions = new Set([
   ".glb", ".gltf", ".fbx", ".obj", ".blend", ".ktx2",
@@ -157,7 +151,7 @@ for (const name of files) {
 if (requirePack) {
   for (const [name, entry] of manifest) {
     if (entry.license === "CC0-1.0" && !existsSync(name))
-      errors.push(name + " : modèle/texture CC0 attendu dans le build manquant");
+      errors.push(name + " : texture CC0 attendue dans le build manquante");
   }
 }
 const report = { scanned: files.filter((entry) => typeof entry !== "string"),
@@ -172,7 +166,7 @@ else {
       item.animations + " animations"].filter(Boolean).join(" | "));
   if (report.missingOptional.length && !requirePack)
     console.log("Assets facultatifs absents localement : " +
-      report.missingOptional.length + " (télécharger avec npm run assets:alpine)");
+      report.missingOptional.length);
   for (const err of errors) console.error("[asset audit] " + err);
   console.log("Asset audit: " + (errors.length ? "FAILED" : "OK"));
 }

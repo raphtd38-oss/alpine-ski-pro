@@ -26,6 +26,6 @@ describe("verified 3D asset production toolkit", () => {
     expect(auditScript).toContain("public/assets/alpine/");
     expect(auditScript).toContain("--require-pack");
     expect(toolsScript).toContain("Refusing to overwrite source");
-    expect(pack.models.length).toBe(9);
+    expect(pack.textures.length).toBe(6);
   });
 });

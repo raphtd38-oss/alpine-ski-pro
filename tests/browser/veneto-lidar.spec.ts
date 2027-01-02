@@ -125,7 +125,7 @@ test("measured course: descent on the snow and timed runout", async ({page})=>{
   expect(visual.snow.diffuse).toBeTruthy();
   expect(visual.snow.normal).toBeTruthy();
   expect(visual.rock.some((m:any)=>m.diffuse&&m.normal)).toBe(true);
-  // The shader of the walls really reads it (CI: npm run assets:alpine).
+  // The shader of the walls really reads it.
   expect(visual.rock.map((m:any)=>m.diffuse)).toContain("Terrain rock (photograph)");
   const state=await page.evaluate(()=> (window as any).__ski.getState());
   expect(state.blueBorderDye).toBe(true);

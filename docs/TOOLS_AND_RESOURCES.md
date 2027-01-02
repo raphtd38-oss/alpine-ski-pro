@@ -126,7 +126,6 @@ npm test
 npm run test:e2e
 npm run assets
 npm run assets:verify
-npm run assets:alpine
 npm run assets:search
 npm run assets:doctor
 npm run assets:audit
