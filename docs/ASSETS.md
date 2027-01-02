@@ -54,8 +54,8 @@ simplifiés (`src/render/waving-flags.ts`). Le public, le personnel et les objet
 
 ## Aire d'arrivée (25 décembre 2026)
 
-- `public/assets/finish/arena.glb` (1,2 Mo) : tribunes, échafaudages, arche, écran géant, tentes et mobilier, cabine de
-  chronométrage, tour des caméras, coin du meilleur temps. Œuvres originales du projet, modelées, simulées et peintes par
+- `public/assets/finish/arena.glb` (1,4 Mo) : tribunes, échafaudages, arche, écran géant, tentes et mobilier, cabine de
+  chronométrage, tour des caméras, caméra et trépied des cadreurs (2 janvier 2027), coin du meilleur temps. Œuvres originales du projet, modelées, simulées et peintes par
   `scripts/finish/`. La lumière et les arêtes sont calculées avec Cycles, le moteur de rendu de Blender (`scripts/blender/lamp.py`).
 - Aucun fichier extérieur. Les mots utilisent la police Barlow Condensed, déjà livrée avec le jeu (licence OFL 1.1).
 - [Fabrication, mesures et limites](ARRIVEE.md)

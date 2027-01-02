@@ -26,7 +26,8 @@
 - [x] Montagnes à l'endroit : les quatre sites étaient en miroir. [ENDROIT.md](ENDROIT.md)
 - [x] Montagnes et villages : relief officiel, peinture par Blender, maisons debout. [MONTAGNES.md](MONTAGNES.md)
 - [ ] Ciel : c'est encore un bruit peint.
-- [ ] Caméras de télévision et ralentis : le coureur est trop petit et des arbres passent devant.
+- [x] Caméras de télévision et ralentis : cadreurs à leur poste, coureur en grand, ralentis automatiques.
+  [TELEVISION.md](TELEVISION.md)
 - [ ] Neige piétinée là où les gens se tiennent et traces de freinage après la ligne.
 - [ ] Matelas au pied des filets et des pylônes, le long de la piste.
 - [ ] Mesurer la fluidité devant les tribunes, en 1080p, sur la machine du propriétaire.

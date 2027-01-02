@@ -105,6 +105,6 @@ prend un peu moins, sinon le slalom n'aurait plus de vent. Ces niveaux sont un c
 ## Ce qui reste
 
 - Le propriétaire doit écouter le mixage : ici, il n'est que mesuré.
-- La vue de télévision et les caméras de chute et d'arrivée n'ont pas changé.
+- Les caméras de chute et d'arrivée n'ont pas changé. La vue de télévision a été refaite depuis : [TELEVISION.md](TELEVISION.md).
 - Sur le tracé simplifié du super-G, montré quand le terrain mesuré ne se charge pas, la caméra garde son ancien cadrage
   serré.

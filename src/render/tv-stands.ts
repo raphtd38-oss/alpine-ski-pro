@@ -17,8 +17,8 @@ const BEYOND = .15, MOST = 1.15;
 const TILT = [-.75, .3] as const;
 /** He goes back to the top of his stretch at this speed (radians a second). Nothing on the piste passes him faster. */
 const TURN = 2.5;
-/** From farther than this (m), seen by the camera that follows the racer, joints and jacks are not drawn, then nothing at all. */
-const DETAIL = 90, DRAWN = 450;
+/** From farther than this (m), seen by the camera that follows the racer, joints and jacks are not drawn, then the operator's camera, then nothing at all. */
+const DETAIL = 90, CAMERA = 160, DRAWN = 320;
 
 interface Post {
   platform: Platform; pivot: V3; root: pc.Entity; head: pc.Entity; camera: pc.Entity; details: pc.Entity[]; operator: Person | null;
@@ -61,10 +61,11 @@ export class TvStands {
   update(dt: number, at: { x: number; y: number; z: number }, filming: number, eye: pc.Entity) {
     const from = eye.getPosition(), zoom = magnified(eye.camera!);
     this.posts.forEach((post, k) => {
-      const { pivot, platform, root, details, operator } = post, far = Math.hypot(from.x - pivot[0], from.z - pivot[2]) / zoom, shown = k !== filming && far < DRAWN;
+      const { pivot, platform, root, head, details, operator } = post, far = Math.hypot(from.x - pivot[0], from.z - pivot[2]) / zoom, shown = k !== filming && far < DRAWN;
       if (root.enabled !== shown) root.enabled = shown;
       if (operator && operator.shown !== shown) { operator.shown = shown; this.people!.touch(); }
       for (const d of details) d.enabled = far < DETAIL;
+      head.enabled = far < CAMERA;
       const dx = at.x - pivot[0], dz = at.z - pivot[2], turn = Math.atan2(dx, dz) - platform.yaw, most = Math.min(MOST, platform.reach + BEYOND), step = TURN * dt;
       const pan = Math.max(-most, Math.min(most, Math.atan2(Math.sin(turn), Math.cos(turn)))), tilt = Math.max(TILT[0], Math.min(TILT[1], Math.atan2(at.y - pivot[1], Math.hypot(dx, dz))));
       const was = post.pan, nodded = post.tilt;

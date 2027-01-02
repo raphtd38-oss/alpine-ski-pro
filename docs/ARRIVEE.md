@@ -39,7 +39,8 @@ des gens qui y travaillent.
 **La cabine de chronométrage.** Un conteneur de bureau de 6,06 m, avec sa porte, ses marches, son mât et la neige restée sur le
 toit. Deux personnes travaillent derrière la vitre, dans l'axe de la ligne.
 
-**La tour des caméras.** Un échafaudage avec son échelle, un filet imprimé et une caméra de télévision à 3,60 m de la neige.
+**La tour des caméras.** Un échafaudage avec son échelle, un filet imprimé et une caméra de télévision à 3,60 m de la neige. Le même
+échafaudage porte les cadreurs le long des quatre pistes : voir [TELEVISION.md](TELEVISION.md).
 
 **Le coin du meilleur temps.** Une estrade moquettée, un mur aux couleurs de l'épreuve, un fauteuil en cuir, des skis et un écran
 qui donne le temps. Trois photographes attendent devant. L'estrade est au bord de l'aire d'arrêt, là où la neige est la plus
@@ -63,8 +64,8 @@ gardent les marques de leur pliage.
 
 ## Dans le jeu
 
-- `public/assets/finish/arena.glb` (1,2 Mo) contient chaque pièce une seule fois : 31 objets, 121 pièces, 14 200 triangles et une
-  feuille peinte de 2 048 points de côté, soit environ un point par centimètre.
+- `public/assets/finish/arena.glb` (1,4 Mo) contient chaque pièce une seule fois. Les objets de l'arrivée font 14 200 triangles, la caméra
+  des cadreurs et son trépied 4 900. Une seule feuille peinte de 2 048 points de côté, soit environ un point par centimètre.
 - `src/game/finish-compound.ts` choisit les places d'après le terrain mesuré. `src/render/finish-works.ts` y monte les objets.
 - `src/render/finish-prints.ts` peint les banderoles de l'épreuve, dans l'écriture du jeu.
 - Les petites pièces ne sont plus dessinées quand la caméra est loin de la ligne.

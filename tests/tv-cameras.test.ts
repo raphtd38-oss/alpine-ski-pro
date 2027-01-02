@@ -34,6 +34,24 @@ function film(course: Course, id: Discipline) {
   return { shots, state };
 }
 
+describe("an operator", () => {
+  it("shows the same picture, however many there are in a second", () => {
+    // The racer swings from side to side at 20 m/s, past an operator 40 m from his line.
+    const places = [{ eye: [40, 5, 120] as V3, tall: 5, from: 0 }], swing = 2 * Math.PI / 3;
+    const end = (rate: number) => {
+      const camera = new TvCamera(places, "GS"); let p!: TvPicture;
+      for (let k = 0; k <= 5 * rate; k++) { const t = k / rate; p = camera.update({ at: [4 * Math.sin(swing * t), .8, 20 * t], velocity: [4 * swing * Math.cos(swing * t), 0, 20], z: 20 * t, air: 0 }, 1 / rate); }
+      return p;
+    };
+    const at: V3 = [4 * Math.sin(swing * 5), .8, 100], many = end(240), [x, y] = inPicture(many, at, 16 / 9);
+    for (const rate of [30, 60, 144]) {
+      const p = end(rate), [a, b] = inPicture(p, at, 16 / 9);
+      expect(Math.hypot(a - x, b - y), `${rate} a second`).toBeLessThan(.02);
+      expect(p.fov / many.fov).toBeCloseTo(1, 2);
+    }
+  });
+});
+
 describe.each(["SL", "GS", "SG", "DH"] as const)("the television of the %s", id => {
   let course!: Course, shots: Moment[], state: SkierState, sight: Sight;
   beforeAll(async () => {
