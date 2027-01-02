@@ -72,7 +72,13 @@ test("fallen athlete stays within anatomical ranges and on the snow for every fa
     const audit=await page.evaluate(c=>{const a=(window as any).__ski;a.start();a.freezeSimulation(true);return a.auditCrash(c,120*30,3);},cause);
     expect(audit.cause).toBe(cause);
     expect(audit.phase,`${cause}: the body stops and the race ends`).toBe("finished");
-    expect(audit.samples).toBeGreaterThan(200);
+    // One drawing every three ticks for as long as he moves. That was over five
+    // seconds after every fall while the nets were walls he slid along; the one
+    // on an edge now ends in a net that holds him (docs/FILETS_SOUPLES.md).
+    const last=audit.track.at(-1);
+    expect(audit.samples,`${cause}: every drawing until the end`).toBe(Math.round(last.t*120/3)+1);
+    expect(last.t,`${cause}: a fall worth looking at`).toBeGreaterThan(2);
+    expect(last.v,`${cause}: he has stopped`).toBeLessThan(1);
     for(const [measure,[low,high]] of Object.entries(audit.ranges as Record<string,[number,number]>)) {
       expect(audit.min[measure].value,`${cause}: ${measure} at z ${audit.min[measure].z.toFixed(0)} m`).toBeGreaterThanOrEqual(low);
       expect(audit.max[measure].value,`${cause}: ${measure} at z ${audit.max[measure].z.toFixed(0)} m`).toBeLessThanOrEqual(high);
