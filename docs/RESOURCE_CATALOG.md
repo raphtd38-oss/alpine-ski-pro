@@ -6,8 +6,7 @@ Date de vérification : 16 novembre 2026. Référence durable et actionnable, à
 
 ## Ressources déjà intégrées au jeu
 
-- Alpine Snow Village (https://3dassets.dev/packs/alpine-snow-village) : neuf GLB de sapins, rochers, chalets et panneaux téléchargés à la construction ; licences CC0 documentées dans docs/ASSETS.md.
-- Snow 02 de Poly Haven (https://polyhaven.com/a/snow_02), par Rob Tuytel : trois textures photo-PBR 1K (diffuse, normale OpenGL et roughness), avec fallback original.
+- Snow 02 (https://polyhaven.com/a/snow_02), par Rob Tuytel, et Rock Face 03 (https://polyhaven.com/a/rock_face_03), par Dario Barresi et Rico Cilliers, de Poly Haven : six photos 1K sous CC0, dans le dépôt (public/assets/alpine), avec fallback original.
 - Coureur original riggé généré par scripts/build_skier_pro.mjs, 18 os et animation semi-procédurale / IK.
 
 ## Catalogues de modèles, matériaux et animations
@@ -41,7 +40,6 @@ Attention : l'add-on Blender historique de Poly Haven est un produit distinct pa
 - Recherche de modèle : npm run assets:search -- "pine tree" --provider polyhaven --type model
 - Diagnostic des logiciels externes : npm run assets:doctor
 - Contrôle des droits, du conteneur GLB et des tailles : npm run assets:audit
-- Téléchargement reproductible du pack approuvé : npm run assets:alpine
 - Inspection GLB avec glTF Transform installé : node scripts/asset_tools.mjs inspect mon-modele.glb
 - Optimisation WebP sans modifier l'original : node scripts/asset_tools.mjs webp entree.glb sortie.glb
 - Export d'une scène originale Blender : blender --background --python scripts/blender/export_glb.py -- --input atelier/skieur.blend --output atelier/skieur.glb

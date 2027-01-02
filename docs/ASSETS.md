@@ -138,7 +138,7 @@ Les nouveaux matériaux de combinaison rouge, les dossards avec numéros, la toi
 ## V1.18 — roche photographique et éclairage, 19 novembre 2026
 
 - **Rock Face 03**, [Poly Haven](https://polyhaven.com/a/rock_face_03), photographie **Dario Barresi**, traitement **Rico Cilliers**. [Licence CC0](https://polyhaven.com/license) consultée le 19/11/2026. Recherche et métadonnées via l’API publique Poly Haven avec User-Agent identifié ; aucun achat ni compte créé.
-- Trois JPG distribués par le fournisseur sous le palier 1K : couleur, normale OpenGL (+Y) et ARM (R = AO, G = rugosité, B = métal). Total **2 867 111 octets** ; URLs, tailles et empreintes MD5 du fournisseur dans `scripts/alpine-pack.json`. Audit local/CI de taille et de contenu. Téléchargement à la construction, fichiers servis localement au joueur.
+- Trois JPG distribués par le fournisseur sous le palier 1K : couleur, normale OpenGL (+Y) et ARM (R = AO, G = rugosité, B = métal). Total **2 867 111 octets** ; URLs, tailles et empreintes MD5 du fournisseur dans `scripts/alpine-pack.json`. Audit local/CI de taille et de contenu. Fichiers dans le dépôt depuis le 2 janvier 2027, servis localement au joueur.
 - Les trois familles de falaises partagent ces cartes, avec UV, mipmaps et anisotropie 8. Matériaux non métalliques ; canal vert ARM inversé pour la brillance PlayCanvas. Ce matériau n’est pas un relevé géologique des Tofane.
 - `cortina-environment-light.ts` : panorama synthétique ciel/neige original, préfiltré une seule fois en atlas d’éclairage PBR 256 × 256. Pas de HDRI photographique ni de seconde scène de rendu.
 - Neige : le damage original devient la base, Snow 02 reste le détail d’albédo et de normales en Medium/High/Ultra, et couvre les bordures/terrains lointains dans tous les profils. La carte originale de rugosité du damage remplace la rugosité Snow 02 sur la piste. Corniches et rameaux supplémentaires : géométrie originale ; aucun remplacement du coureur.
@@ -200,8 +200,8 @@ Les mentions ci-dessous décrivant un décor entièrement procédural sont histo
 ## V1.12 — nettoyage Super-G (17 novembre 2026)
 
 - Fichiers supprimés de l'arbre courant : cinq anciennes captures `docs/screenshots/*.png` (2 437 344 octets) et ancien prototype `scripts/build_skier.py` (6 141 octets). Ces fichiers restent récupérables dans l'historique Git ; ils n'étaient pas embarqués dans le site publié.
-- Les modèles CC0 Alpine Snow Village et les textures photo-PBR Poly Haven **utilisés en jeu** sont conservés. Conserver la chaîne `scripts/build_skier_pro.mjs` et le GLB actuel ; suppression d'un modèle réellement chargé interdite sans remplaçant testé.
-- Depuis le 23 décembre 2026, ces neuf modèles ne sont plus posés ni téléchargés sur les quatre pistes mesurées : ce sont des jouets (sapins en cônes rayés, boules grises, cabane de rondins), contraires à la règle « pas d'aspect cartoon ». La forêt mesurée et le relief du terrain les remplacent. Ils ne servent plus qu'au tracé schématique de développement. Les textures Poly Haven restent en jeu. La roche `rock_face_03` habille les parois des quatre pistes (`packRock`, `src/render/terrain-shading.ts`).
+- Les textures photo-PBR Poly Haven **utilisées en jeu** sont conservées. Conserver la chaîne `scripts/build_skier_pro.mjs` et le GLB actuel ; suppression d'un modèle réellement chargé interdite sans remplaçant testé.
+- Les neuf modèles CC0 Alpine Snow Village (sapins en cônes rayés, boules grises, cabane de rondins) étaient des jouets, contraires à la règle « pas d'aspect cartoon ». Ils ont quitté les quatre pistes mesurées le 23 décembre 2026, puis le tracé schématique de développement le 2 janvier 2027. Les textures Poly Haven restent en jeu. La roche `rock_face_03` habille les parois des quatre pistes (`packRock`, `src/render/terrain-shading.ts`).
 - Disparition des autres disciplines des sources actives : cela réduit le code et les choix d'interface, pas massivement le poids des textures/GLB chargés.
 
 # Ressources, provenance et droits
@@ -279,14 +279,13 @@ Le joueur a fourni une vidéo de 55 s d'une course *Giant Slalom Switchback B* a
 - `src/game/pole-sound.ts` et `src/game/audio.ts` : bruitages originaux de piquet et tissu créés à partir de Web Audio, combinés au MP3 ElevenLabs existant du piquet.
 - ElevenLabs (nouvel essai du 16 novembre 2026) : **un** son original de carving 7 secondes a été généré (`twV2FljboNunWB9zOUVI`, `eleven_text_to_sound_v2`, 70 crédits). Il est accessible dans https://elevenlabs.io/app/flows/3a7o6vXZTCRaMICykpbt mais **non intégré dans le dépôt** faute d'accès aux octets du MP3. Ne jamais stocker l'URL signée temporaire comme dépendance durable.
 
-## Pack 3D CC0 — intégration alpine du 16 novembre 2026
+## Photos de neige et de roche (CC0)
 
-- **Modèles et manifeste** : [Alpine Snow Village — 3DAssets.dev](https://3dassets.dev/packs/alpine-snow-village) ; [manifeste complet](https://3dassets.dev/api/v1/packs/alpine-snow-village). Licence [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). Géométries originales réalisées avec assistance IA selon le fournisseur, pas des scans photoréalistes.
-- **Neuf GLB, réservés au tracé schématique de développement depuis le 23 décembre 2026** : chalet (19780), maison d'hôtes (19785), grand sapin (19789), pin (19786), jeune sapin (19788), rocher enneigé (19791), affleurement rocheux (19793), roche glaciaire (19792), panneau de montagne (19808). Provenance et tailles dans scripts/alpine-pack.json ; les originaux sont sur cdn.3dassets.dev/assets/{id}/v1/model.glb.
-- **Neige photo-PBR** : [Snow 02](https://polyhaven.com/a/snow_02), Rob Tuytel, sous CC0. Trois cartes JPG 1K (couleur, normale OpenGL, rugosité) sont utilisées avec répétition et anisotropie ; repli automatique sur les cartes Canvas générées si une carte manque.
-- **Intégration** : le workflow GitHub Actions exécute npm run assets:alpine avant compilation et livre les GLB/JPG dans son artefact déployé. Le script vérifie la taille et le conteneur glTF, avertit si un téléchargement échoue ; le jeu conserve ses modèles procéduraux en repli. Les fichiers téléchargés ne sont pas versionnés dans Git lui-même.
-- **LOD spatial** : les GLB détaillés bordent la piste ; arbres lointains et montagnes restent dans des maillages groupés, avec budgets par qualité. Ombres des modèles importés limitées aux bâtiments pour ne pas alourdir les courses.
-- **Limites** : les modèles ajoutés sont statiques avec matériaux colorés (pas de nouvelles animations ou de scans). Le skieur GLB original et son IK sont préservés. Les textures Snow 02 sont en **JPG 1K, non KTX2** ; le LOD dynamique et l'optimisation Basis/KTX2 restent à faire. Aucun asset de CarveMania n'est utilisé.
+- **Neige** : [Snow 02](https://polyhaven.com/a/snow_02), Rob Tuytel, sous [CC0](https://polyhaven.com/license). Trois cartes JPG 1K (couleur, normale OpenGL, rugosité) avec répétition et anisotropie ; repli automatique sur les cartes Canvas générées si une carte manque.
+- **Roche** : [Rock Face 03](https://polyhaven.com/a/rock_face_03), Dario Barresi et Rico Cilliers, sous CC0 (détail plus haut, V1.18).
+- **Dans le dépôt depuis le 2 janvier 2027** : `public/assets/alpine/*.jpg`, six fichiers, 4,4 Mo, octet pour octet ceux du fournisseur. Adresse d'origine, auteur, taille et empreinte SHA-256 dans `scripts/alpine-pack.json` ; `npm run assets:audit -- --require-pack` et `tests/alpine-assets.test.ts` les contrôlent. Ni la construction ni le jeu ne demandent un fichier à un autre site.
+- **Retirés ce jour-là** : les neuf modèles [Alpine Snow Village — 3DAssets.dev](https://3dassets.dev/packs/alpine-snow-village) (CC0), leur téléchargement (`npm run assets:alpine`, `scripts/fetch_alpine_assets.mjs`) et leur réglage de distance (`src/render/scenery-lod.ts`). Le joueur ne les voyait plus depuis le 23 décembre 2026 ; le 2 janvier, leur site ne répondait plus et toute vérification, donc toute mise en ligne, échouait.
+- **Limites** : textures en **JPG 1K, non KTX2**. Aucun asset de CarveMania n'est utilisé.
 
 ## Outils de découverte et de production — 16 novembre 2026
 

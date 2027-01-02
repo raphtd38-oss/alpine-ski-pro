@@ -22,7 +22,6 @@ jobs:
       - name: Rebuild and verify native Veneto terrain offline
         run: /usr/bin/python3 tools/terrain/verify-cortina-veneto.py
       - run: npm ci
-      - run: npm run assets:alpine
       - run: npx vitest run tests/veneto-terrain.test.ts
       - run: npm run build
       - uses: actions/upload-artifact@v4

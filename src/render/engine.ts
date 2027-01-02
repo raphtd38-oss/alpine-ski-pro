@@ -197,7 +197,7 @@ export class Renderer {
       this.app.assets.load(this.asset);
     });
     this.alpineAssets = new AlpineAssets(this.app);
-    await this.alpineAssets.load(!activeVenetoTerrain());
+    await this.alpineAssets.load();
     // Stage performers are deliberately optional: a corrupt GLB or network
     // error must not prevent the racing simulator from loading.
     const loadStartActor = async (name: string, url: string): Promise<pc.Asset | null> => {
@@ -610,9 +610,6 @@ export class Renderer {
     lens.fov = tvStart && broadcastCut ? targetFov :
       lens.fov + (targetFov - lens.fov) * (1 - Math.exp(-dt * 5));
     this.athlete.hideHead(!!view && this.cameraMode === 2);
-    // Optional CC0 scenery has camera-range LOD with hysteresis; the
-    // original cheap batched alpine background remains continuously visible.
-    this.alpineAssets.updateVisuals(dt, this.camera.getPosition(), this.quality);
   }
   /** Behind the clouds, nothing as thin as a gate pole has a shadow. */
   private shadePoles() {

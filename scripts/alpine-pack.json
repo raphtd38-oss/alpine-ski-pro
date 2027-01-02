@@ -1,72 +1,37 @@
 {
-  "pack": "Alpine Snow Village",
-  "source": "https://3dassets.dev/packs/alpine-snow-village",
-  "manifest": "https://3dassets.dev/api/v1/packs/alpine-snow-village",
   "license": "CC0-1.0",
-  "models": [
-    {
-      "key": "chalet",
-      "id": 19780,
-      "bytes": 475236
-    },
-    {
-      "key": "guesthouse",
-      "id": 19785,
-      "bytes": 525020
-    },
-    {
-      "key": "fir",
-      "id": 19789,
-      "bytes": 147864
-    },
-    {
-      "key": "pine",
-      "id": 19786,
-      "bytes": 47536
-    },
-    {
-      "key": "sapling",
-      "id": 19788,
-      "bytes": 19872
-    },
-    {
-      "key": "boulder",
-      "id": 19791,
-      "bytes": 15768
-    },
-    {
-      "key": "outcrop",
-      "id": 19793,
-      "bytes": 26308
-    },
-    {
-      "key": "glacial-rock",
-      "id": 19792,
-      "bytes": 12752
-    },
-    {
-      "key": "wayfinding",
-      "id": 19808,
-      "bytes": 18304
-    }
-  ],
   "textures": [
     {
       "key": "snow-diffuse",
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_diff_1k.jpg"
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_diff_1k.jpg",
+      "sha256": "523a4e69c90b96d787dd69b897f29a2b3761a017024405c60aa630d1e8e9009a",
+      "bytes": 325497,
+      "source": "https://polyhaven.com/a/snow_02",
+      "license": "CC0-1.0",
+      "author": "Rob Tuytel"
     },
     {
       "key": "snow-normal",
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_nor_gl_1k.jpg"
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_nor_gl_1k.jpg",
+      "sha256": "9495ec680616b8340e2cbecbd151bff84c690cfad4209e90cc98d2d0ba81f810",
+      "bytes": 1081858,
+      "source": "https://polyhaven.com/a/snow_02",
+      "license": "CC0-1.0",
+      "author": "Rob Tuytel"
     },
     {
       "key": "snow-roughness",
-      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_rough_1k.jpg"
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_rough_1k.jpg",
+      "sha256": "b6dea8039ac2a5beaed6fd41834fb55540cc76b492edd1d48ba2da2f30f1cb75",
+      "bytes": 146089,
+      "source": "https://polyhaven.com/a/snow_02",
+      "license": "CC0-1.0",
+      "author": "Rob Tuytel"
     },
     {
       "key": "rock-diffuse",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_diff_1k.jpg",
-      "md5": "e4c34abb1aad5befe12754fad507147a",
+      "sha256": "ea48e0e47ad42c8bd312476178b1248ec66f0eb19156a26a1c222f2a40caaf2d",
       "bytes": 927082,
       "source": "https://polyhaven.com/a/rock_face_03",
       "license": "CC0-1.0",
@@ -75,7 +40,7 @@
     {
       "key": "rock-normal",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_nor_gl_1k.jpg",
-      "md5": "cbd30858439ece391480c5e67e09de89",
+      "sha256": "c6423169583f31715cf0636954bad524e806848a5f2861fcea6794275f726ff0",
       "bytes": 1146788,
       "source": "https://polyhaven.com/a/rock_face_03",
       "license": "CC0-1.0",
@@ -84,14 +49,11 @@
     {
       "key": "rock-arm",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_arm_1k.jpg",
-      "md5": "351c58daba868568fb5a191194aa5302",
+      "sha256": "a1f8e60eaf4f119071840e36e165d3a9185be62bd3ac7068ab6d886aa639d29f",
       "bytes": 793241,
       "source": "https://polyhaven.com/a/rock_face_03",
       "license": "CC0-1.0",
       "author": "Dario Barresi (photography), Rico Cilliers (processing)"
     }
-  ],
-  "textureSource": "https://polyhaven.com/a/snow_02",
-  "textureLicense": "CC0-1.0",
-  "textureAuthor": "Rob Tuytel"
+  ]
 }
