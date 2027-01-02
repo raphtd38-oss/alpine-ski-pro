@@ -42,7 +42,7 @@ export interface ChaseStyle {
   bank: number;
 }
 export const CHASE: Record<Discipline, ChaseStyle> = {
-  SL: { back: 3.5, stretch: .01, over: 2.85, close: .3, duck: .3, low: -.44, lens: SLALOM_FOV, foresight: 1.9, turn: .2, around: 3.5, aside: 8, bank: .05 },
+  SL: { back: 3.7, stretch: .01, over: 3.5, close: .3, duck: .3, low: -.44, lens: SLALOM_FOV, foresight: 1.9, turn: .2, around: 3.5, aside: 8, bank: .05 },
   GS: { back: 4.0, stretch: .01, over: 2.3, close: .5, duck: .4, low: -.42, lens: { baseDeg: 52, gainDeg: 13, scaleMs: 18 }, foresight: 2, turn: .3, around: 4, aside: 8, bank: .1 },
   SG: { back: 4.0, stretch: .01, over: 2.3, close: 1, duck: .6, low: -.39, lens: { baseDeg: 52, gainDeg: 15, scaleMs: 24 }, foresight: 2, turn: .35, around: 4, aside: 8, bank: .1 },
   DH: { back: 4.0, stretch: .01, over: 2.4, close: .7, duck: .45, low: -.34, lens: { baseDeg: 52, gainDeg: 16, scaleMs: 26 }, foresight: 2, turn: .35, around: 4, aside: 8, bank: .1 },
@@ -52,7 +52,8 @@ export const CHASE: Record<Discipline, ChaseStyle> = {
 export const SKETCH_CHASE: ChaseStyle = { ...CHASE.SG, back: 3, stretch: .012, over: 1.9, close: 1.2, low: -.36, lens: { baseDeg: 38, gainDeg: 11, scaleMs: 25 } };
 /** The nearer of the two chase views: over his shoulder. */
 const nearer = (s: ChaseStyle): ChaseStyle => ({ ...s, back: s.back * .74, over: s.over * .84, low: s.low - .1 });
-export const NEAR_CHASE: Record<Discipline, ChaseStyle> = { SL: nearer(CHASE.SL), GS: nearer(CHASE.GS), SG: nearer(CHASE.SG), DH: nearer(CHASE.DH) };
+/** In slalom it stays lower and nearer than three quarters of the far one. */
+export const NEAR_CHASE: Record<Discipline, ChaseStyle> = { SL: nearer({ ...CHASE.SL, back: 3.5, over: 2.85 }), GS: nearer(CHASE.GS), SG: nearer(CHASE.SG), DH: nearer(CHASE.DH) };
 export const CHASE_TUNING = {
   /** The camera turns with a racer who leaves the direction of the course by
    * more than this, and with him alone beyond that (rad). */

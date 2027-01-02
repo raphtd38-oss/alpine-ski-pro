@@ -1,3 +1,10 @@
+## Le vrai rythme du slalom · 2 janvier 2027
+
+Le coureur de slalom prend ses virages en 0,92 s au lieu de 1,27, comme de vrais coureurs (0,90 s). La physique était bonne : sa conduite était
+trop prudente et sa ligne trop ronde. Les portes de la Planai sont plus décalées, et les joueurs simulés en manquent quatre fois moins.
+Ensuite : le géant, trop lent dans le raide (46 km/h, mesuré 63) à cause du même réglage, puis la descente, puis de nouvelles pistes.
+[Causes, mesures, sources et limites](SLALOM_REEL.md)
+
 ## Télévision et ralentis · 2 janvier 2027
 
 La caméra de télévision volait à côté du coureur, qui n'occupait que 4 % de la hauteur de l'image, souvent derrière des arbres. Un

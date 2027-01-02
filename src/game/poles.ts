@@ -48,9 +48,7 @@ const felt = (height: number, limb: number) => {
  * trunk of a racer who slides on the snow. */
 const ARM = 2.5, SHANK = 8.9, TRUNK = 40;
 const SHIN_HEIGHT = .5, LYING_HEIGHT = .35;
-/** The arm strikes first, and the shin meets a pole that already goes down: an
- * estimate. */
-const BY_SHIN = felt(SHIN_HEIGHT, SHANK) / 3;
+const BY_SHIN = felt(SHIN_HEIGHT, SHANK);
 const BY_BODY = felt(LYING_HEIGHT, TRUNK);
 /** A panel has to come off when it is struck in the middle with 70 N·s (FIS
  * Specifications for Release Panels, 2019): the most that it takes from him. */
@@ -66,8 +64,11 @@ const STRONG = 40;
  * the racer who is drawn, in the four races: 1.0 kg a slalom pole, 1.4 kg the two
  * poles of a panel in giant slalom. */
 const CLEARING = { reach: [.50, 1.1], takes: felt(.7, ARM) } as const, BRUSHING = { reach: [.35, .95], takes: felt(1.1, ARM) } as const;
-/** The same for a leg, behind that arm. */
-const LEG = [.22, .70] as const;
+/** The same for a leg, behind that arm, which has the pole going down already: an
+ * estimate, a third of what an upright one takes. In slalom the shin comes only
+ * 0.06 s after the hand. At its height the pole has hardly moved, and the two of
+ * them give it what a shin gives an upright one: 2.7 kg, as the racer who is drawn. */
+const LEG = { reach: [.22, .70], takes: BY_SHIN / 3 } as const, SLALOM_LEG = { reach: [.26, .70], takes: BY_SHIN - CLEARING.takes } as const;
 /** Half of the width of a boot in its stance, and of a body that lies (m). */
 const BOOT = .17, LYING = .48;
 const reach = ([upright, lean]: readonly [number, number], aside: number) => Math.max(BOOT, upright + lean * aside);
@@ -122,8 +123,10 @@ export class PoleSimulation {
   private readonly touchedBanners = new Set<string>();
 
   private readonly arm: typeof CLEARING | typeof BRUSHING;
+  private readonly leg: typeof LEG | typeof SLALOM_LEG;
   constructor(private readonly course: Course) {
     this.arm = course.id === "SL" || course.id === "GS" ? CLEARING : BRUSHING;
+    this.leg = course.id === "SL" ? SLALOM_LEG : LEG;
     for (const gate of course.gates) {
       const all = gatePoles(gate), post = ({ x, z }: { x: number; z: number }): Post => ({ x, z, contact: false, low: false });
       for (const inner of all.filter(p => p.panel === "inner")) {
@@ -196,7 +199,7 @@ export class PoleSimulation {
     const height = previous.height + f * (current.height - previous.height), speed = Math.hypot(current.vx, current.vz);
     const sway = current.mechanics?.sway, aside = sway && far > 1e-6 ? (sway.x * dx + sway.z * dz) / far : 0;
     const contact = height < POLE_LENGTH && far < (down ? LYING : reach(this.arm.reach, aside));
-    const low = height < SHIN_CLEARANCE && far < (down ? LYING : reach(LEG, aside));
+    const low = height < SHIN_CLEARANCE && far < (down ? LYING : reach(this.leg.reach, aside));
     const inner = post === pair.posts[0], cloth = pair.slalom ? 0 : PANEL_MASS;
     if (down) {
       // He slides into a post: his fall goes on.
@@ -207,7 +210,7 @@ export class PoleSimulation {
       }
     } else if (!current.crashCause && speed > SLOW) {
       // Touched by an arm, then by a shin when he passes nearer: it bends.
-      const struck = (contact && !post.contact ? this.arm.takes + cloth : 0) + (low && !post.low ? BY_SHIN : 0);
+      const struck = (contact && !post.contact ? this.arm.takes + cloth : 0) + (low && !post.low ? this.leg.takes : 0);
       if (struck > 0) {
         const kind: ImpactKind = low ? "shin" : pair.slalom ? "guard" : "arm", strength = clamp(struck * speed / STRONG, .1, 1);
         this.count(contact && !post.contact ? pair : undefined, kind, strength);
@@ -231,7 +234,7 @@ export class PoleSimulation {
         else {
           this.lastStraddleGate = pair.gate; this.lastStraddleSide = pair.side;
           if (!pair.slalom) beginMajorCrash(current, "pole", across < 0 ? -1 : 1, Math.max(.5, speed / 38));
-          this.slow(current, BY_SHIN + cloth);
+          this.slow(current, this.leg.takes + cloth);
         }
       }
     }

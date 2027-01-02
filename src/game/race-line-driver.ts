@@ -89,20 +89,27 @@ export function steerForLateral(lateral:number,speed:number,discipline:keyof typ
  * - `preview`: steering response time it anticipates (edge set-up, s).
  * - `lineGain`: heading correction per metre off the line, scaled by speed
  *   (1/m·m/s).
- * - `headingTime`: time constant of the heading correction, s per m/s.
- * - `lively`: what the same edge gives in his turns against the long steady turn
- *   it was measured in: a slalom turn is over before the load of its start has
- *   gone. */
-const RACER: Record<keyof typeof DISCIPLINE_PHYSICS, { margin: number; preview: number; lineGain: number; headingTime: number; lively: number }> = {
-  SL: { margin: .9, preview: .24, lineGain: 1.5, headingTime: .45, lively: 1.2 },
-  GS: { margin: .95, preview: .32, lineGain: 1.5, headingTime: .5, lively: 1 },
-  SG: { margin: .95, preview: .28, lineGain: 2, headingTime: .75, lively: 1 },
-  DH: { margin: .8, preview: .28, lineGain: 2, headingTime: .75, lively: 1 },
+ * - `headingTime`: time constant of the heading correction (s), over `least`
+ *   metres at the least.
+ * - `late`: share of the full-steer acceleration from which he is late on his
+ *   line (see LATE_OVER).
+ * - `leans`: side acceleration (m/s²) his body gets ready for, at the most.
+ * - `gapLasts`: time (s) a gap between his turn and the line's is expected to last.
+ *
+ * A slalom turn is over in nine tenths of a second, before the load of its start
+ * has gone: the skis then give half as much again as in a long steady turn, the
+ * body stays nearly upright over them instead of following them across, and what
+ * he corrects is over before his body could answer it (docs/SLALOM_REEL.md). */
+const RACER: Record<keyof typeof DISCIPLINE_PHYSICS, { margin: number; preview: number; lineGain: number; headingTime: number; least: number; late: number; leans: number; gapLasts: number }> = {
+  SL: { margin: 1.5, preview: .35, lineGain: 1.5, headingTime: .2, least: 2, late: 1.5, leans: 13.5, gapLasts: .05 },
+  GS: { margin: .95, preview: .32, lineGain: 1.5, headingTime: .5, least: 3, late: .9, leans: Infinity, gapLasts: .4 },
+  SG: { margin: .95, preview: .28, lineGain: 2, headingTime: .75, least: 3, late: .9, leans: Infinity, gapLasts: .4 },
+  DH: { margin: .8, preview: .28, lineGain: 2, headingTime: .75, least: 3, late: .9, leans: Infinity, gapLasts: .4 },
 };
 /** Share of this margin counted on for a player whose edges the game doses
  * (edge-dosage.ts): his keys come a little early or late, and what the skis can
  * still give then has to bring him back on his line. */
-export const FOR_A_PLAYER: Record<keyof typeof DISCIPLINE_PHYSICS, number> = { SL: .89, GS: .95, SG: .85, DH: 1 };
+export const FOR_A_PLAYER: Record<keyof typeof DISCIPLINE_PHYSICS, number> = { SL: .8, GS: .95, SG: .85, DH: 1 };
 /** Heading error gain; its time constant is `headingTime` above. The
  * edges take a few tenths of a second to change sides: a shorter constant
  * made the racer swing from full steer to full steer across the line
@@ -271,21 +278,21 @@ export function plannedSpeed(course: Course, s: Pick<SkierState, "x" | "z" | "sn
   const line = measuredRacingLine(course.gates, course.length);
   return speedPlan(course, line, calm * (s.snowHold ?? 1)).most[nearest(line, s)];
 }
-/** Share of the most his skis can turn from which he is late on his line, and
- * the further share over which he checks his speed for it: he loses time rather
- * than the gate. */
-const LATE_FROM = .9, LATE_OVER = .3;
+/** Late on his line (`late`), he asks for more than his skis can turn: the
+ * further share over which he checks his speed for it. He loses time rather than
+ * the gate. */
+const LATE_OVER = .3;
 /** How many steps ahead (AHEAD_STEP_S) the racer feels the line coming. */
 const AHEAD_STEPS = 30;
-/** Time (s) a gap between the racer's turn and the line's is expected to last. */
-export const GAP_LASTS_S = .4;
-/** Side accelerations (m/s²) the racer expects of his skis over the coming
- * moments (Controls.ahead): those of the line, and for a while the `gap` he
- * leaves with it. */
-function feel(line: RacingLine, from: number, v: number, gap: number, most: number) {
-  return Array.from({ length: AHEAD_STEPS }, (_, k) => clamp(
-    v * v * sampleAt(line, from + v * k * AHEAD_STEP_S).curvature + gap * Math.exp(-k * AHEAD_STEP_S / GAP_LASTS_S), -most, most));
+/** Side accelerations (m/s²) a racer gets ready for: those that come, and for a
+ * while the `gap` between his turn and that one. */
+export function expects(id: Course["id"], ahead: readonly number[], gap: number, full: number) {
+  const most = Math.min(full, RACER[id].leans), lasts = RACER[id].gapLasts;
+  return ahead.map((a, k) => clamp(a + gap * Math.exp(-k * AHEAD_STEP_S / lasts), -most, most));
 }
+/** Side accelerations (m/s²) of the line over the coming moments. */
+const coming = (line: RacingLine, from: number, v: number) =>
+  Array.from({ length: AHEAD_STEPS }, (_, k) => v * v * sampleAt(line, from + v * k * AHEAD_STEP_S).curvature);
 
 /** Test skier, explicitly enabled in the inspector. It has the same four
  * inputs as a player: it reads the racing line ahead (curvature over its
@@ -294,7 +301,7 @@ function feel(line: RacingLine, from: number, v: number, gap: number, most: numb
  * `calm`: share of its speed margin it uses (1: racing pace). */
 export function raceLineControls(s: SkierState, course: Course, nextGate: number, calm = 1): Controls {
   if (course.gates[0]?.heading === undefined) return legacyRaceLineControls(s, course, nextGate);
-  const line = measuredRacingLine(course.gates, course.length), { preview, lineGain, headingTime, lively } = RACER[course.id];
+  const line = measuredRacingLine(course.gates, course.length), { preview, lineGain, headingTime, least, late } = RACER[course.id];
   const v = Math.hypot(s.vx, s.vz), pace = paceOf(s, course), snow = s.snowHold ?? 1, most = snow * fullSteerAcceleration(course.id, v);
   const psi = v > 1.5 ? Math.atan2(s.vx, s.vz) : s.heading;
   const first = nearest(line, s), here = line.samples[first], lead = Math.max(1.5, v * preview), step = lead / 4 / RACING_LINE_STEP_M;
@@ -313,14 +320,14 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   // 1.8 m inside of it, onto the pole (docs/VITESSE_REELLE.md).
   const goal = here.heading - Math.atan(lineGain * lateral / Math.max(4, v));
   const error = Math.atan2(Math.sin(goal - psi), Math.cos(goal - psi));
-  const curvature = feedForward + HEADING_GAIN * error / Math.max(3, v * headingTime);
+  const curvature = feedForward + HEADING_GAIN * error / Math.max(least, v * headingTime);
   // What the slope gives across the line, the edges do not have to: they give
   // the rest, or more where the line climbs against it.
   const lateralWanted = Math.max(9, v * v) * curvature - pull * clamp((v - PULL_FROM) / PULL_OVER, 0, 1);
   // The steer that holds this acceleration at this speed, read from the
   // athlete's measured steady-turn response (not a straight line: the
   // edge grips more than in proportion near full steer).
-  const wanted = steerForAcceleration(course.id, v, lateralWanted / lively / snow);
+  const wanted = steerForAcceleration(course.id, v, lateralWanted / snow);
   const allowed = plannedSpeed(course, s, calm);
   // Same gate guard as the earlier driver: it only unwinds a steer that
   // would carry the skier out of the opening of the next gate.
@@ -331,11 +338,11 @@ export function raceLineControls(s: SkierState, course: Course, nextGate: number
   // Late on his line, he asks for more than his skis can turn: he checks his
   // speed too, and loses time rather than the gate.
   const asks = Math.abs(lateralWanted) / Math.max(1, most);
-  const check = clamp(Math.max(over / CHECK_OVER, (asks - LATE_FROM) / LATE_OVER), 0, 1);
+  const check = clamp(Math.max(over / CHECK_OVER, (asks - late) / LATE_OVER), 0, 1);
   // In the air the skis steer nothing: the racer holds them flat, so that
   // they do not catch an edge where they land.
   if (s.height > AIRBORNE_M) steer = 0;
-  const ahead = feel(line, here.s, v, v * v * (curvature - feedForward), most);
+  const ahead = expects(course.id, coming(line, here.s, v), v * v * (curvature - feedForward), most);
   return { steer, ahead, check, push: v < 4.5, tuck: pace < allowed - TUCK_MARGIN && Math.abs(steer) < .6,
     brake: !turning && over > BRAKE_MARGIN, jump: false };
 }

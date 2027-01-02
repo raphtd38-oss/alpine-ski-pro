@@ -23,7 +23,7 @@ const OFF_CENTRE = .45;
  * body leans over the pole; at a panel it has to pass outside, in super-G
  * leaning by 50 degrees; in downhill, at 100 km/h and more, a tenth of a second
  * is worth three metres. */
-export const SLALOM_POLE_CLEARANCE_M = .7, SPEED_POLE_CLEARANCE_M = .8, SUPERG_POLE_CLEARANCE_M = 1.2, DOWNHILL_POLE_CLEARANCE_M = 1.8;
+export const SLALOM_POLE_CLEARANCE_M = .5, SPEED_POLE_CLEARANCE_M = .8, SUPERG_POLE_CLEARANCE_M = 1.2, DOWNHILL_POLE_CLEARANCE_M = 1.8;
 /** Narrowest opening (m) of a downhill gate (ICR 701.3.3): the widest in super-G. */
 const DOWNHILL_OPENING_M = 8;
 /** Mean distance (m) from gate to gate that tells a super-G from a giant slalom (set about 26 and 50 m apart). */
@@ -155,7 +155,7 @@ export function measuredRacingPath(gates:readonly Gate[],end:number):Point[] {
 }
 const racingLines=new WeakMap<readonly Gate[], {end:number;line:RacingLine}>();
 const TURN_SHAPE:TurnShape={fade:4,grow:8,most:[.12,.34],early:.03};
-const SLALOM_SHAPE:TurnShape={...TURN_SHAPE,most:[.12,.3]};
+const SLALOM_SHAPE:TurnShape={...TURN_SHAPE,most:[.34,.44]};
 /** The racing line through the racing points, as the racer carves it. */
 export function measuredRacingLine(gates:readonly Gate[],end:number):RacingLine {
   return cachedLine(racingLines,gates,end,()=>carvedLine(measuredRacingPath(gates,end),gates[0]?.gateKind==='slalom'?SLALOM_SHAPE:TURN_SHAPE));

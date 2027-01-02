@@ -32,7 +32,7 @@ export function useFinishTimingNamespace() {
  * straighter gates it had before docs/VRAIS_VIRAGES.md; and, for the slalom and
  * the giant slalom, before each pole that is struck cost what it weighs
  * (docs/PIQUETS.md). */
-const MEASURED_ARCHIVE = { SL: 6, GS: 7, DH: 6 } as const;
+const MEASURED_ARCHIVE = { SL: 7, GS: 7, DH: 6 } as const;
 type MeasuredCourse = keyof typeof MEASURED_ARCHIVE;
 const measuredKey = (course: MeasuredCourse, archive: number = MEASURED_ARCHIVE[course]) =>
   `alpine-ski-pro:${course.toLowerCase()}-measured:v${archive}`;

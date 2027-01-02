@@ -220,6 +220,10 @@ export interface PoseState {
   /** How far he has stood up, his race over. */
   risen?: number;
 }
+/** `x`, held within ±`most` without a jolt as it gets there: a back that bends
+ * aside meets its end softly, and the head over it is not thrown. */
+const upTo = (x: number, most: number) => x / (1 + (x / most) ** 4) ** .25;
+
 export const poseState = (): PoseState => ({ incline: 0, rate: 0, lateral: 0, support: 0, share: .5, legRate: 0, play: 0, playRate: 0, chestRate: 0, kneeRate: 0, leanRate: 0, shin: 0, shinRate: 0, flexRate: 0, roundRate: 0, lead: 0, leadRate: 0 });
 export interface PoseInput {
   dt: number;
@@ -351,14 +355,27 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
     return over([hips[0], level, hips[2]], pelvis);
   };
   /** The legs from the middle of his hips to his boots. He stands neither lower
-   * than they fold nor higher than they reach. */
+   * than they fold nor higher than they reach. The hips that are drawn turn a
+   * little toward the outside ski, which takes 2 cm of the room of that fold. */
   const over = (hips: Vec3, pelvis: number): Stand => {
-    const across: Vec3 = [HIP_HALF * Math.cos(pelvis), -HIP_HALF * Math.sin(pelvis), 0]; let low = -Infinity, high = Infinity;
-    for (const [i, b] of boots.entries()) {
-      const leg = add(add(hips, across, b.side), feet[i], -1), aside = leg[0] ** 2 + leg[2] ** 2, level = hips[1] - leg[1];
-      low = Math.max(low, level + Math.sqrt(Math.max(0, (SHORTEST * 1.02) ** 2 - aside))); high = Math.min(high, level + Math.sqrt(Math.max(0, (LONGEST * .998) ** 2 - aside)));
+    const across: Vec3 = [HIP_HALF * Math.cos(pelvis), -HIP_HALF * Math.sin(pelvis), 0];
+    const span = (x: number) => {
+      let low = -Infinity, high = Infinity;
+      for (const [i, b] of boots.entries()) {
+        const leg = add(add([x, hips[1], hips[2]], across, b.side), feet[i], -1), aside = leg[0] ** 2 + leg[2] ** 2, level = hips[1] - leg[1];
+        low = Math.max(low, level + Math.sqrt(Math.max(0, (SHORTEST * 1.04) ** 2 - aside))); high = Math.min(high, level + Math.sqrt(Math.max(0, (LONGEST * .998) ** 2 - aside)));
+      }
+      return [low, high];
+    };
+    let x = hips[0], [low, high] = span(x);
+    if (low > high) {
+      // So far inside that the outside leg, at its longest, leaves the inside
+      // one less room than a knee can fold to: his hips stay nearer the
+      // outside boot, as near as both legs need.
+      const outside = Math.abs(feet[0][0] - x) > Math.abs(feet[1][0] - x) ? feet[0][0] : feet[1][0];
+      for (let k = 0, a = 0, b = 1; k < 12; k++) { const t = .5 * (a + b), y = mix(hips[0], outside, t), [l, h] = span(y); if (l > h) a = t; else { b = t; x = y; low = l; high = h; } }
     }
-    const at: Vec3 = [hips[0], Math.min(high, Math.max(low, hips[1])), hips[2]];
+    const at: Vec3 = [x, Math.min(high, Math.max(low, hips[1])), hips[2]];
     return { hips: at, roll: pelvis, legs: boots.map((b, i) => { const hip = add(at, across, b.side); return { hip, knee: kneeOf(hip, feet[i], b), ankle: feet[i] }; }) };
   };
   // Over a bump the body keeps a smoother way than the skis: the legs give in,
@@ -383,7 +400,7 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
   [st.play, st.playRate] = follow(st.play, st.playRate, given, T.chestRate, dt);
   const leg = st.leg + st.play, bent = Math.min(SPINE_BEND / S.pelvis, HIP_ASIDE / (1 - S.pelvis));
   [st.chest, st.chestRate] = st.chest === undefined ? [upright, 0] : follow(st.chest, st.chestRate, upright, T.chestRate, dt);
-  const chest = clamp(st.chest, leg - bent, leg + bent);
+  const chest = leg + upTo(st.chest! - leg, bent);
 
   // Along the skis: the back leans as in the stance, more or less for the
   // centre of mass to be over the boots; then the shins ease off the tongue or

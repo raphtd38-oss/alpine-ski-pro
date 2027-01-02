@@ -56,7 +56,7 @@ que les skis tournent déjà. Il a donc fallu séparer les deux chemins, au lieu
 
 | | Avant | Maintenant | Mesuré en Coupe du monde |
 |---|---|---|---|
-| Slalom, décalage | 0,9 m | 1,4 m (jusqu'à 2,9 m) ; 1,8 m depuis le 28 décembre, [piquets plus près](PIQUETS.md) | 3 et 4,5 m dans les essais de Spörri |
+| Slalom, décalage | 0,9 m | 1,4 m (jusqu'à 2,9 m) ; 1,8 m depuis le 28 décembre, [piquets plus près](PIQUETS.md) ; 2,35 m depuis le 2 janvier, [vrai rythme](SLALOM_REEL.md) | 3 et 4,5 m dans les essais de Spörri |
 | Géant, décalage | 2,2 m | 5,2 m | 7,5 ± 2,9 m |
 | Super-G, décalage | 6,3 m | 8,4 m | 12,4 ± 10,1 m |
 | Descente, décalage | 7,3 m | 11,3 m | 29,0 ± 26,9 m |
@@ -67,7 +67,7 @@ que les skis tournent déjà. Il a donc fallu séparer les deux chemins, au lieu
 
 Deux écarts restent, et il faut les connaître :
 
-- **Le slalom tourne encore moins qu'un vrai.** Plus décalé, il faisait manquer des portes aux joueurs qui réagissent en
+- **Le slalom tourne encore moins qu'un vrai** (corrigé en partie le 2 janvier 2027, [SLALOM_REEL.md](SLALOM_REEL.md)). Plus décalé, il faisait manquer des portes aux joueurs qui réagissent en
   0,28 s. La jouabilité a été gardée.
 - **En géant, les portes sont plus décalées sur le plat (5,8 m) que dans le raide (4,5 m).** Sur les vraies courses c'est le
   contraire. Dans le raide, un tracé plus tournant obligeait à freiner, ce que le propriétaire ne veut pas.
@@ -137,7 +137,8 @@ Le coureur de référence, qui connaît la piste par cœur :
 | Super-G | 83,1 s · 91 km/h | 83,41 s (Cortina 2026) |
 | Descente (départ réduit) | 69,7 s · 105 km/h | pas de temps publié pour ce tronçon |
 
-Le géant et le super-G vont donc à l'allure des vrais vainqueurs, à une demi-seconde près. Le slalom reste 7 % plus lent : le
+Le géant et le super-G vont donc à l'allure des vrais vainqueurs, à une demi-seconde près. Le slalom restait 7 % plus lent ; il est aussi
+à l'allure du vainqueur depuis le 2 janvier 2027 ([SLALOM_REEL.md](SLALOM_REEL.md)). La cause d'alors : le
 coureur garde une réserve dans chaque virage et ralentit pour la garder. En super-G, l'air le freinait un quart de plus que mesuré : la surface passe de 0,34 à 0,27 m²
 debout et de 0,20 à 0,17 m² en position de recherche de vitesse.
 

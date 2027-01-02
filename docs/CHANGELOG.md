@@ -1,3 +1,16 @@
+## Le vrai rythme du slalom — 2 janvier 2027
+
+- Un virage de slalom dure 0,92 s au lieu de 1,27 sur le tracé d'essai d'une étude. De vrais coureurs : 0,90 s.
+- À la Planai, les portes sont décalées de 2,35 m en moyenne au lieu de 1,83. Le coureur descend en 55,3 s au lieu de 61,5.
+- Au clavier et à la souris, les joueurs simulés manquent 18 portes au lieu de 83, sur 27 descentes.
+- Le tibia frappe le piquet juste après la main, et la course le compte.
+- La caméra de slalom est plus haute. Le dos ne s'arrête plus net en bout de course.
+- Au départ, il lève un bâton planté dès que l'arrière de son ski arrive dessus.
+- Très penché, ses hanches restent là où ses deux jambes les portent.
+- Les fixations de slalom sont réglées aussi dur que celles de géant : plus aucune petite chute ne déchausse, sur 90 essayées.
+- Les records et les fantômes du slalom repartent à zéro. Les adversaires ont recouru.
+- [Causes, mesures, sources et limites](SLALOM_REEL.md)
+
 ## La course à la télévision — 2 janvier 2027
 
 - Le ralenti est filmé par 53 cadreurs, chacun sur sa plateforme, au bord des quatre pistes. Le coureur est huit fois plus grand à
