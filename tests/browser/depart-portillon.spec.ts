@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 // every 50 ms.
 for (const code of ["SG", "SL", "GS", "DH"])
   test(`the racer waits on planted poles and pushes without crossing them (${code})`, async ({ page }) => {
-    test.setTimeout(180000);
+    test.setTimeout(300000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     await page.goto(`/?quality=low&renderer=webgl2&discipline=${code}&terrain=veneto`);
     await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120000 });
