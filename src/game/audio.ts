@@ -287,7 +287,7 @@ export class SkiAudio {
   }
 
   impact(speed: number, side: number, banner = false,
-    kind: "shin" | "arm" = "shin") {
+    kind: "shin" | "guard" | "arm" = "shin") {
     if (!this.ctx || !this.master) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
@@ -297,7 +297,7 @@ export class SkiAudio {
     const mix = poleImpactMix(speed, banner, kind);
     // Optional synthetic fiberglass WAVs replace the old generic hit.
     // All physics and the original WebAudio fallback remain unchanged.
-    const sample = this.buffers[kind === "shin" ? "pole-hard" : "pole-soft"];
+    const sample = this.buffers[kind === "arm" ? "pole-soft" : "pole-hard"];
     if (sample) {
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
@@ -305,7 +305,7 @@ export class SkiAudio {
       source.buffer = sample;
       source.playbackRate.value = Math.max(.9, Math.min(1.17, .96 + speed * .004));
       stereo.pan.value = Math.max(-.85, Math.min(.85, side * .65));
-      gain.gain.value = (kind === "shin" ? .64 : .43) *
+      gain.gain.value = (kind === "arm" ? .43 : .64) *
         Math.max(.30, Math.min(1, speed / 22));
       source.connect(gain).connect(stereo).connect(this.master);
       source.start(now);

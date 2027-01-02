@@ -28,7 +28,8 @@ export interface PoleState {
   impacts: number;
 }
 
-export type ImpactKind = "none" | "shin" | "arm";
+/** What strikes: a shin or the guard of a hand, both hard, or an arm. */
+export type ImpactKind = "none" | "shin" | "guard" | "arm";
 
 /** Upright of 1.80 m and 0.3 kg/m (FIS Specifications for Flex Poles, 2020)
  * that turns about the middle of its joint, at 0.1 m: kg·m². */
@@ -46,10 +47,9 @@ const felt = (height: number, limb: number) => {
  * hand with the pole he holds; below the knee, with the boot and the ski; the
  * trunk of a racer who slides on the snow. */
 const ARM = 2.5, SHANK = 8.9, TRUNK = 40;
-const ARM_HEIGHT = 1.1, SHIN_HEIGHT = .5, LYING_HEIGHT = .35;
-const BY_ARM = felt(ARM_HEIGHT, ARM);
-/** The arm strikes first, and the shin meets a pole that already goes down: a
- * third of the blow is left, as for the racer who is drawn (0.6 to 1.9 kg). */
+const SHIN_HEIGHT = .5, LYING_HEIGHT = .35;
+/** The arm strikes first, and the shin meets a pole that already goes down: an
+ * estimate. */
 const BY_SHIN = felt(SHIN_HEIGHT, SHANK) / 3;
 const BY_BODY = felt(LYING_HEIGHT, TRUNK);
 /** A panel has to come off when it is struck in the middle with 70 N·s (FIS
@@ -59,9 +59,15 @@ export const PANEL_RELEASE_NS = 70;
 const STRONG = 40;
 
 /** How far he reaches from the middle of his skis on the side he leans to (m),
- * with an arm, then with a leg: upright, and for each metre that his body stands
- * aside of his skis. Read off the racer who is drawn, in the four races. */
-const REACH = { arm: [.35, 1.1], leg: [.27, .72] } as const;
+ * upright, and for each metre that his body stands aside of his skis, and the
+ * mass that it takes from him. In slalom and giant slalom his hand goes to the
+ * pole, meets it at 1.2 and 0.8 m and pushes it down: in all, as much as one blow
+ * at 0.7 m. In the speed races he keeps his arms by him and brushes it. Read off
+ * the racer who is drawn, in the four races: 1.0 kg a slalom pole, 1.4 kg the two
+ * poles of a panel in giant slalom. */
+const CLEARING = { reach: [.50, 1.1], takes: felt(.7, ARM) } as const, BRUSHING = { reach: [.35, .95], takes: felt(1.1, ARM) } as const;
+/** The same for a leg, behind that arm. */
+const LEG = [.22, .70] as const;
 /** Half of the width of a boot in its stance, and of a body that lies (m). */
 const BOOT = .17, LYING = .48;
 const reach = ([upright, lean]: readonly [number, number], aside: number) => Math.max(BOOT, upright + lean * aside);
@@ -115,7 +121,9 @@ export class PoleSimulation {
   lastStraddleSide = 0;
   private readonly touchedBanners = new Set<string>();
 
+  private readonly arm: typeof CLEARING | typeof BRUSHING;
   constructor(private readonly course: Course) {
+    this.arm = course.id === "SL" || course.id === "GS" ? CLEARING : BRUSHING;
     for (const gate of course.gates) {
       const all = gatePoles(gate), post = ({ x, z }: { x: number; z: number }): Post => ({ x, z, contact: false, low: false });
       for (const inner of all.filter(p => p.panel === "inner")) {
@@ -187,8 +195,8 @@ export class PoleSimulation {
     const dx = post.x - previous.x - f * mx, dz = post.z - previous.z - f * mz, far = Math.hypot(dx, dz);
     const height = previous.height + f * (current.height - previous.height), speed = Math.hypot(current.vx, current.vz);
     const sway = current.mechanics?.sway, aside = sway && far > 1e-6 ? (sway.x * dx + sway.z * dz) / far : 0;
-    const contact = height < POLE_LENGTH && far < (down ? LYING : reach(REACH.arm, aside));
-    const low = height < SHIN_CLEARANCE && far < (down ? LYING : reach(REACH.leg, aside));
+    const contact = height < POLE_LENGTH && far < (down ? LYING : reach(this.arm.reach, aside));
+    const low = height < SHIN_CLEARANCE && far < (down ? LYING : reach(LEG, aside));
     const inner = post === pair.posts[0], cloth = pair.slalom ? 0 : PANEL_MASS;
     if (down) {
       // He slides into a post: his fall goes on.
@@ -199,9 +207,9 @@ export class PoleSimulation {
       }
     } else if (!current.crashCause && speed > SLOW) {
       // Touched by an arm, then by a shin when he passes nearer: it bends.
-      const struck = (contact && !post.contact ? BY_ARM + cloth : 0) + (low && !post.low ? BY_SHIN : 0);
+      const struck = (contact && !post.contact ? this.arm.takes + cloth : 0) + (low && !post.low ? BY_SHIN : 0);
       if (struck > 0) {
-        const kind: ImpactKind = low ? "shin" : "arm", strength = clamp(struck * speed / STRONG, .1, 1);
+        const kind: ImpactKind = low ? "shin" : pair.slalom ? "guard" : "arm", strength = clamp(struck * speed / STRONG, .1, 1);
         this.count(contact && !post.contact ? pair : undefined, kind, strength);
         this.level(low ? "medium" : "light");
         this.slow(current, struck);

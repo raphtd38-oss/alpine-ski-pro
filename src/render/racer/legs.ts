@@ -62,27 +62,28 @@ const STRAY = 5 * RAD;
  * long ahead (s) it reckons with one that shrinks, at the most (degrees),
  * which it slowly forgets (1/s). */
 const ENOUGH = .8, EASY = 2, SOFT = 3, AHEAD = .07, SOONEST = 40, CALM = 12;
-export interface Settled { hips: V3; roll: number; mounts: [Place, Place]; legs: [Leg, Leg] }
+export interface Settled { hips: V3; roll: number; turn: number; mounts: [Place, Place]; legs: [Leg, Leg] }
 /** The last move, the turn of each knee from its natural bend (rad), the plane
  * of its boot where it was free to go there, and how fast that turn changed,
  * the room left to each leg and between them, and how fast it shrinks. */
 export interface LegState { move: number[]; turns?: readonly number[]; planes?: readonly (number | undefined)[]; pace: number[]; rooms?: number[]; near: number[] }
-export const legState = (): LegState => ({ move: [0, 0, 0, 0, 0], pace: [0, 0], near: [0, 0, 0] });
+export const legState = (): LegState => ({ move: [0, 0, 0, 0, 0, 0], pace: [0, 0], near: [0, 0, 0] });
 
-/** Hips at `hips` (middle of both joints) and leaning by `lean`, over skis
+/** Hips at `hips` (middle of both joints), leaning by `lean` and turned by `turn`, over skis
  * that are `lifted` over the snow (m): the legs that reach both boots. A foot
- * in the air also gives way: its ski hangs lower if the other leg needs it. */
-export function settleLegs(st: LegState, hips: V3, lean: number, skis: readonly [Place, Place], lifted: readonly [number, number], ground: Ground, e: RaceEquipment, dt: number): Settled {
+ * in the air also gives way: its ski hangs lower if the other leg needs it. So
+ * does the turn of the hips: past what the legs allow, his back twists. */
+export function settleLegs(st: LegState, hips: V3, lean: number, skis: readonly [Place, Place], lifted: readonly [number, number], ground: Ground, e: RaceEquipment, dt: number, turn = 0): Settled {
   const planes = skis.map(m => m.turn[0]), aheads = skis.map(kneeAhead), idle = lifted[0] > lifted[1] ? 0 : 1, drop = 100 * Math.max(0, lifted[idle]);
-  const bounds: [number, number][] = [...MOST.map((m): [number, number] => [-m, m]), [0, drop]];
+  const back = -turn / RAD, bounds: [number, number][] = [...MOST.map((m): [number, number] => [-m, m]), [0, drop], [Math.min(0, back), Math.max(0, back)]];
   const place = (q: readonly number[]) => {
-    const h: V3 = [hips[0] + q[0] * .01, hips[1] + q[1] * .01, hips[2] + q[2] * .01], l = lean - q[3] * RAD;
+    const h: V3 = [hips[0] + q[0] * .01, hips[1] + q[1] * .01, hips[2] + q[2] * .01], l = lean - q[3] * RAD, yaw = turn + q[5] * RAD;
     const mounts = skis.map((m, i): Place => (i === idle && q[4] ? { ...m, at: [m.at[0], m.at[1] - q[4] * .01, m.at[2]] } : m)) as [Place, Place];
-    return { hips: h, lean: l, joints: hipJoints(h, l), mounts, feet: mounts.map(ankleOf) };
+    return { hips: h, lean: l, yaw, joints: hipJoints(h, l, yaw), mounts, feet: mounts.map(ankleOf) };
   };
   type Stand = ReturnType<typeof place>;
-  const legAt = ({ joints, feet, mounts }: Stand, i: number, turn: number) => {
-    const k = kneeAt(joints[i], feet[i], aheads[i], turn), h = hipAngles(joints, i, k.knee, k.ankle), l = { hip: joints[i], ...k };
+  const legAt = ({ joints, feet, mounts }: Stand, i: number, swing: number) => {
+    const k = kneeAt(joints[i], feet[i], aheads[i], swing), h = hipAngles(joints, i, k.knee, k.ankle), l = { hip: joints[i], ...k };
     return { ...l, own: Math.min(within(h.flexion, [-20, 120]), within(h.abduction, LEG_RANGES.hipAbduction), within(h.swivel, LEG_RANGES.hipRotation) + 5 * Math.max(0, STRAIGHT_KNEE - h.knee), gap(legToSki(mounts[1 - i], l, e)), gap(overSnow(thighOf(i, l), ground, [0, .5, 1]))) };
   };
   type Try = ReturnType<typeof legAt>;
@@ -100,12 +101,12 @@ export function settleLegs(st: LegState, hips: V3, lean: number, skis: readonly 
   let q = st.move.map((x, i) => (Math.abs(x * fade) < .02 ? 0 : clip(x * fade, ...bounds[i]))), found = search(q);
   if (found.best < 1.2) {
     let best = q;
-    for (const start of [q, [0, 0, 0, 0, 0], [0, 10, 0, 0, 0], [-6, 16, 0, -6, 0], [6, 16, 0, 6, 0], [-6, 16, 0, 0, 0], [6, 16, 0, 0, 0]]) {
+    for (const start of [q, [0, 0, 0, 0, 0, 0], [0, 10, 0, 0, 0, 0], [-6, 16, 0, -6, 0, 0], [6, 16, 0, 6, 0, 0], [-6, 16, 0, 0, 0, 0], [6, 16, 0, 0, 0, 0]]) {
       let p = start, m = search(p).best;
       for (let k = 0; k < 28; k++) {
         if (m > found.best) { best = p; found = { ...found, best: m }; }
         if (m >= 1.2) break;
-        const slope = p.map((_, i) => (i === 4 && !drop ? 0 : (search(p.map((x, j) => (i === j ? x + .25 : x))).best - m) / .25)), steep = slope.reduce((s, x) => s + x * x, 0);
+        const slope = p.map((_, i) => ((i === 4 && !drop) || (i === 5 && !back) ? 0 : (search(p.map((x, j) => (i === j ? x + .25 : x))).best - m) / .25)), steep = slope.reduce((s, x) => s + x * x, 0);
         if (steep < 1e-6) break;
         const step = Math.min((1.3 - m) / steep, 3 / Math.sqrt(steep));
         p = p.map((x, i) => clip(x + slope[i] * step, ...bounds[i])); m = search(p).best;
@@ -155,5 +156,5 @@ export function settleLegs(st: LegState, hips: V3, lean: number, skis: readonly 
   }
   st.turns = turns; st.planes = full.map((plane, k) => (shares[k] === 1 ? plane : undefined)); st.rooms = rooms(turns);
   const legs = [0, 1].map(i => buildLeg(i, at.joints[i], kneeAt(at.joints[i], at.feet[i], aheads[i], turns[i]))) as [Leg, Leg];
-  return { hips: at.hips, roll: at.lean, mounts: at.mounts, legs };
+  return { hips: at.hips, roll: at.lean, turn: at.yaw, mounts: at.mounts, legs };
 }

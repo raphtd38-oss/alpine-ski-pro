@@ -1,3 +1,15 @@
+## Le dos travaille, la bonne main écarte le piquet — 2 janvier 2027
+
+- Le dos s'arrondit quand la neige pousse et se redresse entre deux virages. Il restait raide, quelle que soit la charge.
+  [Avant et maintenant](captures/dos/avant-apres.jpg)
+- Les hanches s'ouvrent plus et le bassin tourne avec le buste, comme chez les coureurs mesurés.
+- En slalom et en géant, les mains vont au piquet. La main extérieure croise la poitrine ; avant, celle de l'intérieur frappait presque
+  toujours. [Avant et maintenant](captures/dos/mains.jpg)
+- Slalom : 56 piquets frappés sur 61, 50 couchés (50 et 34 avant). Géant : 41 et 38 sur 49 (33 et 15 avant).
+- En slalom, la caméra est un peu plus près et plus haut.
+- Les adversaires ont refait leurs 208 courses. Comptez 0,5 s de plus en géant.
+- [Causes, mesures, sources et limites](DOS.md)
+
 ## Les filets cèdent et freinent le coureur — 2 janvier 2027
 
 - Un coureur qui part dans le filet s'y enfonce de quelques mètres. Le filet se creuse, les piquets s'arrachent, il s'arrête. Avant, le

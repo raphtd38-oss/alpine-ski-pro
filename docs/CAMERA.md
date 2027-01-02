@@ -31,6 +31,10 @@ Course entière d'un joueur simulé au clavier, « avant → maintenant ».
 « Lisible » veut dire que plus de la moitié du piquet de virage est dans l'image, ni derrière le skieur, ni derrière une
 bosse. En descente, ce sont les bosses qui cachent les portes, comme pour un vrai coureur.
 
+Depuis les vrais virages et les piquets frappés, le coureur de slalom passe devant la porte qu'il va frapper : la prochaine est lisible
+76 % du temps, celle d'après toujours. Le 2 janvier 2027, son buste s'est redressé ([DOS.md](DOS.md)) et en cachait un peu plus : 67 %. La
+caméra de slalom est donc 30 cm plus près et 30 cm plus haut, et l'on revient à 76 %, sans à-coup de plus.
+
 ## Comment elle suit
 
 `src/game/chase-camera.ts` calcule la place de la caméra. Ce fichier ne connaît pas le moteur 3D : un test peut donc mesurer

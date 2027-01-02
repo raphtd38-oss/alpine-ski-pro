@@ -1,5 +1,6 @@
 import data from "./skeleton.json";
 import { RAD } from "../../game/athlete/anatomy";
+import { plainRound } from "../../game/athlete/posture";
 import { ANKLE_ABOVE_BASE } from "../../game/athlete/ski";
 import { piecesOf } from "./binding";
 import { X, about, add, after, along, axes, between, cross, distance, dot, inverse, mirror, mul, onto, pitch, roll,
@@ -57,7 +58,12 @@ export const worn = ([right, left]: readonly [Place, Place]): [Ski, Ski] => [{ .
 /* ---------------------------------------------------------------- trunk */
 
 const CHAIN: V3[] = [sub(TRUNK.spine1, HIPS), sub(TRUNK.spine2, TRUNK.spine1), sub(TRUNK.spine3, TRUNK.spine2), sub(TRUNK.chest, TRUNK.spine3), sub(TRUNK.neck, TRUNK.chest)];
-const SHARES = [0, .25, .5, .75, 1];
+/** Part of the bend of the back that each joint has made, from the pelvis up:
+ * at the sacrum, in the middle of the loins, under the ribs and between the
+ * shoulder blades. The loins make two thirds of it. */
+const SHARES = [0, .36, .62, .77, 1];
+/** What a radian of it adds to the lean of the line from the hips to the neck. */
+const CARRIES = CHAIN.reduce((s, v, k) => s + v[1] * SHARES[k], 0) / CHAIN.reduce((s, v) => s + v[1], 0);
 /** Forward tilt of the line from the hips to the neck, for given tilts. */
 function chord(tilts: number[]) {
   let y = 0, z = 0;
@@ -68,13 +74,13 @@ function chord(tilts: number[]) {
  * thoracolumbar flexion (AAOS), 25 of extension. */
 export const BACK_BEND = [-25 * RAD, 78 * RAD] as const;
 /** Tilts of the five trunk segments so that the hips-neck line leans by
- * `flex`: the pelvis tilts over the thighs as far as `most` lets it, and the
- * back rounds for the rest, a little in any case. */
-export function trunkTilts(flex: number, most: number) {
-  const round = 8 * RAD + .30 * Math.max(0, flex), base = Math.min(flex - .57 * round, most);
+ * `flex` with a back bent by `round`: the pelvis tilts over the thighs as far
+ * as `most` lets it, and the back rounds more for the rest. */
+export function trunkTilts(flex: number, most: number, round = plainRound(flex)) {
+  const base = Math.min(flex - CARRIES * round, most);
   const at = (bend: number) => SHARES.map(s => base + bend * s);
-  let bend = (flex - base) / .57;
-  for (let k = 0; k < 4; k++) bend += (flex - chord(at(bend))) / .57;
+  let bend = (flex - base) / CARRIES;
+  for (let k = 0; k < 4; k++) bend += (flex - chord(at(bend))) / CARRIES;
   return at(Math.max(BACK_BEND[0], Math.min(BACK_BEND[1], bend)));
 }
 /** Most the shoulders turn over the pelvis (rad): 30 degrees (38 CFR 4.71a,
@@ -87,8 +93,11 @@ export interface TrunkGoal {
   roll: number; bend: number;
   /** Turn of the shoulders over the pelvis (rad, toward +x). */
   axial: number;
-  /** Forward lean of the hips-neck line, and the most the pelvis may tilt. */
-  flex: number; tilt: number;
+  /** Forward lean of the hips-neck line, the most the pelvis may tilt and the
+   * bend of the back that makes the rest. */
+  flex: number; tilt: number; round?: number;
+  /** Turn of the pelvis itself (rad, toward +x). */
+  turn?: number;
   /** Pitch (rad, down is positive), turn and lean wanted for the head. */
   gaze: number; look: number; level: number;
 }
@@ -107,8 +116,8 @@ function onNeck([x, y]: Turn): Turn {
   return [ear, crown, cross(ear, crown)];
 }
 export function buildTrunk(g: TrunkGoal): Trunk {
-  const tilts = trunkTilts(g.flex, g.tilt);
-  const turnsFor = (axial: number) => SHARES.map((s, k) => after(roll(-(g.roll + s * g.bend)), after(pitch(tilts[k]), yaw(s * axial))));
+  const tilts = trunkTilts(g.flex, g.tilt, g.round), own = g.turn ?? 0;
+  const turnsFor = (axial: number) => SHARES.map((s, k) => after(roll(-(g.roll + s * g.bend)), after(yaw(own), after(pitch(tilts[k]), yaw(s * (axial - own))))));
   // A back that bends aside also turns: both together stay within its range.
   let turns = turnsFor(g.axial), axial = g.axial;
   for (let k = 0; k < 4; k++) {
@@ -129,9 +138,10 @@ export function buildTrunk(g: TrunkGoal): Trunk {
   const head: Place = { at: add(neck.at, turned(neck.turn, sub(TRUNK.head, TRUNK.neck))), turn: headTurn };
   return { hips: g.hips, pelvis, spine, chest, neck, head };
 }
-/** Hip joints of a trunk whose pelvis leans by `lean` toward +x. */
-export const hipJoints = (hips: V3, lean: number): [V3, V3] => {
-  const across: V3 = [Math.cos(lean) * HIP_WIDTH, -Math.sin(lean) * HIP_WIDTH, 0];
+/** Hip joints of a trunk whose pelvis leans by `lean` and is turned by `turn`
+ * toward +x. */
+export const hipJoints = (hips: V3, lean: number, turn = 0): [V3, V3] => {
+  const across: V3 = [Math.cos(lean) * Math.cos(turn) * HIP_WIDTH, -Math.sin(lean) * Math.cos(turn) * HIP_WIDTH, -Math.sin(turn) * HIP_WIDTH];
   return [sub(hips, across), add(hips, across)];
 };
 
@@ -173,8 +183,9 @@ export function buildLeg(i: number, hip: V3, k: { knee: V3; ankle: V3; out: V3; 
   const axis = cross(k.out, unit(sub(k.ankle, hip)));
   return { hip, knee: k.knee, ankle: k.ankle, flex: k.flex, thigh: onto(REST.thigh[i], KNEE[i], sub(k.knee, hip), axis), shin: onto(REST.shin[i], KNEE[i], sub(k.ankle, k.knee), axis) };
 }
-/** Forward tilt of a thigh from the vertical (rad). */
-export const thighFlex = (leg: { hip: V3; knee: V3 }, lean: number) => { const [, y, z] = unturned(roll(-lean), sub(leg.knee, leg.hip)); return Math.atan2(z, -y); };
+/** Forward tilt of a thigh from the axis of an upright pelvis that leans and
+ * turns so (rad). */
+export const thighFlex = (leg: { hip: V3; knee: V3 }, lean: number, turn = 0) => { const [, y, z] = unturned(after(roll(-lean), yaw(turn)), sub(leg.knee, leg.hip)); return Math.atan2(z, -y); };
 
 /* ----------------------------------------------------------------- arms */
 

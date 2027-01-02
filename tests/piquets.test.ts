@@ -167,6 +167,16 @@ async function gates(id: Discipline, how: { stride?: number; replay?: number } =
   return { all, counted, gave, felt, turning: all.filter(p => p.turning), struck: all.filter(p => p.hits.length) };
 }
 const share = <T,>(of: readonly T[], is: (v: T) => unknown) => of.filter(is).length / of.length;
+/** What strikes a pole first: the forearm and the hand on its side, those of the
+ * arm that crosses his chest, or his body. */
+const first = (p: { hits: string[]; side: number }) => !/guard|hand|foreArm/.test(p.hits[0]) ? "body" : p.hits[0].endsWith("L") === p.side > 0 ? "inside" : "outside";
+/** His hands clear them and not his face: the outside one crosses his chest to
+ * those that come before it, the other one strikes those that pass farther. */
+function cleared(struck: { hits: string[]; side: number }[]) {
+  expect(share(struck, p => first(p) !== "body")).toBeGreaterThan(.75);
+  expect(share(struck, p => first(p) === "outside")).toBeGreaterThan(.3);
+  expect(share(struck, p => /head|trunk/.test(p.hits[0]))).toBeLessThan(.1);
+}
 const low = (v: number[], q: number) => [...v].sort((a, b) => a - b)[Math.floor(q * (v.length - 1))];
 
 describe("the racer who is drawn, from the start to the finish", () => {
@@ -180,8 +190,7 @@ describe("the racer who is drawn, from the start to the finish", () => {
     const past = turning.map(p => p.past);
     expect(Math.min(...past)).toBeGreaterThan(.4);
     expect(low(past, .5)).toBeLessThan(.85);
-    // The outside hand clears the pole, with its guard: not his face.
-    expect(share(struck, p => /guard|hand|foreArm/.test(p.hits[0]))).toBeGreaterThan(.9);
+    cleared(struck);
     expect(low(struck.map(p => p.deep), .9)).toBeLessThan(.03);
     expect(Math.max(...struck.map(p => p.deep))).toBeLessThan(.05);
     // Upright again two seconds later.
@@ -205,6 +214,7 @@ describe("the racer who is drawn, from the start to the finish", () => {
   it("leans into the panels of the giant slalom without tearing one off", async () => {
     const { all, counted, turning, struck, gave, felt } = await gates("GS");
     expect(share(turning, p => p.hits.length)).toBeGreaterThan(.4);
+    cleared(struck);
     expect(all.some(p => p.pair.panel!.open)).toBe(false);
     expect(Math.max(...struck.map(p => p.deep))).toBeLessThan(.06);
     expect(Math.max(...struck.map(p => p.late))).toBeLessThan(4);

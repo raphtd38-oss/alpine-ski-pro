@@ -1,3 +1,11 @@
+## Dos, hanches et mains · 2 janvier 2027
+
+Le buste du coureur était réglé sur son inclinaison, jamais sur la charge, et il frappait les piquets de la mauvaise main. Le dos s'arrondit
+maintenant quand la neige pousse, le bassin tourne avec le buste et les hanches s'ouvrent comme chez les coureurs mesurés. En slalom et en
+géant, il voit le piquet venir et choisit sa main : l'extérieure croise la poitrine. 56 piquets de slalom frappés sur 61, 50 couchés ; 41 et
+38 sur 49 en géant. Adversaires recalculés. Ensuite : les caméras de télévision et les ralentis.
+[Le dos et les hanches](DOS.md) · [Les mains](PIQUETS.md#le-bras)
+
 ## Filets souples · 2 janvier 2027
 
 Le filet était une ligne qui ôtait au coureur toute sa vitesse vers elle en un cent-vingtième de seconde. C'est maintenant une corde de
