@@ -145,7 +145,7 @@ export class UI {
         <div class="tv-chase" id="chase-row" hidden><b id="chase-rank"></b><span id="chase-name"></span><em id="chase-gap"></em></div>
         <div class="tv-live" id="live-gap-row" hidden><span>RECORD PERSO</span><b id="live-gap"></b></div>
       </div>
-      <div class="race-brand"><span class="bug-live"><i></i>EN COURSE</span><span class="bug-logo">ALPINE <b>SKI PRO</b></span><small id="hud-course">CORTINA · OLYMPIA DELLE TOFANE · SG</small></div>
+      <div class="race-brand"><span class="bug-live"><i></i><span id="hud-state">EN COURSE</span></span><span class="bug-logo">ALPINE <b>SKI PRO</b></span><small id="hud-course">CORTINA · OLYMPIA DELLE TOFANE · SG</small></div>
       <div class="race-actions"><button id="change-camera" class="icon-button" aria-label="Changer de caméra" title="Changer de caméra (C)">${cameraIcon}</button><button id="pause" class="icon-button" aria-label="Pause" title="Pause (Échap)"><span class="pause-bars"></span></button></div>
     </div>
     <div class="course-rail" aria-hidden="true"><span class="rail-cap">DÉPART</span><div class="rail-track"><div class="rail-ticks" id="rail-ticks"></div><i id="progress"></i><span class="rail-skier"></span></div><span class="rail-cap">ARRIVÉE</span></div>
@@ -205,6 +205,7 @@ export class UI {
     this.el.querySelector<HTMLElement>("#replay-controls")!.hidden = !on;
     this.el.querySelector<HTMLElement>("#touch-controls")!.hidden = on;
     this.hud.classList.toggle("in-replay", on);
+    this.text("hud-state", on ? "REPLAY" : "EN COURSE");
     if (on) {
       this.resetSplit();
       this.el.querySelectorAll("[data-replay-speed]").forEach((b) =>

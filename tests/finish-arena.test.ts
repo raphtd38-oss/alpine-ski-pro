@@ -121,7 +121,10 @@ describe("the things of the finish (docs/ARRIVEE.md)", () => {
   };
   it("are in one small file, each part once", () => {
     expect(size).toBeLessThan(2.4e6);
-    expect(parts.reduce((n, p) => n + p.indices.length / 3, 0)).toBeLessThan(16000);
+    // The camera of the operators beside the piste is in the same file (docs/TELEVISION.md).
+    const triangles = (filming: boolean) => parts.filter(p => p.group.startsWith("film") === filming).reduce((n, p) => n + p.indices.length / 3, 0);
+    expect(triangles(false)).toBeLessThan(16000);
+    expect(triangles(true)).toBeLessThan(5000);
     expect(new Set(g.nodes.map((n: Node) => n.name)).size).toBeGreaterThan(g.nodes.length * .5);
     const covers: Cover[] = ["kit", "print", "skin", "clear", "led", "snow"];
     for (const { name, cover, positions, normals, uvs, prints, indices } of parts) {

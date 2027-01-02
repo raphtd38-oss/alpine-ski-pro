@@ -217,6 +217,8 @@ export interface PoseState {
   /** Drawn share of the tuck, and how much of him races (1) or still pushes
    * from the gate (0), with the stance he last had. */
   tuck?: number; racing?: number; stance?: Stance;
+  /** How far he has stood up, his race over. */
+  risen?: number;
 }
 export const poseState = (): PoseState => ({ incline: 0, rate: 0, lateral: 0, support: 0, share: .5, legRate: 0, play: 0, playRate: 0, chestRate: 0, kneeRate: 0, leanRate: 0, shin: 0, shinRate: 0, flexRate: 0, roundRate: 0, lead: 0, leadRate: 0 });
 export interface PoseInput {
@@ -243,7 +245,12 @@ export interface PoseInput {
   /** Discipline of the race; undefined while he pushes on his poles, as the
    * mechanics of that push bend him. */
   discipline?: PhysicsDiscipline;
+  /** How far he stands up, his race over (0 to 1). */
+  stand?: number;
 }
+/** Lean of his back once he stands up, his race over, over the normal of his
+ * skis (rad). */
+export const UPRIGHT_BACK = .14;
 
 /** Critically damped follow of `x` toward `target`, itself moving at `pace`, at
  * natural frequency w, integrated implicitly (stable at any tick), with an
@@ -300,6 +307,7 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
   const S = st.stance ?? STANCES.SG;
   const flat = 1 - by * smooth(S.flatFrom, S.flatTo, Math.max(Math.abs(p.edges[0]), Math.abs(p.edges[1])));
   const compact = p.compact * flat, tuck = st.tuck = st.tuck === undefined || !racing ? compact : st.tuck + (compact - st.tuck) * ease(T.tuckLag);
+  const risen = st.risen = mix(st.risen ?? 0, p.stand ?? 0, ease(T.tuckLag));
 
   // The legs lean as the boots do: on the outside one alone in a turn, on both
   // as the skis lie flat.
@@ -397,7 +405,7 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
   const t = Math.tan(st.lean), mass = lowerMass(body), side = Math.cos(body.roll + SPINE_SHARE * (chest - body.roll));
   const lack = (base + t * (mass[1] - pressure[1]) - mass[2]) / (HAT_MASS * HAT_REACH);
   const balanced = Math.atan(t * side) + Math.asin(clamp(lack / Math.hypot(1, t * side), -1, 1));
-  const normal = Math.asin(clamp(on[0] * fromBoot(boots[0], 0, 1, 0)[2] + on[1] * fromBoot(boots[1], 0, 1, 0)[2], -1, 1)), passing = smooth(T.passFrom, T.passTo, Math.abs(st.legRate)) * (1 - reach), back = normal + mix(S.back - S.rise * passing, TUCK_BACK, tuck);
+  const normal = Math.asin(clamp(on[0] * fromBoot(boots[0], 0, 1, 0)[2] + on[1] * fromBoot(boots[1], 0, 1, 0)[2], -1, 1)), passing = smooth(T.passFrom, T.passTo, Math.abs(st.legRate)) * (1 - reach), back = normal + mix(mix(S.back - S.rise * passing, TUCK_BACK, tuck), UPRIGHT_BACK, risen);
   const least = Math.min(TRUNK_FLEX_MAX, mix(p.trunk, Math.max(p.trunk, back - S.less), by)), most = Math.min(TRUNK_FLEX_MAX, mix(PUSH_FLEX, back + S.more * (1 - Math.max(S.still * passing, TUCK_STILL * tuck)), by));
   const flexing = clamp(balanced, least, Math.max(least, most));
   // Metres the centre of mass is still behind its line, over what a radian of
@@ -409,7 +417,7 @@ export function updatePose(st: PoseState, p: PoseInput): Pose {
   // His back gives under what the turn weighs on his chest, and straightens as
   // that goes: a spring. In the air it stays as it is under his own weight.
   const pulled = grounded ? Math.min(MOST_PULLED, Math.hypot(st.lateral, st.support) / WEIGHT) : 1;
-  const bowed = mix(plainRound(flex), mix(S.round + S.bows * (pulled - 1) + S.curl * passing, TUCK_ROUND, tuck), by);
+  const bowed = mix(plainRound(flex), mix(S.round + S.bows * (pulled - 1) + S.curl * passing, TUCK_ROUND, tuck), by * (1 - risen));
   [st.round, st.roundRate] = st.round === undefined ? [bowed, 0] : follow(st.round, st.roundRate, bowed, T.backRate, dt);
   // The inside leg, the more folded one, keeps its shin on the tongue of its
   // boot: its foot goes ahead of the other one.

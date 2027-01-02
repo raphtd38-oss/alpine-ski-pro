@@ -106,8 +106,8 @@ export class TvCamera {
   /** The next picture starts afresh. */
   cut() { this.ready = false; }
 
-  /** `aspect`: width of the picture for a height of 1. `loose`: above 1, the picture shows more of the piste. */
-  update(who: Filmed, dt: number, aspect = 16 / 9, loose = 1): TvPicture {
+  /** `aspect`: width of the picture for a height of 1. */
+  update(who: Filmed, dt: number, aspect = 16 / 9): TvPicture {
     const far = Math.hypot(who.at[0] - this.at[0], who.at[1] - this.at[1], who.at[2] - this.at[2]);
     const afresh = !this.ready || far > ELSEWHERE;
     if (afresh) { this.at = [...who.at]; this.velocity = [...who.velocity]; this.ready = true; }
@@ -125,8 +125,8 @@ export class TvCamera {
     const cut = afresh || shot !== this.shot, { eye, line: finish } = this.places[shot];
     this.shot = shot;
     const own = finish === undefined ? this.close : who.z < finish + PAST ? ARCH_ROOM : this.close * BRAKING;
-    const close = Math.max(NARROW / aspect, (own + Math.min(AIR_MOST, Math.max(0, who.air) * AIR)) * loose);
-    if (cut) this.room = Math.max(close, this.open * loose);
+    const close = Math.max(NARROW / aspect, own + Math.min(AIR_MOST, Math.max(0, who.air) * AIR));
+    if (cut) this.room = Math.max(close, this.open);
     else this.room = close + (this.room - close) * Math.exp(-dt / CLOSING * 2);
     // Along the line of sight his speed moves nothing on the picture: what is left of it says how much room he needs in front.
     const line = [0, 1, 2].map(k => this.at[k] - eye[k]), away = Math.hypot(...line), v = this.velocity, pace = Math.hypot(...v) || 1;

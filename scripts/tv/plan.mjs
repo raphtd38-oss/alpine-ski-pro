@@ -12,7 +12,7 @@ const PLACES = "src/game/tv-places.json", ids = process.argv.slice(2), root = pr
 const vite = await createServer({ root, configFile: false, appType: "custom", logLevel: "error", server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 const load = path => vite.ssrLoadModule(path);
 const { loadCourse, drawnRun } = await load("/tests/drawn-run.ts"), { Sight } = await load("/tests/tv-sight.ts");
-const { courseCenterX, courseEdgeDistance, courseNetX, courseSite } = await load("/src/game/course.ts"), { EQUIPMENT } = await load("/src/game/course.ts");
+const { courseCenterX, courseEdgeDistance, courseNetX, courseSite, EQUIPMENT } = await load("/src/game/course.ts");
 const { finishCompound } = await load("/src/game/finish-compound.ts"), { stepFinishRunout } = await load("/src/game/finish-runout.ts");
 
 const DEG = 180 / Math.PI, DT = .1;
@@ -43,6 +43,16 @@ const KEPT = 60;
 /** The last operator takes him this long before the line at the most (s), from behind the mats of the runout. */
 const BEFORE = 2.4, OVER = [[8, .1], [20, .6], [35, 1], [100, 1], [140, .8]];
 
+/** The racer `p` from the place x, z: how far (m), which way and how far from his front (degrees), how fast the lens turns after him (degrees a second). */
+function seenFrom(x, z, p) {
+  const dx = p.x - x, dz = p.z - z, flat = Math.hypot(dx, dz);
+  return { flat, way: Math.atan2(dx, dz) * DEG, front: Math.acos(Math.max(-1, Math.min(1, -(p.vx * dx + p.vz * dz) / p.pace / flat))) * DEG, turns: (p.vx * dz - p.vz * dx) / flat / flat * DEG };
+}
+/** What a cut from a view of him to another one costs, when they are too alike or when he goes the other way across the picture. */
+function alike(a, b) {
+  const between = Math.abs((b.way - a.way + 540) % 360 - 180), across = q => Math.sin(q.front / DEG) * Math.sign(q.turns), turn = across(a) * across(b);
+  return (between < SAME_SIDE ? TOO_ALIKE - 1.2 * between / SAME_SIDE : 0) + (turn < 0 ? TURNED_ROUND * Math.min(1, -turn * 3) : 0);
+}
 /** The operator of the finish: who sees him, without the arch, a tent or the snow between them, from as far above the line as can be until he has stopped. */
 function atTheFinish(course, sight, path, state) {
   const c = finishCompound(course), last = path[path.length - 1], run = path.filter(p => p.t > last.t - BEFORE), fence = c.barrier(2), step = 1 / 120;
@@ -61,11 +71,10 @@ function atTheFinish(course, sight, path, state) {
       const eye = [x, sight.ground(x, z) + tall, z];
       let value = 0, from = null;
       for (const p of run.toReversed()) {
-        const dx = p.x - x, dz = p.z - z, flat = Math.hypot(dx, dz), sees = (aside, h) => !sight.hides(eye, [p.x + aside, p.y + h, p.z]);
+        const { flat, front, turns } = seenFrom(x, z, p), sees = (aside, h) => !sight.hides(eye, [p.x + aside, p.y + h, p.z]);
         if (![.15, .75, 1.3].every(h => sees(0, h))) break;
         from = p;
-        const front = p.pace < 6 ? 1 : line(FROM, Math.acos(Math.max(-1, Math.min(1, -(p.vx * dx + p.vz * dz) / p.pace / flat))) * DEG);
-        value += front * line(OVER, flat) * line(TURNS, Math.abs((p.vx * dz - p.vz * dx) / flat / flat * DEG)) * (2 + sees(-6, .75) + sees(6, .75)) / 4;
+        value += (p.pace < 6 ? 1 : line(FROM, front)) * line(OVER, flat) * line(TURNS, Math.abs(turns)) * (2 + sees(-6, .75) + sees(6, .75)) / 4;
       }
       // Cut to him above the line.
       if (from && from.z < course.length - 6 && (!best || value > best.value)) best = { value, from, x, z, u, v, tall, away: Math.hypot(from.x - x, from.z - z) };
@@ -91,15 +100,13 @@ for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
     const steep = Math.hypot(sight.ground(x + 1.5, z) - sight.ground(x - 1.5, z), sight.ground(x, z + 1.5) - sight.ground(x, z - 1.5)) / 3;
     if (steep > .7 || courseEdgeDistance(x, z, course) < behind - .3 || sight.room(x, z) < ROOM) continue;
     for (const tall of TALL) {
-      const eye = [x, sight.ground(x, z) + tall, z], nets = sight.nets(eye), own = { value: new Float32Array(N), seen: new Uint8Array(N), way: new Float32Array(N), net: new Uint8Array(N), from: new Float32Array(N), turns: new Float32Array(N), away: new Float32Array(N) };
+      const eye = [x, sight.ground(x, z) + tall, z], nets = sight.nets(eye), own = { value: new Float32Array(N), seen: new Uint8Array(N), way: new Float32Array(N), net: new Uint8Array(N), front: new Float32Array(N), turns: new Float32Array(N), away: new Float32Array(N) };
       let good = 0;
       path.forEach((p, i) => {
-        const dx = p.x - x, dz = p.z - z, flat = Math.hypot(dx, dz);
-        own.away[i] = flat; own.way[i] = Math.atan2(dx, dz) * DEG;
+        const { flat, way, front, turns } = seenFrom(x, z, p);
+        own.away[i] = flat; own.way[i] = way; own.front[i] = front; own.turns[i] = turns;
         if (flat > 260 || flat < 6) return;
-        own.from[i] = Math.acos(Math.max(-1, Math.min(1, -(p.vx * dx + p.vz * dz) / p.pace / flat))) * DEG;
-        own.turns[i] = (p.vx * dz - p.vz * dx) / flat / flat * DEG;
-        const plain = line(FROM, own.from[i]) * line(AWAY, flat) * line(TURNS, Math.abs(own.turns[i]));
+        const plain = line(FROM, front) * line(AWAY, flat) * line(TURNS, Math.abs(turns));
         if (plain < .05) return;
         // Helmet, hips, skis, and the hips of who skis two metres beside.
         const sx = p.vz / p.pace * 2, sz = -p.vx / p.pace * 2, points = [[0, 1.3], [0, .75], [0, .15], [1, .75], [-1, .75]];
@@ -114,6 +121,7 @@ for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
       if (good > 15) spots.push({ x, z, side, behind, tall, ...own });
     }
   }
+  const at = (s, i) => ({ way: s.way[i], front: s.front[i], turns: s.turns[i] });
   // The best row of shots. A cut comes between two gates, never at one.
   const first = 0, cuts = new Set([first, N - 1]);
   for (let i = first; i < N; i += 3) if (!course.gates.some(g => Math.abs(g.z - path[i].z) < path[i].pace * .16)) cuts.add(i);
@@ -126,13 +134,8 @@ for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
       if (s.seen[i] < (i ? 5 : 3)) continue;
       let best = null;
       for (const r of row) {
-        let value = r.value;
         if (r.shot === s) continue;
-        if (r.shot) {
-          const between = Math.abs((s.way[i] - r.shot.way[i] + 540) % 360 - 180), across = q => Math.sin(q.from[i] / DEG) * Math.sign(q.turns[i]), turn = across(r.shot) * across(s);
-          if (between < SAME_SIDE) value -= TOO_ALIKE - 1.2 * between / SAME_SIDE;
-          if (turn < 0) value -= TURNED_ROUND * Math.min(1, -turn * 3);
-        }
+        const value = r.value - (r.shot ? alike(at(r.shot, i), at(s, i)) : 0);
         if (!best || value > best.value) best = { value, before: r };
       }
       if (!best) continue;
@@ -141,9 +144,9 @@ for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
         sum += s.value[j] * DT;
         if (s.seen[j] < 5) unseen += DT * (1 - s.seen[j] / 6);
         if (unseen > .8) break;
-        if (j < N - 1 && ((j - i) * DT < SHORTEST || !cuts.has(j))) continue;
+        if ((j - i) * DT < SHORTEST || !cuts.has(j)) continue;
         const state = { value: best.value + sum - unseen * UNSEEN - CUT - Math.max(0, (j - i) * DT - LONG) * .25, shot: s, before: best.before, at: j };
-        if (j === N - 1) ends.push(state); else if (rows.has(j)) rows.get(j).push(state); else rows.set(j, [state]);
+        if (j === N - 1) { state.value -= alike(at(s, j), seenFrom(finish.x, finish.z, path[j])); ends.push(state); } else if (rows.has(j)) rows.get(j).push(state); else rows.set(j, [state]);
       }
     }
   }
@@ -153,7 +156,7 @@ for (const id of ids.length ? ids : ["SL", "GS", "SG", "DH"]) {
   console.log(`${id}: ${shots.length} operators, ${spots.length} places looked from, picture ${(ends[0]?.value / (N - first) / DT).toFixed(2)} of 1, ${((performance.now() - begun) / 1000).toFixed(0)} s`);
   for (const { s, a, b } of shots) {
     const all = Array.from({ length: b - a + 1 }, (_, k) => a + k), away = all.map(i => s.away[i]);
-    console.log(`  ${path[a].t.toFixed(1)} to ${path[b].t.toFixed(1)} s, z ${path[a].z.toFixed(0)} to ${path[b].z.toFixed(0)}: from z ${s.z}, side ${s.side}, ${s.behind} m behind the net, ${s.tall} m up; ${away[0].toFixed(0)}, ${Math.min(...away).toFixed(0)}, ${away.at(-1).toFixed(0)} m away; from ${s.from[a].toFixed(0)} to ${s.from[b].toFixed(0)} deg; turns ${Math.max(...all.map(i => Math.abs(s.turns[i]))).toFixed(0)} deg/s; seen ${(mean(all.map(i => s.seen[i])) / 5).toFixed(2)}, through the net ${(mean(all.map(i => s.net[i])) * 100).toFixed(0)} %`);
+    console.log(`  ${path[a].t.toFixed(1)} to ${path[b].t.toFixed(1)} s, z ${path[a].z.toFixed(0)} to ${path[b].z.toFixed(0)}: from z ${s.z}, side ${s.side}, ${s.behind} m behind the net, ${s.tall} m up; ${away[0].toFixed(0)}, ${Math.min(...away).toFixed(0)}, ${away.at(-1).toFixed(0)} m away; from ${s.front[a].toFixed(0)} to ${s.front[b].toFixed(0)} deg; turns ${Math.max(...all.map(i => Math.abs(s.turns[i]))).toFixed(0)} deg/s; seen ${(mean(all.map(i => s.seen[i])) / 5).toFixed(2)}, through the net ${(mean(all.map(i => s.net[i])) * 100).toFixed(0)} %`);
   }
   found[id] = { site: courseSite(course), at: [...shots.map(({ s, a }) => [path[a].z, s.x, s.z, s.tall]), [finish.from.z, finish.x, finish.z, finish.tall]].map(([from, x, z, tall]) => [+from.toFixed(1), +x.toFixed(2), +z.toFixed(2), tall]) };
 }

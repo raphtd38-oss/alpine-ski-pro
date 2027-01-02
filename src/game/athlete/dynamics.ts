@@ -7,7 +7,7 @@ import { angleDiff, clamp, type Controls, type Course, type SkierState } from ".
 import { SOFT_SNOW_LOSS } from "../surface";
 import { ATHLETE_MASS, GRAVITY, JOINT, RAD, STANCE_HALF, THIGH, SHANK, drive,
   kneeFromLength, kneeMomentArm, motor, type Motor, type AthleteSample } from "./anatomy";
-import { type Boot, type Pose, type PoseState, legLength, poseState, updatePose } from "./posture";
+import { type Boot, type Pose, type PoseState, legLength, poseState, updatePose, UPRIGHT_BACK } from "./posture";
 import { type PoleArms, gateStance, plantInGate, polesPushing, pushArms, pushPosture, releasePoles, skiingShoulder } from "./start-push";
 import { ANKLE_ABOVE_BASE, CAMBER, RUNNING_FRACTION, SKI_SYSTEM_MASS, STATIONS,
   sectionHeight, sectionRoll, skiWidth, type RaceEquipment } from "./ski";
@@ -304,7 +304,7 @@ const muscleLag=(m:Mechanics)=>MUSCLE_LAG_S+(TENSED_LAG_S-MUSCLE_LAG_S)*(1-(m.ed
 const HIP_LOW=.34;
 /** Bend of his knees (rad), straight on and leaning, and of his back once he
  * stands up behind the line. */
-const UPRIGHT_KNEES=[.4,.75] as const, UPRIGHT_TRUNK=.14;
+const UPRIGHT_KNEES=[.4,.75] as const;
 /** Bend (rad) he aims for in the outside knee between two turns, in the middle
  * of one, and in both in his tuck. Alhammoud et al. (2020) measured 87/78/82/85°
  * at the change of edges and 51/48/53/52° at the longest (SL/GS/SG/DH). In a
@@ -579,7 +579,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
     sway.vz=(sway.vz+h*(SWAY_RATE*SWAY_RATE*(aimZ-sway.z)+(2*SWAY_RATE+SWAY_RATE*SWAY_RATE*h)*aimVz))/soft;
     sway.x+=h*sway.vx; sway.z+=h*sway.vz;
     const [pushTrunk]=pushPosture(m);
-    drive(m.trunk,JOINT.trunk,plant?pushTrunk:upright(.39+.70*tuck-.16*Math.abs(m.bank.angle),UPRIGHT_TRUNK),
+    drive(m.trunk,JOINT.trunk,plant?pushTrunk:upright(.39+.70*tuck-.16*Math.abs(m.bank.angle),UPRIGHT_BACK),
       clamp(-m.speedChange*.37,-8,8),h);
     drive(m.counter,JOINT.counter,-.48*m.bank.angle,clamp(-s.yawRate*2,-8,8),h);
     let fx=0,fz=0,bodySupport=0,stanceYawMoment=0;
@@ -972,7 +972,7 @@ export function stepAthlete(s:SkierState,input:Controls,e:RaceEquipment,c:Track,
   s.distance+=Math.hypot(s.x-startX,s.z-startZ);
   // The posture is drawn from these forces; it does not act back on them.
   const boots=bootsOf(s,m,ground), up=snowUp+poles.up;
-  writeSample(s,m,updatePose(m.pose??=poseState(),{dt,discipline:plant?undefined:discipline,lateral:sideForce,loads:[left.load,right.load],steer,
+  writeSample(s,m,updatePose(m.pose??=poseState(),{dt,discipline:plant?undefined:discipline,stand:input.stand,lateral:sideForce,loads:[left.load,right.load],steer,
     forward:snowForward+poles.forward,up,base:poles.moment/Math.max(1,up),cuffs:[left.cuff.angle,right.cuff.angle],
     edges:[s.edgeLeft,s.edgeRight],
     knees:[left.knee,right.knee],trunk:m.trunk.angle,compact:compactness(m),boots,ground,

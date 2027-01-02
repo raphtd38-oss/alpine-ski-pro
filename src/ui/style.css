@@ -464,6 +464,8 @@ em.behind { color: var(--bad); }
   .speed-dial { width: 104px; height: 104px; }
   .speed-dial strong { font-size: 40px; }
   #toast { max-width: calc(100vw - 32px); top: auto; bottom: 206px; }
+  #hud.in-replay .race-bottom { bottom: 140px; }
+  #hud.in-replay ~ #toast { bottom: 290px; }
   .modal-backdrop:not(.modal-pause) { grid-template-columns: minmax(0, 1fr); padding: 14px; }
   .panel { max-width: 100%; padding: 20px; }
   .panel-results { padding-bottom: 0; }

@@ -18,6 +18,8 @@ export function finishStanding(result:Result, records:readonly Result[], trainin
   const own=1+records.filter(r=>r.valid&&r.time<result.time).length, rank=field?.finish(result.time).rank??own;
   return {rank,mood:(rank===1?"leader":rank<=PODIUM||field&&own===1?"satisfied":"disappointed") as FinishMood};
 }
+/** How steeply the snow rises in the way a ski points (m per m). */
+const gradeAlong=(gx:number,gz:number,heading:number)=>Math.sin(heading)*gx+Math.cos(heading)*gz;
 /** Same race surface solver, followed by static snow friction only at walking
  * pace and on a sufficiently gentle slope. Never zero race-speed momentum. */
 export function canHoldFinishSlope(gx:number,gz:number,grip:number,ice:number,heading?:number){
@@ -29,7 +31,7 @@ export function canHoldFinishSlope(gx:number,gz:number,grip:number,ice:number,he
   // snowplough edges (same .48), the grade across them by the uphill edges,
   // as a skier standing across a 40 deg piste (tan 40 = .84) on hard snow.
   // Skis down the fall line reduce to the rule above.
-  const along=Math.abs(Math.sin(heading)*gx+Math.cos(heading)*gz);
+  const along=Math.abs(gradeAlong(gx,gz,heading));
   const across=Math.abs(Math.cos(heading)*gx-Math.sin(heading)*gz);
   return along<=.48*k&&across<=.84*k;
 }
@@ -82,15 +84,19 @@ export function arenaStopControls(s:SkierState,c:Course,elapsed:number):Controls
 }
 /** Once he has stopped he stands up where he is, and his body comes round to
  * where his skis point: they stay as he set them to brake. */
-function standUp(s:SkierState,c:Course,e:Equipment,dt:number,grip:number,ice:number,depth:number) {
-  const m=s.mechanics!, {x,z,distance}=s, across=m.attack??0, turn=across*(1-Math.exp(-dt/COMES_ROUND_S)), heading=s.heading+turn, yaws=m.skis.map(k=>k.yaw+turn);
+function standUp(s:SkierState,c:Course,e:Equipment,dt:number,grip:number,ice:number,depth:number,gx:number,gz:number) {
+  const m=s.mechanics!;
+  if(Math.abs(gradeAlong(gx,gz,s.heading+(m.attack??0)))>UPRIGHT_GRADE) stepAcross(s,gx,gz,dt);
+  const {x,z,distance}=s, across=m.attack??0, turn=across*(1-Math.exp(-dt/COMES_ROUND_S)), heading=s.heading+turn, yaws=m.skis.map(k=>k.yaw+turn);
   stepPhysics(s,{steer:0,tuck:false,brake:true,jump:false,stand:1},e,c,dt,grip,ice,depth);
   Object.assign(s,{x,z,distance,heading,skiYawLeft:yaws[0]+across-turn,skiYawRight:yaws[1]+across-turn});
   m.attack=across-turn; m.skis.forEach((k,i)=>{ k.yaw=yaws[i]; k.yawRate=0; });
 }
 /** On a bank too steep to stand on with his skis down it, he steps them round
- * across the slope, the short way (rad/s). */
-const STEPS_ROUND=1.5;
+ * across the slope, the short way (rad/s). He does so too where his edges would
+ * hold him but only bent double: his boots keep his shins square to his skis, so
+ * that on skis that point up or down more than this he cannot stand upright. */
+const STEPS_ROUND=1.5, UPRIGHT_GRADE=.1;
 function stepAcross(s:SkierState,gx:number,gz:number,dt:number) {
   const m=s.mechanics!, skis=s.heading+(m.attack??0), level=Math.atan2(-gz,gx), off=angleDiff(level,skis);
   const turn=clamp(Math.abs(off)>Math.PI/2 ? off-Math.sign(off)*Math.PI : off,-STEPS_ROUND*dt,STEPS_ROUND*dt);
@@ -101,7 +107,7 @@ export function stepFinishRunout(s:SkierState,c:Course,e:Equipment,dt:number,ela
     const [gx,gz]=gradient(s.x,s.z,c);
     if(canHoldFinishSlope(gx,gz,grip,ice,s.heading+(s.mechanics?.attack??0))){
       s.vx=0;s.vz=0;
-      if(activeVenetoTerrain()&&s.mechanics) standUp(s,c,e,dt,grip,ice,depth);
+      if(activeVenetoTerrain()&&s.mechanics) standUp(s,c,e,dt,grip,ice,depth,gx,gz);
       s.vx=0;s.vz=0;s.slip=0;s.skid=0;s.chatter=0;s.yawRate=0;s.lateralAcceleration=0;
       return true;
     }
