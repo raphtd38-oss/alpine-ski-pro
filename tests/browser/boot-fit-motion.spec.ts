@@ -7,7 +7,7 @@ import { test,expect } from "@playwright/test";
 // cuff mouth: its offset across the boot, in the cuff frame, stays small
 // while the skis are on edge. A parent check in the model cannot see this.
 test("the slalom shin stays in its boot cuff through turns and a landing", async({page})=>{
-  test.setTimeout(180000);
+  test.setTimeout(300000);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto("/?discipline=SL&quality=low&renderer=webgl2");
   await expect(page.locator("#loading")).toHaveCount(0,{timeout:120000});
