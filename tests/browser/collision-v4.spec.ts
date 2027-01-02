@@ -33,6 +33,9 @@ test("real WebGL banner impact, fall and persistent retirement",async({page},inf
 // game solver, not inspectScenery() or a fabricated crash frame.
 for(const cause of ["pole","edge","landing","boundary"] as const){
   test(`real WebGL ${cause} fall, slide and retirement`,async({page},info)=>{
+    // Caught by a net, he may slide on for half a minute of race before he lies
+    // still, and the machine that draws it has no graphics card.
+    test.setTimeout(300000);
     const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
     await page.goto("/?quality=low&renderer=webgl2");
     await expect(page.locator("#loading")).toHaveCount(0,{timeout:60000});

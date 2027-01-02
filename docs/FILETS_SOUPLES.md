@@ -142,6 +142,9 @@ Entre 50 et 290 arbres par piste ont été retirés le long des filets, sur 17 0
 - `tests/chute-relief.test.ts` : une glissade sur un talus, contre un mur et par-dessus une bosse, la place derrière chaque filet, et le
   corps dessiné qui vole avec la physique sans qu'un membre saute.
 - `tests/filets.test.ts` : le filet dessiné est celui qui retient, et 60 coureurs tombés par discipline ne passent jamais le couloir.
+- `tests/browser/collision-v4.spec.ts` : une chute dans le filet en haut du super-G, dessinée jusqu'à l'arrêt du corps. Retenu par le
+  filet, le coureur glisse ensuite dans le mur de départ et s'arrête 25 s après le choc, contre 12 s avant. Le contrôle a donc cinq
+  minutes au lieu de trois : les machines de GitHub dessinent sans carte graphique, et vont du simple au double.
 - `__ski.runIntoNet(z, côté, vitesse, angle, tombé)` en développement lance un coureur dans le filet où l'on veut.
 
 ## Sources

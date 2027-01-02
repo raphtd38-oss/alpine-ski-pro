@@ -6,6 +6,7 @@
 - Arbres, juges, public et pylônes sont derrière un couloir vide de 8 m.
 - Qui frôle le filet y laisse de la vitesse et repart.
 - Un coureur tombé suit le vrai terrain : un talus le ralentit, une bosse le lance en l'air. Avant, il glissait comme sur un rail.
+- Le contrôle automatique d'une chute dans le filet a plus de temps : la glissade qui suit dure deux fois plus longtemps.
 - [Causes, mesures, sources et limites](FILETS_SOUPLES.md)
 
 ## La mise en ligne ne dépend plus d'un autre site — 2 janvier 2027
