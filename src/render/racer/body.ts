@@ -182,13 +182,13 @@ export class Body {
   }
   /** Turning pole of the closest gate, and the time to it. */
   private nextGate(f: Frame, c: Track, stage: Stage) {
-    if (this.equipment.id !== "SL") return undefined;
+    if (this.equipment.id !== "SL" && this.equipment.id !== "GS") return undefined;
     const v = Math.max(3, f.speed ?? Math.hypot(f.vx ?? 0, f.vz ?? 0));
-    let best: { at: V3; time: number } | undefined;
+    let best: { at: V3; time: number; speed: number } | undefined;
     for (const g of c.gates) {
       if (Math.abs(g.z - f.z) > 8) continue;
       const p = turningPole(g), at = stage.toBody([p.x, stage.y, p.z]), time = at[2] / v;
-      if (!best || Math.abs(time) < Math.abs(best.time)) best = { at, time };
+      if (!best || Math.abs(time) < Math.abs(best.time)) best = { at, time, speed: v };
     }
     return best;
   }

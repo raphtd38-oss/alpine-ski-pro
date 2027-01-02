@@ -55,7 +55,7 @@ export interface ArmsInput {
    * the last picture (m). */
   climb: number;
   /** Turning pole of the next gate in the heading frame, and time to it (s). */
-  gate?: { at: V3; time: number };
+  gate?: { at: V3; time: number; speed: number };
   /** Pushing on the poles: angles of the mechanics, and the tips held. */
   poling: boolean; angles: readonly [ArmGesture, ArmGesture]; tips: readonly [V3 | undefined, V3 | undefined];
   /** In the finish area. */
@@ -79,7 +79,9 @@ interface ArmState { move: number[]; swing: number[]; wrist?: Omit<LastHand, "dt
   rooms?: readonly number[]; near: number[] }
 const armState = (): ArmState => ({ move: [...REST], swing: [...REST], near: [], loose: 0, lag: [0, 0, 0], drift: [0, 0, 0], speed: [0, 0, 0], stuck: 0, tall: TIP_HEIGHT, pace: new Array<number>(10).fill(0) });
 /** The shoulders of the previous picture: their middle and their frame. */
-export interface ArmsState { arms: [ArmState, ArmState]; poling: number; fresh: boolean; hub?: V3; frame?: Turn }
+/** And where the next slalom pole is beside the middle of his shoulders (m,
+ * toward +x), how fast that changes (m/s) and whether the outside hand goes. */
+export interface ArmsState { arms: [ArmState, ArmState]; poling: number; fresh: boolean; hub?: V3; frame?: Turn; pole?: { x: number; pace: number; across?: boolean } }
 export const armsState = (): ArmsState => ({ arms: [armState(), armState()], poling: 0, fresh: true });
 
 /** Natural frequency (rad/s) of a hand about its place in the shoulders: it
@@ -160,12 +162,13 @@ export function wish(c: Carry, i: number, hub: V3, frame: Turn): Reach {
 export function buildArms(st: ArmsState, p: ArmsInput, id: PhysicsDiscipline, e: RaceEquipment, dt: number): [Arm, Arm] {
   const chest = p.trunk.chest, slalom = id === "SL", hub = hubOf(chest), frame = shoulderFrame(p);
   const turn = clip(p.incline / FULL_LEAN, -1, 1), open = 1 - p.tuck;
+  const pole = p.gate ? coming(st, p.gate, hub, dt, slalom ? "SL" : "GS") : undefined; if (!pole) st.pole = undefined;
   st.poling = st.fresh ? (p.poling ? 1 : 0) : st.poling + ((p.poling ? 1 : 0) - st.poling) * (1 - Math.exp(-dt * POLING_RATE));
   const made: Arm[] = [];
   for (const i of [0, 1]) {
     const a = st.arms[i], shoulder = add(chest.at, turned(chest.turn, sub(JOINTS.arm[i], TRUNK.chest)));
     let want = wish(carried(id, i, turn, p.tuck), i, hub, frame);
-    if (slalom && p.gate) want = cross_(want, p.gate, i, hub, frame, smooth(.2, .8, open));
+    if (pole) want = clearing(want, pole, i, hub, frame, smooth(.2, .8, open));
     // Behind him, once the push is over, the poles fly up level with the slope.
     const g = p.angles[i], back = smooth(-5 * RAD, -40 * RAD, g.shoulder);
     if (st.poling > .01) {
@@ -228,17 +231,44 @@ export function buildArms(st: ArmsState, p: ArmsInput, id: PhysicsDiscipline, e:
 }
 const share = (a: Reach, b: Reach, t: number): Reach => ({ grip: mix(a.grip, b.grip, t), elbow: unit(mix(a.elbow, b.elbow, t)), shaft: unit(mix(unit(a.shaft), unit(b.shaft), t)), palmDown: (a.palmDown ?? 0) * (1 - t) + (b.palmDown ?? 0) * t });
 
-/** Slalom: the outside hand crosses to strike the pole away with its guard as
- * the shin passes it; the inside hand stays out of the way. */
-function cross_(want: Reach, gate: { at: V3; time: number }, i: number, hub: V3, frame: Turn, open: number): Reach {
-  const s = i === 0 ? -1 : 1, time = gate.time - .05 - 2 / GESTURE_RATE, near = Math.exp(-((time / (time > 0 ? .16 : .09)) ** 2)), pole = Math.sign(gate.at[0]) || 1;
-  const reach = near * open * (1 - smooth(.75, 1.15, Math.abs(gate.at[0] - hub[0])));
+/** How he clears a pole that turns him, in slalom and in giant slalom
+ * (docs/PIQUETS.md). He leans over its foot: it comes nearer to his shoulders as
+ * he goes, slower and slower (m/s, m/s2). His hand meets it `strike` metres
+ * before it is beside him. `choose` seconds earlier he takes, for the place it
+ * will have there, the outside hand up to `across` metres from the middle of his
+ * shoulders, the inside one farther, and none where it is out of reach. */
+const CLEARING = {
+  pace: -2.4, slows: 10, choose: .10, strike: { SL: .9, GS: 1.3 }, across: { SL: .30, GS: .24 }, reach: [.55, .70],
+  /** Where each hand goes from the middle of his shoulders (m): beyond the pole,
+   * up, ahead. And where the inside one waits while the outside one strikes, past
+   * the pole on its other side. */
+  outside: [.18, -.24, .30], inside: [.05, -.25, .48], aside: [.58, -.34, .16],
+  /** Where it is there, before the pole is beside him (m), and how long before
+   * and after that it goes there and comes back (s). */
+  blow: { lead: .5, before: .16, after: .09 }, wait: { lead: 0, before: .16, after: .14 },
+} as const;
+/** The pole beside him: where it will be at the strike (m from the middle of
+ * his shoulders, toward +x) and whether the outside hand crosses to it. */
+function coming(st: ArmsState, gate: { at: V3; time: number; speed: number }, hub: V3, dt: number, race: "SL" | "GS") {
+  const C = CLEARING, side = Math.sign(gate.at[0]) || 1, speed = Math.max(3, gate.speed), x = gate.at[0] - hub[0], was = st.pole, same = !!was && dt > 0 && Math.abs(x - was.x) < .1 + 6 * dt;
+  if (!was || dt > 0) st.pole = same ? { x, pace: was.pace + ((x - was.x) / dt - was.pace) * (1 - Math.exp(-dt * 40)), across: was.across } : { x, pace: C.pace * side };
+  const pole = st.pole!, strike = C.strike[race] / speed, left = Math.max(0, gate.time - strike), meet = x + pole.pace * left + .5 * C.slows * side * left * left;
+  if (gate.time < strike + C.choose) pole.across ??= side * meet < C.across[race];
+  return { side, meet, time: gate.time, speed, across: !!pole.across };
+}
+/** The outside hand crosses his chest to strike the pole away with its guard
+ * before it comes to him, and the inside arm goes round it; or that one strikes
+ * a pole that passes farther. */
+function clearing(want: Reach, pole: ReturnType<typeof coming>, i: number, hub: V3, frame: Turn, open: number): Reach {
+  const C = CLEARING, s = i === 0 ? -1 : 1, inside = pole.side === s, aside = inside && pole.across;
+  if (!inside && !pole.across) return want;
+  const { lead, before, after } = aside ? C.wait : C.blow, time = pole.time - lead / pole.speed - 2 / GESTURE_RATE;
+  const reach = Math.exp(-((time / (time > 0 ? before : after)) ** 2)) * open * (1 - smooth(C.reach[0], C.reach[1], pole.side * pole.meet));
   if (reach < .01) return want;
-  if (pole === s) return { ...want, grip: add(want.grip, mul(turned(frame, [s * .05, .02, -.05]), reach)) };
-  // Fist in front of the pole, a forearm ahead of the chest: it is there before
-  // his head, which leans over the foot of the pole.
-  const to = unturned(frame, sub([gate.at[0], hub[1] - .36, hub[2] + .50], hub)), grip = add(hub, turned(frame, [clip(to[0], -.32, .32), clip(to[1], -.46, -.10), clip(to[2], .40, .56)]));
-  return { ...want, grip: mix(want.grip, grip, reach), elbow: unit(mix(want.elbow, turned(frame, [s * .75, -.45, -.2]), reach)), shaft: unit(mix(want.shaft, turned(frame, [s * .78, -.55, -.30]), reach)) };
+  const to = (v: V3): V3 => mix(want.grip, add(hub, v), reach), at = (v: readonly [number, number, number]): V3 => [pole.meet + pole.side * v[0], v[1], v[2]];
+  if (aside) return { ...want, grip: to(turned(frame, [s * C.aside[0], C.aside[1], C.aside[2]])) };
+  if (inside) return { ...want, grip: to(at(C.inside)) };
+  return { ...want, grip: to(at(C.outside)), elbow: unit(mix(want.elbow, turned(frame, [s * .75, -.45, -.2]), reach)), shaft: unit(mix(want.shaft, turned(frame, [s * .78, -.55, -.30]), reach)) };
 }
 
 /* --------------------------------------------------- out of the way */
